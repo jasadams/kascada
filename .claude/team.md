@@ -10,8 +10,11 @@
   Follow dependencies; start with KAS-33. Other milestone work follows them.
 - Status flow: Backlog -> In Progress -> Done after review, checks and local commit.
   Discover status IDs from Trakkt; do not reuse another team's identifiers.
-- Scope: one session, one observable outcome. Split newly discovered foundational
-  work rather than expanding a ticket indefinitely. Decision tickets deliver
+- Scope: one session, one observable outcome. Propose separate tickets for newly
+  discovered foundational work rather than expanding a ticket indefinitely.
+  Report proposed scope, reason, dependencies and acceptance criteria for user
+  approval before creating tickets or implementing the expanded scope.
+  Decision tickets deliver
   reviewed decisions; validation tickets deliver evidence and separate fixes.
 - Agent roles: project-local `.claude/agents/` instructions.
 

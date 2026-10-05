@@ -132,7 +132,12 @@ behind throughput figures or green CI.
   the completion condition before coding. Decision tickets produce a short
   reviewed decision; validation tickets do not absorb implementation fixes.
 - If work requires another foundational subsystem or is growing beyond one
-  session, stop expanding it and split the work before continuing. Do not carry
+  session, stop expanding it and propose separate tickets. Report each proposed
+  ticket's scope, reason, dependencies and acceptance criteria to the user for
+  approval before creating it in Trakkt. Do not create scope-expansion tickets
+  or implement the expanded scope without that approval. Continue independent
+  work within the existing approved scope where useful; report any blocked
+  acceptance criteria honestly. Do not carry
   an ever-growing implementation ticket through repeated compactions. Tracking
   umbrellas are not agent-ready implementation tickets; preserve their original
   acceptance requirements in the smaller tickets.
