@@ -266,3 +266,121 @@ records eleven accepted final runs (51 pressure/timed phases) on the same binary
 zero OOM terminations and no remaining experiment-owned containers. All seventeen
 retained container runs have empty cleanup-error lists. Crate tests passed 3/3;
 root/scoped formatting, root Cargo check and Python compilation checks passed.
+
+
+## KAS-33: separate backing, alias and operation accounting (2026-10-05)
+
+Decision after [KAS-32](../reviews/architecture-2026-10-05.md), at baseline
+`b7c25c4`: retain the existing quota/linear-lease mechanism; charge shared aliases
+for representation **bytes only**, and charge each allocated backing once for
+bytes and one pool item. Dedicated job, descriptor and retained-metadata counts
+remain independent. This is future policy, not implemented capability; current
+`LeasedArc` and `SharedBuffer` charge one item per alias. No quotas change here.
+This supersedes alias-item policy in [KAS-7](resource-accounting.md), not its
+allocation, rollback, ownership or physical-retirement rules.
+
+Retaining per-alias item charges was rejected because harmless ownership sharing
+would still consume scarce backing/work headroom independently of physical jobs.
+Raising Native quotas would conceal that coupling without defining a useful
+operation envelope. Replacing the accounting framework would expand scope and
+risk existing rollback/retirement guarantees; the existing byte and dedicated
+count axes express the required boundaries with a local alias-policy change.
+
+| Dimension and owner | Current counter/source | Selected meaning and retirement |
+| --- | --- | --- |
+| Actual requested bytes/backings; allocating component | `Pool::*` bytes/items; `OwnedBuffer::charge`, `Budget::try_new`, shared backing control credit | Keep exact requested layouts, inline/control allowances, full old+new replacement peak and one item per backing. Hidden owned allocations need their own leases. |
+| Immutable alias representation; sharing component | `LeasedArc::reference_charge`, `SharedBuffer::reference_charge`: handle size bytes **and one item** | Keep handle bytes; use zero items, including first handle. Strong references retain backing credit until actual final retirement; no raw/Weak escape. Finite byte quota still bounds aliases. |
+| Admitted work; partition owner/runtime/I/O adapter | Partition quota then runtime Native/`Count::Operations`; adapter local slots and `Count::FileJobs`; preclaimed sync pool | Keep work counts independent of allocation/alias items. Reserve complete operation/terminal bundle before mutation, retain accepted work through actual helper/kernel retirement and join. |
+| Open descriptors/pins; I/O adapter | `Count::CachedFiles`, `Count::FileDescriptors`, FileCore close/control credit | Bound prospective plus open pins, including verification/root/transient FDs, until actual close. Separate retained identity from pins only through KAS-38–40's rooted reopen contract. No FD cache is introduced here. |
+| Retained metadata; authoritative metadata/storage owner | Producer/Coordinator/Catalog/Checkpoint pools plus applicable `Count::{Producers,Groups,Members,Offsets,TopicIdentities,LifecycleIntents,Epochs,CatalogViews,SnapshotJobs}` etc.; retained disk ledger | Count logical entities independently from handles; retain actual metadata/backing bytes and disk extents through their authoritative retirement rules. Closing a descriptor or dropping an alias cannot retire durable identity or refund occupied disk. |
+
+### Source-derived worksheet and intended envelope
+
+The following charges are exact **reservation formulas**, not RSS. `S(X)` and
+`A(X)` mean the compiling target's `size_of::<X>()` and `align_of::<X>()`;
+`w=S(usize)`. Task calculations below use the default configured
+`terminal_reserve_bytes=65536`; runtime reads that configuration, so custom
+profiles must substitute their actual terminal allowance. Do not assume Rust
+layout across targets or `cfg(test)`.
+[resources](../../src/resources.rs), [sharing](../../src/shared.rs),
+[buffers](../../src/buffer.rs), [runtime](../../src/runtime.rs) and
+[configuration](../../src/config.rs) are the authoritative calculations.
+
+| Selected operation; incremental cost over its stated retained baseline | Current charge and selected change |
+| --- | --- |
+| New capacity-`n` OwnedBuffer; existing pool | `n+S(OwnedBuffer)` bytes / 1 item. A copy retaining old capacity `m` peaks at `m+n+2*S(OwnedBuffer)` / 2; logical length does not refund capacity. Unchanged. |
+| New shared metadata `T`, `k>=1` simultaneous handles; existing pool, excluding heap owned by `T` | `C=S(Backing<T>)+2*w+A(Backing<T>)`; `R=S(LeasedArc<T>)`. Current `C+k*R` bytes / `1+k` items; selected same bytes / 1 item. Each clone adds `R` bytes, currently 1 item, selected 0. |
+| Share existing OwnedBuffer into `k` handles; original allocation already charged | Add `C=S(SharedBacking)+2*w+A(SharedBacking)` plus `k*S(SharedBuffer)` bytes / `1+k` items; selected same bytes / 1 item. Original buffer charge stays live separately. |
+| Dynamic Budget; existing backing quota | `S(Counter)+2*w+A(Counter)` bytes / 1 backing item. Budget/Lease clones do not reserve separate alias credit today; do not add a universal handle-accounting framework. Unchanged. |
+| Partition task with operation bytes `b`, future maximum `f` | `b+f+65536` bytes / 1 item in each partition and runtime-local quota, same bytes / 1 Native item, plus `Count::Operations=1`. These are overlapping constraints on one reservation, not three physical allocations. Unchanged. |
+| Complete three-stage publication preflight; root/directory/original state and adapter already retained | `prepare_program` local FileJob bytes = `S(Owner)+sum(S(PublicationPlan)+buffer_capacity+names_size)`; local slot=1, global `FileJobs=1`. Worker task Native=`48+3080+65536=68664` bytes / 1; custody task=`88+65536=65624` / 1 in retained GNU x86-64 test layout. Three candidate FileCores each preclaim FD=1, CachedFiles=1 and close task `65536+65536=131072` Native bytes / 1; shared verification FD=1. Total candidate/verification delta FD=4, CachedFiles=3, accepted task delta Operations=5. Close jobs reuse preclaimed controls, not new work admission. |
+
+For the last row, [current preflight](../../src/io/publication/session.rs)
+preaccepts six distinct helper guards, one shared maximum Open/Finish/WriteAt/Sync
+allocation, path backing, candidate controls and owner aliases. Paths use
+`names_size=2*temporary.len()+final.len()+3+sum(ancestor.len()+1)`.
+The [same-fixture test](../../src/io/publication/session/tests.rs) uses no ancestors,
+`.intent.tmp/partition.state`, `.header.tmp/segment-3`, `.final.tmp/partition.state`:
+path bytes `40+34+38=112`; input capacities `6+16+5=27`. These path and buffer
+credits are also present in the local Job envelope: local bytes constrain the
+job's footprint; they are not another Native allocation. The shared helper
+allocation is `max(S(OpenPublicationJob),S(FinishPublicationJob),WriteAt layout,
+Sync layout)`, **not their sum**; actual serial physical exclusivity permits reuse.
+
+[Retained close-terminal evidence](../evidence/kas-18/close-terminal/io-retirement.md)
+reports the same test-build preflight at **67 Native items / 537664 bytes** for
+one session, versus **83 / 794096** for three standalone plans. Both include two
+predecessors and one prospective close observer. Savings are **16 items / 256432
+bytes**. This supersedes the older 76/92-item ledger in
+[the publication note](metadata-publication-session.md). Two independent copies
+of this incremental session subtotal are **134 items / 1075328 bytes**, requiring
+2 FileJobs, 8 prospective FDs, 6 CachedFiles and 10 task Operations. Native defaults
+are 256 items / 67108864 bytes; FileJobs 16 broker / 8 per shard; CachedFiles 256;
+FDs 512; Operations 256. Those comparisons do **not** prove total fit: caller disk
+identities, original FDs, semantic CPU/output/task controls, engine/inventory,
+runtime/root startup and helper-tail-through-join funding are excluded. No
+post-policy item total is inferred without classifying every backing versus alias.
+
+The intended default acceptance envelope is one prepared partition doing one
+maximum 1 MiB native append through durable receipt and checkpoint/roll, then two
+prepared partitions each doing that sequence with both complete bundles admitted
+before either irreversible transition. Qualify both same-owner and split-owner
+placement, and a cold ordinary append admitted while the other partition has a
+held checkpoint/roll helper; FIFO physical execution may serialize. Each partition
+allows 4 MiB / 32 operations; Native allocation and work counts must include all
+retained baseline state and terminal work. Two sync slots are preclaimed **per
+adapter** from global `Count::SyncJobs` (2*shards); live sync occupancy is adapter
+`sync_active`, not a newly acquired global token per sync. Two partitions need not
+mean two parallel writes. This envelope is a future admission/lifetime acceptance
+gate, not an implemented concurrency or throughput promise. Retained-history FD
+bounds require KAS-40, not extrapolation from this tiny fixture.
+
+### Invariant-preserving migration and evidence boundary
+
+[KAS-34–43](../planning.md#simplification-work-after-kas-32) own implementation:
+KAS-34 changes only shared-reference items to zero, retaining byte failure/rollback
+and last-holder tests; KAS-35 decides helper retirement/panic before KAS-36 migrates
+fixed reconciliation custody and KAS-37 rooted publication Open. KAS-38 decides
+identity/pin separation; KAS-39 demonstrates one Sealed close/reopen before KAS-40
+bounds history FDs. KAS-41 simplifies scanning after Open custody; KAS-42 separates
+qualification profiles after alias policy; KAS-43 requalifies integrated live roll
+after its listed prerequisites. No helper migration, cache, configuration tuning,
+resource replacement, benchmark or new ticket belongs to this decision.
+
+One owner still controls mutable partition state; immutable job inputs/results
+cross helper boundaries. Native batches, stable identities, authority fencing,
+assigned/durable/committed frontiers and real file/directory barriers remain
+unchanged; future distributed authority fits these same boundaries. Preflight
+refusal must return exact inputs without mutation; after submitted I/O, dropped
+interest/panic never implies cancellation or success, and unknown outcomes retain
+custody until qualified retirement. No acknowledgement precedes declared commitment.
+
+Default pool allowances total **336 MiB**, plus **48 MiB** runtime and **256 MiB**
+cache headroom = **640 MiB**, leaving 128/384 MiB in the reviewed 768/1024 MiB
+profiles. These are conservative planning ceilings, not mandatory preallocation,
+measured minimum memory, actual free disk, or broker RSS. KAS-33 checks source,
+arithmetic, local links and diff only; retained test-build evidence is not rerun.
+Whole-bundle admission, physical retirement under held work/drop/panic/Closing,
+quiescent lease reconciliation, history-independent FDs and the intended concurrency
+envelope remain migration qualification requirements; Serving, restart recovery,
+real-client compatibility and power-loss durability remain unqualified here.
