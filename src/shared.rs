@@ -1,4 +1,4 @@
-//! Counted immutable metadata sharing with allocation credit until final retirement.
+//! Byte-bounded immutable metadata sharing with allocation credit until final retirement.
 //! Charges inline T and Arc/control/reference representation, not hidden T-owned
 //! heap allocations. Those must carry their own leases. No Weak or raw Arc escape.
 use crate::resources::{Budget, Capacity, Lease, ReserveError};
@@ -55,7 +55,7 @@ impl<T> LeasedArc<T> {
         &self.inner.as_ref().expect("live leased metadata").value
     }
     pub fn reference_charge() -> Capacity {
-        Capacity::new(size_of::<Self>() as u64, 1)
+        Capacity::new(size_of::<Self>() as u64, 0)
     }
 }
 impl<T> Drop for LeasedArc<T> {
@@ -73,24 +73,64 @@ impl<T: std::fmt::Debug> std::fmt::Debug for LeasedArc<T> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    fn control_charge() -> Capacity {
+        Capacity::new(
+            (size_of::<Backing<u64>>() + 2 * size_of::<usize>() + align_of::<Backing<u64>>())
+                as u64,
+            1,
+        )
+    }
     #[test]
     fn last_reference_retires_control_and_failed_clone_rolls_back() {
-        let budget = Budget::new(Capacity::new(4096, 3));
+        let control = control_charge();
+        let reference = Capacity::new(size_of::<LeasedArc<u64>>() as u64, 0);
+        assert_eq!(LeasedArc::<u64>::reference_charge(), reference);
+        let budget = Budget::new(Capacity::new(control.bytes + 2 * reference.bytes, 1));
         let value = LeasedArc::try_new(&budget, 17u64).unwrap();
+        assert_eq!(
+            budget.used(),
+            Capacity::new(control.bytes + reference.bytes, 1)
+        );
         let other = value.try_clone().unwrap();
-        let used = budget.used();
-        assert!(value.try_clone().is_err());
+        let used = Capacity::new(control.bytes + 2 * reference.bytes, 1);
+        assert_eq!(budget.used(), used);
+        assert_eq!(value.try_clone().unwrap_err(), ReserveError::Exhausted);
+        assert_eq!(budget.used(), used);
+        assert!(LeasedArc::try_new(&budget, 99u64).is_err());
         assert_eq!(budget.used(), used);
         drop(value);
         assert_eq!(*other.get(), 17);
-        assert!(budget.used().bytes > 0);
+        assert_eq!(
+            budget.used(),
+            Capacity::new(control.bytes + reference.bytes, 1)
+        );
         drop(other);
         assert_eq!(budget.used(), Capacity::ZERO);
     }
     #[test]
-    fn failed_creation_returns_value_and_releases_control() {
+    fn aliases_do_not_admit_a_second_backing_at_item_ceiling() {
         let budget = Budget::new(Capacity::new(4096, 1));
-        assert_eq!(LeasedArc::try_new(&budget, 23u64).unwrap_err().0, 23);
+        let original = LeasedArc::try_new(&budget, 17u64).unwrap();
+        let alias = original.try_clone().unwrap();
+        let used = budget.used();
+        assert!(
+            used.bytes + control_charge().bytes + LeasedArc::<u64>::reference_charge().bytes
+                < budget.limit().bytes
+        );
+        let (value, error) = LeasedArc::try_new(&budget, 23u64).unwrap_err();
+        assert_eq!(value, 23);
+        assert_eq!(error, ReserveError::Exhausted);
+        assert_eq!(budget.used(), used);
+        drop((original, alias));
         assert_eq!(budget.used(), Capacity::ZERO);
+    }
+    #[test]
+    fn failed_creation_returns_value_and_releases_control() {
+        let control = control_charge();
+        for limit in [Capacity::new(4096, 0), Capacity::new(control.bytes, 1)] {
+            let budget = Budget::new(limit);
+            assert_eq!(LeasedArc::try_new(&budget, 23u64).unwrap_err().0, 23);
+            assert_eq!(budget.used(), Capacity::ZERO);
+        }
     }
 }

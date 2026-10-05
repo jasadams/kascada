@@ -117,8 +117,8 @@ impl OwnedBuffer {
         copy.as_mut_slice()[..length].copy_from_slice(&self.as_slice()[..length]);
         Ok(copy)
     }
-    /// Make immutable backing shared. Every reference gets its own count/byte
-    /// lease, while allocation credit remains until the last backing reference.
+    /// Make immutable backing shared. Every reference gets its own byte-only
+    /// lease; each backing is counted once until its last reference retires.
     pub fn try_share(self, references: &Budget) -> Result<SharedBuffer, (Self, BufferError)> {
         // Reserve Arc backing/control and reference before allocating the Arc.
         // Conversion failure returns the original allocation for bounded retry.
@@ -172,7 +172,7 @@ pub struct SharedBuffer {
 }
 impl SharedBuffer {
     fn reference_charge() -> Capacity {
-        Capacity::new(size_of::<Self>() as u64, 1)
+        Capacity::new(size_of::<Self>() as u64, 0)
     }
     pub fn try_clone(&self) -> Result<Self, BufferError> {
         let reference = self
@@ -323,5 +323,77 @@ mod fixed_slot_tests {
         assert!(matches!(e, BufferError::InvalidLayout));
         drop(credit);
         assert_eq!(budget.used(), Capacity::ZERO);
+    }
+}
+
+#[cfg(test)]
+mod shared_tests {
+    use super::*;
+    #[test]
+    fn aliases_charge_exact_bytes_with_one_item_per_backing() {
+        let allocation = Budget::new(Capacity::new(4096, 1));
+        let control_bytes = (size_of::<SharedBacking>()
+            + 2 * size_of::<usize>()
+            + std::mem::align_of::<SharedBacking>()) as u64;
+        let reference_bytes = size_of::<SharedBuffer>() as u64;
+        assert_eq!(
+            SharedBuffer::reference_charge(),
+            Capacity::new(reference_bytes, 0)
+        );
+        let references = Budget::new(Capacity::new(control_bytes + 2 * reference_bytes, 1));
+        let original = OwnedBuffer::try_zeroed(&allocation, 8)
+            .unwrap()
+            .try_share(&references)
+            .unwrap();
+        let pointer = original.as_slice().as_ptr();
+        assert_eq!(
+            references.used(),
+            Capacity::new(control_bytes + reference_bytes, 1)
+        );
+        let holder = original.try_clone().unwrap();
+        assert_eq!(holder.as_slice().as_ptr(), pointer);
+        assert_eq!(references.used(), references.limit());
+        assert!(matches!(
+            original.try_clone(),
+            Err(BufferError::Reservation(ReserveError::Exhausted))
+        ));
+        assert_eq!(references.used(), references.limit());
+        drop(original);
+        assert_eq!(
+            references.used(),
+            Capacity::new(control_bytes + reference_bytes, 1)
+        );
+        assert_eq!(allocation.used(), OwnedBuffer::charge(8).unwrap());
+        drop(holder);
+        assert_eq!(references.used(), Capacity::ZERO);
+        assert_eq!(allocation.used(), Capacity::ZERO);
+    }
+    #[test]
+    fn aliases_cannot_admit_another_control_backing_at_item_ceiling() {
+        let allocation = Budget::new(Capacity::new(4096, 2));
+        let references = Budget::new(Capacity::new(4096, 1));
+        let shared = OwnedBuffer::try_zeroed(&allocation, 8)
+            .unwrap()
+            .try_share(&references)
+            .unwrap();
+        let alias = shared.try_clone().unwrap();
+        let used = references.used();
+        let control_bytes = (size_of::<SharedBacking>()
+            + 2 * size_of::<usize>()
+            + std::mem::align_of::<SharedBacking>()) as u64;
+        assert!(
+            used.bytes + control_bytes + (size_of::<SharedBuffer>() as u64)
+                < references.limit().bytes
+        );
+        let another = OwnedBuffer::try_zeroed(&allocation, 8).unwrap();
+        let (another, error) = another.try_share(&references).err().unwrap();
+        assert!(matches!(
+            error,
+            BufferError::Reservation(ReserveError::Exhausted)
+        ));
+        assert_eq!(references.used(), used);
+        drop((another, shared, alias));
+        assert_eq!(references.used(), Capacity::ZERO);
+        assert_eq!(allocation.used(), Capacity::ZERO);
     }
 }

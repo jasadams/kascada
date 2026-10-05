@@ -96,6 +96,10 @@ fn plan_preflight_rejects_impossible_and_aliased_quotas() {
         Reservation::try_acquire([(&a, capacity(10, 1)), (&alias, capacity(10, 1))]).err(),
         Some(ReserveError::DuplicateBudget)
     );
+    assert_eq!(
+        Reservation::try_acquire([(&a, capacity(10, 0)), (&alias, capacity(10, 0))]).err(),
+        Some(ReserveError::DuplicateBudget)
+    );
     zero(&a);
     zero(&b);
     let empty = Reservation::<0>::try_acquire([]).unwrap();
@@ -271,7 +275,11 @@ fn shared_worker_holder_retains_backing_after_original_interest_disappears() {
     let original = owned.try_share(&references).unwrap();
     let refs_one = references.used();
     let worker = original.try_clone().unwrap();
-    assert_eq!(references.used().items, refs_one.items + 1);
+    assert_eq!(refs_one.items, 1);
+    assert_eq!(
+        references.used(),
+        capacity(refs_one.bytes + std::mem::size_of_val(&worker) as u64, 1)
+    );
     drop(original);
     assert_eq!(memory.used(), backing_charge);
     assert_eq!(references.used(), refs_one);
@@ -298,7 +306,14 @@ fn shared_worker_holder_retains_backing_after_original_interest_disappears() {
 #[test]
 fn failed_shared_reference_clone_cannot_damage_backing_or_existing_handle() {
     let memory = Budget::new(capacity(4096, 8));
-    let references = Budget::new(capacity(8192, 2)); // backing control + first reference
+    let probe = Budget::new(capacity(8192, 1));
+    let shared = OwnedBuffer::try_zeroed(&memory, 8)
+        .unwrap()
+        .try_share(&probe)
+        .unwrap();
+    let first_handle_bytes = probe.used().bytes;
+    drop(shared);
+    let references = Budget::new(capacity(first_handle_bytes, 1)); // byte ceiling permits exactly one handle
     let original = OwnedBuffer::try_zeroed(&memory, 8)
         .unwrap()
         .try_share(&references)
@@ -363,11 +378,18 @@ fn disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes() {
 
 #[test]
 fn failed_share_conversion_returns_payload_and_refunds_partial_control_reservation() {
-    // Zero items fails the backing-control reservation; one item lets control
-    // succeed but fails the first reference. Both must return the original.
-    for items in [0, 1] {
+    let probe_memory = Budget::new(capacity(4096, 1));
+    let probe = Budget::new(capacity(8192, 1));
+    let shared = OwnedBuffer::try_zeroed(&probe_memory, 4)
+        .unwrap()
+        .try_share(&probe)
+        .unwrap();
+    let required = probe.used().bytes;
+    drop(shared);
+    // No backing item, then enough bytes for control but not the first alias.
+    for (bytes, items) in [(8192, 0), (required - 1, 1)] {
         let memory = Budget::new(capacity(4096, 8));
-        let references = Budget::new(capacity(8192, items));
+        let references = Budget::new(capacity(bytes, items));
         let mut source = OwnedBuffer::try_zeroed(&memory, 4).unwrap();
         source.as_mut_slice().copy_from_slice(b"keep");
         let charge = memory.used();
@@ -536,7 +558,7 @@ fn simultaneous_last_shared_drops_retire_allocation_credit_exactly_once() {
         let observed_refs = references.used().items;
         release.wait();
         assert_eq!(observed_backing, backing_charge);
-        assert_eq!(observed_refs, 13); // twelve references plus one backing-control lease
+        assert_eq!(observed_refs, 1); // one backing control, twelve byte-bounded aliases
     });
     zero(&memory);
     zero(&references);

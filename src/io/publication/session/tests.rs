@@ -13,6 +13,23 @@ async fn old_file(io: &Rc<IoAdapter>, dir: &DirectoryHandle) -> Result<FileHandl
         .map_err(error)?
         .map_err(error)
 }
+// Helper replies can wake the owner before RootChildJob drops its boxed inputs.
+// Observe actual helper retirement before measuring incremental preflight credit.
+async fn startup_helpers_retired(ctx: &ShardContext) -> Result<(), WorkerError> {
+    let mut waiter = ctx.file_helpers().capacity_waiter().map_err(error)?;
+    compio::time::timeout(Duration::from_secs(10), async {
+        loop {
+            waiter.reset();
+            if ctx.file_helpers().snapshot().outstanding == 0 {
+                return Ok(());
+            }
+            waiter.wait().await.map_err(error)?;
+        }
+    })
+    .await
+    .map_err(error)?
+}
+
 fn files(ctx: &ShardContext) -> [SessionFile<'static>; 3] {
     [
         SessionFile {
@@ -163,6 +180,7 @@ fn preflight_pressure_returns_exact_buffers_and_predecessor() {
     fixture.run(|ctx, path| async move {
         let (_root, io, dir) = directory(&ctx, &path).await?;
         let old = old_file(&io, &dir).await?;
+        startup_helpers_retired(&ctx).await?;
         let identity = old.identity().map_err(error)?;
         let predecessor = StatePredecessor::capture(&dir, &old).map_err(error)?;
         let file_plans = files(&ctx);
@@ -202,8 +220,15 @@ fn preflight_pressure_returns_exact_buffers_and_predecessor() {
         // including early file cores. Refusal still returns all original bytes
         // and predecessor; no partially accepted worker or task remains.
         let baseline = pool.used();
+        // Twelve initial items: worker/custody tasks, helper allocation and
+        // PhysicalRoot's nine unchanged charges. First path/candidate add six;
+        // next path/descriptor backing add two, refusing the second close box.
+        let partial_items = 2 + 1 + 9 + (1 + 5) + 2;
         let pressure = pool
-            .try_reserve(Capacity::new(0, limit.items - baseline.items - 45))
+            .try_reserve(Capacity::new(
+                0,
+                limit.items - baseline.items - partial_items,
+            ))
             .map_err(error)?;
         let (buffers, predecessor, error_value) =
             match io.prepare_publication_session(&dir, requests, predecessor) {
@@ -618,6 +643,7 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
     fixture.run(|ctx,path| async move {
         let (_root,io,dir)=directory(&ctx,&path).await?;
         let old=old_file(&io,&dir).await?;
+        startup_helpers_retired(&ctx).await?;
         let before=ctx.memory().pool(Pool::Native).used();
         let original=StatePredecessor::capture(&dir,&old).map_err(error)?;
         let first=io.prepare_state_replacement(&dir,".intent.tmp",input(&ctx,b"intent"),original).unwrap_or_else(|(_,_,e)|panic!("{e}"));
@@ -632,13 +658,109 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
         let observer=session.observe_candidate_close(0).map_err(error)?;
         let shared=ctx.memory().pool(Pool::Native).used();
         eprintln!("SESSION_LEDGER standalone={} items/{} bytes; session={} items/{} bytes; workerOuter={} inner={} custody={} Source={} WriteRawOp={} SyncRawOp={}",standalone.items-before.items,standalone.bytes-before.bytes,shared.items-before.items,shared.bytes-before.bytes,size_of::<Worker>(),inner_size(),retire_size(),size_of::<PositionedSource>(),compio::driver::opcode_allocation_bytes::<op::WriteAt<compio::buf::Slice<IoOwned>,PositionedSource>>(),compio::driver::opcode_allocation_bytes::<op::Sync<PositionedSource>>());
-        assert_eq!(standalone.items-before.items,83);
-        assert_eq!(shared.items-before.items,67);
-        assert_eq!(standalone.items-shared.items,16);
+        // Independent source classification: two predecessor representation/name
+        // leases; each candidate has FD backing, close box/task/control and core.
+        let predecessors = 2 * 2;
+        let candidate_backings = 3 * 5;
+        let paths = 3;
+        // PhysicalRoot's allocation + root/native/six helper representation
+        // items remain unchanged; this ticket changes only LeasedArc/SharedBuffer.
+        let physical_custody = 1 + 1 + 1 + 6;
+        let session_items = predecessors + candidate_backings + paths + 1 /* helper allocation */
+            + physical_custody + 2 /* worker/custody tasks */ + 1 /* Owner backing */;
+        let standalone_items = predecessors + candidate_backings + paths
+            + 3 * (1 /* helper allocation */ + 1 /* task */ + 1 /* completion backing */
+                + 2 /* Open/Finish completion backings */);
+        assert_eq!(standalone.items-before.items,standalone_items);
+        assert_eq!(shared.items-before.items,session_items);
+        assert_eq!(standalone.items-shared.items,2);
+        #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
+        {
+            assert_eq!(standalone.bytes-before.bytes,794096);
+            assert_eq!(shared.bytes-before.bytes,537664);
+        }
         drop((session,observer));
         assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
         Ok(())
     });
+}
+
+#[test]
+fn two_partition_preflights_keep_work_counts_independent_and_refund_exactly() {
+    let fixture = Fixture::new();
+    for name in ["one", "two"] {
+        std::fs::create_dir(fixture.0.join(name)).unwrap();
+        std::fs::write(fixture.0.join(name).join("partition.state"), b"old").unwrap();
+    }
+    fixture.run(|ctx, path| async move {
+        let (_root, io, root_dir) = directory(&ctx, &path).await?;
+        let open_dir = |name| {
+            io.open_descendant_directory(&root_dir, &[name])
+                .map_err(error)
+        };
+        let first = open_dir("one")?
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(error)?;
+        let second = open_dir("two")?
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(error)?;
+        let old_first = old_file(&io, &first).await?;
+        let old_second = old_file(&io, &second).await?;
+        startup_helpers_retired(&ctx).await?;
+        let pool = ctx.memory().pool(Pool::Native);
+        let before = pool.used();
+        let counts_before = Count::ALL.map(|c| ctx.counts().budget(c).used());
+        let first_permit = prepare(&io, &first, &old_first);
+        let first_observer = first_permit.observe_candidate_close(0).map_err(error)?;
+        let one = pool.used();
+        let second_permit = prepare(&io, &second, &old_second);
+        let second_observer = second_permit.observe_candidate_close(0).map_err(error)?;
+        let two = pool.used();
+        assert_eq!(two.bytes - before.bytes, 2 * (one.bytes - before.bytes));
+        assert_eq!(two.items - before.items, 2 * (one.items - before.items));
+        assert_eq!(two.items - before.items, 70);
+        #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
+        assert_eq!(two.bytes - before.bytes, 1075328);
+        eprintln!(
+            "TWO_PARTITION_LEDGER {} items/{} bytes",
+            two.items - before.items,
+            two.bytes - before.bytes
+        );
+        for (count, expected) in [
+            (Count::FileJobs, 2),
+            (Count::FileDescriptors, 8),
+            (Count::CachedFiles, 6),
+            (Count::Operations, 10),
+        ] {
+            assert_eq!(
+                ctx.counts().budget(count).used().items - counts_before[count as usize].items,
+                expected,
+                "{count:?}"
+            );
+        }
+        // Both complete bundles are held before any state transition. Dropping
+        // preflight interest performs no I/O and refunds every reservation.
+        drop((first_permit, first_observer, second_permit, second_observer));
+        assert_eq!(pool.used(), before);
+        assert_eq!(
+            Count::ALL.map(|c| ctx.counts().budget(c).used()),
+            counts_before
+        );
+        Ok(())
+    });
+    for name in ["one", "two"] {
+        assert_eq!(
+            std::fs::read(fixture.0.join(name).join("partition.state")).unwrap(),
+            b"old"
+        );
+        assert!(!fixture.0.join(name).join(".intent.tmp").exists());
+    }
 }
 
 thread_local! {

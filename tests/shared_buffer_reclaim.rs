@@ -15,7 +15,7 @@ fn retained_clone_refuses_without_changing_source_or_credits() {
     let retained = shared.try_clone().unwrap();
     let allocation_before = allocation.used();
     let references_before = references.used();
-    assert_eq!(references_before.items, 3); // backing control and two references
+    assert_eq!(references_before.items, 1); // backing control; aliases carry only bytes
     let returned = match shared.try_into_owned() {
         Err(original) => original,
         Ok(_) => panic!("shared backing must remain immutable"),
@@ -42,7 +42,7 @@ fn sole_reference_returns_exact_original_allocation_and_credit() {
     let shared = owned.try_share(&references).unwrap();
     let clone = shared.try_clone().unwrap();
     drop(clone);
-    assert_eq!(references.used().items, 2);
+    assert_eq!(references.used().items, 1);
     let mut owned = match shared.try_into_owned() {
         Ok(original) => original,
         Err(_) => panic!("sole reference must be recoverable"),

@@ -384,3 +384,53 @@ Whole-bundle admission, physical retirement under held work/drop/panic/Closing,
 quiescent lease reconciliation, history-independent FDs and the intended concurrency
 envelope remain migration qualification requirements; Serving, restart recovery,
 real-client compatibility and power-loss durability remain unqualified here.
+
+
+## KAS-34: implement byte-only shared aliases (2026-10-05)
+
+KAS-33 is the prerequisite. `LeasedArc::reference_charge` and
+`SharedBuffer::reference_charge` now retain their exact handle bytes with zero
+items, including the first handle. Their backing controls and OwnedBuffer
+allocations still consume one item each. No quota, dedicated work/FD/queue count,
+consumer ownership, helper custody, mutation or retirement path changes.
+
+The same three-plan preflight classifies Native items independently of aliases:
+two predecessors each retain representation/name leases (4); three candidates
+retain descriptor backing, close box, close task, close-control backing and
+FileCore backing (15); path backings (3). Standalone adds three helper allocations,
+three tasks and nine completion backings (15), totaling **37**. The session adds
+one helper allocation, two tasks, one Owner backing and the unchanged PhysicalRoot
+allocation/root/native/six-helper charges (13), totaling **35**. The latter's eight
+specialized representation items are deliberately outside this narrow change;
+helper custody decisions/migration remain KAS-35–37. The old 83/67-item values
+therefore lose 46/32 LeasedArc handle items; their GNU Linux x86-64 test-build
+bytes remain **794096/537664**. This replaces the prior item comparison for this
+fixture, not its historical physical-retirement evidence.
+
+| Evidence and changed numeric expectations | Contract |
+| --- | --- |
+| `shared::tests`, `buffer::shared_tests` | Exact control/handle bytes, one backing item even with aliases, byte refusal, second-backing item refusal and final refund. Metadata creation failure returns its value and refunds partial control. |
+| `resource_contract`, `shared_buffer_reclaim` | Shared reference items 3/2/13 become 1; clone adds handle bytes and zero items. Refusal now uses exact byte ceilings instead of alias items; conversion still returns exact payload and refunds partial control. Existing remote-holder, concurrent final-drop and reclaim checks remain. Duplicate Budget preflight still refuses even with zero-item requests. |
+| `preflight_pressure_returns_exact_buffers_and_predecessor` | Partial-plan headroom 45→20 items: initial worker/custody/helper/PhysicalRoot=12, first path/candidate=6, next path/descriptor backing=2. Refuses the second close box, returns exact buffer pointers/predecessor and refunds the full partial plan. 45 now admits the complete plan; retaining it would erase this refusal test. |
+| `concrete_preflight_ledger_compares_same_three_physical_plans` | Source-classified 37/35 items and unchanged bytes, exact preflight refund. Ledger/pressure fixtures first await the existing helper outstanding=0 boundary using CapacityWaiter with a 10s timeout; a reply alone may precede RootChildJob input retirement. This preserves exact baselines without sleeps or accounting tolerances. |
+| `two_partition_preflights_keep_work_counts_independent_and_refund_exactly` | Two same-owner partition directories simultaneously hold complete preflight bundles before either mutation: **70 items/1075328 bytes** plus retained baseline. Dedicated deltas remain FileJobs=2, FDs=8, CachedFiles=6, Operations=10; exact pool/count refund and unchanged files after dropping permits. |
+
+Validation: all Rust commands used `scripts/dev-build` in the foreground.
+Focused `resource_contract`/`shared_buffer_reclaim`/`dynamic_budget_contract`
+passed 20/4/3 tests; library filters `shared::tests`, `buffer::shared_tests`,
+`config::tests` and `io::publication::session::` passed 3/2/11/23 tests (66 total),
+all exit 0. The final publication run includes held work, dropped interest,
+helper/worker panic, Closing, pressure rollback and both numeric ledgers above.
+`cargo check --locked --all-targets`, `scripts/preflight-clippy.sh` and scoped
+`rustfmt --check --edition 2024` on all five changed Rust files passed (exit 0).
+Global `cargo fmt --all -- --check` exits 1 solely because pre-existing empty
+`src/io/reconciliation/tests.rs` requires a newline; HEAD and final worktree are
+both zero bytes. That unrelated file remains unchanged. Staged diff checks pass.
+The initial publication run exposed obsolete 45-item pressure headroom; a later
+run exposed startup helper retirement crossing the baseline. The mapped partial
+budget and observable retirement boundary above resolve these test findings;
+final publication checks pass without weakened expectations.
+The bounded two-partition fixture is preflight admission only; it does not qualify the maximum 1 MiB append/roll
+sequence, split-owner placement, held-helper execution or startup/recovery
+concurrency envelope. No backend matrix, recovery activation, Kafka serving,
+real-client compatibility, performance, RSS or power-loss claim belongs to KAS-34.
