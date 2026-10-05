@@ -286,6 +286,10 @@ pub struct OwnerToken {
 impl OwnerToken {
     /// Existing funded supervisor identity: fallback destructor notification
     /// failures close admission without new aliases or a second panic.
+    pub(crate) fn report_helper_observer_failure(&self) {
+        self.run
+            .close(Some(WorkerError("helper observer panicked".into())));
+    }
     pub(crate) fn report_cpu_notification_failure(&self) {
         self.run
             .close(Some(WorkerError("CPU completion waker panicked".into())));

@@ -217,3 +217,79 @@ worker-owned pins fail on unwind; generic workflows expand this two-operation
 seam; aborting on supported panic evades drain/join obligations. Keep native I/O
 retirement distinct and broaden helper variants only through separately reviewed
 operation migrations.
+
+## KAS-36 implementation and focused evidence
+
+KAS-36 migrates only the fixed reconciliation program. `io/helper_custody.rs`
+owns typed immutable input/pins, one physical terminal slot/token, acceptance,
+FIFO/Sync entry, bounded helper dispatch/capacity waiting, observer isolation,
+physical retirement and drain. `reconciliation.rs` retains validation, pin
+preparation, the canonical filesystem body and public result. The closed enums
+have only the real reconciliation branch; KAS-37 adds rooted Open and its explicit
+adoption branch without a dummy supported operation now. Publication's existing
+six-slot control remains only for its unmigrated paths.
+
+A single tracked adapter task contains a separately caught semantic observer.
+This is a bounded implementation adjustment to the proposed two-task topology:
+two independent launches cannot atomically return intact inputs if the second
+launch refuses. A named, unpolled custody task returns its observer/control and
+task permit on launch refusal; FIFO insertion happens after successful launch.
+`ReconciliationPermit::execute` now returns receipt or the intact permit/error;
+only its four reconciliation test calls and one storage call change. Storage
+marks mutation started only after acceptance. Observer panic closes runtime
+admission immediately through its existing funded supervisor identity, latches
+public unknown before disposal and leaves accepted physical work running. The
+tracked task returns its failure only after real retirement. An untaken public
+success is revoked if requester wake panics; an already taken result is final.
+
+The cell backing includes Arc header/alignment and inline result capacity (one
+allocation item). Cell/token aliases charge bytes with zero items. Owner backing
+and aliases use `LeasedArc`; task credit funds the named tracked frame. Two
+simultaneously boxed async frames reserve their exact compiler sizes and two
+allocation items before acceptance. The helper box, names/paths, original
+Job/FileJobs, file/SharedFd/root pins, ancestor cores, verification FD credit and
+capacity waiter remain individually funded. No native loan, discarded helper
+guards, private helper receipt, second physical result store or retirement task
+is retained. Startup helper-tail funding survives pool join; operation resources
+survive actual helper retirement and funded descriptor close separately.
+
+Focused tests in `io/reconciliation/tests.rs` use the real helpers, filesystem,
+owners and joins: lost interest while held with ancestor/root/descriptor pins,
+FIFO, admitted Job/Sync and exhausted Native bytes during actual Closing;
+semantic panic both before dispatch and while held; body panic before and after
+real unlink; requester-waker panic after stored success; intact launch refusal
+and exact retry; host-side pool closure before dispatch yielding empty witnesses
+and definite no-mutation failure. Every fixture checks helper outstanding/running/
+queued zero after pool join and every resource pool/count zero after owner joins.
+The existing fixed reconciliation tests retain durable-prefix/action certainty,
+wrong-directory refusal and exact physical-close evidence. Backend/check command
+results and compiler layout measurements are recorded with the ticket validation
+report; no compatibility, restart/Serving or power-loss claim follows.
+
+Closed-pool evidence has two distinct outcomes. A real separately preclosed and
+joined pool is selected only by a `cfg(test)` dispatch fault hook: reconciliation
+runs the actual `AsyncifyPool::dispatch` refusal path, returns empty witnesses and
+no-new-mutation BrokenPipe/EPIPE failure without postaccept error-message
+allocation, and its descriptors retire through the canonical main
+pool before real main-pool/owner joins and zero-budget checks. Production always
+selects the canonical pool. Forced premature closure of that entire main pool
+with live descriptor obligations initially produced SIGABRT at the existing
+`FileCore::drop` closed-pool branch (`io.rs:883`); that close subsystem limitation
+remains unsupported and is not repaired or claimed as graceful shutdown here.
+Normal Closing, observer/body panic and capacity-pressure fixtures use the actual
+canonical pool and its normal drain-before-join ordering. Partial verification-FD
+prepare refusal separately checks exact Native/Operations/FileJobs/FD refunds,
+no dispatch/lane/mutation, retained original inputs and a successful exact retry.
+
+Qualification on final behavioral source: `cargo check --locked --all-targets`
+passed; GNU `reconciliation` selection passed 26 tests on each polling/native
+backend. Both emitted the same debug-test layout in bytes: helper box 752, owner
+value 2216 (plus `LeasedArc` backing/header/alignment charge), terminal backing
+448, cell alias 32, helper-token alias 32, tracked custody frame 128, and two
+simultaneous boxed frames 1872 combined. The test owner includes qualification
+controls; production and test layouts are each computed before admission rather
+than assuming these measurements are interchangeable. This is a layout/refund
+qualification, not an increased quota or concurrency-fit claim. A justified
+inline-result enum lint allowance and private future type alias preserve these
+layouts and avoid an additional result box after dispatch. Final fmt/check/clippy
+exit evidence is retained in the local ticket report.

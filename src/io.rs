@@ -1,6 +1,7 @@
 //! Bounded owner-local file jobs. No partition append or commit authority.
 pub(crate) mod append_parts;
 mod directory;
+mod helper_custody;
 mod inventory;
 pub(crate) mod read_parts;
 mod reconciliation;

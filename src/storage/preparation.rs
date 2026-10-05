@@ -1043,8 +1043,8 @@ impl Work {
         self.orphan_closes = closes;
         self.directory = existing;
         if let Some(reconciliation) = reconciliation {
+            let receipt = reconciliation.execute().map_err(|(_, error)| error)?;
             self.mutation_started = true;
-            let receipt = reconciliation.execute();
             let result = receipt.wait()?.await?;
             drop(receipt);
             for (index, publication) in result.existing.into_iter().enumerate() {

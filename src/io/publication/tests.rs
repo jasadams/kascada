@@ -1339,7 +1339,7 @@ fn serial_reconciliation_preclaims_one_lane_and_releases_exact_orphan_refs() {
         let _pressure = descriptor_budget
             .try_reserve(Capacity::new(0, remaining))
             .unwrap();
-        let r = permit.execute();
+        let r = permit.execute().map_err(|(_, e)| error(e))?;
         let mut completed = r.wait().map_err(error)?.await.map_err(error)?;
         assert!(completed.failure.is_none());
         assert!(completed.existing[0].take().unwrap().matches(&known_id));
@@ -1566,7 +1566,7 @@ fn cancelled_serial_reconciliation_still_unlinks_and_retires_exact_fd() {
                 ],
             )
             .map_err(error)?;
-        drop(permit.execute());
+        drop(permit.execute().map_err(|(_, e)| error(e))?);
         drop(file);
         let _closed = observer.wait().await.map_err(error)?;
         Ok(())
@@ -1631,7 +1631,7 @@ fn reconciliation_preserves_durable_prefix_and_rejects_wrong_physical_directory(
                 ],
             )
             .map_err(error)?;
-        let r = mismatch.execute();
+        let r = mismatch.execute().map_err(|(_, e)| error(e))?;
         let mut completed = r.wait().map_err(error)?.await.map_err(error)?;
         let failure = completed.failure.take().unwrap();
         assert_eq!(failure.action, ReconciliationAction::Ancestors);
@@ -1661,7 +1661,7 @@ fn reconciliation_preserves_durable_prefix_and_rejects_wrong_physical_directory(
                 ],
             )
             .map_err(error)?;
-        let r = permit.execute();
+        let r = permit.execute().map_err(|(_, e)| error(e))?;
         let mut completed = r.wait().map_err(error)?.await.map_err(error)?;
         let failure = completed.failure.take().unwrap();
         assert_eq!(failure.action, ReconciliationAction::Orphan(1));
