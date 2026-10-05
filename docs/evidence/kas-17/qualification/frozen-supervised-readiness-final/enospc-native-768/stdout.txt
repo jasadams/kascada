@@ -1,0 +1,9 @@
+{"driver": "native", "cpu_max": "100000 100000", "memory_max": "805306368", "enospc_root": "/enospc", "tmpfs_bytes": 2097152, "test_filter": "storage::append::enospc_tests::actual_tmpfs_enospc_fences_accepted_actor_without_committed_success"}
+CONTRACT kascada-0dee7d7ac5340cd2
+
+running 1 test
+test storage::append::enospc_tests::actual_tmpfs_enospc_fences_accepted_actor_without_committed_success ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 197 filtered out; finished in 0.07s
+
+{"qualification_usage": {"memory_peak": "20496384", "memory_events": {"low": "0", "high": "0", "max": "0", "oom": "0", "oom_kill": "0", "oom_group_kill": "0", "sock_throttled": "0"}}}

@@ -1,0 +1,22 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 15 tests
+test storage::preparation::crash_tests::crash_child_entrypoint ... ok
+test storage::preparation::crash_tests::killed_after_each_file_namespace_barrier_recovers_same_intent_in_fresh_runtime ... ok
+test storage::preparation::namespace_tests::exact_final_and_temporary_hardlinks_refuse_without_retiring_either_name ... ok
+test storage::preparation::namespace_tests::exact_same_intent_partial_temporary_resumes_each_stage_without_temporary_debt ... ok
+test storage::preparation::namespace_tests::exact_temporary_corruption_and_oversized_prefix_are_damage ... ok
+test storage::preparation::namespace_tests::exact_temporary_symlink_and_directory_never_become_cleanup_candidates ... ok
+test storage::preparation::namespace_tests::unknown_higher_generation_and_foreign_temporaries_are_never_imported_or_removed ... ok
+test storage::preparation::tests::complete_preflight_pressure_returns_original_owner_and_grant ... ok
+test storage::preparation::tests::empty_preparation_matches_independent_complete_files_after_join ... ok
+test storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes ... ok
+test storage::preparation::tests::existing_exact_preparation_resynchronizes_without_rewriting_or_new_generation ... ok
+test storage::preparation::tests::lost_reply_interest_does_not_cancel_accepted_preparation_or_refund_disk ... ok
+test storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback ... ok
+test storage::preparation::tests::no_prepared_receipt_at_intermediate_barriers_and_no_fresh_admission_after_write ... ok
+test storage::preparation::tests::pressure_after_admission_returns_unmutated_owner_and_exact_grant ... ok
+
+test result: ok. 15 passed; 0 failed; 0 ignored; 0 measured; 264 filtered out; finished in 0.43s
+

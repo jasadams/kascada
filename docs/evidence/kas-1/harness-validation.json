@@ -1,0 +1,19 @@
+{
+  "python_websockets_version": "15.0.1",
+  "harness_file_sha256": {
+    "tools/compatibility/kafka_trace_proxy.py": "ac3de10653fdbda7d41de5c83f0929a5c9db6cba62dc1be6d87158efea794819",
+    "tools/compatibility/test_kafka_trace_proxy.py": "7635329f0b92558b497f44c1940922dde030edc6e1e5c01a7ccb25da43bf3f6d",
+    "tools/compatibility/capture_arcstream.py": "fbba42f9d5e5ab4284e65d566f0624c806561b8e206ad31e76c345bc69a1952e",
+    "tools/compatibility/summarize_trace.py": "6b27a05ebb8311d3c30af476c343351ebd154b3cc58713dcc247a3cb69419763",
+    "tools/compatibility/subscribe_query.py": "630e982c5d2bac30375562e742e14532b0ff082e65550ec42115b0751ae23a7f"
+  },
+  "sigterm_cleanup_test": {
+    "exit_code": 124,
+    "meaning": "timeout deliberately delivered SIGTERM; cleanup completed without errors and owned containers/network were absent afterwards",
+    "scenario": {
+      "event": "cleanup_complete",
+      "time_unix_ns": 1791025362844241639,
+      "errors": []
+    }
+  }
+}

@@ -1,0 +1,20 @@
+{
+  "state": {
+    "OciVersion": "1.2.1",
+    "Status": "running",
+    "Running": true,
+    "Paused": false,
+    "Restarting": false,
+    "OOMKilled": false,
+    "Dead": false,
+    "Pid": 1764753,
+    "ConmonPid": 1764751,
+    "ExitCode": 0,
+    "Error": "",
+    "StartedAt": "2026-10-03T22:12:41.825021198+10:00",
+    "FinishedAt": "2026-10-03T22:12:41.178509962+10:00",
+    "CgroupPath": "/user.slice/user-1000.slice/user@1000.service/user.slice/libpod-b08983082ede5709286b9c0a6a4ab119c2ab1a9a3029efb97954f6dbce7f3810.scope",
+    "CheckpointedAt": "0001-01-01T00:00:00Z",
+    "RestoredAt": "0001-01-01T00:00:00Z"
+  }
+}

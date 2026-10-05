@@ -1,0 +1,29 @@
+{"event": "connection_ack", "time_unix_ns": 1791026606890797308, "count": 1}
+{"event": "subscription_started", "time_unix_ns": 1791026606890987341, "subscription": "profiles"}
+{"event": "subscription_started", "time_unix_ns": 1791026606891242072, "subscription": "events"}
+{"event": "data_message_counts", "time_unix_ns": 1791026616895679483, "connection_acks": 1, "profiles_data_messages": 466, "events_data_messages": 215, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026627972342425, "connection_acks": 1, "profiles_data_messages": 631, "events_data_messages": 215, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026638018266688, "connection_acks": 1, "profiles_data_messages": 638, "events_data_messages": 224, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026648253073585, "connection_acks": 1, "profiles_data_messages": 843, "events_data_messages": 233, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026658463904453, "connection_acks": 1, "profiles_data_messages": 861, "events_data_messages": 253, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026668673217424, "connection_acks": 1, "profiles_data_messages": 878, "events_data_messages": 272, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026678704251940, "connection_acks": 1, "profiles_data_messages": 910, "events_data_messages": 310, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026689065739145, "connection_acks": 1, "profiles_data_messages": 944, "events_data_messages": 342, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026699227331697, "connection_acks": 1, "profiles_data_messages": 995, "events_data_messages": 407, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026717683140380, "connection_acks": 1, "profiles_data_messages": 1028, "events_data_messages": 418, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026735737114051, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026745747102944, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026755756584110, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026765767099247, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026775776111615, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026785788028131, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "data_message_counts", "time_unix_ns": 1791026795799756227, "connection_acks": 1, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 0}
+{"event": "error", "time_unix_ns": 1791026805272317340, "error_class": "ConnectionClosedError"}
+{"event": "connection_ack", "time_unix_ns": 1791026807359170720, "count": 2}
+{"event": "subscription_started", "time_unix_ns": 1791026807359362426, "subscription": "profiles"}
+{"event": "subscription_started", "time_unix_ns": 1791026807359473549, "subscription": "events"}
+{"event": "data_message_counts", "time_unix_ns": 1791026817413961526, "connection_acks": 2, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 1}
+{"event": "data_message_counts", "time_unix_ns": 1791026827430446797, "connection_acks": 2, "profiles_data_messages": 1031, "events_data_messages": 421, "graphql_errors": 0, "connection_errors": 1}
+{"event": "data_message_counts", "time_unix_ns": 1791026837664172239, "connection_acks": 2, "profiles_data_messages": 1031, "events_data_messages": 424, "graphql_errors": 0, "connection_errors": 1}
+{"event": "data_message_counts", "time_unix_ns": 1791026848306108696, "connection_acks": 2, "profiles_data_messages": 1034, "events_data_messages": 424, "graphql_errors": 0, "connection_errors": 1}
+{"event": "subscription_stop", "time_unix_ns": 1791026856197924357, "reason": "signal", "connection_acks": 2, "profiles_data_messages": 1034, "events_data_messages": 424, "graphql_errors": 0, "connection_errors": 1}

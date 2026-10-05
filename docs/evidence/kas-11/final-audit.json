@@ -1,0 +1,43 @@
+{
+  "scope": "Root final independent manifest/source/artifact/gate/cleanup audit; raw growth assessment is separate",
+  "profiles": [
+    {
+      "profile": "native-768-r2",
+      "wrapper_pass": true,
+      "collector_pass": true,
+      "cleanup_absent": true,
+      "source_and_artifact_unchanged": true,
+      "contract_checks": 125,
+      "manifest": "native-768-r2/verification.json"
+    },
+    {
+      "profile": "native-1024-r2",
+      "wrapper_pass": true,
+      "collector_pass": true,
+      "cleanup_absent": true,
+      "source_and_artifact_unchanged": true,
+      "contract_checks": 125,
+      "manifest": "native-1024-r2/verification.json"
+    },
+    {
+      "profile": "polling-768-r2",
+      "wrapper_pass": true,
+      "collector_pass": true,
+      "cleanup_absent": true,
+      "source_and_artifact_unchanged": true,
+      "contract_checks": 125,
+      "manifest": "polling-768-r2/verification.json"
+    },
+    {
+      "profile": "polling-1024-r2",
+      "wrapper_pass": true,
+      "collector_pass": true,
+      "cleanup_absent": true,
+      "source_and_artifact_unchanged": true,
+      "contract_checks": 125,
+      "manifest": "polling-1024-r2/verification.json"
+    }
+  ],
+  "owned_containers_absent": true,
+  "artifact_sha256": "1e2dc420581f8552d033fa032d0ede1a54de0e3d26dd0bd1c298146983c71648"
+}

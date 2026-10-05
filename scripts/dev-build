@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+set -euo pipefail
+if [[ $# -eq 0 ]]; then
+  echo 'Usage: scripts/dev-build COMMAND [ARGS...]' >&2
+  exit 2
+fi
+if command -v rust-build >/dev/null 2>&1; then
+  exec rust-build "$@"
+fi
+exec "$@"

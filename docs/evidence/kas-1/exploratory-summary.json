@@ -1,0 +1,214 @@
+{
+  "trace_sha256": "4432f94356ca05e451210b153f3e3bf2224cce84d402bbc2f4b51293122b6e6f",
+  "events": {
+    "proxy_start": 5,
+    "connection_open": 337,
+    "request": 86780,
+    "response": 86661,
+    "connection_error": 72,
+    "connection_close": 279,
+    "connection_cancelled": 40,
+    "proxy_stop": 2
+  },
+  "errors": {
+    "ConnectionResetError": 16,
+    "BrokenPipeError": 6,
+    "ConnectionRefusedError": 38,
+    "gaierror": 12
+  },
+  "all": {
+    "api_versions": [
+      {
+        "api_key": 0,
+        "api_version": 7,
+        "requests": 35769
+      },
+      {
+        "api_key": 1,
+        "api_version": 11,
+        "requests": 49258
+      },
+      {
+        "api_key": 2,
+        "api_version": 4,
+        "requests": 26
+      },
+      {
+        "api_key": 3,
+        "api_version": 8,
+        "requests": 302
+      },
+      {
+        "api_key": 8,
+        "api_version": 8,
+        "requests": 25
+      },
+      {
+        "api_key": 9,
+        "api_version": 7,
+        "requests": 3
+      },
+      {
+        "api_key": 10,
+        "api_version": 2,
+        "requests": 462
+      },
+      {
+        "api_key": 10,
+        "api_version": 3,
+        "requests": 11
+      },
+      {
+        "api_key": 11,
+        "api_version": 5,
+        "requests": 82
+      },
+      {
+        "api_key": 12,
+        "api_version": 3,
+        "requests": 485
+      },
+      {
+        "api_key": 14,
+        "api_version": 3,
+        "requests": 6
+      },
+      {
+        "api_key": 18,
+        "api_version": 3,
+        "requests": 335
+      },
+      {
+        "api_key": 19,
+        "api_version": 6,
+        "requests": 1
+      },
+      {
+        "api_key": 22,
+        "api_version": 3,
+        "requests": 5
+      },
+      {
+        "api_key": 32,
+        "api_version": 4,
+        "requests": 10
+      }
+    ],
+    "fetch_isolation": {
+      "read_committed": 21302,
+      "read_uncommitted": 23102
+    },
+    "batch_compression": {
+      "lz4": 15,
+      "none": 34866
+    },
+    "batch_record_count": {
+      "min": 1,
+      "max": 2215
+    },
+    "batches_with_producer_id": 18606,
+    "decoded_offset_commit_responses": 3,
+    "offset_commit_partition_error_counts": {
+      "0": 9
+    }
+  },
+  "components": {
+    "unmapped": {
+      "api_versions": [
+        {
+          "api_key": 0,
+          "api_version": 7,
+          "requests": 35769
+        },
+        {
+          "api_key": 1,
+          "api_version": 11,
+          "requests": 49258
+        },
+        {
+          "api_key": 2,
+          "api_version": 4,
+          "requests": 26
+        },
+        {
+          "api_key": 3,
+          "api_version": 8,
+          "requests": 302
+        },
+        {
+          "api_key": 8,
+          "api_version": 8,
+          "requests": 25
+        },
+        {
+          "api_key": 9,
+          "api_version": 7,
+          "requests": 3
+        },
+        {
+          "api_key": 10,
+          "api_version": 2,
+          "requests": 462
+        },
+        {
+          "api_key": 10,
+          "api_version": 3,
+          "requests": 11
+        },
+        {
+          "api_key": 11,
+          "api_version": 5,
+          "requests": 82
+        },
+        {
+          "api_key": 12,
+          "api_version": 3,
+          "requests": 485
+        },
+        {
+          "api_key": 14,
+          "api_version": 3,
+          "requests": 6
+        },
+        {
+          "api_key": 18,
+          "api_version": 3,
+          "requests": 335
+        },
+        {
+          "api_key": 19,
+          "api_version": 6,
+          "requests": 1
+        },
+        {
+          "api_key": 22,
+          "api_version": 3,
+          "requests": 5
+        },
+        {
+          "api_key": 32,
+          "api_version": 4,
+          "requests": 10
+        }
+      ],
+      "fetch_isolation": {
+        "read_committed": 21302,
+        "read_uncommitted": 23102
+      },
+      "batch_compression": {
+        "lz4": 15,
+        "none": 34866
+      },
+      "batch_record_count": {
+        "min": 1,
+        "max": 2215
+      },
+      "batches_with_producer_id": 18606,
+      "decoded_offset_commit_responses": 3,
+      "offset_commit_partition_error_counts": {
+        "0": 9
+      }
+    }
+  },
+  "mapping_limits": "Peer identity uses the latest recorded address assignment at or before connection_open; earlier or missing assignments remain unmapped. Connection IDs are scoped by proxy_start. Producer ID headers establish intent, not idempotence correctness."
+}

@@ -1,0 +1,24 @@
+{
+  "scope": "qualification-preparing-intent",
+  "identities": [
+    "01010101010101010101010101010101",
+    "02020202020202020202020202020202",
+    "03030303030303030303030303030303",
+    "04040404040404040404040404040404"
+  ],
+  "partition": 0,
+  "epoch": 7,
+  "segment_generation": 1,
+  "checkpoint_generation": 2,
+  "generation_high_water": 2,
+  "broker_time": 0,
+  "checkpoint_revision": 1,
+  "state_revision": 1,
+  "operation": "05050505050505050505050505050505",
+  "config_revision": 1,
+  "evidence_kind": "expectation-only",
+  "root_device": 11,
+  "root_inode": 22,
+  "catalog_revision": 9,
+  "creation_broker_incarnation": 1
+}

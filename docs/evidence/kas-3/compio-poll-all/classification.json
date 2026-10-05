@@ -1,0 +1,6 @@
+{
+  "accepted": false,
+  "role": "retained driver build qualification failure",
+  "failure": "Native-only Compio build ignored requested polling driver; default seccomp rejected io_uring setup with ENOSYS. No phase result JSON was produced.",
+  "resolution": "Enable both io-uring and polling build features for the fusion driver, assert actual selected driver before workloads, and repeat matched qualification."
+}

@@ -1,0 +1,46 @@
+{
+  "ticket": "KAS-4",
+  "date": "2026-10-04",
+  "scope": "Reviewed design and test specification; no implemented broker or physical durability evidence",
+  "documents": {
+    "docs/design/log-durability.md": "1a3fcb69872b38be4bb667a80a7c4cb602b9e902e89672e9fa0314e389a09618",
+    "docs/evidence/kas-4/README.md": "63c2049edd6f3511fb555bad953128908e8906a05d4459a7c04e8a5c31be56d1",
+    "docs/evidence/kas-4/batch-producer-research.md": "782a2eb339a823c785558d35507b2f1e44b15b4931f58bbff8fb6e18235d9d34",
+    "docs/evidence/kas-4/recovery-research.md": "33318df428172841cbc0ee4116d00d0e22639d18ae898ebbd062225481d8ed41",
+    "docs/evidence/kas-4/batching-research.md": "89c1a1c0da4571e47eb7ff9d2494b2345d00be0fd78916f9240071717751621f",
+    "README.md": "ede623d529ca56edaad492d62f0f476ef08ec7f0b588d5dae8a50186fd18cc39",
+    "docs/architecture.md": "deb4500fbbbfac988b63047f6ca3f5adabfe3b94e7d74118fbc488239624a02a",
+    "docs/planning.md": "7168810b72f0a6cf98a1035778bdf61fcdb90b3e38d0f3913354f9c66a4300d2",
+    "docs/design/ownership-metadata.md": "5b7fb64c0b1dc7672a958916690069bdec7ba1d198146e863f35ba4ce39b8f72"
+  },
+  "checks": {
+    "relative_links": 48,
+    "whitespace": "pass",
+    "fixed_layout_sizes": {
+      "segment_header": 160,
+      "frame_header": 32,
+      "commit_seal": 72,
+      "snapshot_header": 112
+    }
+  },
+  "reference_checkouts": {
+    "kafka": {
+      "head": "bec089ce82688e6eec8ec57a8fb04f0aae058bc3",
+      "status": "clean"
+    },
+    "redpanda": {
+      "head": "3cfce474a872090e7c74d14181885f5838c54cf2",
+      "status": "clean"
+    },
+    "iggy": {
+      "head": "2d7fddba5552640518aa7f1372f69af9c77e436a",
+      "status": "clean"
+    }
+  },
+  "independent_review": {
+    "compat_review": "No blocking findings after re-review",
+    "fork_assessment": "No blocking findings after re-review",
+    "iggy_adoption": "No blocking findings after re-review"
+  },
+  "subsequent_integration_note": "Shared README/planning/architecture document hashes refreshed after KAS-6 integration; KAS-4 storage/research contract unchanged."
+}

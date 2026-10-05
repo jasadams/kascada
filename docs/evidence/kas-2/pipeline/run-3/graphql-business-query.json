@@ -1,0 +1,60 @@
+{
+  "time_unix_ns": 1791027430160046642,
+  "request": "{ tenants { id totalEvents uniqueUsers } }",
+  "backend_header": "flaredb",
+  "response": {
+    "data": {
+      "tenants": [
+        {
+          "id": "globex-inc",
+          "totalEvents": 3972,
+          "uniqueUsers": 64
+        },
+        {
+          "id": "umbrella-co",
+          "totalEvents": 3115,
+          "uniqueUsers": 58
+        },
+        {
+          "id": "stark-ind",
+          "totalEvents": 3035,
+          "uniqueUsers": 57
+        },
+        {
+          "id": "acme-corp",
+          "totalEvents": 2548,
+          "uniqueUsers": 48
+        },
+        {
+          "id": "initech",
+          "totalEvents": 2075,
+          "uniqueUsers": 67
+        }
+      ]
+    },
+    "extensions": {
+      "queryStats": [
+        {
+          "backend": "flaredb",
+          "elapsed_ms": 13,
+          "path": "FULL_SCAN",
+          "rows_scanned": 15,
+          "segments_indexed": 0,
+          "segments_total": 3,
+          "sql": "SELECT tenant_id, COUNT(*) as total_events FROM events GROUP BY tenant_id ORDER BY total_events DESC"
+        },
+        {
+          "backend": "flaredb",
+          "elapsed_ms": null,
+          "path": null,
+          "rows_scanned": null,
+          "segments_indexed": null,
+          "segments_total": null,
+          "sql": "SELECT tenant_id, COUNT(*) as unique_users FROM profiles GROUP BY tenant_id"
+        }
+      ]
+    }
+  },
+  "total_events": 14745,
+  "errors": []
+}

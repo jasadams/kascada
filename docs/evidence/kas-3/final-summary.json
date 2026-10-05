@@ -1,0 +1,4406 @@
+[
+  {
+    "directory": "docs/evidence/kas-3/tokio-all-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "tokio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "all"
+    },
+    "phases": [
+      {
+        "scenario": "normal",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.281157468,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 7.074558,
+          "p95": 15.985676000000002,
+          "p99": 20.106821,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      },
+      {
+        "scenario": "count_saturation",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.239521131,
+        "acknowledged": 9,
+        "ack_latency_ms": {
+          "p50": 203.349961,
+          "p95": 218.048608,
+          "p99": 218.048608,
+          "samples": 9
+        },
+        "budget": {
+          "acquired": 9,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 1,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 9
+        },
+        "partition_budgets": [
+          {
+            "acquired": 3,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 3
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 9,
+        "file_bytes": 9216,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "byte_saturation",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.238904012,
+        "acknowledged": 2,
+        "ack_latency_ms": {
+          "p50": 202.567532,
+          "p95": 202.567532,
+          "p99": 202.567532,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 1,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 524352,
+          "peak_count": 1,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 2,
+        "file_bytes": 524288,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.670002077,
+          "boundary_padding_seconds": 0.454534893,
+          "cpu_percent_of_one_core": 6.236697084149487,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.01953125,
+          "cgroup_memory_mib_max_sampled": 2.046875,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1261568,
+            "rios": 0,
+            "wios": 70,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 572975,
+            "tx": 572975
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "oversized",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.015193844,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.670002077,
+          "boundary_padding_seconds": 0.669825681,
+          "cpu_percent_of_one_core": 6.236697084149487,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.01953125,
+          "cgroup_memory_mib_max_sampled": 2.046875,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1261568,
+            "rios": 0,
+            "wios": 70,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 572975,
+            "tx": 572975
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "fairness",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.191959392,
+        "acknowledged": 5,
+        "ack_latency_ms": {
+          "p50": 159.223691,
+          "p95": 169.233192,
+          "p99": 169.233192,
+          "samples": 5
+        },
+        "budget": {
+          "acquired": 5,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 5
+        },
+        "partition_budgets": [
+          {
+            "acquired": 4,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 1,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 4
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 5,
+        "file_bytes": 5120,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.670002077,
+          "boundary_padding_seconds": 0.487137313,
+          "cpu_percent_of_one_core": 6.236697084149487,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.01953125,
+          "cgroup_memory_mib_max_sampled": 2.046875,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1261568,
+            "rios": 0,
+            "wios": 70,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 572975,
+            "tx": 572975
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "slow",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.116177305,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 104.821017,
+          "p95": 104.821017,
+          "p99": 104.821017,
+          "samples": 1
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.670002077,
+          "boundary_padding_seconds": 0.564465591,
+          "cpu_percent_of_one_core": 6.236697084149487,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.01953125,
+          "cgroup_memory_mib_max_sampled": 2.046875,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1261568,
+            "rios": 0,
+            "wios": 70,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 572975,
+            "tx": 572975
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "io_error",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.013392681,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 4.224919,
+          "p95": 4.224919,
+          "p99": 4.224919,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 4224,
+          "peak_count": 2,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "disconnect",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.12680642,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      },
+      {
+        "scenario": "shutdown",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 0.278588488,
+        "acknowledged": 8,
+        "ack_latency_ms": {
+          "p50": 187.744253,
+          "p95": 271.130111,
+          "p99": 271.130111,
+          "samples": 8
+        },
+        "budget": {
+          "acquired": 8,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 8
+        },
+        "partition_budgets": [
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 8,
+        "file_bytes": 8192,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 2,
+      "sample_interval_seconds": 0.670002077,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 6.236697084149487,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.01953125,
+      "cgroup_memory_mib_max_sampled": 2.046875,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 1261568,
+        "rios": 0,
+        "wios": 70,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 572975,
+        "tx": 572975
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      5,
+      14
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "32.80",
+        "27.77",
+        "27.19"
+      ],
+      [
+        "32.80",
+        "27.77",
+        "27.19"
+      ]
+    ],
+    "sample_count": 4,
+    "usable_samples": 2,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-native-all-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "all"
+    },
+    "phases": [
+      {
+        "scenario": "normal",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.404430457,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 6.054772,
+          "p95": 27.224153,
+          "p99": 131.48098199999998,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "count_saturation",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.246954853,
+        "acknowledged": 9,
+        "ack_latency_ms": {
+          "p50": 208.085701,
+          "p95": 218.225183,
+          "p99": 218.225183,
+          "samples": 9
+        },
+        "budget": {
+          "acquired": 9,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 1,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 9
+        },
+        "partition_budgets": [
+          {
+            "acquired": 3,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 3
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 9,
+        "file_bytes": 9216,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.816123799,
+          "boundary_padding_seconds": 0.579450192,
+          "cpu_percent_of_one_core": 11.0121773326696,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.18359375,
+          "cgroup_memory_mib_max_sampled": 2.25390625,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 4993024,
+            "rios": 0,
+            "wios": 498,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 677945,
+            "tx": 677945
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "byte_saturation",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.245065076,
+        "acknowledged": 2,
+        "ack_latency_ms": {
+          "p50": 202.711161,
+          "p95": 202.711161,
+          "p99": 202.711161,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 1,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 524352,
+          "peak_count": 1,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 2,
+        "file_bytes": 524288,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.816123799,
+          "boundary_padding_seconds": 0.592792666,
+          "cpu_percent_of_one_core": 11.0121773326696,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.18359375,
+          "cgroup_memory_mib_max_sampled": 2.25390625,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 4993024,
+            "rios": 0,
+            "wios": 498,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 677945,
+            "tx": 677945
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "oversized",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.012488306,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.816123799,
+          "boundary_padding_seconds": 0.81584542,
+          "cpu_percent_of_one_core": 11.0121773326696,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.18359375,
+          "cgroup_memory_mib_max_sampled": 2.25390625,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 4993024,
+            "rios": 0,
+            "wios": 498,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 677945,
+            "tx": 677945
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "fairness",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.217966853,
+        "acknowledged": 5,
+        "ack_latency_ms": {
+          "p50": 167.465262,
+          "p95": 184.666957,
+          "p99": 184.666957,
+          "samples": 5
+        },
+        "budget": {
+          "acquired": 5,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 5
+        },
+        "partition_budgets": [
+          {
+            "acquired": 4,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 1,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 4
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 5,
+        "file_bytes": 5120,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "slow",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.146246263,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 133.442704,
+          "p95": 133.442704,
+          "p99": 133.442704,
+          "samples": 1
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      },
+      {
+        "scenario": "io_error",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.022767691,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 8.148147999999999,
+          "p95": 8.148147999999999,
+          "p99": 8.148147999999999,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 4224,
+          "peak_count": 2,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      },
+      {
+        "scenario": "disconnect",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.129572396,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      },
+      {
+        "scenario": "shutdown",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 0.164864738,
+        "acknowledged": 8,
+        "ack_latency_ms": {
+          "p50": 121.088522,
+          "p95": 149.28268599999998,
+          "p99": 149.28268599999998,
+          "samples": 8
+        },
+        "budget": {
+          "acquired": 8,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 8
+        },
+        "partition_budgets": [
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 8,
+        "file_bytes": 8192,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 2,
+      "sample_interval_seconds": 0.816123799,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 11.0121773326696,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.18359375,
+      "cgroup_memory_mib_max_sampled": 2.25390625,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 4993024,
+        "rios": 0,
+        "wios": 498,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 677945,
+        "tx": 677945
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      9,
+      11
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "34.02",
+        "28.10",
+        "27.30"
+      ],
+      [
+        "34.02",
+        "28.10",
+        "27.30"
+      ]
+    ],
+    "sample_count": 4,
+    "usable_samples": 2,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-poll-all-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "Poll",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "all"
+    },
+    "phases": [
+      {
+        "scenario": "normal",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.666979595,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 9.64926,
+          "p95": 73.74011,
+          "p99": 124.18351399999999,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "count_saturation",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.261938054,
+        "acknowledged": 9,
+        "ack_latency_ms": {
+          "p50": 214.83543,
+          "p95": 244.03661200000002,
+          "p99": 244.03661200000002,
+          "samples": 9
+        },
+        "budget": {
+          "acquired": 9,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 1,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 9
+        },
+        "partition_budgets": [
+          {
+            "acquired": 3,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 3
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 9,
+        "file_bytes": 9216,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.870914388,
+          "boundary_padding_seconds": 0.618428719,
+          "cpu_percent_of_one_core": 63.00458547482396,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 2.0,
+          "cgroup_memory_mib_max_sampled": 1.53515625,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 6328320,
+            "rios": 0,
+            "wios": 682,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 167669,
+            "tx": 167669
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "byte_saturation",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.226839202,
+        "acknowledged": 2,
+        "ack_latency_ms": {
+          "p50": 199.990404,
+          "p95": 199.990404,
+          "p99": 199.990404,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 1,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 524352,
+          "peak_count": 1,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 2,
+        "file_bytes": 524288,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.837189998,
+          "boundary_padding_seconds": 0.625935322,
+          "cpu_percent_of_one_core": 5.552980818100982,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 1.99609375,
+          "cgroup_memory_mib_max_sampled": 2.453125,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1019904,
+            "rios": 0,
+            "wios": 50,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 542078,
+            "tx": 542078
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "oversized",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.014235664,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.837189998,
+          "boundary_padding_seconds": 0.83672649,
+          "cpu_percent_of_one_core": 5.552980818100982,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 1.99609375,
+          "cgroup_memory_mib_max_sampled": 2.453125,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1019904,
+            "rios": 0,
+            "wios": 50,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 542078,
+            "tx": 542078
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "fairness",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.218237173,
+        "acknowledged": 5,
+        "ack_latency_ms": {
+          "p50": 172.10429299999998,
+          "p95": 191.91881899999998,
+          "p99": 191.91881899999998,
+          "samples": 5
+        },
+        "budget": {
+          "acquired": 5,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 5
+        },
+        "partition_budgets": [
+          {
+            "acquired": 4,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 1,
+            "peak_bytes": 0,
+            "peak_count": 3,
+            "released": 4
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 5,
+        "file_bytes": 5120,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.837189998,
+          "boundary_padding_seconds": 0.634040979,
+          "cpu_percent_of_one_core": 5.552980818100982,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 1.99609375,
+          "cgroup_memory_mib_max_sampled": 2.453125,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1019904,
+            "rios": 0,
+            "wios": 50,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 542078,
+            "tx": 542078
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "slow",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.125708271,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 116.94204900000001,
+          "p95": 116.94204900000001,
+          "p99": 116.94204900000001,
+          "samples": 1
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.837189998,
+          "boundary_padding_seconds": 0.718205884,
+          "cpu_percent_of_one_core": 5.552980818100982,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 1.99609375,
+          "cgroup_memory_mib_max_sampled": 2.453125,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1019904,
+            "rios": 0,
+            "wios": 50,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 542078,
+            "tx": 542078
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "io_error",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.056536354,
+        "acknowledged": 1,
+        "ack_latency_ms": {
+          "p50": 4.518656,
+          "p95": 4.518656,
+          "p99": 4.518656,
+          "samples": 2
+        },
+        "budget": {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 2
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": true,
+          "inside_samples": 0,
+          "sample_interval_seconds": 0.837189998,
+          "boundary_padding_seconds": 0.793277615,
+          "cpu_percent_of_one_core": 5.552980818100982,
+          "nr_throttled_delta": 0,
+          "rss_mib_max_sampled": 1.99609375,
+          "cgroup_memory_mib_max_sampled": 2.453125,
+          "io_delta": {
+            "rbytes": 0,
+            "wbytes": 1019904,
+            "rios": 0,
+            "wios": 50,
+            "dbytes": 0,
+            "dios": 0
+          },
+          "network_delta": {
+            "rx": 542078,
+            "tx": 542078
+          },
+          "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+        }
+      },
+      {
+        "scenario": "disconnect",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.139881528,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 2112,
+          "peak_count": 1,
+          "released": 1
+        },
+        "partition_budgets": [
+          {
+            "acquired": 1,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 1
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 1,
+        "file_bytes": 1024,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 1
+        }
+      },
+      {
+        "scenario": "shutdown",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 0.193379476,
+        "acknowledged": 8,
+        "ack_latency_ms": {
+          "p50": 170.954915,
+          "p95": 179.04777199999998,
+          "p99": 179.04777199999998,
+          "samples": 8
+        },
+        "budget": {
+          "acquired": 8,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 16896,
+          "peak_count": 8,
+          "released": 8
+        },
+        "partition_budgets": [
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          },
+          {
+            "acquired": 2,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 2,
+            "released": 2
+          }
+        ],
+        "file_verified_records": 8,
+        "file_bytes": 8192,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 0
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 3,
+      "sample_interval_seconds": 1.708104386,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 34.84593827393872,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.0,
+      "cgroup_memory_mib_max_sampled": 2.453125,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 7348224,
+        "rios": 0,
+        "wios": 732,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 709747,
+        "tx": 709747
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      1,
+      5,
+      9
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "34.58",
+        "28.32",
+        "27.38"
+      ],
+      [
+        "34.58",
+        "28.32",
+        "27.38"
+      ],
+      [
+        "34.61",
+        "28.43",
+        "27.42"
+      ]
+    ],
+    "sample_count": 4,
+    "usable_samples": 3,
+    "sampling_error_count": 0,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-native-idle-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "idle"
+    },
+    "phases": [
+      {
+        "scenario": "idle",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 30.006798173,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 35
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 35,
+      "sample_interval_seconds": 29.099104036,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.6137749113479268,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.125,
+      "cgroup_memory_mib_max_sampled": 1.171875,
+      "io_delta": {},
+      "network_delta": {
+        "rx": 0,
+        "tx": 0
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      3
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ]
+    ],
+    "sample_count": 37,
+    "usable_samples": 35,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-native-light-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "light"
+    },
+    "phases": [
+      {
+        "scenario": "light",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 31.387386533,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 13.549571,
+          "p95": 110.816497,
+          "p99": 310.720061,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 37
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 37,
+      "sample_interval_seconds": 31.091906351,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.7918330809975621,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.1953125,
+      "cgroup_memory_mib_max_sampled": 1.61328125,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 4554752,
+        "rios": 0,
+        "wios": 474,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 166952,
+        "tx": 166952
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      8,
+      10,
+      11
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ]
+    ],
+    "sample_count": 39,
+    "usable_samples": 37,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-poll-idle-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "Poll",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "idle"
+    },
+    "phases": [
+      {
+        "scenario": "idle",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 30.014076838,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 44
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 44,
+      "sample_interval_seconds": 29.335052894,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.6709754392168099,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 1.9453125,
+      "cgroup_memory_mib_max_sampled": 0.8984375,
+      "io_delta": {},
+      "network_delta": {
+        "rx": 0,
+        "tx": 0
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      5
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "39.59",
+        "31.76",
+        "28.70"
+      ],
+      [
+        "39.59",
+        "31.76",
+        "28.70"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ]
+    ],
+    "sample_count": 45,
+    "usable_samples": 44,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-poll-light-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "Poll",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "light"
+    },
+    "phases": [
+      {
+        "scenario": "light",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 30.552746257,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 11.167022000000001,
+          "p95": 52.606438,
+          "p99": 111.829979,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 45
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 45,
+      "sample_interval_seconds": 29.760176169,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 2.0441848077287164,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.0234375,
+      "cgroup_memory_mib_max_sampled": 1.69921875,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 7860224,
+        "rios": 0,
+        "wios": 744,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 163996,
+        "tx": 163996
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      9
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ]
+    ],
+    "sample_count": 46,
+    "usable_samples": 45,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/tokio-idle-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "tokio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "idle"
+    },
+    "phases": [
+      {
+        "scenario": "idle",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 30.012481126,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 45
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 45,
+      "sample_interval_seconds": 29.199925911,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.47939847664910057,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 1.8359375,
+      "cgroup_memory_mib_max_sampled": 0.51171875,
+      "io_delta": {},
+      "network_delta": {
+        "rx": 0,
+        "tx": 0
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      5
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "26.95",
+        "29.72",
+        "28.22"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "25.44",
+        "29.36",
+        "28.12"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.52",
+        "29.10",
+        "28.04"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.40",
+        "29.00",
+        "28.01"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "24.29",
+        "28.90",
+        "27.98"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ],
+      [
+        "22.98",
+        "28.55",
+        "27.88"
+      ]
+    ],
+    "sample_count": 47,
+    "usable_samples": 45,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/tokio-light-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "tokio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "light"
+    },
+    "phases": [
+      {
+        "scenario": "light",
+        "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+        "pass": true,
+        "elapsed_seconds": 31.535022842,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 12.162727,
+          "p95": 55.554866000000004,
+          "p99": 951.334501,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 43
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 43,
+      "sample_interval_seconds": 30.385901906,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.7565087279986561,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 1.92578125,
+      "cgroup_memory_mib_max_sampled": 1.85546875,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 7892992,
+        "rios": 0,
+        "wios": 753,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 162908,
+        "tx": 162908
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      9
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "21.38",
+        "28.13",
+        "27.74"
+      ],
+      [
+        "21.38",
+        "28.13",
+        "27.74"
+      ],
+      [
+        "21.38",
+        "28.13",
+        "27.74"
+      ],
+      [
+        "21.38",
+        "28.13",
+        "27.74"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "21.51",
+        "28.04",
+        "27.72"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "22.19",
+        "28.07",
+        "27.73"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.81",
+        "27.69",
+        "27.61"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.43",
+        "27.50",
+        "27.54"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.79",
+        "27.46",
+        "27.53"
+      ],
+      [
+        "20.89",
+        "27.36",
+        "27.50"
+      ],
+      [
+        "20.89",
+        "27.36",
+        "27.50"
+      ],
+      [
+        "20.89",
+        "27.36",
+        "27.50"
+      ],
+      [
+        "20.89",
+        "27.36",
+        "27.50"
+      ]
+    ],
+    "sample_count": 46,
+    "usable_samples": 43,
+    "sampling_error_count": 2,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  }
+]

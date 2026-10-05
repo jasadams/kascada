@@ -1,0 +1,51 @@
+{
+  "platform": "Linux-7.0.9-204.fc44.x86_64-x86_64-with-glibc2.43",
+  "kernel": "7.0.9-204.fc44.x86_64",
+  "io_uring_disabled": "0",
+  "proc_status": [
+    "Seccomp:\t0",
+    "Cpus_allowed_list:\t0-7"
+  ],
+  "host_load": "17.57 24.78 31.62 13/1350 1896046",
+  "scope": "Ring creation only; actual network/file/sync support must be exercised separately.",
+  "host": {
+    "io_uring_setup_succeeded": true,
+    "errno": 0,
+    "error": "Success",
+    "sq_entries": 8,
+    "cq_entries": 16,
+    "features": 262143
+  },
+  "container_command": [
+    "podman",
+    "run",
+    "--rm",
+    "--pull=never",
+    "--name",
+    "kascada-kas3-preflight-f8d2367c",
+    "--label",
+    "io.kascada.kas3-owner=preflight",
+    "--network=none",
+    "--cpus=1",
+    "--memory=64m",
+    "--security-opt=label=disable",
+    "-v",
+    "/tmp/kascada-kas3-preflight-oqvjw4c1/probe:/tmp/kas3-probe:ro",
+    "--security-opt",
+    "seccomp=/home/jason/repos/kascada/docs/evidence/kas-3/seccomp-io-uring.json",
+    "414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364",
+    "/tmp/kas3-probe"
+  ],
+  "container": {
+    "exit_code": 0,
+    "stderr": "",
+    "probe": {
+      "io_uring_setup_succeeded": true,
+      "errno": 0,
+      "error": "Success",
+      "sq_entries": 8,
+      "cq_entries": 16,
+      "features": 262143
+    }
+  }
+}

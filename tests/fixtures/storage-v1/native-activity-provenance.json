@@ -1,0 +1,82 @@
+{
+  "scope": "Independent literal storage envelopes around existing Java3.4.0 native vectors; no Rust writer, storage durability or Python record decode claim",
+  "source_provenance": "tools/codec-fixtures/vectors/generation-provenance.json",
+  "java_decode_gate": "tools/codec-fixtures/vectors/java-decoder-evidence.json",
+  "fixtures": [
+    {
+      "name": "native-activity-java-none.hex",
+      "binary_bytes": 2592,
+      "binary_sha256": "8120575498046f9bcf722853da85c914187ddc391b43fabadde5aa09df1ae81d",
+      "native_source": "java-none.batch",
+      "native_source_sha256": "91640b9a3da008ab2ae97712cd428c8894c97a1c1789d06788f7df7bd7431926",
+      "assigned_fields": {
+        "base_offset": 0,
+        "leader_epoch": 7,
+        "max_timestamp": 1010
+      },
+      "frame_ordinals": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "seal": {
+        "sequence": 1,
+        "previous_end": 160,
+        "count": 3,
+        "previous_c": 0,
+        "next_c": 3,
+        "end": 2592,
+        "epoch": 7
+      },
+      "producer": {
+        "pid": 42,
+        "epoch": 2,
+        "first_sequence": 2147483646,
+        "last_sequence": 0,
+        "next_sequence": 1,
+        "activity_revision": 1,
+        "broker_time": 100
+      }
+    },
+    {
+      "name": "native-activity-java-lz4.hex",
+      "binary_bytes": 577,
+      "binary_sha256": "172b2dee9bd8649d311e186a5e782cedd17cdc47472f16cb835a6a0237d0daa3",
+      "native_source": "java-lz4.batch",
+      "native_source_sha256": "088c912d6d07a7870720ade51c4a65502d51de851afdca0c0558900dada6cb46",
+      "assigned_fields": {
+        "base_offset": 0,
+        "leader_epoch": 7,
+        "max_timestamp": 1010
+      },
+      "frame_ordinals": [
+        0,
+        1,
+        2,
+        3
+      ],
+      "seal": {
+        "sequence": 1,
+        "previous_end": 160,
+        "count": 3,
+        "previous_c": 0,
+        "next_c": 3,
+        "end": 577,
+        "epoch": 7
+      },
+      "producer": {
+        "pid": 42,
+        "epoch": 2,
+        "first_sequence": 2147483646,
+        "last_sequence": 0,
+        "next_sequence": 1,
+        "activity_revision": 1,
+        "broker_time": 100
+      }
+    }
+  ],
+  "source_provenance_sha256": "bfda0d62cded19c0355270e8e75a30143fc98110834bfc0d8f1552af181b15a4",
+  "java_decode_gate_sha256": "54b1b03481263214f9222658c3183724cab0d49f467b85a27975b8833a90383a",
+  "literal_construction": "Fixed normative little-endian envelope scalars and bitwise CRC32C authored independently before KAS16 Rust append writer; native payload is existing pinned client source with only broker offset/epoch/max-timestamp/CRC assignment fields changed."
+}

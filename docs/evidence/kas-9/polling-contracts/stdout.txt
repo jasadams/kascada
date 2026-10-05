@@ -1,0 +1,39 @@
+{"driver": "polling", "cpu_max": "100000 100000", "memory_max": "805306368"}
+CONTRACT routing_contract-6253d161a0233e24
+
+running 9 tests
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+CONTRACT runtime_permit_contract-3669cfb98fae5a9f
+
+running 1 test
+test precharged_obligation_launches_after_close_without_new_admission ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CONTRACT transport_contract-47f337ac7e93d068
+
+running 10 tests
+test cancel_abort_caller_then_drop_keeps_shutdown_and_read_completion_owned ... ok
+test cancel_caller_then_drop_session_uses_precharged_tracked_drain ... ok
+test cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drain ... ok
+test eof_classes_and_oversize_do_not_allocate_a_body ... ok
+test fragmented_prefix_body_and_pipelined_frames_preserve_exact_bytes ... ok
+test incorrect_response_header_is_rejected_before_any_wire_bytes ... ok
+test nonreading_peer_forces_real_partial_write_and_deadline_drain ... ok
+test partial_read_deadline_shuts_socket_and_reconciles_actual_completion ... ok
+test saturated_helpers_cannot_prevent_socket_deadline_shutdown_and_close ... ok
+test valid_replies_reach_peer_and_release_the_ordered_slot_only_after_write ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.78s
+

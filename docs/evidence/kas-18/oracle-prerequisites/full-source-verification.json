@@ -1,0 +1,1283 @@
+{
+  "chains": {
+    "lz4": [
+      {
+        "c": 18,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 681,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 2294159857,
+            "sequence": 2
+          },
+          {
+            "count": 2,
+            "end": 1042,
+            "epoch": 7,
+            "first_ordinal": 5,
+            "next_c": 6,
+            "previous_c": 3,
+            "previous_end": 681,
+            "rolling_crc": 439499920,
+            "sequence": 3
+          },
+          {
+            "count": 2,
+            "end": 1403,
+            "epoch": 7,
+            "first_ordinal": 8,
+            "next_c": 9,
+            "previous_c": 6,
+            "previous_end": 1042,
+            "rolling_crc": 4045597706,
+            "sequence": 4
+          },
+          {
+            "count": 2,
+            "end": 1764,
+            "epoch": 7,
+            "first_ordinal": 11,
+            "next_c": 12,
+            "previous_c": 9,
+            "previous_end": 1403,
+            "rolling_crc": 437410317,
+            "sequence": 5
+          },
+          {
+            "count": 2,
+            "end": 2125,
+            "epoch": 7,
+            "first_ordinal": 14,
+            "next_c": 15,
+            "previous_c": 12,
+            "previous_end": 1764,
+            "rolling_crc": 3522646658,
+            "sequence": 6
+          },
+          {
+            "count": 2,
+            "end": 2486,
+            "epoch": 7,
+            "first_ordinal": 17,
+            "next_c": 18,
+            "previous_c": 15,
+            "previous_end": 2125,
+            "rolling_crc": 1279976822,
+            "sequence": 7
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 6,
+            "epoch": 2,
+            "next_sequence": 16,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 3,
+                "first_sequence": 1,
+                "last_offset": 5,
+                "last_sequence": 3,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788468
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788468,
+        "truncate_to": null
+      },
+      {
+        "c": 21,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 2,
+            "end": 521,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 21,
+            "previous_c": 18,
+            "previous_end": 160,
+            "rolling_crc": 2869224519,
+            "sequence": 8
+          }
+        ],
+        "header": {
+          "base": 18,
+          "epoch": 7,
+          "generation": 3,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 1,
+          "predecessor_c": 18
+        },
+        "producers": {
+          "42": {
+            "activity": 7,
+            "epoch": 2,
+            "next_sequence": 19,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 18,
+                "first_sequence": 16,
+                "last_offset": 20,
+                "last_sequence": 18,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788469
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788469,
+        "truncate_to": null
+      }
+    ],
+    "none": [
+      {
+        "c": 18,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 2222585899,
+            "sequence": 2
+          },
+          {
+            "count": 2,
+            "end": 5072,
+            "epoch": 7,
+            "first_ordinal": 5,
+            "next_c": 6,
+            "previous_c": 3,
+            "previous_end": 2696,
+            "rolling_crc": 939180686,
+            "sequence": 3
+          },
+          {
+            "count": 2,
+            "end": 7448,
+            "epoch": 7,
+            "first_ordinal": 8,
+            "next_c": 9,
+            "previous_c": 6,
+            "previous_end": 5072,
+            "rolling_crc": 4248034182,
+            "sequence": 4
+          },
+          {
+            "count": 2,
+            "end": 9824,
+            "epoch": 7,
+            "first_ordinal": 11,
+            "next_c": 12,
+            "previous_c": 9,
+            "previous_end": 7448,
+            "rolling_crc": 418359462,
+            "sequence": 5
+          },
+          {
+            "count": 2,
+            "end": 12200,
+            "epoch": 7,
+            "first_ordinal": 14,
+            "next_c": 15,
+            "previous_c": 12,
+            "previous_end": 9824,
+            "rolling_crc": 754126278,
+            "sequence": 6
+          },
+          {
+            "count": 2,
+            "end": 14576,
+            "epoch": 7,
+            "first_ordinal": 17,
+            "next_c": 18,
+            "previous_c": 15,
+            "previous_end": 12200,
+            "rolling_crc": 2934957768,
+            "sequence": 7
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 6,
+            "epoch": 2,
+            "next_sequence": 16,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 3,
+                "first_sequence": 1,
+                "last_offset": 5,
+                "last_sequence": 3,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788250
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788250,
+        "truncate_to": null
+      },
+      {
+        "c": 21,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 2,
+            "end": 2536,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 21,
+            "previous_c": 18,
+            "previous_end": 160,
+            "rolling_crc": 736837941,
+            "sequence": 8
+          }
+        ],
+        "header": {
+          "base": 18,
+          "epoch": 7,
+          "generation": 3,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 1,
+          "predecessor_c": 18
+        },
+        "producers": {
+          "42": {
+            "activity": 7,
+            "epoch": 2,
+            "next_sequence": 19,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 18,
+                "first_sequence": 16,
+                "last_offset": 20,
+                "last_sequence": 18,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788251
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788251,
+        "truncate_to": null
+      }
+    ]
+  },
+  "first_none": {
+    "active": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 3,
+      "sha256": "48b5e643ddc88468cf9284b6298d0985fb1e0da689976f5fb62224fce258ccf4",
+      "state": {
+        "active": 3,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 3,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 14576,
+            "generation": 1,
+            "sequence": 7,
+            "status": 3,
+            "terminal_c": 18
+          },
+          {
+            "base": 18,
+            "end": 0,
+            "generation": 3,
+            "sequence": 0,
+            "status": 2,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0
+      }
+    },
+    "checkpoint": {
+      "checkpoint": {
+        "c": 0,
+        "coordinator": null,
+        "epochs": [],
+        "l": 0,
+        "position": 160,
+        "producers": [],
+        "sequence": 0,
+        "source": 1,
+        "time": 0
+      },
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "partition": 0,
+      "revision": 1,
+      "sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2"
+    },
+    "checkpoint_source": {
+      "c": 0,
+      "evidence": "exact independently decoded sealed source prefix; no sync proof",
+      "position": 160,
+      "sequence": 0
+    },
+    "evidence": "complete source/source-membership/rolling-CRC/native reducer byte verification; no writer, fsync, recovery or power-loss proof",
+    "intent": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 2,
+      "sha256": "bc2e92ab6d96767afd7c87ad63dcf912f8658748b85bb797109835273b33633d",
+      "state": {
+        "active": 0,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 3,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 14576,
+            "generation": 1,
+            "sequence": 7,
+            "status": 3,
+            "terminal_c": 18
+          },
+          {
+            "base": 18,
+            "end": 0,
+            "generation": 3,
+            "sequence": 0,
+            "status": 1,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0,
+        "pending_roll": {
+          "new_generation": 3,
+          "old_generation": 1,
+          "operation": "77777777777777777777777777777777",
+          "predecessor_c": 18,
+          "successor_base": 18
+        }
+      }
+    },
+    "old": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 1,
+      "sha256": "7841be90accf8c3c72a4245d1896f8c2e0ac2db628b0cc6f3075b34afd34ec2c",
+      "state": {
+        "active": 1,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 2,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 0,
+            "generation": 1,
+            "sequence": 0,
+            "status": 2,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0
+      }
+    },
+    "source_sha256": [
+      "191a4b1775da68c86bd4ee135b684ddc08561f1742547f7e06fbf773d45c8f79"
+    ],
+    "sources": [
+      {
+        "c": 18,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 2222585899,
+            "sequence": 2
+          },
+          {
+            "count": 2,
+            "end": 5072,
+            "epoch": 7,
+            "first_ordinal": 5,
+            "next_c": 6,
+            "previous_c": 3,
+            "previous_end": 2696,
+            "rolling_crc": 939180686,
+            "sequence": 3
+          },
+          {
+            "count": 2,
+            "end": 7448,
+            "epoch": 7,
+            "first_ordinal": 8,
+            "next_c": 9,
+            "previous_c": 6,
+            "previous_end": 5072,
+            "rolling_crc": 4248034182,
+            "sequence": 4
+          },
+          {
+            "count": 2,
+            "end": 9824,
+            "epoch": 7,
+            "first_ordinal": 11,
+            "next_c": 12,
+            "previous_c": 9,
+            "previous_end": 7448,
+            "rolling_crc": 418359462,
+            "sequence": 5
+          },
+          {
+            "count": 2,
+            "end": 12200,
+            "epoch": 7,
+            "first_ordinal": 14,
+            "next_c": 15,
+            "previous_c": 12,
+            "previous_end": 9824,
+            "rolling_crc": 754126278,
+            "sequence": 6
+          },
+          {
+            "count": 2,
+            "end": 14576,
+            "epoch": 7,
+            "first_ordinal": 17,
+            "next_c": 18,
+            "previous_c": 15,
+            "previous_end": 12200,
+            "rolling_crc": 2934957768,
+            "sequence": 7
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 6,
+            "epoch": 2,
+            "next_sequence": 16,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 3,
+                "first_sequence": 1,
+                "last_offset": 5,
+                "last_sequence": 3,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788250
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788250,
+        "truncate_to": null
+      }
+    ],
+    "successor": {
+      "base": 18,
+      "epoch": 7,
+      "generation": 3,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "partition": 0,
+      "predecessor": 1,
+      "predecessor_c": 18
+    },
+    "successor_sha256": "3ea5cdf4dad1235ad4fd1d6bef151a6835595eefad83f49dd5b08f5a84e825e3",
+    "terminal": {
+      "kind": 3,
+      "ordinal": 19,
+      "payload": {
+        "count": 2,
+        "end": 14576,
+        "epoch": 7,
+        "first_ordinal": 17,
+        "next_c": 18,
+        "previous_c": 15,
+        "previous_end": 12200,
+        "rolling_crc": 2934957768,
+        "sequence": 7
+      }
+    }
+  },
+  "scope": "byte-model evidence; g1 actual KAS17 export, g3 constructed model, no roll writer/durability claim",
+  "second_none_constructed": {
+    "active": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 5,
+      "sha256": "a62bed53e1522934d8570108727710cebef5388d0d2bf2e24c3220e22d082b0a",
+      "state": {
+        "active": 4,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 4,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 14576,
+            "generation": 1,
+            "sequence": 7,
+            "status": 3,
+            "terminal_c": 18
+          },
+          {
+            "base": 18,
+            "end": 2536,
+            "generation": 3,
+            "sequence": 8,
+            "status": 3,
+            "terminal_c": 21
+          },
+          {
+            "base": 21,
+            "end": 0,
+            "generation": 4,
+            "sequence": 0,
+            "status": 2,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0
+      }
+    },
+    "checkpoint": {
+      "checkpoint": {
+        "c": 0,
+        "coordinator": null,
+        "epochs": [],
+        "l": 0,
+        "position": 160,
+        "producers": [],
+        "sequence": 0,
+        "source": 1,
+        "time": 0
+      },
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "partition": 0,
+      "revision": 1,
+      "sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2"
+    },
+    "checkpoint_source": {
+      "c": 0,
+      "evidence": "exact independently decoded sealed source prefix; no sync proof",
+      "position": 160,
+      "sequence": 0
+    },
+    "evidence": "complete source/source-membership/rolling-CRC/native reducer byte verification; no writer, fsync, recovery or power-loss proof",
+    "intent": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 4,
+      "sha256": "820c1317fde20a0eb365dcf0828230be8515a58cfec46a529cbe930cd5c5f5cb",
+      "state": {
+        "active": 0,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 4,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 14576,
+            "generation": 1,
+            "sequence": 7,
+            "status": 3,
+            "terminal_c": 18
+          },
+          {
+            "base": 18,
+            "end": 2536,
+            "generation": 3,
+            "sequence": 8,
+            "status": 3,
+            "terminal_c": 21
+          },
+          {
+            "base": 21,
+            "end": 0,
+            "generation": 4,
+            "sequence": 0,
+            "status": 1,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0,
+        "pending_roll": {
+          "new_generation": 4,
+          "old_generation": 3,
+          "operation": "88888888888888888888888888888888",
+          "predecessor_c": 21,
+          "successor_base": 21
+        }
+      }
+    },
+    "old": {
+      "config": 1,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "operation": "05050505050505050505050505050505",
+      "partition": 0,
+      "revision": 3,
+      "sha256": "48b5e643ddc88468cf9284b6298d0985fb1e0da689976f5fb62224fce258ccf4",
+      "state": {
+        "active": 3,
+        "checkpoint_c": 0,
+        "checkpoint_generation": 2,
+        "checkpoint_position": 160,
+        "checkpoint_sequence": 0,
+        "checkpoint_sha256": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+        "high_water": 3,
+        "inventory": [
+          {
+            "base": 0,
+            "end": 14576,
+            "generation": 1,
+            "sequence": 7,
+            "status": 3,
+            "terminal_c": 18
+          },
+          {
+            "base": 18,
+            "end": 0,
+            "generation": 3,
+            "sequence": 0,
+            "status": 2,
+            "terminal_c": -1
+          }
+        ],
+        "l": 0
+      }
+    },
+    "source_sha256": [
+      "191a4b1775da68c86bd4ee135b684ddc08561f1742547f7e06fbf773d45c8f79",
+      "a864d23ddc070b27b5503abdd568f78cb2f6f157059705ac1ae740a12d750d19"
+    ],
+    "sources": [
+      {
+        "c": 18,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 2222585899,
+            "sequence": 2
+          },
+          {
+            "count": 2,
+            "end": 5072,
+            "epoch": 7,
+            "first_ordinal": 5,
+            "next_c": 6,
+            "previous_c": 3,
+            "previous_end": 2696,
+            "rolling_crc": 939180686,
+            "sequence": 3
+          },
+          {
+            "count": 2,
+            "end": 7448,
+            "epoch": 7,
+            "first_ordinal": 8,
+            "next_c": 9,
+            "previous_c": 6,
+            "previous_end": 5072,
+            "rolling_crc": 4248034182,
+            "sequence": 4
+          },
+          {
+            "count": 2,
+            "end": 9824,
+            "epoch": 7,
+            "first_ordinal": 11,
+            "next_c": 12,
+            "previous_c": 9,
+            "previous_end": 7448,
+            "rolling_crc": 418359462,
+            "sequence": 5
+          },
+          {
+            "count": 2,
+            "end": 12200,
+            "epoch": 7,
+            "first_ordinal": 14,
+            "next_c": 15,
+            "previous_c": 12,
+            "previous_end": 9824,
+            "rolling_crc": 754126278,
+            "sequence": 6
+          },
+          {
+            "count": 2,
+            "end": 14576,
+            "epoch": 7,
+            "first_ordinal": 17,
+            "next_c": 18,
+            "previous_c": 15,
+            "previous_end": 12200,
+            "rolling_crc": 2934957768,
+            "sequence": 7
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 6,
+            "epoch": 2,
+            "next_sequence": 16,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 3,
+                "first_sequence": 1,
+                "last_offset": 5,
+                "last_sequence": 3,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788250
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788250,
+        "truncate_to": null
+      },
+      {
+        "c": 21,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 2,
+            "end": 2536,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 21,
+            "previous_c": 18,
+            "previous_end": 160,
+            "rolling_crc": 736837941,
+            "sequence": 8
+          }
+        ],
+        "header": {
+          "base": 18,
+          "epoch": 7,
+          "generation": 3,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 1,
+          "predecessor_c": 18
+        },
+        "producers": {
+          "42": {
+            "activity": 7,
+            "epoch": 2,
+            "next_sequence": 19,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 6,
+                "first_sequence": 4,
+                "last_offset": 8,
+                "last_sequence": 6,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 9,
+                "first_sequence": 7,
+                "last_offset": 11,
+                "last_sequence": 9,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 12,
+                "first_sequence": 10,
+                "last_offset": 14,
+                "last_sequence": 12,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 15,
+                "first_sequence": 13,
+                "last_offset": 17,
+                "last_sequence": 15,
+                "max_timestamp": 1010
+              },
+              {
+                "base_offset": 18,
+                "first_sequence": 16,
+                "last_offset": 20,
+                "last_sequence": 18,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791120788251
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791120788251,
+        "truncate_to": null
+      }
+    ],
+    "successor": {
+      "base": 21,
+      "epoch": 7,
+      "generation": 4,
+      "identities": [
+        "01010101010101010101010101010101",
+        "02020202020202020202020202020202",
+        "03030303030303030303030303030303",
+        "04040404040404040404040404040404"
+      ],
+      "partition": 0,
+      "predecessor": 3,
+      "predecessor_c": 21
+    },
+    "successor_sha256": "630ed242183a84a7366a8faa7f3e44283b0a42d37659e05a824dca9ec428a198",
+    "terminal": {
+      "kind": 3,
+      "ordinal": 2,
+      "payload": {
+        "count": 2,
+        "end": 2536,
+        "epoch": 7,
+        "first_ordinal": 0,
+        "next_c": 21,
+        "previous_c": 18,
+        "previous_end": 160,
+        "rolling_crc": 736837941,
+        "sequence": 8
+      }
+    }
+  }
+}

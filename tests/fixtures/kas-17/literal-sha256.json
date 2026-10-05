@@ -1,0 +1,10 @@
+{
+  "burn-state.hex": "fb98acf77bb33151625e3da7576cf3c3d3b3f9dc347a9b5a40d4205d60d52608",
+  "checkpoint-expired.hex": "afd3e920846b78f48cddb657247ddcdeb89478231838229e555d61f19735828c",
+  "checkpoint-five-modular.hex": "0953152bb9a85cff0c36b44d7d6da0e29098f338ce417503fbe13267b7827b9c",
+  "checkpoint-initial-epoch.hex": "3de88f8f37eddb45fca90a6d7fa8e1148914562efa0b345947b15985eb6e8816",
+  "checkpoint-same-time-empty.hex": "a53929a9349ce04dc55f30185943d757d6f4cdbae41fcaed99c6f877d33a64e0",
+  "old-checkpoint.hex": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+  "old-state.hex": "7841be90accf8c3c72a4245d1896f8c2e0ac2db628b0cc6f3075b34afd34ec2c",
+  "referencing-state.hex": "1d7ee11cf59a8eb7890e8671cfac9194bfa25205ac1f69960088be2e0dafe3e7"
+}

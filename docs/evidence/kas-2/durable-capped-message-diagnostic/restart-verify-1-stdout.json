@@ -1,0 +1,97 @@
+{
+  "acks": "all",
+  "config": {
+    "batch_size": 1000000,
+    "brokers": "127.0.0.1:43585",
+    "compression": "lz4",
+    "linger_ms": 100,
+    "max_inflight": 10000,
+    "max_queue_bytes": 33554432,
+    "message_timeout_ms": 5000,
+    "mode": "bulk",
+    "partitions": 3,
+    "payload_bytes": 1024,
+    "records": 100000,
+    "run_id": "kascada-kas2-durable-27dbe280-skew-90",
+    "skew": 0.9,
+    "topic": "kas2-skew-90",
+    "verify_only": true,
+    "verify_timeout_secs": 60
+  },
+  "effective_linger_ms": 100,
+  "effective_max_inflight": 10000,
+  "idempotence": false,
+  "latency_definition": "accepted by librdkafka until application observes delivery callback; successful deliveries only",
+  "librdkafka_version": "2.12.1",
+  "pass": true,
+  "payload_model": "exact-size deterministic JSON with variable hexadecimal padding",
+  "production": null,
+  "rdkafka_crate_version": "0.39.0",
+  "role": "synthetic surrogate, not unchanged Arcstream producer",
+  "throughput": null,
+  "tool": "kascada-kafka-probe",
+  "tool_version": "0.1.0",
+  "verification": {
+    "consumer_errors": {},
+    "counts": {
+      "corrupt": 0,
+      "duplicate": 0,
+      "partitions": {
+        "0": 93306,
+        "1": 3286,
+        "2": 3408
+      },
+      "unexpected": 0,
+      "valid_unique": 100000,
+      "verified_payload_bytes": 102400000
+    },
+    "elapsed_seconds": 2.862799843,
+    "missing": 0,
+    "observed_messages": 100000,
+    "observed_payload_bytes": {
+      "max": 1024.0,
+      "min": 1024.0,
+      "p50": 1024.0,
+      "p95": 1024.0,
+      "p99": 1024.0,
+      "samples": 100000
+    },
+    "offsets": [
+      {
+        "current_earliest": 0,
+        "current_end": 93306,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 93306,
+        "partition": 0,
+        "snapshot_end": 93306
+      },
+      {
+        "current_earliest": 0,
+        "current_end": 3286,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 3286,
+        "partition": 1,
+        "snapshot_end": 3286
+      },
+      {
+        "current_earliest": 0,
+        "current_end": 3408,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 3408,
+        "partition": 2,
+        "snapshot_end": 3408
+      }
+    ],
+    "pass": true,
+    "payload_size_sample_limit": 1000000,
+    "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+    "scope_stable": true,
+    "snapshot_complete": true
+  }
+}

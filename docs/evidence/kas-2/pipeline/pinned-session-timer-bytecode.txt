@@ -1,0 +1,34 @@
+       229: putfield      #131                // Field com/pipeline/session/SessionState.country:Ljava/lang/String;
+       232: aload_2
+       233: invokevirtual #132                // Method org/apache/flink/streaming/api/functions/KeyedProcessFunction$Context.timerService:()Lorg/apache/flink/streaming/api/TimerService;
+       236: invokeinterface #138,  1          // InterfaceMethod org/apache/flink/streaming/api/TimerService.currentProcessingTime:()J
+       241: ldc2_w        #144                // long 1800000l
+       244: ladd
+       245: lstore        7
+       247: aload_2
+       248: invokevirtual #132                // Method org/apache/flink/streaming/api/functions/KeyedProcessFunction$Context.timerService:()Lorg/apache/flink/streaming/api/TimerService;
+       251: lload         7
+       253: invokeinterface #146,  3          // InterfaceMethod org/apache/flink/streaming/api/TimerService.registerProcessingTimeTimer:(J)V
+       258: aload_0
+       259: getfield      #28                 // Field sessionState:Lorg/apache/flink/api/common/state/ValueState;
+       262: aload         4
+       264: invokeinterface #150,  2          // InterfaceMethod org/apache/flink/api/common/state/ValueState.update:(Ljava/lang/Object;)V
+       269: return
+
+  public void onTimer(long, org.apache.flink.streaming.api.functions.KeyedProcessFunction<java.lang.String, com.pipeline.identity.UnifiedEvent, com.pipeline.session.SessionSummary>.OnTimerContext, org.apache.flink.util.Collector<com.pipeline.session.SessionSummary>) throws java.lang.Exception;
+--
+        74: invokevirtual #171                // Method org/apache/flink/streaming/api/functions/KeyedProcessFunction$OnTimerContext.timerService:()Lorg/apache/flink/streaming/api/TimerService;
+        77: aload_3
+        78: invokevirtual #171                // Method org/apache/flink/streaming/api/functions/KeyedProcessFunction$OnTimerContext.timerService:()Lorg/apache/flink/streaming/api/TimerService;
+        81: invokeinterface #138,  1          // InterfaceMethod org/apache/flink/streaming/api/TimerService.currentProcessingTime:()J
+        86: lload         8
+        88: ladd
+        89: invokeinterface #146,  3          // InterfaceMethod org/apache/flink/streaming/api/TimerService.registerProcessingTimeTimer:(J)V
+        94: return
+
+  private com.pipeline.session.SessionSummary buildSummary(com.pipeline.session.SessionState);
+    Code:
+         0: new           #174                // class com/pipeline/session/SessionSummary
+         3: dup
+         4: invokespecial #176                // Method com/pipeline/session/SessionSummary."<init>":()V
+cbb65caa37ba6b2107812d32802c87e1bc66029c277812e88bdc7b0b62300fac

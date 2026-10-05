@@ -1,0 +1,17 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 9 tests
+test storage::reconciliation_custody::tests::accepted_import_cancellation_is_sticky_and_actual_io_retires ... ok
+test storage::reconciliation_custody::tests::disk_pressure_after_open_retains_unresolved_and_prior_pair ... ok
+test storage::reconciliation_custody::tests::fresh_two_phase_once_opened_pairs_exact_metadata_and_aliases ... ok
+test storage::reconciliation_custody::tests::full_maximum_selection_is_copied_without_new_admission_or_opening ... custody Entry=584 fixed645=377728 metadata=32 Payload=368 privateRetireFrame=824
+ok
+test storage::reconciliation_custody::tests::malformed_selection_and_missing_file_do_not_release_accounted_state ... ok
+test storage::reconciliation_custody::tests::maximum_selection_partial_cancellation_uses_paid_bounded_retirement ... ok
+test storage::reconciliation_custody::tests::prepare_pressure_returns_exact_healthy_owner_before_any_open ... ok
+test storage::reconciliation_custody::tests::symlink_directory_and_hardlink_refuse_without_losing_state_ledger ... ok
+test storage::reconciliation_custody::tests::unsupported_small_profile_refuses_exact_owner_before_import_allocations ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 292 filtered out; finished in 0.05s
+

@@ -1,0 +1,11 @@
+    Blocking waiting for file lock on build directory
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.99s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 2 tests
+test storage::append::checkpoint::crash_tests::actual_sigkill_after_burn_after_checkpoint_and_after_acknowledged_final_reference ... ok
+test storage::append::checkpoint::crash_tests::checkpoint_crash_child_entrypoint ... ok
+
+test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 186 filtered out; finished in 51.47s
+

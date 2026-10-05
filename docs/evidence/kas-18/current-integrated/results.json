@@ -1,0 +1,196 @@
+[
+  {
+    "backend": "polling",
+    "suite": "multiroll",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "real_roll_preserves_committed_source_and_checkpoint_across_three_segments",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/multiroll-polling.log"
+  },
+  {
+    "backend": "polling",
+    "suite": "checkpoint",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::checkpoint::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/checkpoint-polling.log"
+  },
+  {
+    "backend": "polling",
+    "suite": "triggers",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::roll_trigger_tests::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/triggers-polling.log"
+  },
+  {
+    "backend": "polling",
+    "suite": "fault",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "actual_roll_each_attempted_stage_error_fences_without_committed_data_loss",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/fault-polling.log"
+  },
+  {
+    "backend": "polling",
+    "suite": "crash",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "actual_sigkill_after_roll_intent_header_and_observed_final_receipt",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/crash-polling.log"
+  },
+  {
+    "backend": "native",
+    "suite": "multiroll",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "real_roll_preserves_committed_source_and_checkpoint_across_three_segments",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/multiroll-native.log"
+  },
+  {
+    "backend": "native",
+    "suite": "checkpoint",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::checkpoint::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/checkpoint-native.log"
+  },
+  {
+    "backend": "native",
+    "suite": "triggers",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::roll_trigger_tests::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/triggers-native.log"
+  },
+  {
+    "backend": "native",
+    "suite": "fault",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "actual_roll_each_attempted_stage_error_fences_without_committed_data_loss",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/fault-native.log"
+  },
+  {
+    "backend": "native",
+    "suite": "crash",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "actual_sigkill_after_roll_intent_header_and_observed_final_receipt",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/crash-native.log"
+  },
+  {
+    "backend": "polling",
+    "suite": "checkpoint-oracle",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::checkpoint::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "environment": {
+      "KASCADA_TEST_DRIVER": "polling",
+      "KASCADA_CHECKPOINT_ORACLE": "1",
+      "KASCADA_CHECKPOINT_CRASH_ORACLE": "1",
+      "KASCADA_CHECKPOINT_EVIDENCE_DIR": "/tmp/kas18-current-integrated/checkpoint-oracle-polling",
+      "KASCADA_CHECKPOINT_CRASH_EVIDENCE_DIR": "/tmp/kas18-current-integrated/checkpoint-crash-polling"
+    },
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/checkpoint-oracle-polling.log"
+  },
+  {
+    "backend": "native",
+    "suite": "checkpoint-oracle",
+    "command": [
+      "cargo",
+      "test",
+      "--lib",
+      "storage::append::checkpoint::",
+      "--",
+      "--test-threads=1",
+      "--nocapture"
+    ],
+    "environment": {
+      "KASCADA_TEST_DRIVER": "native",
+      "KASCADA_CHECKPOINT_ORACLE": "1",
+      "KASCADA_CHECKPOINT_CRASH_ORACLE": "1",
+      "KASCADA_CHECKPOINT_EVIDENCE_DIR": "/tmp/kas18-current-integrated/checkpoint-oracle-native",
+      "KASCADA_CHECKPOINT_CRASH_EVIDENCE_DIR": "/tmp/kas18-current-integrated/checkpoint-crash-native"
+    },
+    "exit_code": 0,
+    "log": "/tmp/kas18-current-integrated/checkpoint-oracle-native.log"
+  }
+]

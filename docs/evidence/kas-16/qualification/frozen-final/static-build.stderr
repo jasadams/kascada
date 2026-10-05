@@ -1,0 +1,6 @@
+   Compiling compio-runtime v0.12.6 (/home/jason/repos/kascada/vendor/compio-runtime)
+   Compiling compio-net v0.12.5
+   Compiling compio-fs v0.12.1
+   Compiling compio v0.19.2
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 43.52s

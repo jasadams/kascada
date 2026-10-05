@@ -1,0 +1,5 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.36s
+     Running `target/debug/examples/foundation_qualification --diagnostic --idle-seconds 1 --load-seconds 3 --cycles 3 --driver polling --output /tmp/kas11-smoke-poll-2`
+qualification session error: connection ledger: Reservation(Exhausted)
+foundation qualification: failed to fill whole buffer

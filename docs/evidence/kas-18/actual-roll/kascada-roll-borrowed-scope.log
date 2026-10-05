@@ -1,0 +1,19 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 27.88s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 1 test
+test storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments ... 
+thread 'storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments' (1573959) panicked at src/storage/creation.rs:672:9:
+Some(WorkerError("successive roll from generation 5: Io(Admission(Exhausted)) after 1695 reversible refusals"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 5.37s
+
+error: test failed, to rerun pass `--lib`

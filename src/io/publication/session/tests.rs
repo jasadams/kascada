@@ -1,0 +1,719 @@
+use super::super::tests::{Fixture, directory, error, input, plan};
+use super::*;
+use std::time::Duration;
+
+async fn old_file(io: &Rc<IoAdapter>, dir: &DirectoryHandle) -> Result<FileHandle, WorkerError> {
+    let receipt = io
+        .open_directory_file(dir, "partition.state")
+        .map_err(error)?;
+    receipt
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)
+}
+fn files(ctx: &ShardContext) -> [SessionFile<'static>; 3] {
+    [
+        SessionFile {
+            temporary: ".intent.tmp",
+            final_name: "partition.state",
+            policy: PublicationPolicy::ReplacePartitionState,
+            buffer: input(ctx, b"intent"),
+        },
+        SessionFile {
+            temporary: ".header.tmp",
+            final_name: "segment-3",
+            policy: PublicationPolicy::NewGeneration,
+            buffer: input(ctx, b"immutable header"),
+        },
+        SessionFile {
+            temporary: ".final.tmp",
+            final_name: "partition.state",
+            policy: PublicationPolicy::ReplacePartitionState,
+            buffer: input(ctx, b"final"),
+        },
+    ]
+}
+fn prepare(
+    io: &Rc<IoAdapter>,
+    dir: &DirectoryHandle,
+    old: &FileHandle,
+) -> PublicationSessionPermit {
+    io.prepare_publication_session(
+        dir,
+        files(&io.ctx),
+        StatePredecessor::capture(dir, old).unwrap(),
+    )
+    .unwrap_or_else(|(_, _, e)| panic!("{e}"))
+}
+async fn stage(
+    session: &mut PublicationSession,
+    index: usize,
+) -> Result<PublicationCompletion, WorkerError> {
+    session.request_next(index).map_err(error)?;
+    poll_fn(|cx| session.poll_stage(index, cx))
+        .await
+        .map_err(error)
+}
+fn fixture() -> Fixture {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.0.join("partition.state"), b"old").unwrap();
+    fixture
+}
+#[test]
+fn three_stages_are_exact_monotonic_and_park_outside_fifo() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let old_id = old.identity().map_err(error)?;
+        let old_close = old.observe_close().map_err(error)?;
+        let permit = prepare(&io, &dir, &old);
+        let intent_id = permit.file_identity(0).map_err(error)?;
+        let intent_close = permit.observe_candidate_close(0).map_err(error)?;
+        let mut session = permit.start();
+        assert!(matches!(session.request_next(1), Err(IoError::Invalid)));
+        let mut intent = stage(&mut session, 0)
+            .await?
+            .result
+            .map_err(|e| error(e.error))?;
+        assert!(intent.take_displaced().unwrap().matches(&old_id));
+        assert_eq!(io.snapshot().sync_active, 0);
+        // A real unrelated publication can enter while the session is parked.
+        let receipt = plan(
+            &io,
+            &dir,
+            &[],
+            ".other.tmp",
+            "other",
+            PublicationPolicy::NewGeneration,
+            b"other",
+        )
+        .execute();
+        let other = receipt.wait().map_err(error)?.await.map_err(error)?;
+        other.result.map_err(|e| error(e.error))?;
+        assert!(session.owner.get().results.borrow()[1].is_none());
+        assert!(session.owner.get().work.borrow()[1].is_some());
+        let header = stage(&mut session, 1).await?;
+        assert_eq!(header.buffer.as_slice(), b"immutable header");
+        let header = header.result.map_err(|e| error(e.error))?;
+        let mut final_state = stage(&mut session, 2)
+            .await?
+            .result
+            .map_err(|e| error(e.error))?;
+        assert!(final_state.take_displaced().unwrap().matches(&intent_id));
+        drop(old);
+        drop(intent);
+        assert!(old_close.wait().await.map_err(error)?.matches(&old_id));
+        assert!(
+            intent_close
+                .wait()
+                .await
+                .map_err(error)?
+                .matches(&intent_id)
+        );
+        drop((header, final_state, session));
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"final"
+    );
+    assert_eq!(
+        std::fs::read(fixture.0.join("segment-3")).unwrap(),
+        b"immutable header"
+    );
+    assert!(!fixture.0.join(".intent.tmp").exists());
+}
+#[test]
+fn saturated_native_after_preclaim_requires_no_new_admission() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let permit = prepare(&io, &dir, &old);
+        let pool = ctx.memory().pool(Pool::Native);
+        let used = pool.used();
+        let limit = pool.limit();
+        let pressure = pool
+            .try_reserve(Capacity::new(
+                limit.bytes - used.bytes,
+                limit.items - used.items,
+            ))
+            .map_err(error)?;
+        let mut session = permit.start();
+        for index in 0..3 {
+            stage(&mut session, index)
+                .await?
+                .result
+                .map_err(|e| error(e.error))?;
+        }
+        drop((pressure, session));
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"final"
+    );
+}
+#[test]
+fn preflight_pressure_returns_exact_buffers_and_predecessor() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let identity = old.identity().map_err(error)?;
+        let predecessor = StatePredecessor::capture(&dir, &old).map_err(error)?;
+        let file_plans = files(&ctx);
+        let pointers = file_plans
+            .each_ref()
+            .map(|file| file.buffer.as_slice().as_ptr());
+        let pool = ctx.memory().pool(Pool::Native);
+        let used = pool.used();
+        let limit = pool.limit();
+        let pressure = pool
+            .try_reserve(Capacity::new(
+                limit.bytes - used.bytes,
+                limit.items - used.items,
+            ))
+            .map_err(error)?;
+        let (buffers, predecessor, error_value) =
+            match io.prepare_publication_session(&dir, file_plans, predecessor) {
+                Ok(_) => panic!("unfunded session"),
+                Err(returned) => returned,
+            };
+        assert!(matches!(
+            error_value,
+            IoError::Admission(ReserveError::Exhausted)
+        ));
+        assert_eq!(
+            buffers.each_ref().map(|buffer| buffer.as_slice().as_ptr()),
+            pointers
+        );
+        assert!(predecessor.retirement.matches(&identity));
+        drop(pressure);
+        let [a, b, c] = buffers;
+        let mut requests = files(&ctx);
+        requests[0].buffer = a;
+        requests[1].buffer = b;
+        requests[2].buffer = c;
+        // Enough credit to construct only a prefix of the fixed physical plan,
+        // including early file cores. Refusal still returns all original bytes
+        // and predecessor; no partially accepted worker or task remains.
+        let baseline = pool.used();
+        let pressure = pool
+            .try_reserve(Capacity::new(0, limit.items - baseline.items - 45))
+            .map_err(error)?;
+        let (buffers, predecessor, error_value) =
+            match io.prepare_publication_session(&dir, requests, predecessor) {
+                Ok(_) => panic!("partial preflight unexpectedly funded"),
+                Err(returned) => returned,
+            };
+        assert!(matches!(
+            error_value,
+            IoError::Admission(ReserveError::Exhausted)
+        ));
+        assert_eq!(
+            buffers.each_ref().map(|buffer| buffer.as_slice().as_ptr()),
+            pointers
+        );
+        assert!(predecessor.retirement.matches(&identity));
+        drop(pressure);
+        assert_eq!(pool.used(), baseline);
+
+        let [a, b, c] = buffers;
+        let mut returned = files(&ctx); // discard the redundant fixture buffers below.
+        returned[0].buffer = a;
+        returned[1].buffer = b;
+        returned[2].buffer = c;
+        let permit = io
+            .prepare_publication_session(&dir, returned, predecessor)
+            .unwrap_or_else(|(_, _, e)| panic!("{e}"));
+        drop(permit); // Reversible abandonment never creates a temporary.
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"old"
+    );
+    assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 1);
+}
+#[test]
+fn dropped_interest_drains_current_helper_and_never_starts_later_stage() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let gate = FixturePublicationGate::new();
+        let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), false);
+        let mut session = permit.start();
+        session.request_next(0).map_err(error)?;
+        gate.wait_entered().await;
+        let held = io.snapshot();
+        assert_eq!(held.sync_active, 1);
+        drop(session);
+        compio::time::sleep(Duration::from_millis(5)).await;
+        assert_eq!(io.snapshot().sync_active, 1);
+        gate.release();
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"intent"
+    );
+    assert!(!fixture.0.join("segment-3").exists());
+    assert!(!fixture.0.join(".final.tmp").exists());
+}
+#[test]
+fn failed_stage_returns_exact_prefix_and_stops_future_files() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let mut session = prepare(&io, &dir, &old)
+            .fixture_fail(1, FixturePublicationFault::DirectorySync)
+            .unwrap()
+            .start();
+        stage(&mut session, 0)
+            .await?
+            .result
+            .map_err(|e| error(e.error))?;
+        let done = stage(&mut session, 1).await?;
+        assert_eq!(done.bytes_completed, b"immutable header".len());
+        assert_eq!(done.buffer.as_slice(), b"immutable header");
+        let failure = done
+            .result
+            .err()
+            .expect("injected EIO after actual file write/sync/rename");
+        assert_eq!(failure.stage, PublicationStage::DirectorySynchronization);
+        assert!(failure.mutation_attempted && failure.artifact.is_some());
+        drop((failure, session));
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"intent"
+    );
+    assert!(fixture.0.join("segment-3").exists());
+    assert!(!fixture.0.join(".final.tmp").exists());
+}
+
+/// Expected task panic uses its own supervisor fixture: the ordinary primitive
+/// fixture continues to reject every unexpected supervisor failure.
+fn panic_qualification(open: bool, native: bool, helper: bool) {
+    use crate::{
+        config::BrokerConfig,
+        runtime::Foundation,
+        worker_config::{CpuEnvironment, CpuPolicy, DriverMode, StartupPolicy, WorkerOptions},
+    };
+    let fixture = fixture();
+    let config = BrokerConfig {
+        shards: 1,
+        ..Default::default()
+    }
+    .validate()
+    .unwrap();
+    let options = WorkerOptions {
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
+        startup_policy: StartupPolicy::Fail,
+        affinity: None,
+        cpu_policy: CpuPolicy::AllowSharing,
+    }
+    .validate(&config, CpuEnvironment::discover().unwrap())
+    .unwrap();
+    let path = fixture.0.clone();
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let mut foundation = Foundation::start(options, move |ctx| {
+        let path = path.clone();
+        let tx = tx.clone();
+        async move {
+            let (_root, io, dir) = directory(&ctx, &path).await?;
+            let old = old_file(&io, &dir).await?;
+            let gate = FixturePublicationGate::new();
+            let blocker = FixturePublicationGate::new();
+            let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), open);
+            let paths = permit.owner.get().bindings.borrow()[0]
+                .as_ref()
+                .unwrap()
+                ._paths
+                .charge();
+            let mut session = permit.start();
+            // Independently preaccepted IO cannot overtake the active physical
+            // stage even if its worker unwinds before receiving a helper result.
+            let following = plan(
+                &io,
+                &dir,
+                &[],
+                ".following.tmp",
+                "following",
+                PublicationPolicy::NewGeneration,
+                b"following",
+            );
+            session.request_next(0).map_err(error)?;
+            gate.wait_entered().await;
+            if native {
+                struct Block(FixturePublicationGate);
+                impl Dispatchable for Block {
+                    fn run(self: Box<Self>) {
+                        self.0.helper_wait().unwrap();
+                    }
+                }
+                ctx.file_helpers()
+                    .dispatch(Block(blocker.clone()))
+                    .map_err(|_| error("fixture helper queue full"))?;
+                gate.release();
+                blocker.wait_entered().await;
+                let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                loop {
+                    // This records a real submitted Source opcode (WriteAt or
+                    // Sync), without asserting a particular kernel CQE or
+                    // blocking-fallback path.
+                    let active = session.owner.get().physical.backing_native_for_test();
+                    if active {
+                        break;
+                    }
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "actual opcode not submitted"
+                    );
+                    let mut yielded = false;
+                    poll_fn(|cx| {
+                        if yielded {
+                            Poll::Ready(())
+                        } else {
+                            yielded = true;
+                            cx.waker().wake_by_ref();
+                            Poll::Pending
+                        }
+                    })
+                    .await;
+                }
+            }
+            let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+            assert!(paths.bytes > 0);
+            if helper {
+                gate.fixture_panic_after_release();
+                gate.release();
+            } else {
+                session.fixture_panic_worker();
+            }
+            let result = poll_fn(|cx| session.poll_stage(0, cx)).await;
+            if helper {
+                let done = result.map_err(error)?;
+                let failure = done
+                    .result
+                    .as_ref()
+                    .err()
+                    .expect("helper panic must fail publication");
+                assert_eq!(failure.error.to_string(), IoError::TaskFailed.to_string());
+                assert!(failure.mutation_attempted);
+                assert_eq!(
+                    failure.stage,
+                    if open {
+                        PublicationStage::ExclusiveCreation
+                    } else {
+                        PublicationStage::Rename
+                    }
+                );
+                drop((done.buffer, done.result));
+            } else {
+                assert!(matches!(result, Err(IoError::TaskFailed)));
+            }
+            // Retain the semantic Session while its independent custodian holds
+            // actual helper/native work, exact descriptor and path obligations.
+            if !helper {
+                assert_eq!(
+                    session.owner.get().bindings.borrow()[0]
+                        .as_ref()
+                        .unwrap()
+                        ._paths
+                        .charge(),
+                    paths
+                );
+                assert_eq!(
+                    ctx.counts().budget(Count::FileDescriptors).used(),
+                    descriptors
+                );
+                assert_eq!(io.snapshot().sync_active, 1);
+            }
+            let mut r = following.execute();
+            if !helper {
+                poll_fn(|cx| {
+                    assert!(r.poll_owned(cx).is_pending());
+                    Poll::Ready(())
+                })
+                .await;
+            }
+            if native {
+                blocker.release();
+            } else {
+                gate.release();
+            }
+            let completed = r.wait().map_err(error)?.await.map_err(error)?;
+            completed.result.map_err(|e| error(e.error))?;
+            drop((completed.buffer, r, session, old, dir, io, _root));
+            tx.try_send(()).map_err(error)?;
+            ctx.stop()?.await;
+            Ok(())
+        }
+    })
+    .unwrap();
+    rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let report = foundation.drain(Duration::from_secs(10)).unwrap();
+    assert!(
+        report.failure.as_ref().is_some_and(|e| if helper {
+            e.to_string() == "file helper job panicked; completion may be unknown"
+        } else {
+            e.to_string().contains("local task panicked")
+        }),
+        "{:?}",
+        report.failure
+    );
+    for pool in Pool::ALL {
+        assert_eq!(
+            foundation.memory().pool(pool).used(),
+            Capacity::ZERO,
+            "{pool:?}"
+        );
+    }
+    for count in Count::ALL {
+        assert_eq!(
+            foundation.counts().budget(count).used(),
+            Capacity::ZERO,
+            "{count:?}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(fixture.0.join("following")).unwrap(),
+        b"following"
+    );
+    if open {
+        assert_eq!(
+            std::fs::read(fixture.0.join("partition.state")).unwrap(),
+            b"old"
+        );
+        let temporary = std::fs::read(fixture.0.join(".intent.tmp")).unwrap();
+        if native {
+            assert_eq!(temporary, b"intent");
+        } else {
+            assert!(temporary.is_empty());
+        }
+    } else {
+        assert_eq!(
+            std::fs::read(fixture.0.join("partition.state")).unwrap(),
+            b"intent"
+        );
+    }
+    assert!(!fixture.0.join("segment-3").exists());
+}
+#[test]
+fn worker_unwind_while_open_helper_held_retains_descriptors_paths_and_fifo() {
+    panic_qualification(true, false, false);
+}
+#[test]
+fn worker_unwind_while_finish_helper_held_retains_descriptors_paths_and_fifo() {
+    panic_qualification(false, false, false);
+}
+#[test]
+fn worker_unwind_after_actual_source_opcode_submission_drains_driver_disposal() {
+    panic_qualification(true, true, false);
+}
+
+#[test]
+fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
+    use crate::{
+        config::BrokerConfig,
+        runtime::Foundation,
+        worker_config::{CpuEnvironment, CpuPolicy, DriverMode, StartupPolicy, WorkerOptions},
+    };
+    let fixture = fixture();
+    let config = BrokerConfig {
+        shards: 1,
+        ..Default::default()
+    }
+    .validate()
+    .unwrap();
+    let options = WorkerOptions {
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
+        startup_policy: StartupPolicy::Fail,
+        affinity: None,
+        cpu_policy: CpuPolicy::AllowSharing,
+    }
+    .validate(&config, CpuEnvironment::discover().unwrap())
+    .unwrap();
+    let path = fixture.0.clone();
+    let (ready_tx, ready_rx) = std::sync::mpsc::sync_channel(1);
+    let (done_tx, done_rx) = std::sync::mpsc::sync_channel(1);
+    let mut foundation = Foundation::start(options, move |ctx| {
+        let path = path.clone();
+        let ready_tx = ready_tx.clone();
+        let done_tx = done_tx.clone();
+        async move {
+            let (_root, io, dir) = directory(&ctx, &path).await?;
+            let old = old_file(&io, &dir).await?;
+            let permit = prepare(&io, &dir, &old);
+            let pool = ctx.memory().pool(Pool::Native);
+            let used = pool.used();
+            let limit = pool.limit();
+            let pressure = pool
+                .try_reserve(Capacity::new(
+                    limit.bytes - used.bytes,
+                    limit.items - used.items,
+                ))
+                .map_err(error)?;
+            ready_tx.try_send(()).map_err(error)?;
+            ctx.stop()?.await;
+            assert!(ctx.is_closing());
+            assert!(ctx.validate(&ctx.token()).is_err());
+            let mut session = permit.start();
+            for index in 0..3 {
+                stage(&mut session, index)
+                    .await?
+                    .result
+                    .map_err(|e| error(e.error))?;
+            }
+            drop((pressure, session, old, dir, io, _root));
+            done_tx.try_send(()).map_err(error)?;
+            Ok(())
+        }
+    })
+    .unwrap();
+    ready_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    foundation.close();
+    done_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    let report = foundation.drain(Duration::from_secs(10)).unwrap();
+    assert!(report.failure.is_none(), "{:?}", report.failure);
+    for pool in Pool::ALL {
+        assert_eq!(
+            foundation.memory().pool(pool).used(),
+            Capacity::ZERO,
+            "{pool:?}"
+        );
+    }
+    for count in Count::ALL {
+        assert_eq!(
+            foundation.counts().budget(count).used(),
+            Capacity::ZERO,
+            "{count:?}"
+        );
+    }
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"final"
+    );
+}
+
+#[test]
+fn concrete_preflight_ledger_compares_same_three_physical_plans() {
+    let fixture = fixture();
+    fixture.run(|ctx,path| async move {
+        let (_root,io,dir)=directory(&ctx,&path).await?;
+        let old=old_file(&io,&dir).await?;
+        let before=ctx.memory().pool(Pool::Native).used();
+        let original=StatePredecessor::capture(&dir,&old).map_err(error)?;
+        let first=io.prepare_state_replacement(&dir,".intent.tmp",input(&ctx,b"intent"),original).unwrap_or_else(|(_,_,e)|panic!("{e}"));
+        let (prospective,observer)=first.prepare_state_predecessor().map_err(error)?;
+        let middle=plan(&io,&dir,&[],".header.tmp","segment-3",PublicationPolicy::NewGeneration,b"immutable header");
+        let final_state=io.prepare_state_replacement(&dir,".final.tmp",input(&ctx,b"final"),prospective).unwrap_or_else(|(_,_,e)|panic!("{e}"));
+        let standalone=ctx.memory().pool(Pool::Native).used();
+        drop((first,middle,final_state,observer));
+        assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
+        let original=StatePredecessor::capture(&dir,&old).map_err(error)?;
+        let session=io.prepare_publication_session(&dir,files(&ctx),original).unwrap_or_else(|(_,_,e)|panic!("{e}"));
+        let observer=session.observe_candidate_close(0).map_err(error)?;
+        let shared=ctx.memory().pool(Pool::Native).used();
+        eprintln!("SESSION_LEDGER standalone={} items/{} bytes; session={} items/{} bytes; workerOuter={} inner={} custody={} Source={} WriteRawOp={} SyncRawOp={}",standalone.items-before.items,standalone.bytes-before.bytes,shared.items-before.items,shared.bytes-before.bytes,size_of::<Worker>(),inner_size(),retire_size(),size_of::<PositionedSource>(),compio::driver::opcode_allocation_bytes::<op::WriteAt<compio::buf::Slice<IoOwned>,PositionedSource>>(),compio::driver::opcode_allocation_bytes::<op::Sync<PositionedSource>>());
+        assert_eq!(standalone.items-before.items,83);
+        assert_eq!(shared.items-before.items,67);
+        assert_eq!(standalone.items-shared.items,16);
+        drop((session,observer));
+        assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
+        Ok(())
+    });
+}
+
+thread_local! {
+    static REENTER: RefCell<Option<Box<dyn Fn()>>> = RefCell::new(None);
+}
+struct Reenter;
+impl std::task::Wake for Reenter {
+    fn wake(self: std::sync::Arc<Self>) {
+        self.wake_by_ref();
+    }
+    fn wake_by_ref(self: &std::sync::Arc<Self>) {
+        REENTER.with(|callback| callback.borrow().as_ref().expect("owner callback")());
+    }
+}
+#[test]
+fn semantic_waker_can_take_stage_and_reentrantly_request_and_poll_next() {
+    let fixture = fixture();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let old = old_file(&io, &dir).await?;
+        let session = Rc::new(RefCell::new(prepare(&io, &dir, &old).start()));
+        let results = Rc::new(RefCell::new(std::array::from_fn::<_, 3, _>(|_| None)));
+        let current = Rc::new(Cell::new(0));
+        let waker = Waker::from(std::sync::Arc::new(Reenter));
+        REENTER.with(|slot| {
+            let (session, results, current, waker) = (
+                session.clone(),
+                results.clone(),
+                current.clone(),
+                waker.clone(),
+            );
+            *slot.borrow_mut() = Some(Box::new(move || {
+                let index = current.get();
+                let mut session = session.borrow_mut();
+                let mut context = Context::from_waker(&waker);
+                let result = match session.poll_stage(index, &mut context) {
+                    Poll::Ready(Ok(result)) => result,
+                    _ => panic!("wake before stage result"),
+                };
+                assert!(result.result.is_ok());
+                results.borrow_mut()[index] = Some(result);
+                current.set(index + 1);
+                if index < 2 {
+                    session.request_next(index + 1).unwrap();
+                    assert!(session.poll_stage(index + 1, &mut context).is_pending());
+                }
+            }));
+        });
+        session.borrow_mut().request_next(0).map_err(error)?;
+        assert!(
+            session
+                .borrow_mut()
+                .poll_stage(0, &mut Context::from_waker(&waker))
+                .is_pending()
+        );
+        let deadline = std::time::Instant::now() + Duration::from_secs(5);
+        while current.get() != 3 {
+            assert!(std::time::Instant::now() < deadline);
+            compio::time::sleep(Duration::from_millis(1)).await;
+        }
+        REENTER.with(|slot| drop(slot.borrow_mut().take()));
+        drop((results, session));
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(fixture.0.join("partition.state")).unwrap(),
+        b"final"
+    );
+}
+
+#[test]
+fn actual_open_helper_body_panic_retires_owned_descriptors_paths_and_fifo() {
+    panic_qualification(true, false, true);
+}
+#[test]
+fn actual_finish_helper_body_panic_retires_owned_descriptors_paths_and_fifo() {
+    panic_qualification(false, false, true);
+}

@@ -1,0 +1,21 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 18.17s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 9 tests
+test io::inventory::retained_tests::actual_closing_full_native_keeps_candidates_until_cursor_close ... ok
+test io::inventory::retained_tests::actual_postpublication_helper_panic_retires_unconsumed_paid_candidate_result ... 
+thread 'compio-helper-0' (2694519) panicked at src/io/inventory.rs:408:9:
+actual inventory helper body panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+test io::inventory::retained_tests::canonical_generation_boundaries_and_known_checkpoint_priority ... ok
+test io::inventory::retained_tests::dropped_interest_retains_actual_candidate_helper_custody ... ok
+test io::inventory::retained_tests::funded_sort_handles_reverse_duplicates_and_abandoned_work ... ok
+test io::inventory::retained_tests::invalid_policy_and_total_envelope_refuse_before_opening ... ok
+test io::inventory::retained_tests::malformed_unknown_overbound_and_nonregular_candidates_fail_without_mutation ... ok
+test io::inventory::retained_tests::maximum_combined_inventory_repeats_and_output_keeps_its_paid_backing ... ok
+test io::inventory::retained_tests::partial_candidate_initializer_drop_and_refusal_retire_paid_buffer ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 269 filtered out; finished in 0.12s
+

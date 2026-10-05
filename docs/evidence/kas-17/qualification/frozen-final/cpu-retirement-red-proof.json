@@ -1,0 +1,22 @@
+{
+  "scope": "Independent actual-worker regression against exact original failed CPU source; no production/source modifications",
+  "original_cpu_sha256": "5c78d5e9f935acdb09571c7d4c8765be46677d1d6acc13c563911a9b5d6dc2be",
+  "original_source_count": 333,
+  "archive": "sources.tar.gz",
+  "archive_sha256": "40401b32b8f39a6dd52cc3f5ab05b6bfcbf5cb3ccc6c78949210e3dd58f51c01",
+  "regression_cpu_sha256": "8410a76fa6f1e3f42b3c4eeefd1ac04cde56a312577319e2bafe3e0d6df5766d",
+  "added_test_sha256": "84fbaff0d4f5328fa91731466049b09aa9053306b8b62351f388ee34b15def85",
+  "only_deltas": [
+    "src/cpu.rs adds #[cfg(test)] mod retirement_tests; before Job",
+    "new src/cpu/retirement_tests.rs independent fixture"
+  ],
+  "command": "CARGO_TARGET_DIR=/home/jason/repos/kascada/target cargo test --manifest-path /tmp/kascada-kas17-cpu-red/Cargo.toml --lib cpu::retirement_tests::consumed_actual_results_release_execution_quota_with_funded_observers_alive -- --exact --test-threads=1",
+  "exit_code": 101,
+  "passed": 0,
+  "failed": 1,
+  "error": "Some(WorkerError(\"Pressure\"))",
+  "driver": "polling default",
+  "expected_red": true,
+  "stdout_kind": "Exact failure excerpt transcribed from the exec tool returned output; not the full compiler log",
+  "added_test_archived_as": "cpu-retirement-red-test.rs"
+}

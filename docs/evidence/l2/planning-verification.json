@@ -1,0 +1,87 @@
+{
+  "scope": "Reviewed L2 planning and tracker publication only; no engine implementation or new runtime/durability qualification.",
+  "project_id": "db617d47-f002-475e-91e9-fae57d3c8ffb",
+  "milestone_id": "cf72fe61-00ac-4f4f-82a4-0333984cf37d",
+  "milestone_name": "3a. Durable partition engine (L2)",
+  "tickets": [
+    {
+      "slice": "L2.1",
+      "key": "KAS-14",
+      "issue_id": "19b39dce-fd98-471a-b837-02d9f2f1a2e4",
+      "blocked_by": [
+        "KAS-11",
+        "KAS-12"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.2",
+      "key": "KAS-15",
+      "issue_id": "f84f7c2b-4742-4183-9bf0-44f71a716cda",
+      "blocked_by": [
+        "KAS-14"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.3",
+      "key": "KAS-16",
+      "issue_id": "b30745f1-3acb-4e3f-94e5-0607daffad5c",
+      "blocked_by": [
+        "KAS-14",
+        "KAS-15"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.4",
+      "key": "KAS-17",
+      "issue_id": "1121d03d-1d84-4f44-8eb3-418fb266103f",
+      "blocked_by": [
+        "KAS-16"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.5",
+      "key": "KAS-18",
+      "issue_id": "a97813c4-6bca-473f-802d-d0340af5d81b",
+      "blocked_by": [
+        "KAS-17"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.6",
+      "key": "KAS-19",
+      "issue_id": "23666e30-ca6f-4292-ace3-594410569080",
+      "blocked_by": [
+        "KAS-17",
+        "KAS-18"
+      ],
+      "status": "Backlog"
+    },
+    {
+      "slice": "L2.7",
+      "key": "KAS-20",
+      "issue_id": "cb6d342d-ee3e-483e-a524-9c88ae4f2fc5",
+      "blocked_by": [
+        "KAS-19"
+      ],
+      "status": "Backlog"
+    }
+  ],
+  "verification": [
+    "All seven issues read back with exact descriptions, project/milestone association and blocking relations.",
+    "Trakkt project and milestone roadmap readback matches published plan.",
+    "Local relative Markdown targets exist.",
+    "Independent architecture/failure and scope reviews accepted."
+  ],
+  "document_sha256": {
+    "README.md": "6215978bc714d05387c8331136b8fd7d82ba93efcd107f441218b9d22c182d6d",
+    "docs/goals.md": "38fc0e7a9aa04f86eb57dd7a430cf67760f02bf98f9d5857d73f2f4cda719e8a",
+    "docs/planning.md": "f239c145da280add342bc3210ce090110f3c08a69c696ea27deffcf6ff9463e0",
+    "docs/design/l2-implementation-plan.md": "dce1f79101d2abed1438ed3d6c11a8c881b3c950363cd07df7cf230bd5e5d2f5",
+    "docs/evidence/l2/planning-review.md": "346f18457fd733e9e3f9c58b86d6e0d23f9053c3330d77ca74ef6fd9cb83d18c"
+  }
+}

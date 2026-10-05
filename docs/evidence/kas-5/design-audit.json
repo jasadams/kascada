@@ -1,0 +1,40 @@
+{
+  "scope": "Design/source review only; no broker implementation or crash/compatibility tests",
+  "completed_local_date": "2026-10-04",
+  "timezone": "Australia/Sydney",
+  "documentation_files": {
+    "README.md": "b0fde46252f3e4f7dbf56d05528f9965b355067bc4768a21baff3b9eae7b59a7",
+    "docs/planning.md": "89c5b973641369081282fccdaf157a701ff8c31598e6b7168a284bb6534269a0",
+    "docs/architecture.md": "3ec1ec82947874d8dba6ca7b4ce1fe1ea5126c02b13b8610b7bec2fdd0cd672a",
+    "docs/design/ownership-metadata.md": "7c726849c827008047adbc4a23144a8e929dd29b4af9c863a1526f5c06a70a98",
+    "docs/evidence/kas-5/README.md": "b15d8cd2af0e03b52bd6556f105c7c35b23e418016ba3cf0d94bd9af1b4ebec0",
+    "docs/evidence/kas-5/coordinator-research.md": "10820edb4c3bd63032a066fcb2f73481ea7b043b4d13937f6eae766fff38c8cf",
+    "docs/evidence/kas-5/lifecycle-research.md": "af99f4f673c892e3eecc778fdd5e9088443bc62c98c9d89e43282b48f864ee42",
+    "docs/evidence/kas-5/routing-research.md": "009da05ee8833821b061effdeff37aad5c3914d6306c2b2159776800a358b56a"
+  },
+  "checks": {
+    "relative_document_links_checked": 35,
+    "missing_links": [],
+    "trailing_whitespace": []
+  },
+  "reference_checkouts": {
+    "kafka": {
+      "head": "bec089ce82688e6eec8ec57a8fb04f0aae058bc3",
+      "working_tree_clean": true
+    },
+    "redpanda": {
+      "head": "3cfce474a872090e7c74d14181885f5838c54cf2",
+      "working_tree_clean": true
+    },
+    "iggy": {
+      "head": "2d7fddba5552640518aa7f1372f69af9c77e436a",
+      "working_tree_clean": true
+    }
+  },
+  "independent_reviews": {
+    "lifecycle": "Final review: no remaining blocker; durable bootstrap/recovery/lifecycle ordering and SQLite settings, uncertain commits, clone limits resolved",
+    "coordinator": "Final review: no remaining blocker; generation floors/rejoin deadlines, bucket deletion barriers, commit/stable-read/expiry distinctions resolved",
+    "routing": "Final review: no remaining blocker; Produce partial validation/acks0 errors, Fetch I/O lifetime and snapshot bounds resolved"
+  },
+  "downstream_qualification": "KAS-4 formats/commit/recovery and KAS-6 budgets/library pins/protocol and failure tests remain required; no capability claim"
+}

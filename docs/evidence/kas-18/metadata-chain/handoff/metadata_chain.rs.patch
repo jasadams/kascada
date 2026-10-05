@@ -1,0 +1,211 @@
+--- a/src/storage/append/metadata_chain.rs
++++ b/src/storage/append/metadata_chain.rs
+@@ -0,0 +1,208 @@
++//! Fixed owner-private metadata physical chain. No serializer or owner installation.
++use super::AppendError;
++use crate::{
++    disk::{BoundPendingPhysicalDisk, PhysicalDisk},
++    io::{
++        CloseObservation, CloseWait, FileHandle, PhysicalCloseWitness,
++        publication::{NamespaceRetirement, PublicationFailure, PublicationPermit},
++    },
++    runtime::ShardContext,
++    storage::AdmissionScope,
++};
++use std::{
++    future::Future,
++    pin::Pin,
++    task::{Context, Poll},
++};
++
++/// Expected typed CPU metadata; not durability authority. Only checkpoint
++/// preparation uses this current concrete domain. Roll extension requires actual
++/// typed roll CPU metadata; no speculative constructor or writer exists.
++pub(super) struct Stage0Expectation {
++    pub(super) generation: u64,
++    pub(super) burn_hash: [u8; 32],
++}
++/// Private, linear actual-barrier capability. Cannot be constructed by domains.
++pub(super) struct CheckpointBurned {
++    generation: u64,
++    burn_hash: [u8; 32],
++}
++impl CheckpointBurned {
++    pub(super) fn matches(&self, generation: u64, hash: [u8; 32]) -> bool {
++        self.generation == generation && self.burn_hash == hash
++    }
++}
++pub(super) struct ChainOutcome {
++    pub(super) hashes: [[u8; 32]; 3],
++    pub(super) lengths: [usize; 3],
++    pub(super) files: [Option<FileHandle>; 3],
++    pub(super) physical: [Option<PhysicalDisk>; 3],
++    pub(super) displaced: [Option<NamespaceRetirement>; 2],
++    pub(super) closes: [Option<CloseObservation>; 2],
++    pub(super) failure: Option<AppendError>,
++    pub(super) artifact_failure: Option<PublicationFailure>,
++    pub(super) scope: AdmissionScope,
++    pub(super) published_prefix: usize,
++    pub(super) qualified_prefix: usize,
++    pub(super) burned: Option<CheckpointBurned>,
++    #[cfg(test)]
++    pub(super) after_stage0: Option<crate::io::publication::FixturePublicationGate>,
++    #[cfg(test)]
++    pub(super) task_panic_after_stage0: bool,
++}
++pub(super) struct StateRetirement {
++    pub(super) closes: [Option<CloseWait>; 2],
++    pub(super) physical: [Option<PhysicalDisk>; 2],
++    pub(super) displaced: [Option<NamespaceRetirement>; 2],
++    pub(super) closed: [Option<PhysicalCloseWitness>; 2],
++    pub(super) failed: bool,
++}
++impl StateRetirement {
++    pub(super) fn poll(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), AppendError>> {
++        if self.failed {
++            return Poll::Ready(Err(AppendError::Offline));
++        }
++        for index in 0..2 {
++            let Some(close) = self.closes[index].as_mut() else {
++                continue;
++            };
++            let closed = match Pin::new(close).poll(cx) {
++                Poll::Pending => continue,
++                Poll::Ready(Ok(closed)) => closed,
++                Poll::Ready(Err(error)) => {
++                    self.failed = true;
++                    return Poll::Ready(Err(error.into()));
++                }
++            };
++            self.closes[index] = None;
++            let disk = self.physical[index].take().expect("retained predecessor");
++            let namespace = self.displaced[index].take().expect("exact displaced name");
++            if let Err((disk, namespace, closed)) = disk.confirm_removed(namespace, closed) {
++                self.physical[index] = Some(disk);
++                self.displaced[index] = Some(namespace);
++                self.closed[index] = Some(closed);
++                self.failed = true;
++                return Poll::Ready(Err(AppendError::Offline));
++            }
++        }
++        if self.closes.iter().all(Option::is_none) {
++            Poll::Ready(Ok(()))
++        } else {
++            Poll::Pending
++        }
++    }
++}
++
++pub(super) async fn publish(
++    ctx: ShardContext,
++    mut plans: [Option<PublicationPermit>; 3],
++    mut pending: [Option<BoundPendingPhysicalDisk>; 3],
++    mut outcome: ChainOutcome,
++    expectation: Stage0Expectation,
++) -> ChainOutcome {
++    for index in 0..3 {
++        if let Err(error) = outcome.scope.validate_accepted(&ctx) {
++            outcome.failure = Some(error.into());
++            break;
++        }
++        if index != 0
++            && outcome.burned.as_ref().is_none_or(|g| {
++                g.generation != expectation.generation || g.burn_hash != outcome.hashes[0]
++            })
++        {
++            outcome.failure = Some(AppendError::Invalid);
++            break;
++        }
++        outcome.physical[index] = Some(pending[index].take().expect("preclaimed disk").retain());
++        let receipt = plans[index].take().expect("serial plan").execute();
++        let completed = match receipt.wait() {
++            Ok(wait) => wait.await,
++            Err(e) => Err(e),
++        };
++        drop(receipt);
++        let completed = match completed {
++            Ok(done) => done,
++            Err(error) => {
++                outcome.failure = Some(error.into());
++                break;
++            }
++        };
++        if completed.bytes_completed != outcome.lengths[index]
++            || completed.buffer.as_slice().len() != outcome.lengths[index]
++        {
++            // Retain the artifact even if completion accounting is impossible.
++            // The outcome is still consumed below before fencing.
++            outcome.failure = Some(AppendError::Offline);
++        }
++        match completed.result {
++            Ok(mut published) => {
++                outcome.published_prefix = index + 1;
++                if index == 0 || index == 2 {
++                    outcome.displaced[index / 2] = published.take_displaced();
++                    if outcome.displaced[index / 2].is_none() {
++                        outcome.failure = Some(AppendError::Invalid);
++                    }
++                }
++                let (file, directory, witness) = published.into_parts();
++                if !file.matches_identity(
++                    outcome.physical[index]
++                        .as_ref()
++                        .expect("retained")
++                        .file_identity()
++                        .expect("prebound identity"),
++                ) {
++                    outcome.failure = Some(AppendError::Invalid);
++                }
++                outcome.files[index] = Some(file);
++                drop(directory);
++                if outcome.physical[index]
++                    .as_mut()
++                    .expect("retained object")
++                    .resolve_published(witness)
++                    .is_err()
++                {
++                    outcome.failure = Some(AppendError::Invalid);
++                }
++                if let Err(error) = outcome.scope.validate_accepted(&ctx) {
++                    outcome.failure = Some(error.into());
++                }
++                if outcome.failure.is_some() {
++                    break;
++                }
++                if index == 0 {
++                    if outcome.hashes[0] != expectation.burn_hash {
++                        outcome.failure = Some(AppendError::Invalid);
++                        break;
++                    }
++                    outcome.burned = Some(CheckpointBurned {
++                        generation: expectation.generation,
++                        burn_hash: outcome.hashes[0],
++                    });
++                    outcome.qualified_prefix = index + 1;
++                    #[cfg(test)]
++                    if let Some(gate) = outcome.after_stage0.take()
++                        && let Err(error) = gate.owner_wait().await
++                    {
++                        outcome.failure = Some(AppendError::Io(IoError::System(error)));
++                        break;
++                    }
++                    #[cfg(test)]
++                    if outcome.task_panic_after_stage0 {
++                        panic!("checkpoint task fixture after durable burn");
++                    }
++                } else {
++                    outcome.qualified_prefix = index + 1;
++                }
++            }
++            Err(failure) => {
++                outcome.artifact_failure = Some(failure);
++                outcome.failure = Some(AppendError::Offline);
++                break;
++            }
++        }
++    }
++    outcome
++}
++
++#[cfg(test)]
++use crate::io::IoError;

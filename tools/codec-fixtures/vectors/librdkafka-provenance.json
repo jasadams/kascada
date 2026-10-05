@@ -1,0 +1,74 @@
+[
+  {
+    "generator": "librdkafka",
+    "version": "2.12.1",
+    "codec": "none",
+    "requests": [
+      [
+        18,
+        3
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        0,
+        7
+      ]
+    ],
+    "file": "librdkafka-none.batch",
+    "bytes": 2170,
+    "sha256": "92764d633c0bd7de4a1cb278a7816b9e6ea902d4214de83184ec1bf3b67f9320",
+    "stderr": "",
+    "scope": "Real producer serialization to synthetic loopback fixture peer; not Kascada broker compatibility"
+  },
+  {
+    "generator": "librdkafka",
+    "version": "2.12.1",
+    "codec": "lz4",
+    "requests": [
+      [
+        18,
+        3
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        3,
+        4
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        18,
+        0
+      ],
+      [
+        0,
+        7
+      ]
+    ],
+    "file": "librdkafka-lz4.batch",
+    "bytes": 142,
+    "sha256": "0840239453e5df81c07f59c9492a559975ffebdb6d85fbb6a21113716e8b3515",
+    "stderr": "",
+    "scope": "Real producer serialization to synthetic loopback fixture peer; not Kascada broker compatibility"
+  }
+]

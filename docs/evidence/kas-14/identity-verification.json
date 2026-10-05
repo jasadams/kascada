@@ -1,0 +1,41 @@
+{
+  "source": "tests/storage_identity_boundary.rs",
+  "source_sha256_before": "190860a32542489617f62cdfce6e7282f4e475329baf0b92806eb9080ef60323",
+  "artifact": "/home/jason/repos/kascada/target/x86_64-unknown-linux-musl/debug/deps/storage_identity_boundary-286972d2489c066a",
+  "artifact_sha256_before": "371ec3c80f8f08274c36c754b787e38b865133b6896ed67de35c5835ab08e1a6",
+  "build": "cargo test --offline --target x86_64-unknown-linux-musl --test storage_identity_boundary --no-run --message-format=json",
+  "gnu_tests": 3,
+  "gnu_clippy": "passed",
+  "runs": [
+    {
+      "driver": "native",
+      "memory_mib": 768,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "driver": "polling",
+      "memory_mib": 768,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "driver": "native",
+      "memory_mib": 1024,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    },
+    {
+      "driver": "polling",
+      "memory_mib": 1024,
+      "exit": 0,
+      "stdout": "",
+      "stderr": ""
+    }
+  ],
+  "source_sha256_after": "190860a32542489617f62cdfce6e7282f4e475329baf0b92806eb9080ef60323",
+  "artifact_sha256_after": "371ec3c80f8f08274c36c754b787e38b865133b6896ed67de35c5835ab08e1a6"
+}

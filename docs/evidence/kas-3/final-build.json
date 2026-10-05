@@ -1,0 +1,14 @@
+{
+  "source_sha256": {
+    "tools/runtime-probe/src/main.rs": "732241bca7ab6af5025b79e6fbf72995492167ee42995a302fa2f34f864c491f",
+    "tools/runtime-probe/Cargo.toml": "1be221d6ba561afa9812e68a6786ff6a9bc6c306c4a0987f222c0ef6f6a109c9",
+    "tools/runtime-probe/Cargo.lock": "b028ee9a30af1e04ef183f6040c17ca51fd97ab4a1e6ad29a3716471f26ef0f9",
+    "tools/run_runtime_probe.py": "629a6f328d699cc5d57103d681a6d3346f53eaf6e7064e2c7df0b465d829a86f",
+    "tools/summarize_runtime_probe.py": "10e57a6cc41b1a3e77dbbb97cf93d7dc4b0b2522ed2bbcb01571b9210da18813"
+  },
+  "binary_sha256": "be8fce808c29b5d4fae8941c45eb571a2ad24b609458e1870e9436a5d5170cc0",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "cargo": "cargo 1.98.0 (797e8a9bc 2026-08-05)",
+  "kernel": "7.0.9-204.fc44.x86_64",
+  "tested_scope": "Linux MUSL two-shard runtime probe; no broker compatibility or crash durability qualification"
+}

@@ -1,0 +1,1 @@
+{"append_crash_states": 383, "corruption_offline": 40, "generation_publication_states": 7, "prior_ack_nonprefix_samples": 160, "publication_states": 21, "scope": "conditional sampled persistence model; no filesystem qualification", "unchanged_adoptions": 120, "valid_seal_adoptions": 5}

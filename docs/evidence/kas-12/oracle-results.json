@@ -1,0 +1,250 @@
+{
+  "fixture_scope": "fixed envelopes; initial EpochStart-only segment chains; typed user/internal checkpoints; normalized coordinator journal; native batch unsupported",
+  "fixtures": {
+    "commit-seal.hex": {
+      "bytes": 72,
+      "sha256_bytes": "5d05cc7a3da61733a11949eedca87a7198bbeb6948127bedf59c6fd54319d543",
+      "sha256_file": "f0b3d2bfa206ca8e576b3bef8c7d1f22889ee2f9db5a8ac932ee9fd3a6358979"
+    },
+    "coordinator-after-completed.hex": {
+      "bytes": 458,
+      "sha256_bytes": "9df48aa639e4375f0b71b12dd553178047900912b92967f997221b9a89f7f0e0",
+      "sha256_file": "76efa920fb13aa5858584abcfebeef077d70ce3257350a1b3980963b089cdf40"
+    },
+    "coordinator-after-issued.hex": {
+      "bytes": 285,
+      "sha256_bytes": "a49f2355bd87c66df7c7a9ae1b340f3eb0e463ab390b5519cc157cb145de63b1",
+      "sha256_file": "11e5d0c2058e761ec9a08b0596c7e9f18a11d9d437565fca7b8d0b4994a752e9"
+    },
+    "coordinator-after-standalone-deleted.hex": {
+      "bytes": 1224,
+      "sha256_bytes": "f21ba15445f3eb1f496ba5ee9c129ba635824da4457efdc7e95f9a322bdf1ddb",
+      "sha256_file": "ccc449bd3fbc8a58d0d715c771f0c80a2c5e9ae4a4ed50b51e5127882a66a2eb"
+    },
+    "coordinator-completed-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-completed.hex": {
+      "bytes": 392,
+      "sha256_bytes": "b0d66849e988b24d62812336d84077f71209d1e693e8be1545a491d560e7a51f",
+      "sha256_file": "1b5299fb4dc88c03fffb1505bdbc2081dd2de1b01fcbdf1e7f6f4a7dce424929"
+    },
+    "coordinator-deleted-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-deleted.hex": {
+      "bytes": 231,
+      "sha256_bytes": "13a5d6c9935972974f9c2d6a277ad98e5b7d84f5f8829d4fec4746480ecb4212",
+      "sha256_file": "f38d8a9bf2e2b98c1c8e30e64c5933d9b9f5102332fe57b9dc5307b62329dcb2"
+    },
+    "coordinator-final-snapshot.hex": {
+      "bytes": 1224,
+      "sha256_bytes": "89a665d221278e376efb78e4d45a32b9cf53ab87ba60742eac8fbcc618bbb33a",
+      "sha256_file": "ee053fcaffa8301e43a2295e48e9f84118e0055db96f3863ec8c076cddc4e909"
+    },
+    "coordinator-issued-again-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "064bfb67889fe84b10908076fe00a1a9b83b9112bf838a8d39f3b00f5bc9897e",
+      "sha256_file": "1f521c466064badf42fca6b7065d83a0a14dab4bb4e0789fa8d9f17c1cf3eb39"
+    },
+    "coordinator-issued-again.hex": {
+      "bytes": 101,
+      "sha256_bytes": "4999626f26fcde29297d06b96e969acfe86f20c449ada3eaa11ecd8f07cf5e2a",
+      "sha256_file": "e4109a4f283adcd4cdeb8c8a00123882dece0e2aa2927b0796432611c50bb308"
+    },
+    "coordinator-issued-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "064bfb67889fe84b10908076fe00a1a9b83b9112bf838a8d39f3b00f5bc9897e",
+      "sha256_file": "1f521c466064badf42fca6b7065d83a0a14dab4bb4e0789fa8d9f17c1cf3eb39"
+    },
+    "coordinator-issued.hex": {
+      "bytes": 101,
+      "sha256_bytes": "62010f17add1dd70d2469d497975a03342e4b2d6c317498a3c88417674ea3904",
+      "sha256_file": "6f7d0c004ca31381948c78ce72e284a91f06c7280a4a36bd5763d16fb0165cca"
+    },
+    "coordinator-offset-commit-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-offset-commit.hex": {
+      "bytes": 285,
+      "sha256_bytes": "97414e3b1d4d23491368f3d2995c02a7434d21abe0219d75af8d55dfee6de356",
+      "sha256_file": "ecf2c90a14311bfeabe2cab22def29a9c614627c15de0d8e444e033a4236dca3"
+    },
+    "coordinator-offset-expiry-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-offset-expiry.hex": {
+      "bytes": 267,
+      "sha256_bytes": "cc6578bc07d6b2fb198592aeff309845bc4d040fc08a6262583d9aa688a2cf30",
+      "sha256_file": "175fd07f73499a201f399218d51cc39ccfb2e74823262346c620350d9e388137"
+    },
+    "coordinator-offset-recreate-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-offset-recreate.hex": {
+      "bytes": 281,
+      "sha256_bytes": "46f61500497861c27935228c3fd23908af609a485a00cff5e89c4dba1a3c4d0c",
+      "sha256_file": "2baa4108e6fb4294ab3ff47fa827635f285355d6a86db72031f26cab05a53f39"
+    },
+    "coordinator-old-admitted-commit-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-old-admitted-commit.hex": {
+      "bytes": 277,
+      "sha256_bytes": "ebb014cb94827385be6a019a23852e427faba7f047b2d8786cb8cdcb887adea7",
+      "sha256_file": "7ddab3f5853b787e9e5995a5815a5ce76053cd7cf145b536bc8e19dc0affdaf3"
+    },
+    "coordinator-standalone-deleted-key.hex": {
+      "bytes": 8,
+      "sha256_bytes": "6ab1684123fce9ed54ee2be74c776c58aed6aa8bf8dc2ede79239eaba616d772",
+      "sha256_file": "3e98ab3e3916c5453e741b0d4ca59fa630141b8361b08199dab6b2ba6e6a3b17"
+    },
+    "coordinator-standalone-deleted.hex": {
+      "bytes": 218,
+      "sha256_bytes": "328abed28599c35ddc140a0b99ede1e7caefe553a6ca04e5554b99a1eb663575",
+      "sha256_file": "3950608faa7def10d83daec1604ca48031f64fa5ff73d9c0bcb01a171ceed4c2"
+    },
+    "coordinator-standalone-vector-key.hex": {
+      "bytes": 8,
+      "sha256_bytes": "6ab1684123fce9ed54ee2be74c776c58aed6aa8bf8dc2ede79239eaba616d772",
+      "sha256_file": "3e98ab3e3916c5453e741b0d4ca59fa630141b8361b08199dab6b2ba6e6a3b17"
+    },
+    "coordinator-standalone-vector.hex": {
+      "bytes": 496,
+      "sha256_bytes": "f86971d490911cb6d3b596b7bccdd99a9da04ec58c15ca6dc42f69a2d96ee9ae",
+      "sha256_file": "d38ce958e22e126454e4ee82987d17c6eeffa04c6d05a97b6f5512f463741e5e"
+    },
+    "coordinator-terminal-key.hex": {
+      "bytes": 9,
+      "sha256_bytes": "5e59fe2c446823f9494240be5a3e0cf99c2ff3c28e3208c773483ba586711549",
+      "sha256_file": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc"
+    },
+    "coordinator-terminal.hex": {
+      "bytes": 231,
+      "sha256_bytes": "c1ab917c1eb9ee18a645ecaeacd94e4a8ab01651f8de8b04ffd32ab540cec37b",
+      "sha256_file": "f06e1a175aa7810a452ed290ddd36c64315b87c9e35b323b28146d91b2a74672"
+    },
+    "coordinator-topic-fence-key.hex": {
+      "bytes": 20,
+      "sha256_bytes": "7390017cddb69a58504cd27df0e75fab40f05d410ee5b31ade18a4062e82f679",
+      "sha256_file": "467e396e6ef5bf0030e7a096a28dcf6e9b6387a5fabf64d5b8b7db497f4f27a9"
+    },
+    "coordinator-topic-fence.hex": {
+      "bytes": 121,
+      "sha256_bytes": "c4954d5c7c010f17d1892c9811f1cb5fbc8704cf9d445456136b8eeda03ab66b",
+      "sha256_file": "fc1f33cd9c9a995f74152151209d6041a84b6cfb715026836c35090bef64dda2"
+    },
+    "empty-checkpoint.hex": {
+      "bytes": 224,
+      "sha256_bytes": "0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2",
+      "sha256_file": "5acc45163a4d17ef7729b3d06e652ec5e7f3eddd815710cc7010e10e45f3b31c"
+    },
+    "epoch-frame.hex": {
+      "bytes": 56,
+      "sha256_bytes": "f91080c46895796794b86700e422de0bab21edc1d2cd0202230fa9be6751d9e6",
+      "sha256_file": "73a72c79228bba120790c3676063626b3417214ad10b1cc0035c8cba0e136044"
+    },
+    "epoch-sealed-segment.hex": {
+      "bytes": 320,
+      "sha256_bytes": "075c913e66794b5b54c79389eec75f3c2d8a2372fbc32410f4048aeef2127f8e",
+      "sha256_file": "37580158d76d563c9b120d824e7a82072326f8747e6552320238e560c26f8115"
+    },
+    "epoch-start.hex": {
+      "bytes": 24,
+      "sha256_bytes": "86ee4f4cfc10ab99c35d14732cfd3e43263f11e96842517a66b02e488f0459d5",
+      "sha256_file": "37bdb5ea3385d8000221371b45f9f9e614e339797852b492f54c5e8e3bc1b19d"
+    },
+    "fresh-partition-state-payload.hex": {
+      "bytes": 228,
+      "sha256_bytes": "9a21bc0c25a78f8a639a02cb3f766ea54ebb6ce91b4bf5509d31b15027aadddc",
+      "sha256_file": "80a7276af2da70e336aade7e5c8a990be1e0e6cc7da11e39e2bf907900cdf855"
+    },
+    "internal-checkpoint.hex": {
+      "bytes": 1460,
+      "sha256_bytes": "3cc42ef9624df53c4a7c87114414f7c714238672f1044de3b9a674d62c186471",
+      "sha256_file": "98361f47493c1b33c6ab41980aa6a00510a2aa802f31e4bc7093458b54c29aad"
+    },
+    "member-65-protocols.hex": {
+      "bytes": 3206,
+      "sha256_bytes": "d47f024f6cd56d745eb6abd3b6d28e809ba84b1131d6c3d9a5662c932b102452",
+      "sha256_file": "c667d48ce0f0e63c42c5154de096504c4ed0060dd498b8f474c75dbb78e024d4"
+    },
+    "populated-checkpoint-payload.hex": {
+      "bytes": 332,
+      "sha256_bytes": "fc755bb3aad06548beb12b57635f5166f0e059ee209655ae89d00bd6a5b722cb",
+      "sha256_file": "594904694bf29365b90552a7f86e253ab0c2c904e73de2e34e74fd371d64d4bf"
+    },
+    "populated-checkpoint.hex": {
+      "bytes": 444,
+      "sha256_bytes": "454ef57d26899e34d535cd15741d9fd75d311eb0e94216b19ddde5c99705187d",
+      "sha256_file": "c30060947b7fa8a8c4316870407b34bdc3896c0978d17ba1caaced0a6f4f2bd6"
+    },
+    "producer-activity.hex": {
+      "bytes": 48,
+      "sha256_bytes": "e31e5fdd63c07e343fa43a30739767bd305d32beb68d09329ca3f9410bb145c8",
+      "sha256_file": "47ed8d25740deb51277f3325a87d3c057317350399e02355a94c89aafd9c786e"
+    },
+    "producer-expire.hex": {
+      "bytes": 40,
+      "sha256_bytes": "3c1f854b353ae259fd499db4d5ce606c6f8f2bede57bf0c7400abadb38ec858d",
+      "sha256_file": "d5d6f440912b3e2b34683521ec09a1564cdfec37c056eb855d0d060fa0d5a196"
+    },
+    "projected-empty-epochs-checkpoint.hex": {
+      "bytes": 236,
+      "sha256_bytes": "18f768a1426abe52a80b0dafeafe99fadf5f1a8975a586312dd49c1a73d6e65e",
+      "sha256_file": "d4f8a0490e55c7b1211865f364eefd73e5427dbabb72090d1331532bc4fb4f67"
+    },
+    "seal-frame.hex": {
+      "bytes": 104,
+      "sha256_bytes": "4837f72a600b356a91b526799d145d84800e08d0037547b61c3360aeff3e9e33",
+      "sha256_file": "b6acd415f92ee0c5da834cab9eef7b05f6a1707c22107ba9dd3874311933d92b"
+    },
+    "segment-header.hex": {
+      "bytes": 160,
+      "sha256_bytes": "0b54956058e5b6c011828a812b6a64f2087b623d24b4ac7eac3147c56339fa7c",
+      "sha256_file": "040609e747758d1a074bd81a4787301e8e83ce133a3a583b8959a43c0ce5bde1"
+    },
+    "snapshot-header.hex": {
+      "bytes": 112,
+      "sha256_bytes": "9c540b7fe46bd7ce8a42b3bad8980e3bae5058cf63520c6dc0cedc2cce73b2b2",
+      "sha256_file": "c11bd2ecc8d642dbda99d62f5d486d300205bbd5de955c153f76b15db5a9381f"
+    },
+    "two-epoch-sealed-segment.hex": {
+      "bytes": 480,
+      "sha256_bytes": "7880c959bc247db456e60019c8fafd1b61d362375f02a7bc851f0ed7da8e3abf",
+      "sha256_file": "ba4fafc38fcdc489b4c5a04a5a55ee3a54ebdf45d8d24fe53fdd4ff4a39d2a14"
+    }
+  },
+  "model": {
+    "append_crash_states": 383,
+    "corruption_offline": 40,
+    "generation_publication_states": 7,
+    "prior_ack_nonprefix_samples": 160,
+    "publication_states": 21,
+    "scope": "conditional sampled persistence model; no filesystem qualification",
+    "unchanged_adoptions": 120,
+    "valid_seal_adoptions": 5
+  },
+  "python_oracle_sha256": "2fe2f1068cc7647d208289696d6318dd1e73bfc14feae701d8a6ca690aa35abe",
+  "self_test_command": [
+    "python3",
+    "tools/storage_oracle.py",
+    "self-test"
+  ],
+  "self_test_count": 23,
+  "self_test_exit_code": 0,
+  "self_test_pass": true,
+  "self_test_stderr": "test_atomic_vector_failure_after_valid_first_entry (__main__.OracleTests.test_atomic_vector_failure_after_valid_first_entry) ... ok\ntest_complete_corruption_fails_closed (__main__.OracleTests.test_complete_corruption_fails_closed) ... ok\ntest_conditional_model (__main__.OracleTests.test_conditional_model) ... ok\ntest_coordinator_atomic_refusal_and_stale_expiry (__main__.OracleTests.test_coordinator_atomic_refusal_and_stale_expiry) ... ok\ntest_coordinator_required_partners_and_protocol_preference (__main__.OracleTests.test_coordinator_required_partners_and_protocol_preference) ... ok\ntest_empty_epoch_projection_is_owner_model_not_decoder_repair (__main__.OracleTests.test_empty_epoch_projection_is_owner_model_not_decoder_repair) ... ok\ntest_every_truncation (__main__.OracleTests.test_every_truncation) ... ok\ntest_exact_coordinator_command_snapshot_equivalence (__main__.OracleTests.test_exact_coordinator_command_snapshot_equivalence) ... ok\ntest_field_registry (__main__.OracleTests.test_field_registry) ... ok\ntest_impossible_seal_extent (__main__.OracleTests.test_impossible_seal_extent) ... ok\ntest_invalid_complete_header_is_not_incomplete_tail (__main__.OracleTests.test_invalid_complete_header_is_not_incomplete_tail) ... ok\ntest_journal_aggregate_group_cap_preserves_prior_state (__main__.OracleTests.test_journal_aggregate_group_cap_preserves_prior_state) ... ok\ntest_length_bomb_precedes_crc_iteration (__main__.OracleTests.test_length_bomb_precedes_crc_iteration) ... ok\ntest_literal_layouts (__main__.OracleTests.test_literal_layouts) ... ok\ntest_native_is_explicitly_unsupported (__main__.OracleTests.test_native_is_explicitly_unsupported) ... ok\ntest_old_missing_witness_preserves_new_managed_partner (__main__.OracleTests.test_old_missing_witness_preserves_new_managed_partner) ... ok\ntest_populated_checkpoint_and_authority_reference (__main__.OracleTests.test_populated_checkpoint_and_authority_reference) ... ok\ntest_populated_state_malformed (__main__.OracleTests.test_populated_state_malformed) ... ok\ntest_prior_sealed_prefix_and_lost_outcome (__main__.OracleTests.test_prior_sealed_prefix_and_lost_outcome) ... ok\ntest_protocol_count_is_byte_bounded_not_member_cap (__main__.OracleTests.test_protocol_count_is_byte_bounded_not_member_cap) ... ok\ntest_selected_subscription_is_exact_protocol_metadata (__main__.OracleTests.test_selected_subscription_is_exact_protocol_metadata) ... ok\ntest_standalone_deleted_snapshot_closure (__main__.OracleTests.test_standalone_deleted_snapshot_closure) ... ok\ntest_typed_coordinator_checkpoint_frontier (__main__.OracleTests.test_typed_coordinator_checkpoint_frontier) ... ok\n\n----------------------------------------------------------------------\nRan 23 tests in 0.587s\n\nOK\n"
+}

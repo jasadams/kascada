@@ -1,0 +1,13 @@
+test_artifact_replacement_invalidates_even_passing_collector (test_qualify_foundation.HarnessControlContracts.test_artifact_replacement_invalidates_even_passing_collector) ... ok
+test_cleanup_inspect_failure_recovers_exact_owned_label_and_name (test_qualify_foundation.HarnessControlContracts.test_cleanup_inspect_failure_recovers_exact_owned_label_and_name) ... ok
+test_sigterm_records_partial_output_and_removes_owned_container (test_qualify_foundation.HarnessControlContracts.test_sigterm_records_partial_output_and_removes_owned_container) ... ok
+test_independent_oracle_reads_written_and_unwritten_fixed_slots (test_qualify_foundation.ScratchOracleContracts.test_independent_oracle_reads_written_and_unwritten_fixed_slots) ... ok
+test_passing_flag_without_required_semantics_is_rejected (test_qualify_foundation.ScratchOracleContracts.test_passing_flag_without_required_semantics_is_rejected) ... ok
+test_payload_corruption_cannot_pass_fixture_self_report (test_qualify_foundation.ScratchOracleContracts.test_payload_corruption_cannot_pass_fixture_self_report) ... ok
+test_unrelated_admissions_or_one_owner_cannot_prove_shutdown_target (test_qualify_foundation.ScratchOracleContracts.test_unrelated_admissions_or_one_owner_cannot_prove_shutdown_target) ... ok
+test_valid_but_wrong_command_byte_is_rejected (test_qualify_foundation.ScratchOracleContracts.test_valid_but_wrong_command_byte_is_rejected) ... ok
+
+----------------------------------------------------------------------
+Ran 8 tests in 1.351s
+
+OK

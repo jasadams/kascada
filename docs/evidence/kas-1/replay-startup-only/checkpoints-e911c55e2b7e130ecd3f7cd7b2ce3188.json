@@ -1,0 +1,141 @@
+{
+  "counts": {
+    "restored": 0,
+    "total": 2,
+    "in_progress": 0,
+    "completed": 2,
+    "failed": 0
+  },
+  "summary": {
+    "checkpointed_size": {
+      "min": 46956,
+      "max": 56659,
+      "avg": 51807,
+      "p50": 51807.5,
+      "p90": 56659.0,
+      "p95": 56659.0,
+      "p99": 56659.0,
+      "p999": 56659.0
+    },
+    "state_size": {
+      "min": 46956,
+      "max": 56659,
+      "avg": 51807,
+      "p50": 51807.5,
+      "p90": 56659.0,
+      "p95": 56659.0,
+      "p99": 56659.0,
+      "p999": 56659.0
+    },
+    "end_to_end_duration": {
+      "min": 29,
+      "max": 238,
+      "avg": 133,
+      "p50": 133.5,
+      "p90": 238.0,
+      "p95": 238.0,
+      "p99": 238.0,
+      "p999": 238.0
+    },
+    "alignment_buffered": {
+      "min": 0,
+      "max": 0,
+      "avg": 0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "p999": 0.0
+    },
+    "processed_data": {
+      "min": 0,
+      "max": 0,
+      "avg": 0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "p999": 0.0
+    },
+    "persisted_data": {
+      "min": 0,
+      "max": 0,
+      "avg": 0,
+      "p50": 0.0,
+      "p90": 0.0,
+      "p95": 0.0,
+      "p99": 0.0,
+      "p999": 0.0
+    }
+  },
+  "latest": {
+    "completed": {
+      "className": "completed",
+      "id": 2,
+      "status": "COMPLETED",
+      "is_savepoint": false,
+      "savepointFormat": null,
+      "trigger_timestamp": 1791025096184,
+      "latest_ack_timestamp": 1791025096213,
+      "checkpointed_size": 56659,
+      "state_size": 56659,
+      "end_to_end_duration": 29,
+      "alignment_buffered": 0,
+      "processed_data": 0,
+      "persisted_data": 0,
+      "num_subtasks": 2,
+      "num_acknowledged_subtasks": 2,
+      "checkpoint_type": "CHECKPOINT",
+      "tasks": {},
+      "external_path": "file:/flink-checkpoints/e911c55e2b7e130ecd3f7cd7b2ce3188/chk-2",
+      "discarded": false
+    },
+    "savepoint": null,
+    "failed": null,
+    "restored": null
+  },
+  "history": [
+    {
+      "className": "completed",
+      "id": 2,
+      "status": "COMPLETED",
+      "is_savepoint": false,
+      "savepointFormat": null,
+      "trigger_timestamp": 1791025096184,
+      "latest_ack_timestamp": 1791025096213,
+      "checkpointed_size": 56659,
+      "state_size": 56659,
+      "end_to_end_duration": 29,
+      "alignment_buffered": 0,
+      "processed_data": 0,
+      "persisted_data": 0,
+      "num_subtasks": 2,
+      "num_acknowledged_subtasks": 2,
+      "checkpoint_type": "CHECKPOINT",
+      "tasks": {},
+      "external_path": "file:/flink-checkpoints/e911c55e2b7e130ecd3f7cd7b2ce3188/chk-2",
+      "discarded": false
+    },
+    {
+      "className": "completed",
+      "id": 1,
+      "status": "COMPLETED",
+      "is_savepoint": false,
+      "savepointFormat": null,
+      "trigger_timestamp": 1791025036184,
+      "latest_ack_timestamp": 1791025036422,
+      "checkpointed_size": 46956,
+      "state_size": 46956,
+      "end_to_end_duration": 238,
+      "alignment_buffered": 0,
+      "processed_data": 0,
+      "persisted_data": 0,
+      "num_subtasks": 2,
+      "num_acknowledged_subtasks": 2,
+      "checkpoint_type": "CHECKPOINT",
+      "tasks": {},
+      "external_path": "file:/flink-checkpoints/e911c55e2b7e130ecd3f7cd7b2ce3188/chk-1",
+      "discarded": true
+    }
+  ]
+}

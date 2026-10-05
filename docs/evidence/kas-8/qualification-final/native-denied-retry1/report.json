@@ -1,0 +1,13 @@
+{
+  "status": "startup_failed",
+  "pass": false,
+  "requested_mode": "native",
+  "error": "shard 1 Native startup: Function not implemented (os error 38)",
+  "visible_quotas": [
+    {
+      "quota_us": 100000,
+      "period_us": 100000
+    }
+  ],
+  "environment": "sched_getaffinity; cgroup2 root=/ mount=/sys/fs/cgroup membership=/; checked [\"/sys/fs/cgroup/cpu.max\"]; only visible ancestors, namespace-hidden ancestors and future changes are unobserved"
+}

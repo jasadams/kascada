@@ -1,0 +1,48 @@
+{
+  "started_unix_ns": 1791028073978861387,
+  "source": "independent finite Kafka highwatermark snapshots; DB identifiers queried directly",
+  "expected_raw_records": 14745,
+  "expected_unique_sessions": 373,
+  "expected_profile_identities": 294,
+  "finished_unix_ns": 1791029039542282801,
+  "database_unique_sessions": 373,
+  "database_unique_profiles": 294,
+  "session_records": 373,
+  "session_counts_match": true,
+  "missing_database_sessions": [],
+  "missing_database_profiles": [],
+  "missing_profile_output_identities": [],
+  "profile_keys_match": true,
+  "per_phase": {
+    "backfill": {
+      "expected_unique_sessions": 256,
+      "database_verified": 256,
+      "output_verified": 256
+    },
+    "normal": {
+      "expected_unique_sessions": 117,
+      "database_verified": 117,
+      "output_verified": 117
+    }
+  },
+  "raw_ids_sha256": "05ce19875d470bee4d4896dc3efa387dd58609e10e81b028e8f69df506a328bb",
+  "session_ids_sha256": "98862c6d68a713ffa8244814ea5460eeff67977ef0733a62f0dde89a84868614",
+  "websocket_before_intentional_query_restart": {
+    "event": "subscription_stop",
+    "time_unix_ns": 1791029039577497634,
+    "reason": "signal",
+    "connection_acks": 1,
+    "profiles_data_messages": 163,
+    "events_data_messages": 160,
+    "graphql_errors": 0,
+    "connection_errors": 0
+  },
+  "checks": {
+    "database_sessions_nonempty_and_all_expected": true,
+    "database_profiles_nonempty_and_all_expected": true,
+    "session_topic_counts_and_both_phases": true,
+    "profile_topic_identities_keys": true,
+    "active_websocket_no_errors": true
+  },
+  "status": "passed"
+}

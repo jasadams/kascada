@@ -1,0 +1,10 @@
+--- a/src/storage/append.rs
++++ b/src/storage/append.rs
+@@ -28,6 +28,7 @@
+ use std::{future::poll_fn, mem::size_of, rc::Rc, task::Poll, time::Instant};
+ 
+ mod checkpoint;
++mod metadata_chain;
+ mod readback;
+ pub use readback::{CommittedReadback, ReadbackPlan};
+ mod driver;

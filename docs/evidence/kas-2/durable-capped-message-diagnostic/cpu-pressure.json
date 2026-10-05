@@ -1,0 +1,24 @@
+{
+  "quota_cores": 0.05,
+  "wall_seconds_under_quota": 151.52612762699937,
+  "producer_active_seconds": 30.652076937,
+  "trials": [
+    "cpu-pressure-0",
+    "cpu-pressure-1",
+    "cpu-pressure-2",
+    "cpu-pressure-3",
+    "cpu-pressure-4",
+    "cpu-pressure-5",
+    "cpu-pressure-6",
+    "cpu-pressure-7",
+    "cpu-pressure-8",
+    "cpu-pressure-9",
+    "cpu-pressure-10",
+    "cpu-pressure-11"
+  ],
+  "at_least_30_seconds_under_quota": true,
+  "at_least_30_seconds_aggregate_production": true,
+  "record_cap": 320000,
+  "wall_budget_seconds": 180,
+  "qualification": "Repeated bounded producer and post-produce verification bouts; closed-loop demand, not continuous open-loop offered rate."
+}

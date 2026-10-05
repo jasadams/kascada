@@ -1,0 +1,12 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running tests/semantic_group_replay.rs (target/debug/deps/semantic_group_replay-df7e83086b59310b)
+
+running 5 tests
+test actual_none_lz4_sources_derive_full_producer_epoch_and_time_transitions ... ok
+test missing_companions_duplicates_time_regression_and_pressure_never_release_projection ... ok
+test repaired_envelopes_cannot_hide_native_position_companion_or_derived_seal_errors ... ok
+test same_group_expiry_tombstone_overrides_a_stale_committed_producer ... ok
+test untracked_native_preserves_time_and_requires_stored_position_and_epoch_start ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+

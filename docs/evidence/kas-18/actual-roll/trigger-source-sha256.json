@@ -1,0 +1,9 @@
+{
+  "src/storage/append/roll_trigger_tests.rs": "68d55fd2590726a5ec79dc68ed9e5906956067aa93bac34f2c9714ba5dad6752",
+  "src/storage/creation.rs": "055a68d990cc4bfc77966710cf18d8fcc09f43b31f011bf6b72ec2e26bed4add",
+  "src/storage/append/roll.rs": "f617e448b984c90857da12b638066a5f29bd72b629cd09356fd54b014aa3137e",
+  "src/storage/append/checkpoint.rs": "fbeb11e481e3e990930b08c33ae9f6117f428cdf3ce4bf26273cc3379fd36399",
+  "src/storage/append/metadata_chain.rs": "21d7aa7c59a4b3934a1c6022a76c91866ecb59d2c9691f3179bc04a0632d64ff",
+  "src/storage/append/driver.rs": "3400bf3195121bc19d54b8d522e5906c2005693b40b94ad0f2895a86ad737a2a",
+  "src/storage/segment_inventory.rs": "f9a7954b37af2dff01166837bbc77a2cee613e540ba2f56dfbc37dbec2edd3e4"
+}

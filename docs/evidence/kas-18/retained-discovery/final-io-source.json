@@ -1,0 +1,5 @@
+{
+  "src/io/inventory.rs": "0ac5a58710923dac9c8e239a1d0caec7462db7bbcf7710dd1541fa7c83874a15",
+  "src/io.rs": "e0c8ec19e589acd597c96134dc357134bc50402757b83eb8595ae19d1c5712f5",
+  "src/io/inventory/retained_tests.rs": "e6a8da7e1758992dd2facc03277e9b2f03a25d5240ff28eb33a1169cf3f004d8"
+}

@@ -1,0 +1,56 @@
+[
+  {
+    "file": "expanded-limit.batch",
+    "sha256": "68dfd291e6ef965a89593884ed4c4007349feecaf311e1ff1e09096ba3fceaaa",
+    "decoded": {
+      "native_bytes": 69463,
+      "records": 1,
+      "expanded_bytes": 16777216
+    }
+  },
+  {
+    "file": "expanded-over-limit.batch",
+    "sha256": "d60b2f65d8baea61fdc79949dee01db3dc263c05502db1a5b447e585517bf452",
+    "decoded": {
+      "native_bytes": 69468,
+      "records": 1,
+      "expanded_bytes": 16777217
+    }
+  },
+  {
+    "file": "native-limit.batch",
+    "sha256": "4b9bf0717a8502c733d329581d3b0610fa0e0b473db6d9778059acbb9ab8fda7",
+    "decoded": {
+      "native_bytes": 1048576,
+      "records": 1,
+      "expanded_bytes": 1048515
+    }
+  },
+  {
+    "file": "native-over-limit.batch",
+    "sha256": "c76866445f7c0014f208981a08ebbb9c5c10747f9eec19c0442a3118b4c9d7e2",
+    "decoded": {
+      "native_bytes": 1048577,
+      "records": 1,
+      "expanded_bytes": 1048516
+    }
+  },
+  {
+    "file": "records-limit.batch",
+    "sha256": "fb937d7e392528f68261de6402ea251ad7d8b52792529fe3be7ef251ec316197",
+    "decoded": {
+      "native_bytes": 581629,
+      "records": 65536,
+      "expanded_bytes": 581568
+    }
+  },
+  {
+    "file": "records-over-limit.batch",
+    "sha256": "b673a57e91ee409a414356178356fe04bc9ca1143df5587f259a4c984e3e5756",
+    "decoded": {
+      "native_bytes": 581638,
+      "records": 65537,
+      "expanded_bytes": 581577
+    }
+  }
+]

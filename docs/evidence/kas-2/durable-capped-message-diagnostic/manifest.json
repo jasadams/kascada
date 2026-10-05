@@ -1,0 +1,83 @@
+{
+  "profile": "durable",
+  "image_id": "075dbe36397d3a1c0a8e52764f1b835f7d0a1c71767bb917d3bbb5f25ec7ab54",
+  "command": [
+    "run",
+    "-d",
+    "--security-opt",
+    "label=disable",
+    "--label",
+    "io.kascada.kas2-owner=kascada-kas2-durable-27dbe280",
+    "--name",
+    "kascada-kas2-durable-27dbe280-broker",
+    "--network",
+    "kascada-kas2-durable-27dbe280",
+    "--network-alias",
+    "redpanda",
+    "--cpus=1",
+    "--memory=768m",
+    "-v",
+    "kascada-kas2-durable-27dbe280-data:/var/lib/redpanda/data",
+    "-p",
+    "127.0.0.1:43585:19092",
+    "-p",
+    "127.0.0.1::9644",
+    "075dbe36397d3a1c0a8e52764f1b835f7d0a1c71767bb917d3bbb5f25ec7ab54",
+    "redpanda",
+    "start",
+    "--mode=dev-container",
+    "--smp=1",
+    "--memory=512M",
+    "--reserve-memory=0M",
+    "--overprovisioned",
+    "--kafka-addr=internal://0.0.0.0:9092,external://0.0.0.0:19092",
+    "--advertise-kafka-addr=internal://redpanda:9092,external://127.0.0.1:43585",
+    "--unsafe-bypass-fsync=false"
+  ],
+  "startup_ready_seconds": 2.6403493139987404,
+  "host_bootstrap": "127.0.0.1:43585",
+  "client_sha256": "c0ed0a249d137afa80ace9cf68ce2bec09220494f3aa35a63ca629dca5e610cd",
+  "runner_sha256": "78b71e92da6e84b511c932f6b8fea4882b4dc0a3174c50b52381ea2ef7153c2c",
+  "actual_process_argv": [
+    "/opt/redpanda/bin/redpanda",
+    "--redpanda-cfg",
+    "/etc/redpanda/redpanda.yaml",
+    "--overprovisioned",
+    "--reserve-memory=0M",
+    "--unsafe-bypass-fsync=false",
+    "--memory=512M",
+    "--lock-memory=false",
+    "--smp=1"
+  ],
+  "storage": "10485760",
+  "write_caching_default": "\"false\"",
+  "sample_interval_seconds": 0.5,
+  "note": "One core CPU quota, 768MiB cgroup, 512MiB broker heap; named disk-backed volume; shared developer host.",
+  "volume": {
+    "Name": "kascada-kas2-durable-27dbe280-data",
+    "Driver": "local",
+    "Mountpoint": "/home/jason/.local/share/containers/storage/volumes/kascada-kas2-durable-27dbe280-data/_data",
+    "CreatedAt": "2026-10-03T21:50:40.435802817+10:00",
+    "Labels": {
+      "io.kascada.kas2-owner": "kascada-kas2-durable-27dbe280"
+    },
+    "Scope": "local",
+    "Options": {},
+    "UID": 101,
+    "GID": 101,
+    "MountCount": 0,
+    "NeedsCopyUp": true,
+    "NeedsChown": true,
+    "LockNumber": 154
+  },
+  "volume_filesystem": {
+    "filesystems": [
+      {
+        "target": "/home",
+        "source": "/dev/nvme0n1p3[/home]",
+        "fstype": "btrfs",
+        "options": "rw,relatime,seclabel,compress=zstd:1,ssd,discard=async,space_cache=v2,subvolid=257,subvol=/home"
+      }
+    ]
+  }
+}

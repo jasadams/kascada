@@ -1,0 +1,7 @@
+thread 'kascada-shard-0' (4128671) panicked at src/storage/append/tests.rs:1654:52:
+duplicate demanded unused append plan: Io(Admission(Exhausted)), original_native_returned=true
+
+thread 'storage::append::tests::actual_pending_duplicate_bypasses_unused_append_plan_under_full_file_jobs' (4128669) panicked at src/storage/creation.rs:651:9:
+Some(WorkerError("local task panicked"))
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 193 filtered out; finished in 0.02s

@@ -1,0 +1,1323 @@
+[
+  {
+    "directory": "docs/evidence/kas-3/compio-native-idle-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "idle"
+    },
+    "phases": [
+      {
+        "scenario": "idle",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 30.006798173,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 35
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 35,
+      "sample_interval_seconds": 29.099104036,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.6137749113479268,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.125,
+      "cgroup_memory_mib_max_sampled": 1.171875,
+      "io_delta": {},
+      "network_delta": {
+        "rx": 0,
+        "tx": 0
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      3
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.82",
+        "29.19",
+        "27.69"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "35.75",
+        "29.29",
+        "27.73"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "36.89",
+        "29.63",
+        "27.85"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.26",
+        "30.03",
+        "27.99"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.40",
+        "30.20",
+        "28.06"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ],
+      [
+        "38.13",
+        "30.28",
+        "28.10"
+      ]
+    ],
+    "sample_count": 37,
+    "usable_samples": 35,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-native-light-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "IoUring",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "light"
+    },
+    "phases": [
+      {
+        "scenario": "light",
+        "backend_actual": "compio/IoUring",
+        "pass": true,
+        "elapsed_seconds": 31.387386533,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 13.549571,
+          "p95": 110.816497,
+          "p99": 310.720061,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 37
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 37,
+      "sample_interval_seconds": 31.091906351,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.7918330809975621,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.1953125,
+      "cgroup_memory_mib_max_sampled": 1.61328125,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 4554752,
+        "rios": 0,
+        "wios": 474,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 166952,
+        "tx": 166952
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      8,
+      10,
+      11
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.33",
+        "30.80",
+        "28.29"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.71",
+        "31.02",
+        "28.37"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.57",
+        "31.13",
+        "28.43"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "39.12",
+        "31.18",
+        "28.46"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "38.87",
+        "31.26",
+        "28.50"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "37.76",
+        "31.16",
+        "28.48"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ],
+      [
+        "38.42",
+        "31.40",
+        "28.57"
+      ]
+    ],
+    "sample_count": 39,
+    "usable_samples": 37,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-poll-idle-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "Poll",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "idle"
+    },
+    "phases": [
+      {
+        "scenario": "idle",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 30.014076838,
+        "acknowledged": 0,
+        "ack_latency_ms": {
+          "p50": null,
+          "p95": null,
+          "p99": null,
+          "samples": 0
+        },
+        "budget": {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        "partition_budgets": [
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          },
+          {
+            "acquired": 0,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 0,
+            "released": 0
+          }
+        ],
+        "file_verified_records": 0,
+        "file_bytes": 0,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 44
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 44,
+      "sample_interval_seconds": 29.335052894,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 0.6709754392168099,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 1.9453125,
+      "cgroup_memory_mib_max_sampled": 0.8984375,
+      "io_delta": {},
+      "network_delta": {
+        "rx": 0,
+        "tx": 0
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      5
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "39.59",
+        "31.76",
+        "28.70"
+      ],
+      [
+        "39.59",
+        "31.76",
+        "28.70"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "39.38",
+        "31.85",
+        "28.75"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.87",
+        "31.87",
+        "28.77"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "38.40",
+        "31.89",
+        "28.79"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "36.85",
+        "31.67",
+        "28.74"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "35.82",
+        "31.55",
+        "28.71"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ],
+      [
+        "34.39",
+        "31.32",
+        "28.66"
+      ]
+    ],
+    "sample_count": 45,
+    "usable_samples": 44,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  },
+  {
+    "directory": "docs/evidence/kas-3/compio-poll-light-final",
+    "probe_checks_passed": true,
+    "accepted_execution": true,
+    "config": {
+      "affinity": null,
+      "backend": "compio",
+      "byte_limit": 1048576,
+      "count_limit": 8,
+      "data_dir": "/evidence/data",
+      "driver": "Poll",
+      "duration_seconds": 30,
+      "frame_bytes": 1024,
+      "max_connections": 16,
+      "max_frame": 262144,
+      "output": "/evidence/result.json",
+      "records": 128,
+      "scenario": "light"
+    },
+    "phases": [
+      {
+        "scenario": "light",
+        "backend_actual": "compio/Poll",
+        "pass": true,
+        "elapsed_seconds": 30.552746257,
+        "acknowledged": 128,
+        "ack_latency_ms": {
+          "p50": 11.167022000000001,
+          "p95": 52.606438,
+          "p99": 111.829979,
+          "samples": 128
+        },
+        "budget": {
+          "acquired": 128,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 8448,
+          "peak_count": 4,
+          "released": 128
+        },
+        "partition_budgets": [
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          },
+          {
+            "acquired": 32,
+            "byte_waits": 0,
+            "bytes": 0,
+            "count": 0,
+            "count_waits": 0,
+            "peak_bytes": 0,
+            "peak_count": 1,
+            "released": 32
+          }
+        ],
+        "file_verified_records": 128,
+        "file_bytes": 131072,
+        "resources_approximate": {
+          "available": false,
+          "inside_samples": 45
+        }
+      }
+    ],
+    "sampled_process_interval": {
+      "available": true,
+      "inside_samples": 45,
+      "sample_interval_seconds": 29.760176169,
+      "boundary_padding_seconds": 0.0,
+      "cpu_percent_of_one_core": 2.0441848077287164,
+      "nr_throttled_delta": 0,
+      "rss_mib_max_sampled": 2.0234375,
+      "cgroup_memory_mib_max_sampled": 1.69921875,
+      "io_delta": {
+        "rbytes": 0,
+        "wbytes": 7860224,
+        "rios": 0,
+        "wios": 744,
+        "dbytes": 0,
+        "dios": 0
+      },
+      "network_delta": {
+        "rx": 163996,
+        "tx": 163996
+      },
+      "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+    },
+    "sampled_thread_counts": [
+      9
+    ],
+    "cpu_limits": [
+      "100000 100000"
+    ],
+    "memory_limits": [
+      "805306368"
+    ],
+    "host_load_samples": [
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "32.52",
+        "30.98",
+        "28.56"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "31.11",
+        "30.72",
+        "28.49"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "30.06",
+        "30.51",
+        "28.43"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "29.50",
+        "30.38",
+        "28.40"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "28.82",
+        "30.23",
+        "28.36"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.67",
+        "29.76",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ],
+      [
+        "26.78",
+        "29.73",
+        "28.22"
+      ]
+    ],
+    "sample_count": 46,
+    "usable_samples": 45,
+    "sampling_error_count": 1,
+    "oom_observed": false,
+    "note": "Short phases may lack bracketing samples. Process interval includes setup/verification; idle/light have long steady windows. No portable speed claim."
+  }
+]

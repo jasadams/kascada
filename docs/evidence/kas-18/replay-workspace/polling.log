@@ -1,0 +1,18 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 20.08s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 9 tests
+test storage::replay_workspace::tests::accepted_workspace_group_and_apply_need_no_fresh_memory_admission ... ok
+test storage::replay_workspace::tests::actual_none_lz4_chain_values_flow_through_same_workspace ... ok
+test storage::replay_workspace::tests::chronological_full_capacity_refuses_new_before_later_expiry ... ok
+test storage::replay_workspace::tests::expiry_before_insert_and_same_pid_recreation_preserve_order ... ok
+test storage::replay_workspace::tests::explicit_origin_time_is_preserved_and_never_derived_from_checkpoint ... ok
+test storage::replay_workspace::tests::mid_apply_capacity_error_quarantines_changed_private_values ... ok
+test storage::replay_workspace::tests::paid_maximum_initialization_pressure_and_partial_disposal_conserve_exact_credit ... replay workspace max: ProducerCell=232 EpochCell=24 operands=43848 bytes=1092424 items=3
+ok
+test storage::replay_workspace::tests::same_start_epoch_transfers_capacity_but_later_append_refuses ... ok
+test storage::replay_workspace::tests::sorted_shifts_are_persistent_and_zero_budget_or_abandonment_fences ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 270 filtered out; finished in 0.03s
+

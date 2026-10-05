@@ -1,0 +1,81 @@
+{
+  "files": {
+    "src/cpu.rs": {
+      "before_sha256": "fadc7ac76865cfe3d9de9375898b7e529e969718fa4e6d10c7d0cee14d8debc4",
+      "staged_sha256": "e077016d3c1d9235f81bf4deefffe28c1c6f0b327a8e2c9ac112fb31067ce53a",
+      "integrated_sha256": "e077016d3c1d9235f81bf4deefffe28c1c6f0b327a8e2c9ac112fb31067ce53a"
+    },
+    "src/cpu/checkpoint.rs": {
+      "before_sha256": "3eb4a3a52ff980d4de7af7ef929d873b8de2520f4392914e8e42cff1725d4f8a",
+      "staged_sha256": "430f6de289534d807f8ecc3dc76e6e5f926b53d5ce723acc4fa0221ce1b6b51f",
+      "integrated_sha256": "430f6de289534d807f8ecc3dc76e6e5f926b53d5ce723acc4fa0221ce1b6b51f"
+    },
+    "src/cpu/image.rs": {
+      "before_sha256": null,
+      "staged_sha256": "0cb622f25aec6e2d063909218a5add7e6a5892207ebb3cac2702e3c3b59f3be1",
+      "integrated_sha256": "0cb622f25aec6e2d063909218a5add7e6a5892207ebb3cac2702e3c3b59f3be1"
+    },
+    "src/cpu/roll.rs": {
+      "before_sha256": null,
+      "staged_sha256": "db2befc9f44e3d7c6f44dcb4e1cb697f5a01c48570587adb23eb9a10b22c27b9",
+      "integrated_sha256": "db2befc9f44e3d7c6f44dcb4e1cb697f5a01c48570587adb23eb9a10b22c27b9"
+    },
+    "src/cpu/roll/tests.rs": {
+      "before_sha256": null,
+      "staged_sha256": "2f779571b5da6060c3c21d843c691c96d68b0ccb6621550d42b5ac7b4e61af0f",
+      "integrated_sha256": "2f779571b5da6060c3c21d843c691c96d68b0ccb6621550d42b5ac7b4e61af0f"
+    },
+    "src/cpu/checkpoint/tests.rs": {
+      "before_sha256": "2bb70bcc4a6ef4e656637f637cdb471e5b825ff06c13993fadfc1b1349b6fe65",
+      "staged_sha256": "d2b6217d39f4f708f9036b86711eba7d2132de077da41889600abbe70b666476",
+      "integrated_sha256": "d2b6217d39f4f708f9036b86711eba7d2132de077da41889600abbe70b666476"
+    },
+    "src/storage/append.rs": {
+      "before_sha256": "c4571a6df7b624a4b5de9d65687a0e800d4f3c6dfde691def6640298106eb2c0",
+      "staged_sha256": "d17c2841983a2bf8fc7e8db7b4d8804b90760bfe082debe7f90c2552e1f210ff",
+      "integrated_sha256": "cef8c9fe876c9fe7c2d19fde9ac4b427b6a9404aff135ead7a0679efd46f21f9"
+    },
+    "src/storage/append/driver.rs": {
+      "before_sha256": "39354aa224e190f9a1626245a0aa5c5cf89e154c6d3d6da1905dcb950f312664",
+      "staged_sha256": "1b414307e05ed69a0e844ba80427eba955d01fc8b4a7c339841c352b7def4326",
+      "integrated_sha256": "1b414307e05ed69a0e844ba80427eba955d01fc8b4a7c339841c352b7def4326"
+    },
+    "src/storage/append/readback.rs": {
+      "before_sha256": "4b5ebe61e002e365182b689b0da43e504ada5e629bda607e85420bfb27150410",
+      "staged_sha256": "733edde2325ef285cf9723cad0b9524919a15db8947fa18dbdf5be7f4e51a48b",
+      "integrated_sha256": "733edde2325ef285cf9723cad0b9524919a15db8947fa18dbdf5be7f4e51a48b"
+    },
+    "src/storage/append/tests.rs": {
+      "before_sha256": "3ea095fb12dee4a5294a411ee01f882529f653c6c62464e24eafec948193cb2a",
+      "staged_sha256": "baa9454c52b48ae9fa0c241dbcbbf2d6919c84d8fcb8e2d2f2b095b2974cc924",
+      "integrated_sha256": "baa9454c52b48ae9fa0c241dbcbbf2d6919c84d8fcb8e2d2f2b095b2974cc924"
+    },
+    "src/storage/append/driver/tests.rs": {
+      "before_sha256": "37baa9b2c5c74ca48b83541741b120f2ab1c556b2e5cfd3a7e878aa4ef3460c9",
+      "staged_sha256": "f2d403130239c9af38d49cfa45da96d54c45a029dbbb03d3a03c35af03c1342f",
+      "integrated_sha256": "f2d403130239c9af38d49cfa45da96d54c45a029dbbb03d3a03c35af03c1342f"
+    },
+    "src/storage/segment_inventory.rs": {
+      "before_sha256": null,
+      "staged_sha256": "1e53f4043939d16f3379e02d886ac6055097e51752278800f46b41fd589d73cc",
+      "integrated_sha256": "1e53f4043939d16f3379e02d886ac6055097e51752278800f46b41fd589d73cc"
+    },
+    "src/storage/segment_inventory/tests.rs": {
+      "before_sha256": null,
+      "staged_sha256": "6a3c197aa51a3072c1a4c81773b309e8bc36cfebf69acad3ca79b0bde80fd159",
+      "integrated_sha256": "6a3c197aa51a3072c1a4c81773b309e8bc36cfebf69acad3ca79b0bde80fd159"
+    },
+    "src/storage/preparation.rs": {
+      "before_sha256": "7242301a6d23d0f6c70f78be9489dabac11e2766dbb0663f2a6034c9d9466c1f",
+      "staged_sha256": "9d474f8e97b22e8c81e029af084f230ad0d446cce0355f889efd4c0f6ba9011e",
+      "integrated_sha256": "9d474f8e97b22e8c81e029af084f230ad0d446cce0355f889efd4c0f6ba9011e"
+    },
+    "src/storage/mod.rs": {
+      "before_sha256": "1c0c73c72d8cc859566a000d80fed6c7a2839454d322ae39855f969093dd3fa0",
+      "staged_sha256": "a25dc5d5b1e2c33d28585a79de0c9ef6b94717df644a3371cdbf8894e59e2656",
+      "integrated_sha256": "a25dc5d5b1e2c33d28585a79de0c9ef6b94717df644a3371cdbf8894e59e2656"
+    }
+  },
+  "scope": "reviewed custody and typed CPU primitives; checkpoint collector adaptation pending; roll writer remains absent",
+  "metadata_chain_mod_restored": true
+}

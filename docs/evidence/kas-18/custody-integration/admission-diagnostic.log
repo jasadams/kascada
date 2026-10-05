@@ -1,0 +1,284 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /tmp/kascada-kas18-inventory/target/debug/deps/kascada-5a311c4119548924.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0xe9d2ec: file src/resources.rs, line 226.
+Breakpoint 2 at 0x941239: file src/io.rs, line 362.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <ima:enforcing>
+  <https://debuginfod.fedoraproject.org/>
+  <ima:ignore>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
+
+running 1 test
+test storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group ... [New Thread 0x7ffff7c5b6c0 (LWP 1231333)]
+[Switching to Thread 0x7ffff7c5b6c0 (LWP 1231333)]
+Warning: the current language does not match this frame.
+[New Thread 0x7ffff7a5a6c0 (LWP 1231334)]
+[New Thread 0x7ffff78596c0 (LWP 1231335)]
+[New Thread 0x7ffff76586c0 (LWP 1231336)]
+[New Thread 0x7ffff74576c0 (LWP 1231337)]
+[New Thread 0x7ffff72566c0 (LWP 1231338)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1231335)]
+[Switching to Thread 0x7ffff76586c0 (LWP 1231336)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1231335)]
+[Switching to Thread 0x7ffff76586c0 (LWP 1231336)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1231335)]
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec00caf0, bytes=32, sync=false) at src/io.rs:362
+#1  0x0000555555ea197e in kascada::io::IoAdapter::secure_directory_lock (self=0x7fffec00caf0, control=..., registration=...) at src/io.rs:1739
+#2  0x0000555556b20c96 in kascada::storage::root::RootLease::acquire (ctx=0x7fffec00cab8, io=0x7fffec00caf0, path=...) at src/storage/root.rs:94
+#3  0x000055555624d526 in kascada::storage::creation::tests::check::{closure#0}::{async_block#0}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure_env#0}, kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block_env#0}> () at src/storage/creation.rs:599
+#4  0x0000555556ac49d0 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::creation::tests::check::{closure#0}::{async_block_env#0}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure_env#0}, kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block_env#0}>> () at src/runtime.rs:624
+#5  0x0000555555db6000 in core::ops::function::FnOnce::call_once<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::creation::tests::check::{closure#0}::{async_block_env#0}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure_env#0}, kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block_env#0}>>, ()> () at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec00d908) at src/io/publication.rs:778
+#2  0x0000555555e71f69 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:166
+#3  0x00005555563cbe69 in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:708
+#4  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+#5  0x0000555556ac2680 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::append::tests::launch_test::{async_block_env#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}>> () at src/runtime.rs:624
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=1352, sync=true) at src/io.rs:362
+#1  0x00005555564f01e4 in kascada::io::publication::{impl#10}::prepare_publication_inner::{closure#0} () at src/io/publication.rs:853
+#2  0x0000555555e9770c in kascada::io::IoAdapter::prepare_publication_inner (self=0x7fffec0116d8, directory=0x7fffec0128f8, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:851
+#3  0x0000555555e970bd in kascada::io::IoAdapter::prepare_publication (self=0x7fffec0116d8, directory=0x7fffec0128f8, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:831
+#4  0x0000555555e72675 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:175
+#5  0x00005555563cbe69 in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:708
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=32, sync=false) at src/io.rs:362
+#1  0x0000555555ea2e3e in kascada::io::IoAdapter::open_at (self=0x7fffec0116d8, root=0x7fffec00d908, name=..., create=false) at src/io.rs:1843
+#2  0x0000555555e74aae in kascada::storage::authority::qualification::read_back::{async_fn#0} () at src/storage/authority_qualification.rs:78
+#3  0x0000555555e73375 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:195
+#4  0x00005555563cbe69 in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:708
+#5  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=193, sync=false) at src/io.rs:362
+#1  0x0000555555e3a194 in kascada::io::{impl#21}::transfer::{closure#0} () at src/io.rs:1030
+#2  0x0000555555ea10db in kascada::io::IoAdapter::transfer (self=0x7fffec0116d8, file=0x7fffec013380, buffer=<error reading variable: Cannot access memory at address 0x21>, offset=0, write=false) at src/io.rs:1025
+#3  0x0000555555ea1019 in kascada::io::IoAdapter::read_at (self=0x7fffec0116d8, file=0x7fffec013380, buffer=..., offset=0) at src/io.rs:1003
+#4  0x0000555555e75238 in kascada::storage::authority::qualification::read_back::{async_fn#0} () at src/storage/authority_qualification.rs:87
+#5  0x0000555555e73375 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:195
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec00d908) at src/io/publication.rs:778
+#2  0x0000555555e75e15 in kascada::storage::authority::qualification::read_back::{async_fn#0} () at src/storage/authority_qualification.rs:96
+#3  0x0000555555e73375 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:195
+#4  0x00005555563cbe69 in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:708
+#5  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=200, sync=true) at src/io.rs:362
+#1  0x0000555555e985a3 in kascada::io::IoAdapter::synchronize_existing_file (self=0x7fffec0116d8, directory=0x7fffec013400, name=..., file=0x7fffec013380) at src/io/publication.rs:689
+#2  0x0000555555e7641e in kascada::storage::authority::qualification::read_back::{async_fn#0} () at src/storage/authority_qualification.rs:105
+#3  0x0000555555e73375 in kascada::storage::authority::qualification::issue::{async_fn#0} () at src/storage/authority_qualification.rs:195
+#4  0x00005555563cbe69 in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:708
+#5  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec011700) at src/io/publication.rs:778
+#2  0x00005555563906df in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:436
+#3  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#4  0x00005555563cc22b in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:709
+#5  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=1654, sync=true) at src/io.rs:362
+#1  0x00005555564f01e4 in kascada::io::publication::{impl#10}::prepare_publication_inner::{closure#0} () at src/io/publication.rs:853
+#2  0x0000555555e9770c in kascada::io::IoAdapter::prepare_publication_inner (self=0x7fffec0116d8, directory=0x7fffec013878, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:851
+#3  0x0000555555e970bd in kascada::io::IoAdapter::prepare_publication (self=0x7fffec0116d8, directory=0x7fffec013878, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:831
+#4  0x0000555556390ded in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:440
+#5  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=106, sync=false) at src/io.rs:362
+#1  0x0000555555ea2e3e in kascada::io::IoAdapter::open_at (self=0x7fffec0116d8, root=0x7fffec011700, name=..., create=false) at src/io.rs:1843
+#2  0x000055555638d7ff in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:364
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cc22b in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:709
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=273, sync=false) at src/io.rs:362
+#1  0x0000555555e3a194 in kascada::io::{impl#21}::transfer::{closure#0} () at src/io.rs:1030
+#2  0x0000555555ea10db in kascada::io::IoAdapter::transfer (self=0x7fffec0116d8, file=0x7fffec014590, buffer=<error reading variable: Cannot access memory at address 0x21>, offset=0, write=false) at src/io.rs:1025
+#3  0x0000555555ea1019 in kascada::io::IoAdapter::read_at (self=0x7fffec0116d8, file=0x7fffec014590, buffer=..., offset=0) at src/io.rs:1003
+#4  0x000055555638def5 in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:368
+#5  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec011700) at src/io/publication.rs:778
+#2  0x000055555638e95d in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:383
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cc22b in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:709
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=274, sync=true) at src/io.rs:362
+#1  0x0000555555e985a3 in kascada::io::IoAdapter::synchronize_existing_file (self=0x7fffec0116d8, directory=0x7fffec0146b0, name=..., file=0x7fffec014590) at src/io/publication.rs:689
+#2  0x000055555638ef27 in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:386
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cc22b in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:709
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec020768, root=0x7fffec020208) at src/io/publication.rs:778
+#2  0x0000555556579adf in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:790
+#3  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+#4  0x0000555555e33d2d in kascada::io::owned_work::{async_fn#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}> () at src/io.rs:1480
+#5  0x0000555556ac2360 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::io::owned_work::{async_fn_env#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}>> () at src/runtime.rs:624
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=316, sync=false) at src/io.rs:362
+#1  0x0000555555e06add in kascada::io::IoAdapter::prepare_children<core::result::Result<kascada::io::publication::DirectoryHandle, kascada::io::IoError>> (self=0x7fffec020768, directory=0x7fffec0209f0, components=..., regular=false, sync_path=false) at src/io/directory.rs:246
+#2  0x0000555555e91cbc in kascada::io::IoAdapter::directory_path (self=0x7fffec020768, directory=0x7fffec0209f0, components=..., sync_path=false) at src/io/directory.rs:187
+#3  0x0000555555e927e7 in kascada::io::IoAdapter::open_descendant_directory (self=0x7fffec020768, directory=0x7fffec0209f0, components=...) at src/io/directory.rs:151
+#4  0x000055555657a0f5 in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:795
+#5  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=4265, sync=true) at src/io.rs:362
+#1  0x00005555564f1702 in kascada::io::publication::{impl#10}::prepare_publication_bundle::{closure#0} () at src/io/publication.rs:1072
+#2  0x0000555555e999d9 in kascada::io::IoAdapter::prepare_publication_bundle (self=0x7fffec020768, directory=0x7fffec0209f0, ancestors=..., requests=...) at src/io/publication.rs:1041
+#3  0x000055555657da1d in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:947
+#4  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+#5  0x0000555555e33d2d in kascada::io::owned_work::{async_fn#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}> () at src/io.rs:1480
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec011f30) at src/io/publication.rs:778
+#2  0x00005555563906df in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:436
+#3  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#4  0x00005555563cd6cb in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:752
+#5  0x00005555563ae215 in kascada::storage::append::tests::launch_test::{async_block#1}<kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block_env#0}> () at src/storage/append/tests.rs:76
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=1654, sync=true) at src/io.rs:362
+#1  0x00005555564f01e4 in kascada::io::publication::{impl#10}::prepare_publication_inner::{closure#0} () at src/io/publication.rs:853
+#2  0x0000555555e9770c in kascada::io::IoAdapter::prepare_publication_inner (self=0x7fffec0116d8, directory=0x7fffec013878, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:851
+#3  0x0000555555e970bd in kascada::io::IoAdapter::prepare_publication (self=0x7fffec0116d8, directory=0x7fffec013878, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::NewGeneration, buffer=...) at src/io/publication.rs:831
+#4  0x0000555556390ded in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:440
+#5  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=106, sync=false) at src/io.rs:362
+#1  0x0000555555ea2e3e in kascada::io::IoAdapter::open_at (self=0x7fffec0116d8, root=0x7fffec011f30, name=..., create=false) at src/io.rs:1843
+#2  0x000055555638d7ff in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:364
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cd6cb in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:752
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=273, sync=false) at src/io.rs:362
+#1  0x0000555555e3a194 in kascada::io::{impl#21}::transfer::{closure#0} () at src/io.rs:1030
+#2  0x0000555555ea10db in kascada::io::IoAdapter::transfer (self=0x7fffec0116d8, file=0x7fffec014590, buffer=<error reading variable: Cannot access memory at address 0x21>, offset=0, write=false) at src/io.rs:1025
+#3  0x0000555555ea1019 in kascada::io::IoAdapter::read_at (self=0x7fffec0116d8, file=0x7fffec014590, buffer=..., offset=0) at src/io.rs:1003
+#4  0x000055555638def5 in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:368
+#5  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec0116d8, root=0x7fffec011f30) at src/io/publication.rs:778
+#2  0x000055555638e95d in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:383
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cd6cb in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:752
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec0116d8, bytes=274, sync=true) at src/io.rs:362
+#1  0x0000555555e985a3 in kascada::io::IoAdapter::synchronize_existing_file (self=0x7fffec0116d8, directory=0x7fffec0146b0, name=..., file=0x7fffec014590) at src/io/publication.rs:689
+#2  0x000055555638ef27 in kascada::storage::creation::qualification::read_intent::{async_fn#0} () at src/storage/creation.rs:386
+#3  0x0000555556391aa7 in kascada::storage::creation::qualification::persist_and_issue::{async_fn#0} () at src/storage/creation.rs:461
+#4  0x00005555563ebfa3 in kascada::storage::append::tests::prepared::{async_fn#0} () at src/storage/append/tests.rs:110
+#5  0x00005555563cd6cb in kascada::storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group::{closure#0}::{async_block#0}::{async_block#0} () at src/storage/append/tests.rs:752
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=88, sync=false) at src/io.rs:362
+#1  0x0000555555e95a03 in kascada::io::IoAdapter::root_directory (self=0x7fffec020768, root=0x7fffec020208) at src/io/publication.rs:778
+#2  0x0000555556579adf in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:790
+#3  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+#4  0x0000555555e33d2d in kascada::io::owned_work::{async_fn#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}> () at src/io.rs:1480
+#5  0x0000555556ac2360 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::io::owned_work::{async_fn_env#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}>> () at src/runtime.rs:624
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=316, sync=false) at src/io.rs:362
+#1  0x0000555555e06add in kascada::io::IoAdapter::prepare_children<core::result::Result<kascada::io::publication::DirectoryHandle, kascada::io::IoError>> (self=0x7fffec020768, directory=0x7fffec0209f0, components=..., regular=false, sync_path=false) at src/io/directory.rs:246
+#2  0x0000555555e91cbc in kascada::io::IoAdapter::directory_path (self=0x7fffec020768, directory=0x7fffec0209f0, components=..., sync_path=false) at src/io/directory.rs:187
+#3  0x0000555555e927e7 in kascada::io::IoAdapter::open_descendant_directory (self=0x7fffec020768, directory=0x7fffec0209f0, components=...) at src/io/directory.rs:151
+#4  0x000055555657a0f5 in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:795
+#5  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7fffec020768, bytes=4265, sync=true) at src/io.rs:362
+#1  0x00005555564f1702 in kascada::io::publication::{impl#10}::prepare_publication_bundle::{closure#0} () at src/io/publication.rs:1072
+#2  0x0000555555e999d9 in kascada::io::IoAdapter::prepare_publication_bundle (self=0x7fffec020768, directory=0x7fffec0209f0, ancestors=..., requests=...) at src/io/publication.rs:1041
+#3  0x000055555657da1d in kascada::storage::preparation::{impl#10}::prepare::{async_fn#0} () at src/storage/preparation.rs:947
+#4  0x0000555556577918 in kascada::storage::preparation::{impl#10}::run::{async_fn#0} () at src/storage/preparation.rs:714
+#5  0x0000555555e33d2d in kascada::io::owned_work::{async_fn#0}<core::result::Result<kascada::storage::preparation::PreparedPartition, kascada::storage::preparation::PreparationFailure>, kascada::storage::preparation::{impl#10}::run::{async_fn_env#0}> () at src/io.rs:1480
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7ffff77958d8, bytes=104, sync=true) at src/io.rs:362
+#1  0x0000555555c5db0f in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:87
+#2  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff77958d8, file=0x7ffff77951a0, root=0x7fffec00d908, scope=..., start=160) at src/io/append_parts.rs:63
+#3  0x0000555556beff85 in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::group_at<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80, context=..., predecessor=...) at src/storage/append.rs:470
+#4  0x0000555556bef399 in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::group<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80, predecessor=...) at src/storage/append.rs:441
+#5  0x0000555556bee28e in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::initial_epoch<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80) at src/storage/append.rs:505
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7ffff77958d8, bytes=104, sync=true) at src/io.rs:362
+#1  0x0000555555c5db0f in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:87
+#2  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff77958d8, file=0x7ffff77951a0, root=0x7fffec0233a8, scope=..., start=160) at src/io/append_parts.rs:63
+#3  0x0000555556beff85 in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::group_at<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80, context=..., predecessor=...) at src/storage/append.rs:470
+#4  0x0000555556bef399 in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::group<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80, predecessor=...) at src/storage/append.rs:441
+#5  0x0000555556bee28e in kascada::storage::append::Core<kascada::storage::preparation::PreparedPartition>::initial_epoch<kascada::storage::preparation::PreparedPartition> (self=0x7ffff7794e80) at src/storage/append.rs:505
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7ffff6ee6b58, bytes=104, sync=true) at src/io.rs:362
+#1  0x0000555555c5db0f in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:87
+#2  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff6ee6b58, file=0x7ffff6f0b0e0, root=0x7fffec00d908, scope=..., start=320) at src/io/append_parts.rs:63
+#3  0x0000555556bf23f5 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group_at<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6ee6148, context=..., predecessor=...) at src/storage/append.rs:470
+#4  0x0000555556bf1809 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6ee6148, predecessor=...) at src/storage/append.rs:441
+#5  0x0000555556b29979 in kascada::storage::append::driver::Driver::ensure_collecting (self=0x7ffff6ee6148) at src/storage/append/driver.rs:1770
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7ffff6d5db58, bytes=104, sync=true) at src/io.rs:362
+#1  0x0000555555c5db0f in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:87
+#2  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff6d5db58, file=0x7ffff6d820e0, root=0x7fffec0233a8, scope=..., start=320) at src/io/append_parts.rs:63
+#3  0x0000555556bf23f5 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group_at<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6d5d148, context=..., predecessor=...) at src/storage/append.rs:470
+#4  0x0000555556bf1809 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6d5d148, predecessor=...) at src/storage/append.rs:441
+#5  0x0000555556b29979 in kascada::storage::append::driver::Driver::ensure_collecting (self=0x7ffff6d5d148) at src/storage/append/driver.rs:1770
+IO SLOT SEARCH
+#0  kascada::io::IoAdapter::reserve (self=0x7ffff6ee6b58, bytes=104, sync=true) at src/io.rs:362
+#1  0x0000555555c5db0f in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:87
+#2  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff6ee6b58, file=0x7ffff6f0b0e0, root=0x7fffec00d908, scope=..., start=681) at src/io/append_parts.rs:63
+#3  0x0000555556bf23f5 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group_at<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6ee6148, context=..., predecessor=...) at src/storage/append.rs:470
+#4  0x0000555556b29dbd in kascada::storage::append::driver::Driver::ensure_collecting (self=0x7ffff6ee6148) at src/storage/append/driver.rs:1769
+#5  0x0000555556b26f85 in kascada::storage::append::driver::Driver::step_member (self=0x7ffff6ee6148) at src/storage/append/driver.rs:1609
+ACTUAL REFUSAL used=256 amount=1 limit=256
+#0  kascada::resources::take (counter=0x7ffff0004da8, amount=1, limit=256, high=0x7ffff0004db8) at src/resources.rs:226
+#1  0x00005555563f018a in kascada::resources::Budget::try_reserve (self=0x7fffec00d920, charge=...) at src/resources.rs:187
+#2  0x000055555656d5b8 in kascada::shared::LeasedArc<kascada::storage::root::RootControl>::try_clone<kascada::storage::root::RootControl> (self=0x7fffec00d908) at src/shared.rs:46
+#3  0x0000555556b21033 in kascada::storage::root::RootLease::try_clone (self=0x7fffec00d908) at src/storage/root.rs:102
+#4  0x0000555555c5ddcd in kascada::io::append_parts::{impl#0}::preclaim_append_parts::{closure#0} () at src/io/append_parts.rs:89
+#5  0x0000555555e8c9a6 in kascada::io::IoAdapter::preclaim_append_parts (self=0x7ffff6ee6b58, file=0x7ffff6f0b0e0, root=0x7fffec00d908, scope=<error reading variable: Cannot access memory at address 0x50>, start=681) at src/io/append_parts.rs:63
+#6  0x0000555556bf23f5 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::group_at<kascada::storage::segment_inventory::CanonicalCustody> (self=0x7ffff6ee6148, context=..., predecessor=...) at src/storage/append.rs:470
+#7  0x0000555556b29dbd in kascada::storage::append::driver::Driver::ensure_collecting (self=0x7ffff6ee6148) at src/storage/append/driver.rs:1769
+#8  0x0000555556b26f85 in kascada::storage::append::driver::Driver::step_member (self=0x7ffff6ee6148) at src/storage/append/driver.rs:1609
+#9  0x0000555556b990d7 in kascada::storage::append::driver::{impl#14}::run::{async_fn#0} () at src/storage/append/driver.rs:1855
+#10 0x0000555556b3032b in kascada::storage::append::driver::{impl#9}::poll (self=..., cx=0x7ffff784d158) at src/storage/append/driver.rs:730
+#11 0x0000555556ac6690 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::append::driver::ActorTask> () at src/runtime.rs:624
+#12 0x0000555555db7cc0 in core::ops::function::FnOnce::call_once<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>, ()> () at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/ops/function.rs:250
+#13 0x000055555640eaea in core::panic::unwind_safe::{impl#23}::call_once<core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>, kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>> (self=...) at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/panic/unwind_safe.rs:275
+#14 0x000055555643b2f8 in std::panicking::catch_unwind::do_call<core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>, core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>> (data=0x7ffff784c9a0) at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:576
+#15 0x0000555555fb600b in __rust_try ()
+#16 0x0000555555fa66e9 in std::panicking::catch_unwind<core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>, core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>> (f=...) at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panicking.rs:544
+#17 std::panic::catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>, core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>> (f=...) at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/std/src/panic.rs:359
+#18 0x0000555556a2a04d in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}<kascada::storage::append::driver::ActorTask> (cx=0x7ffff784d158) at src/runtime.rs:624
+#19 0x0000555555f15ed0 in core::future::poll_fn::{impl#2}::poll<core::result::Result<(), kascada::runtime::WorkerError>, kascada::runtime::caught_pinned::{async_fn#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>> (self=..., cx=0x7ffff784d158) at /home/jason/.rustup/toolchains/stable-x86_64-unknown-linux-gnu/lib/rustlib/src/rust/library/core/src/future/poll_fn.rs:151
+
+thread 'kascada-shard-0' (1231335) panicked at src/storage/append/tests.rs:830:56:
+two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group: next_ticket terminal before A6: error Io(Admission(Exhausted)), original_native_returned=true, frontiers=AppendFrontiers { l: 0, a: 3, d: 0, c: 0, source_position: 320, source_generation: 1, group_sequence: 1 }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[Thread 0x7ffff72566c0 (LWP 1231338) exited]
+[Thread 0x7ffff76586c0 (LWP 1231336) exited]
+[Thread 0x7ffff74576c0 (LWP 1231337) exited]
+[Thread 0x7ffff78596c0 (LWP 1231335) exited]
+
+thread 'storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group' (1231333) panicked at src/storage/creation.rs:651:9:
+Some(WorkerError("local task panicked"))
+[Thread 0x7ffff7a5a6c0 (LWP 1231334) exited]
+FAILED
+
+failures:
+
+failures:
+    storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 203 filtered out; finished in 2.46s
+
+[Thread 0x7ffff7c5b6c0 (LWP 1231333) exited]
+[Inferior 1 (process 1231330) exited with code 0145]

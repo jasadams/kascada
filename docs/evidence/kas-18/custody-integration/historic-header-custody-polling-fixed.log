@@ -1,0 +1,13 @@
+   Compiling kascada v0.1.0 (/tmp/kascada-kas18-inventory)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 2.79s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 5 tests
+test storage::segment_inventory::tests::activation_has_one_ledger_and_generation_qualified_keys_and_separate_cursors ... ok
+test storage::segment_inventory::tests::capacity_and_pressure_refusal_return_original_without_physical_or_memory_change ... ok
+test storage::segment_inventory::tests::grown_obligation_is_refused_as_initial_and_returned_with_full_retained_capacity ... ok
+test storage::segment_inventory::tests::initial_restore_preserves_all_actual_files_ledgers_evidence_and_digest ... ok
+test storage::segment_inventory::tests::preaccepted_attachment_and_activation_need_no_remaining_ordinary_credit ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 199 filtered out; finished in 0.04s
+

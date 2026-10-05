@@ -1,0 +1,70 @@
+{
+  "jobs": [
+    {
+      "jid": "e911c55e2b7e130ecd3f7cd7b2ce3188",
+      "name": "Identity Resolution",
+      "start-time": 1791025000887,
+      "end-time": -1,
+      "duration": 96128,
+      "state": "RUNNING",
+      "last-modification": 1791025003370,
+      "tasks": {
+        "running": 2,
+        "canceling": 0,
+        "canceled": 0,
+        "total": 2,
+        "created": 0,
+        "scheduled": 0,
+        "deploying": 0,
+        "reconciling": 0,
+        "finished": 0,
+        "initializing": 0,
+        "failed": 0
+      }
+    },
+    {
+      "jid": "bbaade877a4b0cea16574f48aa25f30d",
+      "name": "Profile Updater",
+      "start-time": 1791025005952,
+      "end-time": -1,
+      "duration": 91063,
+      "state": "RUNNING",
+      "last-modification": 1791025006689,
+      "tasks": {
+        "running": 2,
+        "canceling": 0,
+        "canceled": 0,
+        "total": 2,
+        "created": 0,
+        "scheduled": 0,
+        "deploying": 0,
+        "reconciling": 0,
+        "finished": 0,
+        "initializing": 0,
+        "failed": 0
+      }
+    },
+    {
+      "jid": "8b435ec353058638c7effec0fc28e2e0",
+      "name": "Sessionization",
+      "start-time": 1791025009569,
+      "end-time": -1,
+      "duration": 87446,
+      "state": "RUNNING",
+      "last-modification": 1791025010298,
+      "tasks": {
+        "running": 2,
+        "canceling": 0,
+        "canceled": 0,
+        "total": 2,
+        "created": 0,
+        "scheduled": 0,
+        "deploying": 0,
+        "reconciling": 0,
+        "finished": 0,
+        "initializing": 0,
+        "failed": 0
+      }
+    }
+  ]
+}

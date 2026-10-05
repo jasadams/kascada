@@ -1,0 +1,112 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 11.22s
+     Running unittests src/lib.rs (target/debug/deps/kascada-dc6fcf317aae80b3)
+
+running 76 tests
+test config::tests::aggregate_overflow_and_profile_overcommit_are_errors ... ok
+test config::tests::counts_are_independent_from_bytes ... ok
+test config::tests::impossible_native_and_fetch_plans_are_rejected ... ok
+test config::tests::reviewed_profiles_and_read_only_accessors ... ok
+test config::tests::emergency_counts_and_complete_allocations_cannot_be_consumed_by_payloads ... ok
+test config::tests::retention_sentinels_and_planning_reserves_are_explicit ... ok
+test config::tests::zero_hold_is_valid_but_unsupported_execution_is_rejected ... ok
+test config::tests::snapshots_catalog_and_disk_need_complete_peak_plans ... ok
+test config::tests::terminal_reserve_covers_fixed_executor_control_for_custom_profiles ... ok
+test identity::tests::types_preserve_incarnations_and_checked_ranges ... ok
+test cpu::tests::dropped_offload_waiter_remains_in_owner_deadline_drain_until_real_terminal ... ok
+test cpu::tests::cancelled_native_job_keeps_decompression_scratch_until_real_terminal ... ok
+test cpu::tests::worker_panic_fails_active_and_queued_receipts_and_closes_broker_admission ... ok
+test cpu::tests::panicking_active_and_queued_wakers_do_not_interrupt_failure_cleanup ... ok
+test io::inventory::tests::invalid_expected_names_and_descriptor_pressure_refuse_before_dispatch ... ok
+test io::inventory::tests::maximum_length_components_fit_the_fixed_dirent_scratch ... ok
+test io::publication::tests::cancelled_unlink_keeps_accepted_helper_and_exact_descriptor_lifetime ... ok
+test io::publication::tests::accepted_cancellation_does_not_cancel_publication_or_release_live_resources ... ok
+test io::publication::tests::cancelled_serial_reconciliation_still_unlinks_and_retires_exact_fd ... ok
+test io::inventory::tests::empty_and_exact_six_entry_inventories_use_independent_cursors ... ok
+test io::publication::tests::generation_collision_preserves_old_file_and_retains_new_artifact_for_reconciliation ... ok
+test io::publication::tests::bundle_stops_on_failure_preserving_prior_files_current_artifact_and_untouched_state ... ok
+test io::publication::tests::exact_unlink_and_close_witnesses_conserve_bound_physical_disk_credits ... ok
+test io::inventory::tests::symlink_directory_and_multiple_links_are_not_regular_inventory ... ok
+test io::publication::tests::exclusive_initial_state_and_each_single_file_failure_preserve_uncertainty ... ok
+test io::publication::tests::invalid_policy_components_and_depth_refuse_without_reserving_stage_capacity ... ok
+test io::publication::tests::exact_close_observer_waits_for_all_handle_clones_and_never_steals_private_close_result ... ok
+test io::inventory::tests::unknown_and_overfull_namespace_refuse_without_changes ... ok
+test io::publication::tests::hardlinked_orphan_is_rejected_before_unlink_and_no_retirement_witness_is_fabricated ... ok
+test io::publication::tests::namespace_publication_reopens_exact_bytes_and_deliberately_replaces_state ... ok
+test io::publication::tests::helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_work ... ok
+test io::publication::tests::no_create_reconciliation_and_wrong_inode_or_symlink_unlink_never_mutate_namespace ... ok
+test io::publication::tests::private_owned_orchestration_waits_for_nested_publication_without_holding_io_lane ... ok
+test io::publication::tests::replaced_root_path_refuses_before_creation_in_both_old_and_new_namespaces ... ok
+test io::publication::tests::reconciliation_preserves_durable_prefix_and_rejects_wrong_physical_directory ... ok
+test io::publication::tests::root_replacement_after_file_sync_reports_mutation_and_retains_synced_temp_artifact ... ok
+test io::publication::tests::polling_driver_never_dispatched_write_parks_without_losing_owned_suffix ... ok
+test io::publication::tests::single_file_pause_retains_accepted_work_after_dropped_interest ... ok
+test io::publication::tests::serial_reconciliation_preclaims_one_lane_and_releases_exact_orphan_refs ... ok
+test io::tests::injected_short_zero_and_failed_completion_progress ... ok
+test resources::observation_tests::cumulative_observation_counter_saturates_without_wrapping ... ok
+test resources::observation_tests::merging_linear_leases_preserves_accounting_and_returns_foreign_donor ... ok
+test io::publication::tests::unlink_directory_sync_error_never_yields_namespace_retirement ... ok
+test shared::tests::last_reference_retires_control_and_failed_clone_rolls_back ... ok
+test io::publication::tests::symlink_ancestor_is_rejected_and_existing_temporary_is_never_truncated ... ok
+test shared::tests::failed_creation_returns_value_and_releases_control ... ok
+test io::publication::tests::unstarted_bundle_witness_refunds_only_exact_unused_disk_plan ... ok
+test io::publication::tests::sparse_bundle_first_present_file_owns_ancestry_and_state_remains_last ... ok
+test storage::creation::tests::grant_restore_subprocess ... ok
+test io::publication::tests::whole_plan_refuses_before_mutation_and_returns_original_buffer_under_sync_pressure ... ok
+test storage::creation::tests::foreign_definition_and_stale_incarnation_refuse_before_persistence ... ok
+test io::publication::tests::three_file_bundle_uses_one_serial_sync_allowance_and_one_pinned_destination ... ok
+test storage::preparation::crash_tests::crash_child_entrypoint ... ok
+test storage::creation::tests::durable_fixture_publication_reopens_before_issuing_grant ... ok
+test storage::creation::tests::issuance_pressure_and_invalid_reservations_fail_before_namespace_mutation ... ok
+test storage::creation::tests::strict_intent_codec_matches_independent_literal_and_rejects_damage ... ok
+test io::tests::gated_real_write_sync_fifo_and_failed_task_terminal ... ok
+test storage::creation::tests::durable_grant_restores_across_actual_processes ... ok
+test storage::creation::tests::linked_or_corrupt_durable_intent_cannot_reissue_authority ... ok
+test storage::creation::tests::missing_or_foreign_intent_cannot_issue_or_recreate ... ok
+test storage::preparation::tests::complete_preflight_pressure_returns_original_owner_and_grant ... ok
+test storage::preparation::namespace_tests::exact_temporary_corruption_and_oversized_prefix_are_damage ... ok
+test storage::preparation::namespace_tests::exact_temporary_symlink_and_directory_never_become_cleanup_candidates ... ok
+test storage::preparation::tests::empty_preparation_matches_independent_complete_files_after_join ... ok
+test storage::preparation::namespace_tests::exact_final_and_temporary_hardlinks_refuse_without_retiring_either_name ... ok
+test storage::preparation::tests::lost_reply_interest_does_not_cancel_accepted_preparation_or_refund_disk ... ok
+test storage::preparation::tests::existing_exact_preparation_resynchronizes_without_rewriting_or_new_generation ... ok
+test worker_config::tests::cpu_max_is_strict_and_integer_based ... ok
+test worker_config::tests::membership_and_mount_roots_are_component_matched ... ok
+test storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback ... FAILED
+test storage::preparation::tests::pressure_after_admission_returns_unmutated_owner_and_exact_grant ... ok
+test storage::preparation::crash_tests::killed_after_each_file_namespace_barrier_recovers_same_intent_in_fresh_runtime ... ok
+test storage::preparation::namespace_tests::exact_same_intent_partial_temporary_resumes_each_stage_without_temporary_debt ... ok
+test storage::preparation::namespace_tests::unknown_higher_generation_and_foreign_temporaries_are_never_imported_or_removed ... ok
+test storage::preparation::tests::no_prepared_receipt_at_intermediate_barriers_and_no_fresh_admission_after_write ... ok
+test storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes ... FAILED
+
+failures:
+
+---- storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback stdout ----
+
+thread 'kascada-shard-0' (2380009) panicked at src/storage/preparation/tests.rs:363:17:
+assertion `left == right` failed
+  left: Nonserving
+ right: Offline
+
+thread 'storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback' (2379951) panicked at src/storage/creation.rs:593:9:
+Some(WorkerError("local task panicked"))
+
+---- storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes stdout ----
+
+thread 'kascada-shard-0' (2380150) panicked at src/storage/preparation/tests.rs:232:21:
+assertion `left == right` failed
+  left: Nonserving
+ right: Offline
+
+thread 'storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes' (2379891) panicked at src/storage/creation.rs:593:9:
+Some(WorkerError("local task panicked"))
+
+
+failures:
+    storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes
+    storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback
+
+test result: FAILED. 74 passed; 2 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.22s
+
+error: test failed, to rerun pass `--lib`

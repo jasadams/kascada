@@ -1,0 +1,32 @@
+# Compiled fixed metadata chain extraction — isolated handoff
+
+Main sources remain untouched. This is a replacement of the existing checkpoint physical runner, not a second publication path or a roll writer.
+
+## Exact integration
+
+Apply only the three focused `handoff/*.patch` files after checking `source-hashes.json` baselines. `append.rs` adds one private module; checkpoint owns capture, typed CPU input/output, generation reservation, preclaim, install and actor state; metadata_chain owns the same fixed three physical stages and two displaced-state close retirements. Do not overlay this tree: the inventory/custody agent owns separate checkpoint/append changes. Resolve those changes at the domain wrapper boundary.
+
+`Stage0Expectation` is current concrete checkpoint generation/hash input. The private noncloneable `CheckpointBurned` is minted only after real stage0 completion, exact length, predecessor displacement, same FileCore ledger binding, destination witness resolution and accepted-scope gate. Stages1 AND2 require that token. No unused Roll declaration/constructor is present. Typed roll preparation must extend this exact shared runner only when real qualified roll CPU input and owner install exist.
+
+`ChainOutcome` retains three files/physical ledgers, two displacement/close controls, exact hashes/lengths and first failure/artifact. `published_prefix` records real successful IO even when subsequent qualification fails; `qualified_prefix` is separate. Domain install requires both3 and matching actual burn capability. Current observer is still the LAST fallible preflight claim. IO prospective predecessor/close and all three stage plans/disk identities/outputs/tasks are accepted before stage0. Unattempted disk remains Pending until its own execution; attempted obligations remain retained on failure.
+
+Fixed2 retirement receives only displaced old-state and burn-state after owner install releases all predecessor aliases. It refunds only exact NamespaceRetirement+actual PhysicalCloseWitness, preserving mismatch inputs. Existing source and immutable checkpoint custody never enter that refund loop. CP wrapper retains captured source/context through completion and retirement.
+
+No new allocations or admissions were introduced by extraction. Existing compiler-inferred `publication_frame_size(publish)` now measures the wrapper plus inline shared future; exact output/local Plan/Retirement size expressions include actual changed structs. The wrapper still uses the existing funded Box and OwnedOperation outer frame. No second Box, generic callback, serializer, catalog grant or authority bool exists.
+
+## Qualification
+
+Original checkpoint test files remain byte-identical to main. Both GNU driver runs used `KASCADA_CHECKPOINT_ORACLE=1` AND `KASCADA_CHECKPOINT_CRASH_ORACLE=1`; full commands are `handoff/commands.txt`, stdout/stderr `qualification/{polling,native}-test.log`. Each run passed9 entries, including six actual SIGKILL scenarios (3 barriers × none/LZ4). Each backend exported six distinct crash oracle JSONs plus state/journal/CP images; absent env is NOT reported as independent oracle verification. Python JSON decode of all twelve exported oracle results also passed. Strict all-target Clippy passed, log `qualification/clippy.log`.
+
+SIGKILL is process termination with host page cache retained. It proves independently readable image/barrier relationships and acknowledged-reference ordering, not power-loss durability, restart recovery, actual roll operation or Java rerun of these extraction exports. Existing original Java source evidence is unchanged. No main matrix was rerun for this isolated extraction yet; independent activation review and integrated qualification remain required.
+
+## Smallest subsequent custody/roll sequence and hazards
+
+1. Integrate reviewed complete-inventory CPU summary/cached digest seam selectively. Do not replace root CPU execution-credit fixes or copy the staged one-row compatibility adapter. Snapshot structural version/count/hash must come from actual canonical inventory, shared bounded field4 encoder and current owner scope.
+2. Move initial source FileHandle+PhysicalDisk into ONE owner-private SegmentCustody inventory; retain owner/directory/prepared evidence separately. Never duplicate a disk ledger or special-case an alias in PreparedPartition as one authority while other rows own another. Prelaunch refusal must reconstruct the exact initial PreparedPartition without allocation, observer claim or forfeiting ledger (one untouched160-byte source). Initial epoch grant still derives before that transfer.
+3. Separate active writer cursor (successor generation, offset160, ordinal0) from last committed SourcePosition (old Sealed source until real successor seal). Global group sequence continues. Growth/IO resolve exact active FileCore+disk, capture/readback resolves actual committed source. Add source generation to committed-group/history selection and bounded<=64 lookup, not synchronous512-row scan.
+4. Extend common fixed3 runner with concrete typed roll domain stage0 after CPU can qualify intent/header/final and root can supply exact guarded predecessors. Common physical runner remains singular; business trigger/capture/source terminal validation/owner install remain domain-owned. New roll enum storage/task layouts must be funded before intent, not boxed after burn.
+5. One actor metadata-maintenance slot excludes checkpoint/roll overlap. Roll blocks native membership until final install. CP retains current concurrency and captured L/C while preserving newer C. Failure holds complete common outcome until actual tracked IO retires, fences owner, never adopts unknown files by name.
+6. Install retains old source and old CPs linked/charged. Only old canonical state+intent-state retire through fixed2 proof loop. Preparing resume requires actual persisted tuple and real resynchronization/authority; expected hashes/filename/H alone cannot mint RollPreparing.
+
+Codec512 inventory ceiling is not a claim512 segments fit default FD/disk/profile limits, nor an excuse to enlarge128-group history silently. Header-only successor has no idle deadline; existing funded timer may multiplex logical deadlines. Journal restart/truncation/recovery remains KAS19. The current generalized independent source oracle supports a Sealed CP source and final header-only Active; actual writer qualification still must export complete real source journals and retained CP prefix.

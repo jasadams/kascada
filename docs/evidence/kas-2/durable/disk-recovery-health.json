@@ -1,0 +1,6 @@
+{
+  "time_unix_ns": 1791029776863275253,
+  "metric_lines": [
+    "redpanda_storage_disk_free_space_alert{} 0.000000"
+  ]
+}

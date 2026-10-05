@@ -1,0 +1,13 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 19.00s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 5 tests
+test storage::replay_checkpoint::tests::actual_none_lz4_source_facts_and_all_seven_fields_compare ... ok
+test storage::replay_checkpoint::tests::every_retry_slot_is_compared_without_seeding_from_checkpoint ... ok
+test storage::replay_checkpoint::tests::exact_array_probe_full_tlv_eof_and_sticky_refusal ... ok
+test storage::replay_checkpoint::tests::nonzero_origin_and_completion_require_no_new_admission ... ok
+test storage::replay_checkpoint::tests::producer_turns_are_indexed_bounded_and_order_is_exact ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 280 filtered out; finished in 0.03s
+

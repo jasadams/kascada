@@ -1,0 +1,812 @@
+{
+  "none": {
+    "references": [
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 2147483646,
+          "last_sequence": 0,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 2147483646,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 2147483647,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 0,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-0.batch",
+        "source_sha256": "91640b9a3da008ab2ae97712cd428c8894c97a1c1789d06788f7df7bd7431926"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 1,
+          "last_sequence": 3,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 1,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 2,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 3,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-1.batch",
+        "source_sha256": "7ed2d0f37616851fca32130c4def6f38714f631f58e0bd7958b24fda59b14ca0"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 4,
+          "last_sequence": 6,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 4,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 5,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 6,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-2.batch",
+        "source_sha256": "b937560287bd8aa00de61122d9c5195686547fd5aad8741114d2b23c2c785b94"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 7,
+          "last_sequence": 9,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 7,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 8,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 9,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-3.batch",
+        "source_sha256": "7da6f0d13da343b2c6222bc7f456d13198e827c789d60d1b308a3a1f6f9dd256"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 10,
+          "last_sequence": 12,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 10,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 11,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 12,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-4.batch",
+        "source_sha256": "06f9b262d94fe2bcb1cdb6c717ef3bc1cd4215b1e771b2dd1922f5f915c002b0"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 13,
+          "last_sequence": 15,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 13,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 14,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 15,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "none-client-5.batch",
+        "source_sha256": "200068a5b7b77df935743b46cc1f64814ac17aef0a458f7bac38ef45b617d574"
+      },
+      {
+        "source": "none-client-6.batch",
+        "source_sha256": "6f860a887727cedfc7de4072f96b802110f2e4a91828f32fdd18732df6018c11",
+        "decoded_original": {
+          "base_offset": 0,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_id": 42,
+          "producer_epoch": 2,
+          "base_sequence": 16,
+          "last_sequence": 18,
+          "records": [
+            {
+              "offset": 0,
+              "timestamp": 1000,
+              "sequence": 16,
+              "key_hex": "6b6579",
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e",
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ]
+            },
+            {
+              "offset": 1,
+              "timestamp": 995,
+              "sequence": 17,
+              "key_hex": null,
+              "value_bytes": -1,
+              "value_sha256": null,
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ]
+            },
+            {
+              "offset": 2,
+              "timestamp": 1010,
+              "sequence": 18,
+              "key_hex": "",
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad",
+              "headers": []
+            }
+          ]
+        }
+      }
+    ],
+    "first": "actual KAS17 actor exported journal; frozen source Java evidence copied",
+    "second": "constructed model fixture, not actual roll writer",
+    "java_command": [
+      "java",
+      "-cp",
+      "/home/jason/.m2/repository/org/apache/kafka/kafka-clients/3.4.0/kafka-clients-3.4.0.jar:/home/jason/.m2/repository/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/jason/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "/tmp/kascada-kas18-oracle/tools/codec-fixtures/Decode.java",
+      "/tmp/kascada-kas18-oracle/tests/fixtures/kas-18/sources/none-client-6.batch"
+    ]
+  },
+  "lz4": {
+    "references": [
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 2147483646,
+          "last_sequence": 0,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 2147483646,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 2147483647,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 0,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-0.batch",
+        "source_sha256": "088c912d6d07a7870720ade51c4a65502d51de851afdca0c0558900dada6cb46"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 1,
+          "last_sequence": 3,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 1,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 2,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 3,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-1.batch",
+        "source_sha256": "bbf29212ea1abd61748736b717e8d0db95500fd8fdd73cd1ff637eefef3c839c"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 4,
+          "last_sequence": 6,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 4,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 5,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 6,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-2.batch",
+        "source_sha256": "06fba45e7b6c466198ae50d9503918060302f40c45d3b1441dd1375184659766"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 7,
+          "last_sequence": 9,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 7,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 8,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 9,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-3.batch",
+        "source_sha256": "056cbfe9162a0cbda8defcdf693c6c1a9b333e2c51f9135aa0ee860642893e30"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 10,
+          "last_sequence": 12,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 10,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 11,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 12,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-4.batch",
+        "source_sha256": "1731ad5991f88af46b229deefb82141138ab4e3efa6cc93f1b8dca79ff6b37b3"
+      },
+      {
+        "decoded_original": {
+          "base_offset": 0,
+          "base_sequence": 13,
+          "last_sequence": 15,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_epoch": 2,
+          "producer_id": 42,
+          "records": [
+            {
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ],
+              "key_hex": "6b6579",
+              "offset": 0,
+              "sequence": 13,
+              "timestamp": 1000,
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e"
+            },
+            {
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ],
+              "key_hex": null,
+              "offset": 1,
+              "sequence": 14,
+              "timestamp": 995,
+              "value_bytes": -1,
+              "value_sha256": null
+            },
+            {
+              "headers": [],
+              "key_hex": "",
+              "offset": 2,
+              "sequence": 15,
+              "timestamp": 1010,
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad"
+            }
+          ]
+        },
+        "source": "lz4-client-5.batch",
+        "source_sha256": "f2349ecb41be29b44cf1999736807f50ef4d6eb58848f26dc6b4fdad81c3f59c"
+      },
+      {
+        "source": "lz4-client-6.batch",
+        "source_sha256": "55173cfb017522867db38c70345b84173708c2aebb63e802a67dc26fc0d3588d",
+        "decoded_original": {
+          "base_offset": 0,
+          "leader_epoch": -1,
+          "max_timestamp": 1010,
+          "producer_id": 42,
+          "producer_epoch": 2,
+          "base_sequence": 16,
+          "last_sequence": 18,
+          "records": [
+            {
+              "offset": 0,
+              "timestamp": 1000,
+              "sequence": 16,
+              "key_hex": "6b6579",
+              "value_bytes": 5,
+              "value_sha256": "a7937b64b8caa58f03721bb6bacf5c78cb235febe0e70b1b84cd99541461a08e",
+              "headers": [
+                [
+                  "647570",
+                  null
+                ],
+                [
+                  "647570",
+                  ""
+                ]
+              ]
+            },
+            {
+              "offset": 1,
+              "timestamp": 995,
+              "sequence": 17,
+              "key_hex": null,
+              "value_bytes": -1,
+              "value_sha256": null,
+              "headers": [
+                [
+                  "656d707479",
+                  "0001ff"
+                ]
+              ]
+            },
+            {
+              "offset": 2,
+              "timestamp": 1010,
+              "sequence": 18,
+              "key_hex": "",
+              "value_bytes": 2048,
+              "value_sha256": "e5a00aa9991ac8a5ee3109844d84a55583bd20572ad3ffcd42792f3c36b183ad",
+              "headers": []
+            }
+          ]
+        }
+      }
+    ],
+    "first": "actual KAS17 actor exported journal; frozen source Java evidence copied",
+    "second": "constructed model fixture, not actual roll writer",
+    "java_command": [
+      "java",
+      "-cp",
+      "/home/jason/.m2/repository/org/apache/kafka/kafka-clients/3.4.0/kafka-clients-3.4.0.jar:/home/jason/.m2/repository/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/jason/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "/tmp/kascada-kas18-oracle/tools/codec-fixtures/Decode.java",
+      "/tmp/kascada-kas18-oracle/tests/fixtures/kas-18/sources/lz4-client-6.batch"
+    ]
+  }
+}

@@ -1,0 +1,268 @@
+# Thread-per-core runtime and I/O evaluation
+
+KAS-3 is complete. Select Compio 0.19.2 as the execution foundation, with explicit native
+io_uring and polling startup modes. The decision is based on owned-buffer I/O,
+local partition ownership and bounded pressure/drain evidence, not a speed win.
+Kascada has no implemented broker. The experiment is isolated under
+`tools/runtime-probe`, and its opaque frames are not a Kafka protocol or log.
+
+## Invariants and scope
+
+Two dedicated OS threads each run one local executor. Four experimental partition
+identities have fixed owners; only their owner thread may mutate ordering and
+completion state. Local tasks never migrate. Optional affinity is explicit and
+restricted to the process's allowed CPUs. Shards are workers, not replicas.
+
+Ingress reads a bounded header before allocating a body. Partition admission
+must precede global count/byte reservation, so blocked sends for a hot partition
+cannot consume every global credit. Count and byte limits include allocated
+body/readback/reply capacity through routing, I/O and response completion, not
+just queue membership. Connection and blocked-waiter counts are separately bounded.
+A transfer moves ownership; it does not create another mutable buffer owner.
+
+Partition owners submit immutable file jobs and consume completion results.
+A bounded file worker may operate a descriptor but cannot mutate partition state.
+Native completion operations retain their buffers until actual completion.
+A client disconnect does not prove cancellation or an unwritten request; admitted
+work must be drained to a terminal outcome. Permits must not be released while
+kernel/offload work still retains a buffer. Shutdown closes ingress/admission,
+reconciles admitted work and joins workers; a watchdog kill is a failed shutdown,
+not evidence of graceful cancellation.
+
+The same path performs real TCP transfer, file append/synchronization and readback.
+The synchronization boundary is an experiment parameter. It does not specify
+Kafka acknowledgement semantics, group commit, segment/index formats, recovery
+or power-loss safety. Those belong to the storage design. No application settings
+or reference repositories change.
+
+Future broker integration preserves these ownership/admission/I/O boundaries.
+Native Kafka batches will be opaque owned buffers at the runtime boundary;
+protocol handlers cannot bypass partition admission or commitment. Stable topic
+identities, distributed authority and actual partition lifecycle are separate
+designs, not invented runtime abstractions.
+
+## Evaluation approach
+
+Compare native completion I/O with Tokio current-thread/LocalSet networking and
+explicitly bounded persistent file offload. Review Glommio and Monoio as alternatives
+against primary documentation and pinned reference code. Do not equate a library's
+name, thread-per-core claim or use by Iggy with a measured fit.
+
+The shared developer host was heavily contended during KAS-2. This evaluation
+prioritizes ownership, cancellation/resource correctness, idle behavior and fair
+progress. Timing figures retain host load and backend/configuration provenance;
+no portable throughput winner follows from noisy microbenchmarks.
+
+Required experiment scenarios:
+
+- Route ingress on one shard to both owners; independently verify TCP responses,
+  persisted bytes and partition order, with zero owner-thread violations.
+- Saturate count and byte budgets separately, reject oversized headers before
+  allocation, and reconcile permits/allocation peaks after each scenario.
+- Keep a cold partition on the hot owner progressing, alongside the other shard;
+  measure timer delay and service gaps, not merely throughput across two executors.
+- Retain a once-polled pending real I/O future to model delayed completion
+  consumption without claiming physically slow media; disconnect during I/O
+  and keep owned buffers charged until operations finish.
+- Exercise an actual failing file operation and preserve failures explicitly.
+- Stop under routing/I/O pressure without leaked work, permits or detached threads.
+- Measure idle/light phases and repeat under a one-CPU quota and declared memory
+  cap, recording actual backend selection, CPU throttling and optional affinity.
+
+Experiment parameter choices are not broker defaults. A startup/kernel probe
+alone cannot complete this ticket.
+
+## Alternatives
+
+Primary documentation and pinned reference source are compared in
+[runtime research](../evidence/kas-3/runtime-research.md).
+
+| Candidate | Fit and tradeoff | Evaluation |
+| --- | --- | --- |
+| Compio 0.19.2 | Local executor and owned completion buffers; native and polling drivers share the ownership interface. Pre-1.0 API/toolchain and deployment qualification remain costs. | Same two-shard experiment with explicit driver selection |
+| Tokio 1.53.2 | Mature local task interface and broad ecosystem. Filesystem operations require bounded immutable offload jobs; started jobs are not cancellable by dropping their waiters. | Same experiment, current-thread + LocalSet, one persistent file worker per shard |
+| Glommio 0.9.0 | Local scheduling shares/latency hints and direct I/O; alignment, memlock and deployment constraints add work for this small Linux deployment. | Source comparison; not benchmarked or ruled out by measured speed |
+| Monoio 0.2.4 | Owned-buffer native/legacy I/O and explicit cancellation support. Another adapter without a demonstrated advantage for the current contract. | Source comparison; not benchmarked |
+
+Iggy's Compio use is supporting reference evidence, not the decision. Its
+zero-helper policy, ring sizing, kernel flags and inline allocation syscalls are
+not copied. A future incompatible or unsafe dependency change reopens this choice.
+
+## Required implementation policy
+
+- One local runtime per explicit shard thread, with fixed partition owners;
+  affinity optional and validated against the allowed CPU mask. Worker count must
+  respect quotas and actual workloads; the experiment's two owners on one CPU
+  deliberately exercise sharing rather than prescribe a deployment default.
+- Both Compio `io-uring` and `polling` features must be compiled for selectable
+  drivers. Without the fusion build, `driver_type` is ignored. Select a configured
+  driver and verify/report it on every owner before admitting traffic. Native
+  startup failure may lead to a deliberate configured polling restart; an I/O
+  error never triggers transparent append retry on another backend.
+- No SQPOLL/busy-spin assumption. Bound helper workers explicitly (one per shard
+  in the experiment), and bound their operation submissions through admission.
+  A helper-thread cap alone does not bound pending bytes or jobs.
+- Admission precedes body allocation; a partition quota precedes global credits.
+  Requests/completions carry their leases until terminal I/O and response handling.
+  The concrete mutex/event counters here are experiment instrumentation, not an
+  approved global mutable-state design for the broker hot path.
+- Blocking calls, compression and large CPU work never run unchecked on owners.
+  Use bounded immutable jobs with count/byte credits acquired before submission,
+  keep the lease with the job through actual completion, return messages to the
+  owner, and drain/join workers. Small CPU loops have explicit cooperative yield
+  bounds. No unbounded `spawn_blocking`/helper queue or external callback may
+  mutate partition state. The exact CPU-work executor is a later implementation
+  slice; this experiment qualifies bounded file workers and cooperative work.
+- Kafka ingress, admission, append/commit and reply remain separate boundaries.
+  Runtime completion is not broker commitment; durable acknowledgement semantics
+  and group synchronization are finalized by KAS-4 after KAS-5 identities.
+
+## Qualification limits
+
+The pending-future gate does not freeze the kernel or file worker: physical I/O
+may finish while its future and buffer lease remain retained. It tests ownership
+and eventual drain, not reliable cancellation or a physically hung disk.
+Tokio's diagnostic submission handshake transfers the job and lease before
+allowing the worker to start, guaranteeing a pending offload completion on the
+first poll; it does not establish a pending kernel submission at that instant.
+The worker is released to perform real I/O while the owner retains that future.
+The shutdown manager signals stop under pending-I/O pressure, ends ingress after
+the current cooperative requests, then drains and joins clients and owners.
+Idle connections, partial bodies and clients that
+never read a response still require an explicit broker connection deadline policy.
+Tiny experiment responses do not fill socket buffers; nonreading-client response
+backpressure is not qualified here.
+
+The fairness test holds hot partition replies and checks cold progress on the
+same owner, alongside timer delay and observed completion gaps. This establishes
+admission isolation during an I/O wait, not scheduler shares or starvation freedom
+under sustained runnable computation. Large comparison work yields in 64 KiB
+chunks; fixture SHA hashing and file verification run outside partition owners.
+Future compression/decompression, checksums and HTTP/S3 clients need separately
+bounded work admission and completion adapters, with partition state kept local.
+Those integrations are not supplied by this probe.
+
+## Decision and integration boundary
+
+Select **Compio 0.19.2** for the Linux execution foundation. Its owned completion
+buffers and local executor fit partition ownership without making cross-thread
+file workers the default native data path. Qualify both operating modes: native
+io_uring where the kernel and effective syscall policy support the required
+operations; explicitly selected polling with bounded helpers otherwise. Preserve
+Tokio 1.53.2 current-thread/LocalSet as the measured alternative and ecosystem
+reference. This choice does not claim that Compio is faster or more mature.
+
+The isolated experiment is not promoted into `src/`. Its framing, response gates,
+trace mutexes, four synthetic partitions and temporary file format are diagnostics.
+Implementation tickets must build the actual broker boundaries with native Kafka
+batches and KAS-4/KAS-5 authority/storage contracts. Pin Compio, its transitive
+lockfile and a qualified toolchain; pre-1.0 API/MSRV changes are an explicit cost.
+Test real deployment opcodes/policy at startup and publish useful failure messages.
+Windows/macOS and alternate kernel/filesystem combinations are not qualified.
+
+## Measured pressure results
+
+Accepted final runs use the same static binary, two local owners, one CPU quota
+(`cpu.max=100000 100000`) and 768 MiB memory. Exact commands, SHA-256 provenance,
+raw samples, responses and file checks are in [KAS-3 evidence](../evidence/kas-3/README.md).
+All nine scenarios pass on each of Tokio, Compio/IoUring and actual Compio/Poll.
+Native runs use only the documented io_uring syscall policy change; Tokio and
+polling runs use the ordinary policy. Global and all partition credits reconcile
+to zero, with acquired/released counts equal. External file hashes and TCP
+response offsets match the independently verified payloads.
+
+| Observation | Tokio | Compio native | Compio polling |
+| --- | ---: | ---: | ---: |
+| Normal synchronized 1 KiB responses, p99 ms (128 records) | 20.11 | 131.48 | 124.18 |
+| Cold same-owner completion, ms from phase start | 57.42 | 61.32 | 66.55 |
+| Normal 10 ms heartbeat maximum lateness across owners, ms | 2.71 | 8.45 | 84.02 |
+| Cooperative stop to final drain, ms | 273.03 | 158.11 | 143.66 |
+
+Cold clients deliberately wait 50 ms before sending. Stop figures include the
+intentional 100 ms completion-observation gate. These are observed diagnostic
+values on a contended host, not latency guarantees or a ranking. Polling's observed
+84 ms heartbeat delay remains visible; neither cause nor an intrinsic backend
+penalty is established by these single short runs.
+
+Count saturation reaches eight global requests and observes a blocked count
+waiter. Byte saturation holds a 256 KiB frame charged at 524,352 bytes and observes
+another request blocked by the 1 MiB budget, while count remains below eight.
+An oversized header is rejected before body/credit allocation. The hot partition
+holds its maximum three credits while a cold partition on the same owner finishes.
+A real EBADF returns an error with no successful ACK, while the other owner writes.
+Real RST disconnect retains admitted work, permitting a stored unacknowledged
+record. Stop is initiated with eight charged requests and a pending completion
+observed; current cooperative requests end ingress and all work, leases and
+workers drain before successful exit. This is not a general admission-close or
+connection-cancellation lifecycle.
+
+## Idle, light load, quota and affinity
+
+Each timed phase runs for approximately 30 seconds. Light load uses four paced
+closed-loop clients and 128 total 1 KiB records (about 4.27 requests/s before
+I/O delays). Every owner has an experimental 10 ms heartbeat, so idle CPU includes
+those deliberate timer wakeups and is not an untimed parking-only measurement.
+The final summaries retain actual sample intervals and coverage.
+
+| Mode | Idle CPU % of one core | Light CPU % of one core | Idle/light maximum sampled RSS, MiB | Idle/light maximum sampled cgroup memory, MiB |
+| --- | ---: | ---: | ---: | ---: |
+| Tokio | 0.48 | 0.76 | 1.84 / 1.93 | 0.51 / 1.86 |
+| Compio native | 0.61 | 0.79 | 2.13 / 2.20 | 1.17 / 1.61 |
+| Compio polling | 0.67 | 2.04 | 1.95 / 2.02 | 0.90 / 1.70 |
+
+These are sampled process intervals, not full broker capacity or exact allocation
+totals. RSS and cgroup accounting differ, including shared/file-backed pages.
+Observed total process threads are idle 5/3/5 and light 9/8–11/9 respectively;
+counts include fixture clients, not just the two owners. Native helper/worker
+composition was not separately profiled. The explicit helper-pool cap does not
+imply the same cap for all native
+kernel workers. Outstanding application operations are separately admission-bounded.
+No OOM was observed. Host load and transient startup sampling errors are retained;
+missing short-phase bracketing is explicit in summaries.
+
+All nine native scenarios also pass at a **0.1 CPU quota** (`10000 100000`),
+with two throttled periods observed over the 0.79-second sampled process interval,
+normal p99 83.08 ms and maximum normal heartbeat lateness 76.89 ms. This supports
+finite progress/accounting under measured throttling, not sustained overload
+capacity. All nine pass with the two owners explicitly pinned to allowed CPUs
+0 and 1 while sharing a one-CPU quota. Affinity does not reserve those CPUs or
+remove host contention. These runs use the same final binary and memory cap.
+
+The isolated runtime fits comfortably within the KAS-2 small-deployment memory
+envelope. It does not establish that a complete Kafka broker and Arcstream will
+fit, nor that the proposed serial/bulk throughput gates are achieved. Compression,
+segments, metadata, producer/groups state and caches remain to be budgeted.
+
+## Review findings and resolutions
+
+Independent source and runtime-policy reviews cover ownership, buffer accounting,
+driver selection, failure drain and measurement claims. No blocking source finding
+remains at source SHA-256 `732241bca7ab6af5025b79e6fbf72995492167ee42995a302fa2f34f864c491f`.
+
+- Added startup/error supervision, reachable byte admission checks, payload caps,
+  both-owner readiness/driver checks and explicit one-helper limits.
+- Replaced completed-I/O shutdown pressure with retained pending completion plus
+  an explicit manager stop. Added heartbeat/service-gap/cold timing, independent
+  response-offset reconciliation and successful unrelated work alongside EBADF.
+- An actual capped trial exposed timing-based admission ordering; explicit
+  held-credit prerequisites replace sleeps. Its failed evidence is retained.
+- Default-policy qualification exposed missing Compio polling build features;
+  enable fusion and assert each actual driver. Requested-Poll/native-only trials
+  are explicitly rejected as fallback evidence.
+- A fast Tokio helper exposed first-poll-ready variability; a bounded diagnostic
+  submission handshake guarantees pending admitted completion before worker start.
+  The original failure is retained and the distinction from kernel submission is
+  documented.
+- The orchestration independently checks exact scenarios/configuration, actual
+  driver, peak bounds, all credit reconciliation and streamed file hashes. Summary
+  acceptance also requires exit zero, no watchdog failure and successful cleanup.
+- Cooperative clients, gated fairness, nonreading-socket pressure, physical disk
+  stalls and crash recovery remain explicit qualification limits above. They must
+  be addressed in broker integration; isolated prototype success cannot waive them.
+
+Final independent review verified the decision, all numeric tables, actual quota,
+affinity qualifications and cleanup on 2026-10-03. The [acceptance audit](../evidence/kas-3/acceptance-audit.json)
+records eleven accepted final runs (51 pressure/timed phases) on the same binary,
+zero OOM terminations and no remaining experiment-owned containers. All seventeen
+retained container runs have empty cleanup-error lists. Crate tests passed 3/3;
+root/scoped formatting, root Cargo check and Python compilation checks passed.

@@ -1,0 +1,6115 @@
+{
+  "command": [
+    "podman",
+    "create",
+    "--pull=never",
+    "--name",
+    "kascada-kas11-c77c139de809",
+    "--label",
+    "io.kascada.kas11-owner=kascada-kas11-c77c139de809",
+    "--network=none",
+    "--cpus=1",
+    "--memory=1024m",
+    "--security-opt=label=disable",
+    "-v",
+    "/home/jason/repos/kascada/target/x86_64-unknown-linux-musl/release/examples:/fixture:ro",
+    "--security-opt",
+    "seccomp=/home/jason/repos/kascada/docs/evidence/kas-3/seccomp-io-uring.json",
+    "414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364",
+    "python3",
+    "-c",
+    "\nimport json, math, os, pathlib, selectors, signal, statistics, subprocess, sys, tempfile, time\n\ndef emit(value):\n print(json.dumps(value,separators=(',',':')),flush=True)\n\nbinary, driver, memory, idle, load, cycles = sys.argv[1:]\nidle,load,cycles=float(idle),float(load),int(cycles)\ncgroup=pathlib.Path('/sys/fs/cgroup')\ndef pairs(path):\n return {p[0]:int(p[1]) for line in path.read_text().splitlines() if len(p:=line.split())==2}\nlimits={'cpu_max':(cgroup/'cpu.max').read_text().strip(),\n        'memory_max':(cgroup/'memory.max').read_text().strip()}\ninitial_events=pairs(cgroup/'memory.events')\nroot=pathlib.Path(tempfile.mkdtemp(prefix='kas11-'))/'scratch'\ncommand=[binary,'--driver',driver,'--memory-mib',memory,'--idle-seconds',format(idle+1,'g'),\n         '--load-seconds',format(load+cycles,'g'),'--cycles',str(cycles),'--output',str(root)]\nprocess=subprocess.Popen(command,stdout=subprocess.PIPE,stderr=subprocess.PIPE,start_new_session=True)\nselector=selectors.DefaultSelector()\nfor pipe,kind in [(process.stdout,'stdout'),(process.stderr,'stderr')]:\n os.set_blocking(pipe.fileno(),False)\n selector.register(pipe,selectors.EVENT_READ,kind)\nstart=time.monotonic(); deadline=start+idle+load+120\nhz=os.sysconf('SC_CLK_TCK')\nphase=None; phases=[]; samples=[]; events=[]; buffers={'stdout':b'','stderr':b''}\nerrors=[]; result=None; ready_received=None; stderr_bytes=0; next_sample=start\n\ndef sample():\n if process.poll() is not None:\n  return None\n now=time.monotonic()\n proc=pathlib.Path('/proc')/str(process.pid)\n try:\n  stat=(proc/'stat').read_text().rsplit(')',1)[1].split()\n  status={line.split(':',1)[0]:line.split(':',1)[1].strip() for line in (proc/'status').read_text().splitlines()}\n  tasks=list((proc/'task').iterdir())\n  names={}\n  for task in tasks:\n   try:\n    name=(task/'comm').read_text().strip(); names[name]=names.get(name,0)+1\n   except FileNotFoundError: pass\n  value={'event':'sample','monotonic':now,'elapsed':now-start,\n         'phase':phase['phase'] if phase else None,'cycle':phase['cycle'] if phase else None,\n         'cpu_ticks':int(stat[11])+int(stat[12]),'rss_bytes':int(status['VmRSS'].split()[0])*1024,\n         'fd_count':len(list((proc/'fd').iterdir())), 'threads':len(tasks),'thread_names':names,\n         'memory_current':int((cgroup/'memory.current').read_text()),\n         'memory_stat':pairs(cgroup/'memory.stat'),'memory_events':pairs(cgroup/'memory.events'),\n         'cpu_stat':pairs(cgroup/'cpu.stat')}\n except (FileNotFoundError,ProcessLookupError):\n  return None\n except KeyError:\n  if process.poll() is not None or status.get('State','').startswith('Z'):\n   return None\n  raise RuntimeError('live child lacks required VmRSS/status fields')\n samples.append(value); emit(value)\n if phase: phase['samples'].append(value)\n return value\n\ndef handle(line):\n global phase,result,ready_received\n if len(events)>=10000: raise RuntimeError('fixture event count exceeded bound')\n value=json.loads(line,parse_constant=lambda token: (_ for _ in ()).throw(ValueError('nonfinite JSON '+token)))\n if not isinstance(value,dict): raise RuntimeError('fixture event must be an object')\n events.append(value); emit({'event':'fixture','value':value,'received_elapsed':time.monotonic()-start})\n if value.get('event')=='ready':\n  if ready_received is not None or phases or phase is not None:\n   raise RuntimeError('duplicate or late readiness marker')\n  if value['scratch_path']!=str(root) or value['diagnostic'] is not False:\n   raise RuntimeError('readiness profile mismatch')\n  host,port=value['address'].rsplit(':',1)\n  if host!='127.0.0.1' or not 1<=int(port)<=65535:\n   raise RuntimeError('readiness listener is not isolated loopback')\n  ready_received=time.monotonic()-start\n elif value.get('event')=='phase_start':\n  if phase is not None: raise RuntimeError('nested fixture phases')\n  name=value['phase']; cycle=value.get('cycle',0)\n  if type(cycle) is not int or not 0<=cycle<=cycles:\n   raise RuntimeError('invalid phase cycle')\n  if name not in ('idle','load','pressure','drain'): raise RuntimeError('unknown phase')\n  phase={'phase':name,'cycle':cycle,'start':time.monotonic(),'samples':[]}\n  sample()\n elif value.get('event')=='phase_end':\n  if phase is None or phase['phase']!=value['phase'] or phase['cycle']!=value.get('cycle',0):\n   raise RuntimeError('phase boundary mismatch')\n  elapsed=value['elapsed_seconds']\n  if type(elapsed) not in (int,float) or not math.isfinite(elapsed) or elapsed<0:\n   raise RuntimeError('invalid phase duration')\n  sample(); phase['end']=time.monotonic(); phase['fixture_elapsed']=elapsed\n  phases.append(phase); phase=None\n elif value.get('event')=='result':\n  if result is not None: raise RuntimeError('duplicate fixture result')\n  result=value\n\ntry:\n while selector.get_map() or process.poll() is None:\n  now=time.monotonic()\n  if now>deadline: raise TimeoutError('bounded foundation child deadline')\n  if now>=next_sample:\n   sample(); next_sample=now+0.5\n  for key,_ in selector.select(timeout=min(0.25,max(0,next_sample-time.monotonic()))):\n   data=os.read(key.fileobj.fileno(),65536)\n   kind=key.data\n   if not data:\n    selector.unregister(key.fileobj)\n    if kind=='stdout' and buffers[kind]: raise RuntimeError('unterminated fixture JSON line')\n    continue\n   if kind=='stderr':\n    stderr_bytes+=len(data)\n    buffers[kind]=(buffers[kind]+data)[:65536]\n   else:\n    buffers[kind]+=data\n    if len(buffers[kind])>262144: raise RuntimeError('fixture stdout buffer exceeded bound')\n    while b'\\n' in buffers[kind]:\n     line,buffers[kind]=buffers[kind].split(b'\\n',1)\n     handle(line)\n process.wait(timeout=5)\nexcept BaseException as error:\n errors.append(repr(error))\n try: os.killpg(process.pid,signal.SIGKILL)\n except ProcessLookupError: pass\n try: process.wait(timeout=10)\n except subprocess.TimeoutExpired: errors.append('child reap timeout')\nfinally:\n selector.close()\n process.stdout.close();process.stderr.close()\n\nif phase is not None:\n errors.append('fixture exited with an unterminated phase')\nsummaries=[]\nfor item in phases:\n points=item['samples']\n if len(points)<2 and item['phase'] in ('idle','load'):\n  errors.append('measured phase has insufficient live process samples'); continue\n if not points:\n  summaries.append({'phase':item['phase'],'cycle':item['cycle'],'sample_count':0,'fixture_elapsed_seconds':item['fixture_elapsed']})\n  continue\n first,last=points[0],points[-1]\n seconds=last['monotonic']-first['monotonic']\n cpu=100*(last['cpu_ticks']-first['cpu_ticks'])/hz/seconds if seconds>0 else None\n summary={'phase':item['phase'],'cycle':item['cycle'],'sample_count':len(points),\n          'sample_span_seconds':seconds,'fixture_elapsed_seconds':item['fixture_elapsed'],\n          'cpu_percent_one_core':cpu,'rss_max_bytes':max(p['rss_bytes'] for p in points),\n          'rss_start_bytes':first['rss_bytes'],'rss_end_bytes':last['rss_bytes'],\n          'fd_max':max(p['fd_count'] for p in points),'threads_max':max(p['threads'] for p in points),\n          'cgroup_memory_max_bytes':max(p['memory_current'] for p in points),\n          'cgroup_file_cache_max_bytes':max(p['memory_stat'].get('file',0) for p in points),\n          'cpu_stat_delta':{key:last['cpu_stat'].get(key,0)-first['cpu_stat'].get(key,0) for key in set(first['cpu_stat'])|set(last['cpu_stat'])},\n          'thread_name_maxima':{name:max(p['thread_names'].get(name,0) for p in points) for name in set().union(*(p['thread_names'] for p in points))}}\n summaries.append(summary)\n if item['phase']=='idle':\n  if item['fixture_elapsed']<idle or seconds<idle or cpu is None or not 0<=cpu<=2 or summary['rss_max_bytes']>256*1024**2:\n   errors.append('idle duration/CPU/RSS gate failed')\n elif item['phase'] in ('load','pressure') and summary['rss_max_bytes']>512*1024**2:\n  errors.append('loaded RSS gate failed')\nmeasured=[p for p in summaries if p['phase'] in ('idle','load')]\nif [p['phase'] for p in summaries]!=['idle']+['load']*cycles+['pressure','drain']:\n errors.append('requires exactly one complete idle/load/pressure/drain sequence')\nif ready_received is None:\n errors.append('missing isolated runtime/listener readiness marker')\nif len(measured)!=cycles+1 or [p['phase'] for p in measured]!=['idle']+['load']*cycles:\n errors.append('requires one idle and ordered configured load cycles')\nif [p['cycle'] for p in measured[1:]]!=list(range(1,cycles+1)):\n errors.append('load cycle index mismatch')\nif sum(p['sample_span_seconds'] for p in measured[1:])<load:\n errors.append('independently sampled load duration shorter than requested')\nfinal_events=pairs(cgroup/'memory.events')\nif any(final_events.get(key,0)!=initial_events.get(key,0) for key in ('oom','oom_kill','oom_group_kill')):\n errors.append('cgroup OOM event observed')\n# A positive least-squares slope is evidence for review, not an invented noise threshold.\nloaded=[p for p in samples if p['phase']=='load']\npostwarm=loaded[len(loaded)//3:]\nslope=None\nif len(postwarm)>1:\n xs=[p['monotonic'] for p in postwarm]; ys=[p['rss_bytes'] for p in postwarm]\n xm=statistics.mean(xs);ym=statistics.mean(ys)\n denom=sum((x-xm)**2 for x in xs)\n slope=sum((x-xm)*(y-ym) for x,y in zip(xs,ys))/denom if denom else None\nif result is None or result.get('pass') is not True:\n errors.append('fixture did not return exactly one passing terminal result')\ndef validate_shutdown(result):\n # The mask belongs to one selected shutdown sequence, not unrelated cumulative admissions.\n sequence=result['accepted_target_sequence']; mask=result['accepted_target_owners']\n completed=result['cancelled_completed']; terminal=result['cancelled_terminal']\n if (type(sequence) is not int or not 1<=sequence<=2147483647\n     or type(mask) is not int or mask!=3\n     or type(completed) is not int or completed<2\n     or type(terminal) is not int or terminal<completed):\n  raise RuntimeError('exact shutdown target must be accepted by both owners and cancelled outcomes terminal')\n\ntry:\n def bounded_int(value,maximum):\n  if type(value) is not int or not 0<=value<=maximum:\n   raise RuntimeError('invalid integer or configured maximum exceeded')\n  return value\n if result['memory_mib']!=int(memory) or result['diagnostic'] is not False or result['scratch_path']!=str(root):\n  raise RuntimeError('fixture profile/path/diagnostic mismatch')\n owners=result['owners']\n if len(owners)!=2 or any(type(o['shard']) is not int for o in owners) or {o['shard'] for o in owners}!={0,1} or len({o['thread'] for o in owners})!=2 or any(o['driver']!=driver for o in owners):\n  raise RuntimeError('actual owner identity/driver mismatch')\n for owner in owners:\n  helper=owner['helpers']\n  if helper['closed'] is not True or helper['failed'] is not False or type(helper['workers']) is not int or helper['workers']!=1:\n   raise RuntimeError('actual helper pool did not close/join successfully')\n  for key in ('queued','running','outstanding'):\n   if type(helper[key]) is not int or helper[key]!=0:\n    raise RuntimeError('helper execution retained after joined report')\n  for key,limit in [('queued_high_water',2),('running_high_water',1),('outstanding_high_water',2),('refusals',2**64-1)]:\n   bounded_int(helper[key],limit)\n lifecycle=result['lifecycle']\n required={'phase':'Joined','runtime_ready':False,'admission_open':False,'owners_configured':2,\n           'owners_initialized':2,'runtimes_live':0,'owners_finished':2,'threads_joined':True,\n           'failure_present':False,'drain_timeouts':0}\n if any(type(lifecycle[k]) is not type(v) or lifecycle[k]!=v for k,v in required.items()):\n  raise RuntimeError('foundation lifecycle did not close and join cleanly')\n pools={'Ingress':(32,256),'Native':(64,256),'Validation':(64,4),'Response':(48,256),\n        'Producer':(32,16384),'Coordinator':(32,65536),'Catalog':(32,1024),'Checkpoint':(32,65536)}\n counts={'Connections':128,'Requests':256,'Topics':64,'Partitions':128,'Operations':256,\n         'ValidationJobs':4,'FileJobs':16,'SyncJobs':4,'CachedFiles':256,'FileDescriptors':512,\n         'Producers':16384,'Groups':64,'Members':1024,'Offsets':65536,'FetchSessions':128,\n         'FetchWaits':256,'TopicIdentities':1024,'LifecycleIntents':128,'Epochs':65536,\n         'CatalogViews':4,'CatalogCommands':8,'SnapshotJobs':2}\n for kind,key,limits in [('memory','pool',pools),('counts','count',counts)]:\n  entries=result[kind]\n  if len(entries)!=len(limits) or {entry[key] for entry in entries}!=set(limits):\n   raise RuntimeError('missing, duplicate or unknown resource dimensions')\n  for entry in entries:\n   if type(entry['bytes']) is not int or type(entry['items']) is not int or entry['bytes']!=0 or entry['items']!=0:\n    raise RuntimeError('resource credits retained after final drain')\n   if kind=='memory':\n    byte_limit,item_limit=limits[entry[key]];byte_limit*=1024**2\n    if type(entry['limit_bytes']) is not int or type(entry['limit_items']) is not int or entry['limit_bytes']!=byte_limit or entry['limit_items']!=item_limit:\n     raise RuntimeError('reported memory limits differ from pinned fixture profile')\n    bounded_int(entry['high_bytes'],byte_limit);bounded_int(entry['high_items'],item_limit)\n   else:\n    if type(entry['limit_items']) is not int or type(entry['high_bytes']) is not int or entry['limit_items']!=limits[entry[key]] or entry['high_bytes']!=0:\n     raise RuntimeError('reported count limits/axis differ from pinned fixture profile')\n    bounded_int(entry['high_items'],limits[entry[key]])\n observations=result['observations']\n if len(observations)!=2 or any(type(o['shard']) is not int for o in observations) or {o['shard'] for o in observations}!={0,1}:\n  raise RuntimeError('missing owner bounded-resource observations')\n for observed in observations:\n  maxima={'tasks_max':128,'helpers_running_max':1,'helpers_outstanding_max':2,'helpers_queued_max':2,\n          'cpu_running_max':1,'cpu_queued_max':4,'io_jobs_max':8,'io_sync_max':2,\n          'io_lane_running_max':1,'io_lane_queued_max':8,'mailbox_max':2}\n  if type(observed['helpers_workers']) is not int or type(observed['mailbox_capacity']) is not int or observed['helpers_workers']!=1 or observed['mailbox_capacity']!=2:\n   raise RuntimeError('fixture helper/mailbox shape mismatch')\n  for key,limit in maxima.items():bounded_int(observed[key],limit)\n for key in ('requests','admitted','terminal','completed','rejected','operation_failed','cpu_refused',\n             'io_refused','io_errors','partial_header','partial_body','slow_deadline','cancelled_accepted',\n             'cancelled_completed','cancelled_terminal','accepted_target_sequence','accepted_target_owners','wire_replies','session_refused','successful_client_replies','explicit_client_errors'):\n  bounded_int(result[key],2**64-1)\n validate_shutdown(result)\n if (result['all_zero'] is not True or result['admitted']!=result['terminal']\n     or result['admitted']<result['completed'] or result['admitted']==0\n     or result['successful_client_replies']==0 or result['rejected']==0 or result['io_errors']==0\n     or result['partial_header']!=1 or result['partial_body']!=1 or result['slow_deadline']!=1\n     or result['cancelled_accepted']<1 or result['cancelled_completed']<2):\n  raise RuntimeError('terminal/outcome/pressure counters fail required contract')\nexcept Exception as error:\n errors.append('independent fixture semantic checks: '+repr(error))\noracle={'scope':'Final bounded scratch snapshot matched against fixture expected slot IDs; live wire order/outcome checks belong to fixture clients, not Kafka durability or recovery.', 'files':[],'verified_written_slots':0,'verified_empty_slots':0}\ntry:\n expected=result['expected_slots']\n commands=result['expected_slot_commands']\n if not isinstance(commands,list) or len(commands)!=4 or any(not isinstance(part,list) or len(part)!=256 for part in commands):\n  raise RuntimeError('oracle requires four exact slot command arrays')\n if not isinstance(expected,list) or len(expected)!=4:\n  raise RuntimeError('oracle requires four partition slot arrays')\n for partition,ids in enumerate(expected):\n  if not isinstance(ids,list) or len(ids)!=256 or any(type(seq) is not int or not 0<=seq<=2147483647 for seq in ids):\n   raise RuntimeError('invalid fixed slot sequence array')\n  written=[seq for seq in ids if seq]\n  if len(written)!=len(set(written)):\n   raise RuntimeError('duplicate sequence in partition snapshot')\n  path=root/('partition-'+str(partition)+'.bin')\n  data=path.read_bytes() if path.exists() else b''\n  if len(data)>256*1024 or len(data)%1024:\n   raise RuntimeError('scratch file exceeds fixed slot boundary')\n  for slot,seq in enumerate(ids):\n   record=data[slot*1024:(slot+1)*1024]\n   command=commands[partition][slot]\n   if (not isinstance(command,list) or len(command)!=2 or any(type(v) is not int for v in command)\n       or not 0<=command[0]<=5 or not 0<=command[1]<=3):\n    raise RuntimeError('invalid original slot command metadata')\n   if seq==0:\n    if record and record!=bytes(1024):\n     raise RuntimeError('unwritten scratch slot has nonzero data')\n    oracle['verified_empty_slots']+=1\n    continue\n   if len(record)!=1024:\n    raise RuntimeError('expected written slot absent from scratch file')\n   header=bytearray(32)\n   header[0:2]=(0x7fff).to_bytes(2,'big');header[2:4]=(1).to_bytes(2,'big')\n   header[4:8]=seq.to_bytes(4,'big');header[8]=command[0];header[9]=command[1]\n   header[12:20]=seq.to_bytes(8,'big');header[20:24]=(1024).to_bytes(4,'big')\n   if command[1] not in (partition,partition^2) or record[:32]!=bytes(header):\n    raise RuntimeError('scratch fixed header, partition or sequence mismatch')\n   payload=bytes((seq*31+i*17)%251 for i in range(32,1024))\n   if record[32:]!=payload:\n    raise RuntimeError('scratch deterministic payload mismatch')\n   oracle['verified_written_slots']+=1\n  import hashlib\n  oracle['files'].append({'partition':partition,'bytes':len(data),'sha256':hashlib.sha256(data).hexdigest(),\n                         'written_slots':len(written)})\n if oracle['verified_written_slots']==0:\n  raise RuntimeError('oracle must verify actual written records')\nexcept Exception as error:\n errors.append('independent scratch oracle: '+repr(error))\nreport={'event':'collector_result','pass':not errors and process.returncode==0,\n        'limits':limits,'readiness_elapsed_seconds':ready_received,\n        'readiness_scope':'Foundation runtimes and raw loopback fixture listener; no partition Serving, Kafka readiness or storage recovery guarantee.',\n        'child_exit':process.returncode,'phases':summaries,\n        'postwarmup_rss_slope_bytes_per_second':slope,\n        'postwarmup_scope':'Least-squares process RSS slope over final two-thirds of loaded samples, excluding inter-cycle gaps and pressure.',\n        'postwarmup_sample_count':len(postwarm),\n        'postwarmup_start_elapsed_seconds':postwarm[0]['elapsed'] if postwarm else None,\n        'requires_independent_trend_review':True,\n        'trend_scope':'Short diagnostics report growth; >=600s full load plus raw samples requires independent plateau assessment.',\n        'sample_interval_seconds':0.5,'idle_guard_seconds':1,'load_guard_seconds':cycles,'samples':len(samples),\n        'process_maxima':{'rss_bytes':max((p['rss_bytes'] for p in samples),default=None),\n                          'fd_count':max((p['fd_count'] for p in samples),default=None),\n                          'threads':max((p['threads'] for p in samples),default=None)},'memory_events_initial':initial_events,\n        'memory_events_final':final_events,'cgroup_scope':'fixture process, collector and filesystem cache; process RSS/CPU exclude collector',\n        'memory_events_delta':{key:final_events.get(key,0)-initial_events.get(key,0) for key in set(initial_events)|set(final_events)},\n        'stderr_bytes':stderr_bytes,\n        'child_stderr':buffers['stderr'].decode(errors='replace'),'independent_scratch_oracle':oracle,'fixture_result':result,'errors':errors}\nemit(report)\nsys.exit(0 if report['pass'] else 1)\n",
+    "/fixture/foundation_qualification",
+    "native",
+    "1024",
+    "30",
+    "600",
+    "3"
+  ],
+  "requested_idle_seconds": 30,
+  "requested_load_seconds": 600,
+  "cycles": 3,
+  "source_sha256_at_execution": {
+    "src/lib.rs": "5a768bfdeff18f472005a9640670cf81722ba65bad05090fa9130a31698824c5",
+    "src/resources.rs": "e6ff2a553ed162edbc1a69312ce525e683538f564c18ce03bbba366f59c1fd3f",
+    "src/buffer.rs": "662b13f3771299f1a50ffff7916900111d75be43415362ec6bed1aa0cd330db5",
+    "src/disk.rs": "7d73e099318a7f511765f8a267f92fc91aec888d11f848146541c93ff9674b09",
+    "src/config.rs": "be2a7c22c46014be1fac8f806497605d2e7cf175f6ac3535ebf2c2c22308c6e3",
+    "src/worker_config.rs": "214f0c16363839af34bac55b19c8f0037e9b1d2deefe1359f48851aebecdd1d2",
+    "src/identity.rs": "697751d49068b6c4e35d7d6e77204c57e098a5c6028559cc798d3f045726f26b",
+    "src/shared.rs": "42598a597a72e35f4865a05a85a1524d2bc57f46396772c8ac95e2c013bfb408",
+    "src/transport.rs": "7324838ab5499bde49de78ae767e069853b1d190e66217f0e0a187ea45a41007",
+    "src/replies.rs": "9b6fab41db7317dee9626a5d40ea9ff1bbf16369ec40a7abf7620b066f2b14bd",
+    "src/runtime.rs": "2a955a6a7f7f6d2041ab16e05537edced06039f63d509658b2a4ca4e76522ddb",
+    "src/routing.rs": "ffe5f4337eb5d52dba5ac3814e5ea7d97b794458e6987b1de982c08653527c05",
+    "src/io.rs": "c2a372108c2180ea37a0c9d71b58742ce27cc6712ce7d1fe60e2bf7e948909af",
+    "src/cpu.rs": "6bf844394cd0c928788eb382c143c1d73237b6769c2a4fa9ff93780ae08e4b91",
+    "examples/foundation_qualification.rs": "db20477f03d21d9ac735aa8bf8b6aac7afedb09b3e1673f81e1e855f273bd0b2",
+    "Cargo.toml": "6d276b3935c62171cda43721517484f8f44e7ff1221dce2d97a916e0a2e33ad3",
+    "Cargo.lock": "5264a6b67486eb529454c71442225c943c8f8064ac1496246b110c17542141e3",
+    "tools/qualify_foundation.py": "9e950a291047d31149aa1e944f7c6926403701cf35e1b8008a6f584046cbbf79",
+    "vendor/compio-driver/src/asyncify.rs": "fe1dd9ff1a287bbbcdb365a70d13429ab98f4583afe3003acce287ea4f591541",
+    "vendor/compio-driver/src/fd.rs": "e00dabfc2abc11f72d9a64bcff7ab528a35e0fa37e55004b7a3d45c93f5b159b",
+    "vendor/compio-driver/src/sys/op/socket/poll.rs": "5dcdeb20f2cd9c8153dff15505e06de157137c80947ba96269eb5f6f0a56a53c",
+    "docs/evidence/kas-3/seccomp-io-uring.json": "ec7f92aa23d23dd83549dc10be678291d4d9f0bf22d4a9efef8cbcc9d4f80fc4",
+    "vendor/compio-driver/src/buffer_pool.rs": "389ebf23a1d4c01ed554d0eeadf375a2edad94ec6be28df9b1371f5fff8848c7",
+    "vendor/compio-driver/src/cancel.rs": "30d9de963ed2b2f0258a589a4f47ae5beac39f819776dfd473cd98e9d7ffcb30",
+    "vendor/compio-driver/src/control.rs": "8331e16147d393289f3bb8bd451d83fb8ff603f8edb1727bc818b0bebe08e4dc",
+    "vendor/compio-driver/src/driver_type.rs": "62a8702676057f31ecf185c3ed7586133ca0ad85b8fd8fb2ceb9cb52f764f24c",
+    "vendor/compio-driver/src/key.rs": "22f7fb8144e88873a43ed8d048c716cd9fd29f2c236736e16251c42675d1f24a",
+    "vendor/compio-driver/src/lib.rs": "a26b3be2ff231d93c5cf825f7233923157f4a3824d02514d4074e9b900a4759e",
+    "vendor/compio-driver/src/macros.rs": "8d07938455ad9b23b7ac3f7179af45180f278275821cc572c0181f81624a7a88",
+    "vendor/compio-driver/src/panic.rs": "5f89215d6943c357423c171a49c16d410917bd758109e14ac822f1f2d4365852",
+    "vendor/compio-driver/src/sys/mod.rs": "6a1eb3b82b063157960f0d07a98113f1f525cd4f11b384250f8b3e2cd9c9565a",
+    "vendor/compio-driver/src/sys/sys_slice.rs": "5439be0c23d1d2c28b437c82dfdc93ed5292fb07322182cf3e0273f46a3e17db",
+    "vendor/compio-driver/src/sys/buffer_pool/fallback.rs": "8c8e8da7bc9fedac1e62637bcc57d280d7295aba45d9632fa3d01b5946c6d305",
+    "vendor/compio-driver/src/sys/buffer_pool/fusion.rs": "5b1cfeaf5c257251266f9a828e8298d8bb3e794e519397ab3607709942611a48",
+    "vendor/compio-driver/src/sys/buffer_pool/iour.rs": "906a6538e60cc0b997278c6bb54499bbc120be6e8056c878709e8fa7c50f0fcd",
+    "vendor/compio-driver/src/sys/buffer_pool/mod.rs": "454e97d6f670f3c1eb3e12310802a73c872e885a0768af40441a5323621fc476",
+    "vendor/compio-driver/src/sys/driver/mod.rs": "f34920a4bc7dc7dbeea4c250adc8d4b6547a48f740cba45065835fbbfc73c6c7",
+    "vendor/compio-driver/src/sys/extra/fusion.rs": "ccef55db2c3b7c72de590e844ce913ae4789f9260eae4052f91996782347937e",
+    "vendor/compio-driver/src/sys/extra/iocp.rs": "b2fe6c1d6e7996b955dc16728b2196fe49a9f53e6cf0b3a3032903a0541070aa",
+    "vendor/compio-driver/src/sys/extra/iour.rs": "8e5439d68e4e26e10dacc4bd6c2f7e2fc3429344082cce0265f794088f02ea8c",
+    "vendor/compio-driver/src/sys/extra/mod.rs": "e18e338b99150e6b3256e27cbb08c380deeb841086d39a8497fec5fdc25bec18",
+    "vendor/compio-driver/src/sys/extra/poll.rs": "1634578fbf1a03f6307d928735b7a318a3eddaf69885864ffa0188152aa5da6f",
+    "vendor/compio-driver/src/sys/extra/stub.rs": "c4b5a9fb2cccd8f25c4b990c543347b9971a42c6c66a55c4852f17adb91445d1",
+    "vendor/compio-driver/src/sys/op/ext.rs": "c84bba4985ce1f1615166e782690fe1a926fff31bbf839236ac8ae69575aa998",
+    "vendor/compio-driver/src/sys/op/flag.rs": "636aa72cd95a53d1dbea0f1161a5c7ba3d6c1e1c6f66c5dbc463ae6b8f400c8c",
+    "vendor/compio-driver/src/sys/op/mod.rs": "611224289f91ae742bfabd48aef6104de78961597590527c0d975df146ad816a",
+    "vendor/compio-driver/src/sys/op/unix.rs": "8db4ebdcf6ca37392a41b846f545c846985971caf1a5afe9dbbe37e4d698c821",
+    "vendor/compio-driver/src/sys/pal/mod.rs": "4edd3b9fec7e86077f8d7868949c40894edd40fcc8542abbc159f9d1b6d89b1d",
+    "vendor/compio-driver/src/sys/pal/iour/mod.rs": "144ed92ae3450a66ac223f778a5bc42a8e5b209e09413eaa9bfb0769d4665f5c",
+    "vendor/compio-driver/src/sys/pal/poll/aio.rs": "4fbe5fe958580f1cbcf975472caff12dba5d833a016813283e1ab48ab9ebbda3",
+    "vendor/compio-driver/src/sys/pal/poll/mod.rs": "68d6081778df7444831f9f364296add6a82ea02bdf20452b67573ebf0e163b30",
+    "vendor/compio-driver/src/sys/pal/stub/mod.rs": "d16cf6b5c876fcd166112f4e994279f1ac14390dbe6656d9443b0b9b39550db0",
+    "vendor/compio-driver/src/sys/pal/unix/mod.rs": "f0cb6a7abc900f1670b51434ae8dfe74d01ab1854f82d3a9e3c52dc8699ac9d6",
+    "vendor/compio-driver/src/sys/pal/unix/socket.rs": "5a8ecd824bbb837f867ed1a0a5d62e44e88021ab3d038a2df16425455e3fe52d",
+    "vendor/compio-driver/src/sys/pal/windows/fd.rs": "644b1d9ad4183636e87855d44206534d835d93ce9ffff3fe2615c207b6f315ee",
+    "vendor/compio-driver/src/sys/pal/windows/mod.rs": "e2b0a151c1d53e25cba013c368ce6cd91bd3bfaf6b712df29971a0cb63113518",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/apple.rs": "68a1238f8cbe5a87e93f22d3bffed0f2f2e1e10910d1d7b376d56a2251efddcb",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/mod.rs": "5a9b16cc90efab9e540473b7f7711119b0ed9ce9e5bb1f817be7ffae94fd95e8",
+    "vendor/compio-driver/src/sys/pal/unix/stat/linux.rs": "1e43d77d5840e627e163ede9d953a5697272fb37b2fb59b728169e94f5de4ac0",
+    "vendor/compio-driver/src/sys/pal/unix/stat/mod.rs": "914d389e31a21fe06ad994f1627a233f92b8aedf49347758051d144c39b7bb7f",
+    "vendor/compio-driver/src/sys/op/asyncify/iocp.rs": "fb501881e678d7572b779d01434e1638cac65f9f7a0dd33fc15b9967bb766e3e",
+    "vendor/compio-driver/src/sys/op/asyncify/iour.rs": "f0138386ac95b4391e60e7a5edee2fb43bce04737de207c3216cb1d95411ec4d",
+    "vendor/compio-driver/src/sys/op/asyncify/mod.rs": "a42da38a53c520fee93cd4ace02d2626d5e9146d3f681f61e9967798a23230a9",
+    "vendor/compio-driver/src/sys/op/asyncify/poll.rs": "2fd08ebb97c033662937061a560c092b91c87f2f18d440913a425ccaa8df2399",
+    "vendor/compio-driver/src/sys/op/asyncify/stub.rs": "67fa472d0a8c163d3a504ef09eb8c9d99f5efd15936fc267c251cb468513f18b",
+    "vendor/compio-driver/src/sys/op/fs/fusion.rs": "93aa38db49a2a502b5aa6eb06c98bce53a5a2c6385803d41d7adc3add7622e52",
+    "vendor/compio-driver/src/sys/op/fs/iocp.rs": "67d5c3c1156e2473653539f1901c4491d9dceec5b58ba6aae187028b9c1d3f98",
+    "vendor/compio-driver/src/sys/op/fs/iour.rs": "7d66eefe3ef65c2b8ed79a433eed07b1c311588fb47a91e08ca34a170f67334b",
+    "vendor/compio-driver/src/sys/op/fs/mod.rs": "88d82281a9a812d20b3e86775e1c4fe7ff24f31da48c45d80c48de55aafde36e",
+    "vendor/compio-driver/src/sys/op/fs/poll.rs": "15e21c92299b382a8224c757e430dd9af2c70efefeaf48f8533692280a007b7f",
+    "vendor/compio-driver/src/sys/op/fs/stub.rs": "7528695b3c7fa365d610c4a792d8a5765d7bada0be1f91e222fa502bee9988f8",
+    "vendor/compio-driver/src/sys/op/general/iocp.rs": "9bf0dc46f5569dccd65ec119e7112aafe292b3a316f2339d7531cdfd89ff1813",
+    "vendor/compio-driver/src/sys/op/general/iour.rs": "23a5e4686da46980f5b4abcf117397a8d349d4aa9b0492ab7a73e0373534e617",
+    "vendor/compio-driver/src/sys/op/general/mod.rs": "107844d28cc8efb8f9bbd16f4fa5e84f8edf305ff15214bfd57d19ccf4170ca6",
+    "vendor/compio-driver/src/sys/op/general/poll.rs": "b1d7b5bda01076c8a173563f31091448fc6673790d361a2668d84a1e55ce85d2",
+    "vendor/compio-driver/src/sys/op/general/stub.rs": "91bbbd37faef4e933e09a6c1a5ed8bf44771c859ff935c3c8c734fbe0739ac50",
+    "vendor/compio-driver/src/sys/op/managed/fallback.rs": "c6cfde306d76354069b71c33f89e5e43c6d8625c73e8b191cd38f0b601da6bc7",
+    "vendor/compio-driver/src/sys/op/managed/fusion.rs": "bf9e5bd6d3860c6305420711ba114b7f1194f6064c8664f23ba350c1e1b28a2c",
+    "vendor/compio-driver/src/sys/op/managed/iocp.rs": "293cc7c6b09f70ecd5ef3a38b78ae544f5001bf9d645933e245e5d474247d620",
+    "vendor/compio-driver/src/sys/op/managed/iour.rs": "90121b5f748d3735d8ce975334793b27edb8d60215cd5282bfb20a7cc4e265db",
+    "vendor/compio-driver/src/sys/op/managed/mod.rs": "5ea4fdefdca2bc885926f9c47ea75f28ad3768e5784e1c01269df7e39b64da9e",
+    "vendor/compio-driver/src/sys/op/managed/poll.rs": "248d95c4452b71bccb96c21d9b254c1e14b28fee78e4a44286b676d92486cd1c",
+    "vendor/compio-driver/src/sys/op/managed/stub.rs": "765fa2a27da0f0c715a80c68136e631f93264349b4ba72e554a052586533beec",
+    "vendor/compio-driver/src/sys/op/multishot/iour.rs": "098859036aeffbb677ab65680ad4bb6adb4ab13cf4a308e25754ec6ed2494d21",
+    "vendor/compio-driver/src/sys/op/multishot/mod.rs": "98e1366b6aeff02432a21b89a44de89f9d9f1e446f003c16baf574c7e030c52b",
+    "vendor/compio-driver/src/sys/op/multishot/poll.rs": "771d16760fc7c774d6cdd9823d732c2d4f6973cfc364961731025ecbb58c70f6",
+    "vendor/compio-driver/src/sys/op/multishot/stub.rs": "6bd523e9638ddb1f4ebc3928cd2e9b138a785ff9b19c8755dcf6be3358afc083",
+    "vendor/compio-driver/src/sys/op/socket/iocp.rs": "1228f7be905a56e5e0625c809773f1f3f717a55dbb6cf1459d57cc5b96366350",
+    "vendor/compio-driver/src/sys/op/socket/iour.rs": "183c51585bfe771934d47dcee4d1aa4fd1ac6fea711f21d8e820cc52e7b42e5f",
+    "vendor/compio-driver/src/sys/op/socket/mod.rs": "b8f76af82e890b5a34c07435ff8f3d792c2cc3bd3823e9dce19facb93e34710f",
+    "vendor/compio-driver/src/sys/op/socket/stub.rs": "b7609e77b2e7984a0895f037434762591ad344a39c17768f9a4e567ac1de1997",
+    "vendor/compio-driver/src/sys/op/socket/unix.rs": "f4a31c3bd5bcf481cf9b5039d5899a5de3129e9362e424e0d60e89b4d175ad78",
+    "vendor/compio-driver/src/sys/op/zerocopy/fallback.rs": "7d0a88aa00a7dcdff42b1017222c79ecff838ee9eba0a857b5774537aeed304d",
+    "vendor/compio-driver/src/sys/op/zerocopy/fusion.rs": "28221347c35e085bb9b4209bac921c60ef5c52bdc42fc02a2f0a3c2594b2ba19",
+    "vendor/compio-driver/src/sys/op/zerocopy/iour.rs": "1842c674bcd2991d54d811279adf2a8013e255f41c86c735d93ee2ca3ea7f837",
+    "vendor/compio-driver/src/sys/op/zerocopy/mod.rs": "44cea33d635c0a9be577bc56b3879bfe223ff8a5292736bac9c5593b8d269136",
+    "vendor/compio-driver/src/sys/driver/fusion/mod.rs": "b23287e969b6e57155f28f4b67063aeca6cea09a1732a31f5714af41a314b00a",
+    "vendor/compio-driver/src/sys/driver/fusion/op.rs": "11e96dfad2579d22c5d58583fa1ba207e91ed9ab0384ac144c71f576a3daa08f",
+    "vendor/compio-driver/src/sys/driver/iocp/mod.rs": "0d7449aae5e14d828a4c8480dd4deeb5f49326397c4d383ab1d165c7fe78b940",
+    "vendor/compio-driver/src/sys/driver/iocp/op.rs": "de10b58c5c3fc5613957f7b756b895b5d44aa45d3c8fbb5269d1e3d5791e4e02",
+    "vendor/compio-driver/src/sys/driver/iour/mod.rs": "b546e48a269f933ad6b851f87bb18a1984b4a72bf7de1c68d8577658d3c072cc",
+    "vendor/compio-driver/src/sys/driver/iour/notify.rs": "123f6d78c841606558d84a8ea2fa3104f3b6718d22f31eb3a62d66d42bd46a74",
+    "vendor/compio-driver/src/sys/driver/iour/op.rs": "6dd837619a46bde10f9c458972fa3c776aace81b73a42d6da8adadd907757f8b",
+    "vendor/compio-driver/src/sys/driver/poll/mod.rs": "2e4f1d54e02a39d0cbb05b67e92680c7dedcf78baadd1e7ac8153fb4c94592e9",
+    "vendor/compio-driver/src/sys/driver/poll/op.rs": "6ff0be7452e5179037154984602c33726194a0fae05bd40f801dc1f875637d72",
+    "vendor/compio-driver/src/sys/driver/stub/mod.rs": "3fc80c3a8c8a4ea5a5557552968080c070c7b6fab2de64704d6d3e0c37761196",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/global.rs": "7f54f2dfb480bd424760a3cfe67706a94918e0ac4c5d468779d6ea2ed9a03fb3",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/mod.rs": "a8c7eb269cf2329c4ba94baad8035a374c7888c1e29e98a666071b89ac24a913",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/multi.rs": "943a0fb76b775aaccee757ede588f1bba4823042b11a6b9e6bdaba071f3cce6c",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/mod.rs": "f90da192a358c09173d27ba389a807956107c4fb409feacbf4f976ba70aafe56",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/packet.rs": "0d53663621b4584c69cb9ee7e339c24624b7579a0f71e89dd8709668c206f17d",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/thread_pool.rs": "a31b51ae4c247cb789447c52d30bac33f92a76802fa56bdee64c1919f9c2e040"
+  },
+  "artifact_sha256": {
+    "foundation_qualification": "19d413d73a9a1afdbb6b2f338122da994015e8c0e55aeded369d90b1b738b3c0"
+  },
+  "provenance": "Frozen source/build commands recorded independently; hashes do not establish binary source provenance alone.",
+  "scope": "F5 isolated foundation, raw synthetic framing and scratch IO; no Kafka compatibility or log durability claim.",
+  "create": {
+    "exit": 0,
+    "stdout": "ebdf65175056e2bf32ca3faf2eeb7365053241b7f60d09bf1e6dc6d6bed1d260\n",
+    "stderr": ""
+  },
+  "container_id": "ebdf65175056e2bf32ca3faf2eeb7365053241b7f60d09bf1e6dc6d6bed1d260",
+  "exit": 0,
+  "measurement": {
+    "event": "collector_result",
+    "pass": true,
+    "limits": {
+      "Connections": 128,
+      "Requests": 256,
+      "Topics": 64,
+      "Partitions": 128,
+      "Operations": 256,
+      "ValidationJobs": 4,
+      "FileJobs": 16,
+      "SyncJobs": 4,
+      "CachedFiles": 256,
+      "FileDescriptors": 512,
+      "Producers": 16384,
+      "Groups": 64,
+      "Members": 1024,
+      "Offsets": 65536,
+      "FetchSessions": 128,
+      "FetchWaits": 256,
+      "TopicIdentities": 1024,
+      "LifecycleIntents": 128,
+      "Epochs": 65536,
+      "CatalogViews": 4,
+      "CatalogCommands": 8,
+      "SnapshotJobs": 2
+    },
+    "readiness_elapsed_seconds": 0.002389593006228097,
+    "readiness_scope": "Foundation runtimes and raw loopback fixture listener; no partition Serving, Kafka readiness or storage recovery guarantee.",
+    "child_exit": 0,
+    "phases": [
+      {
+        "phase": "idle",
+        "cycle": 0,
+        "sample_count": 63,
+        "sample_span_seconds": 31.00032678199932,
+        "fixture_elapsed_seconds": 31.000091589,
+        "cpu_percent_one_core": 0.0,
+        "rss_max_bytes": 2203648,
+        "rss_start_bytes": 2146304,
+        "rss_end_bytes": 2203648,
+        "fd_max": 18,
+        "threads_max": 10,
+        "cgroup_memory_max_bytes": 18984960,
+        "cgroup_file_cache_max_bytes": 2633728,
+        "cpu_stat_delta": {
+          "system_usec": 48783,
+          "user_usec": 129172,
+          "burst_usec": 0,
+          "usage_usec": 177954,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 124,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "kascada-shard-0": 1,
+          "compio-helper-0": 2,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 1,
+          "foundation_qual": 3,
+          "iou-wrk-1095146": 1
+        }
+      },
+      {
+        "phase": "load",
+        "cycle": 1,
+        "sample_count": 407,
+        "sample_span_seconds": 202.5892443240009,
+        "fixture_elapsed_seconds": 202.591775842,
+        "cpu_percent_one_core": 16.471753034742246,
+        "rss_max_bytes": 2256896,
+        "rss_start_bytes": 2248704,
+        "rss_end_bytes": 2191360,
+        "fd_max": 18,
+        "threads_max": 12,
+        "cgroup_memory_max_bytes": 21889024,
+        "cgroup_file_cache_max_bytes": 3457024,
+        "cpu_stat_delta": {
+          "system_usec": 28276342,
+          "user_usec": 6223561,
+          "burst_usec": 0,
+          "usage_usec": 34499903,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 1899,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "kascada-shard-0": 1,
+          "compio-helper-0": 2,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 2,
+          "foundation_qual": 3,
+          "iou-wrk-1095146": 2
+        }
+      },
+      {
+        "phase": "load",
+        "cycle": 2,
+        "sample_count": 404,
+        "sample_span_seconds": 201.02125355800672,
+        "fixture_elapsed_seconds": 201.022063706,
+        "cpu_percent_one_core": 25.355527884663246,
+        "rss_max_bytes": 2256896,
+        "rss_start_bytes": 2252800,
+        "rss_end_bytes": 2191360,
+        "fd_max": 18,
+        "threads_max": 12,
+        "cgroup_memory_max_bytes": 25759744,
+        "cgroup_file_cache_max_bytes": 1871872,
+        "cpu_stat_delta": {
+          "system_usec": 43641903,
+          "user_usec": 8941550,
+          "burst_usec": 0,
+          "usage_usec": 52583452,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 1896,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "kascada-shard-0": 1,
+          "compio-helper-0": 2,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 2,
+          "foundation_qual": 3,
+          "iou-wrk-1095146": 2
+        }
+      },
+      {
+        "phase": "load",
+        "cycle": 3,
+        "sample_count": 404,
+        "sample_span_seconds": 201.18680432900146,
+        "fixture_elapsed_seconds": 201.186679147,
+        "cpu_percent_one_core": 17.784466590308202,
+        "rss_max_bytes": 2256896,
+        "rss_start_bytes": 2207744,
+        "rss_end_bytes": 2191360,
+        "fd_max": 18,
+        "threads_max": 12,
+        "cgroup_memory_max_bytes": 29544448,
+        "cgroup_file_cache_max_bytes": 2572288,
+        "cpu_stat_delta": {
+          "system_usec": 30681099,
+          "user_usec": 6364536,
+          "burst_usec": 0,
+          "usage_usec": 37045636,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 1889,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "kascada-shard-0": 1,
+          "compio-helper-0": 2,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 2,
+          "foundation_qual": 3,
+          "iou-wrk-1095146": 2
+        }
+      },
+      {
+        "phase": "pressure",
+        "cycle": 0,
+        "sample_count": 6,
+        "sample_span_seconds": 1.8093875570048112,
+        "fixture_elapsed_seconds": 1.810141475,
+        "cpu_percent_one_core": 1.658019581479869,
+        "rss_max_bytes": 2351104,
+        "rss_start_bytes": 2220032,
+        "rss_end_bytes": 2224128,
+        "fd_max": 22,
+        "threads_max": 14,
+        "cgroup_memory_max_bytes": 30072832,
+        "cgroup_file_cache_max_bytes": 2572288,
+        "cpu_stat_delta": {
+          "system_usec": 20215,
+          "user_usec": 16498,
+          "burst_usec": 0,
+          "usage_usec": 36713,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 11,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "kascada-shard-0": 1,
+          "compio-helper-0": 2,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 2,
+          "foundation_qual": 5,
+          "iou-wrk-1095146": 2
+        }
+      },
+      {
+        "phase": "drain",
+        "cycle": 0,
+        "sample_count": 2,
+        "sample_span_seconds": 0.09953457200026605,
+        "fixture_elapsed_seconds": 0.100753719,
+        "cpu_percent_one_core": 10.046760436135969,
+        "rss_max_bytes": 2183168,
+        "rss_start_bytes": 2183168,
+        "rss_end_bytes": 1716224,
+        "fd_max": 13,
+        "threads_max": 10,
+        "cgroup_memory_max_bytes": 29401088,
+        "cgroup_file_cache_max_bytes": 2572288,
+        "cpu_stat_delta": {
+          "system_usec": 1190,
+          "user_usec": 5494,
+          "burst_usec": 0,
+          "usage_usec": 6683,
+          "nice_usec": 0,
+          "nr_throttled": 0,
+          "core_sched.force_idle_usec": 0,
+          "nr_periods": 1,
+          "nr_bursts": 0,
+          "throttled_usec": 0
+        },
+        "thread_name_maxima": {
+          "kascada-cpu-0": 1,
+          "iou-wrk-1095146": 2,
+          "kascada-shard-0": 1,
+          "kascada-shard-1": 1,
+          "iou-wrk-1095147": 2,
+          "foundation_qual": 1,
+          "compio-helper-0": 2
+        }
+      }
+    ],
+    "postwarmup_rss_slope_bytes_per_second": 0.25645642598531176,
+    "postwarmup_scope": "Least-squares process RSS slope over final two-thirds of loaded samples, excluding inter-cycle gaps and pressure.",
+    "postwarmup_sample_count": 810,
+    "postwarmup_start_elapsed_seconds": 233.45376415700593,
+    "requires_independent_trend_review": true,
+    "trend_scope": "Short diagnostics report growth; >=600s full load plus raw samples requires independent plateau assessment.",
+    "sample_interval_seconds": 0.5,
+    "idle_guard_seconds": 1,
+    "load_guard_seconds": 3,
+    "samples": 1287,
+    "process_maxima": {
+      "rss_bytes": 2351104,
+      "fd_count": 22,
+      "threads": 14
+    },
+    "memory_events_initial": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    },
+    "memory_events_final": {
+      "low": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0,
+      "sock_throttled": 0
+    },
+    "cgroup_scope": "fixture process, collector and filesystem cache; process RSS/CPU exclude collector",
+    "memory_events_delta": {
+      "sock_throttled": 0,
+      "high": 0,
+      "max": 0,
+      "oom": 0,
+      "low": 0,
+      "oom_kill": 0,
+      "oom_group_kill": 0
+    },
+    "stderr_bytes": 0,
+    "child_stderr": "",
+    "independent_scratch_oracle": {
+      "scope": "Final bounded scratch snapshot matched against fixture expected slot IDs; live wire order/outcome checks belong to fixture clients, not Kafka durability or recovery.",
+      "files": [
+        {
+          "partition": 0,
+          "bytes": 262144,
+          "sha256": "f4bc74bfcc20af5d03ed9e9b182ffe070c57de55dcccd386be1c5c6e7ce852cc",
+          "written_slots": 256
+        },
+        {
+          "partition": 1,
+          "bytes": 262144,
+          "sha256": "4cee6b3f9a783e1d7d04caf62c956161ddf51363899ce1ebed4f55b27e19eac2",
+          "written_slots": 256
+        },
+        {
+          "partition": 2,
+          "bytes": 262144,
+          "sha256": "c6eb5810f589339da142e45c62068fafb4c453de800009c4fc8b5821b102c5ad",
+          "written_slots": 256
+        },
+        {
+          "partition": 3,
+          "bytes": 262144,
+          "sha256": "1ed839b838f368a31eae2e5b9aa74cfbb80cce5166430f7f02b66060140db1f2",
+          "written_slots": 256
+        }
+      ],
+      "verified_written_slots": 1024,
+      "verified_empty_slots": 0
+    },
+    "fixture_result": {
+      "event": "result",
+      "pass": true,
+      "all_zero": true,
+      "diagnostic": false,
+      "memory_mib": 1024,
+      "scratch_path": "/tmp/kas11-qfcdanhu/scratch",
+      "owners": [
+        {
+          "shard": 0,
+          "thread": "ThreadId(3)",
+          "driver": "native",
+          "helpers": {
+            "workers": 1,
+            "closed": true,
+            "failed": false,
+            "queued": 0,
+            "running": 0,
+            "outstanding": 0,
+            "queued_high_water": 2,
+            "running_high_water": 1,
+            "outstanding_high_water": 2,
+            "refusals": 2
+          }
+        },
+        {
+          "shard": 1,
+          "thread": "ThreadId(4)",
+          "driver": "native",
+          "helpers": {
+            "workers": 1,
+            "closed": true,
+            "failed": false,
+            "queued": 0,
+            "running": 0,
+            "outstanding": 0,
+            "queued_high_water": 2,
+            "running_high_water": 1,
+            "outstanding_high_water": 2,
+            "refusals": 1
+          }
+        }
+      ],
+      "observations": [
+        {
+          "shard": 0,
+          "tasks_max": 21,
+          "helpers_workers": 1,
+          "helpers_running_max": 1,
+          "helpers_outstanding_max": 2,
+          "helpers_queued_max": 2,
+          "helpers_refusals": 2,
+          "cpu_running_max": 1,
+          "cpu_queued_max": 4,
+          "cpu_refusals": 440,
+          "io_jobs_max": 6,
+          "io_sync_max": 2,
+          "io_lane_running_max": 1,
+          "io_lane_queued_max": 5,
+          "mailbox_max": 2,
+          "mailbox_capacity": 2,
+          "mailbox_refusals": 34
+        },
+        {
+          "shard": 1,
+          "tasks_max": 17,
+          "helpers_workers": 1,
+          "helpers_running_max": 1,
+          "helpers_outstanding_max": 2,
+          "helpers_queued_max": 2,
+          "helpers_refusals": 1,
+          "cpu_running_max": 1,
+          "cpu_queued_max": 4,
+          "cpu_refusals": 440,
+          "io_jobs_max": 6,
+          "io_sync_max": 2,
+          "io_lane_running_max": 1,
+          "io_lane_queued_max": 5,
+          "mailbox_max": 2,
+          "mailbox_capacity": 2,
+          "mailbox_refusals": 39
+        }
+      ],
+      "memory": [
+        {
+          "pool": "Ingress",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 45216,
+          "high_items": 235,
+          "limit_bytes": 33554432,
+          "limit_items": 256
+        },
+        {
+          "pool": "Native",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 4476192,
+          "high_items": 193,
+          "limit_bytes": 67108864,
+          "limit_items": 256
+        },
+        {
+          "pool": "Validation",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 266848,
+          "high_items": 4,
+          "limit_bytes": 67108864,
+          "limit_items": 4
+        },
+        {
+          "pool": "Response",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 1050536,
+          "high_items": 33,
+          "limit_bytes": 50331648,
+          "limit_items": 256
+        },
+        {
+          "pool": "Producer",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_bytes": 33554432,
+          "limit_items": 16384
+        },
+        {
+          "pool": "Coordinator",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_bytes": 33554432,
+          "limit_items": 65536
+        },
+        {
+          "pool": "Catalog",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_bytes": 33554432,
+          "limit_items": 1024
+        },
+        {
+          "pool": "Checkpoint",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_bytes": 33554432,
+          "limit_items": 65536
+        }
+      ],
+      "counts": [
+        {
+          "count": "Connections",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 4,
+          "limit_items": 128
+        },
+        {
+          "count": "Requests",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 16,
+          "limit_items": 256
+        },
+        {
+          "count": "Topics",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 64
+        },
+        {
+          "count": "Partitions",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 4,
+          "limit_items": 128
+        },
+        {
+          "count": "Operations",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 46,
+          "limit_items": 256
+        },
+        {
+          "count": "ValidationJobs",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 4,
+          "limit_items": 4
+        },
+        {
+          "count": "FileJobs",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 11,
+          "limit_items": 16
+        },
+        {
+          "count": "SyncJobs",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 4,
+          "limit_items": 4
+        },
+        {
+          "count": "CachedFiles",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 6,
+          "limit_items": 256
+        },
+        {
+          "count": "FileDescriptors",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 12,
+          "limit_items": 512
+        },
+        {
+          "count": "Producers",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 16384
+        },
+        {
+          "count": "Groups",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 64
+        },
+        {
+          "count": "Members",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 1024
+        },
+        {
+          "count": "Offsets",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 65536
+        },
+        {
+          "count": "FetchSessions",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 128
+        },
+        {
+          "count": "FetchWaits",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 256
+        },
+        {
+          "count": "TopicIdentities",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 1024
+        },
+        {
+          "count": "LifecycleIntents",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 128
+        },
+        {
+          "count": "Epochs",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 65536
+        },
+        {
+          "count": "CatalogViews",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 4
+        },
+        {
+          "count": "CatalogCommands",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 8
+        },
+        {
+          "count": "SnapshotJobs",
+          "bytes": 0,
+          "items": 0,
+          "high_bytes": 0,
+          "high_items": 0,
+          "limit_items": 2
+        }
+      ],
+      "expected_slots": [
+        [
+          52533,
+          52534,
+          52535,
+          52536,
+          52537,
+          52538,
+          52539,
+          52540,
+          52541,
+          52542,
+          52543,
+          52544,
+          52545,
+          52546,
+          52547,
+          52548,
+          52549,
+          52550,
+          52551,
+          52552,
+          52553,
+          52554,
+          52555,
+          52556,
+          52557,
+          52558,
+          52559,
+          52560,
+          52561,
+          52562,
+          52563,
+          52564,
+          52565,
+          52566,
+          52567,
+          52568,
+          52569,
+          52570,
+          52571,
+          52572,
+          52573,
+          52574,
+          52575,
+          52576,
+          52577,
+          52578,
+          52579,
+          52580,
+          52581,
+          52582,
+          52583,
+          52584,
+          52585,
+          52586,
+          52587,
+          52588,
+          52589,
+          52590,
+          52591,
+          52592,
+          52593,
+          52594,
+          52595,
+          52596,
+          52597,
+          52598,
+          52599,
+          52600,
+          52601,
+          52602,
+          52603,
+          52604,
+          52605,
+          52606,
+          52607,
+          52608,
+          52609,
+          52610,
+          52611,
+          52612,
+          52613,
+          52614,
+          52615,
+          52616,
+          52617,
+          52618,
+          52619,
+          52620,
+          52621,
+          52622,
+          52623,
+          52624,
+          52625,
+          52626,
+          52627,
+          52628,
+          52629,
+          52630,
+          52631,
+          52632,
+          52633,
+          52634,
+          52635,
+          52636,
+          52637,
+          52638,
+          52639,
+          52640,
+          52641,
+          52642,
+          52869,
+          52871,
+          52872,
+          52873,
+          52933,
+          52934,
+          52387,
+          52936,
+          52937,
+          52390,
+          52391,
+          52392,
+          52393,
+          52954,
+          52955,
+          52396,
+          52959,
+          52970,
+          52971,
+          52986,
+          52987,
+          52990,
+          52991,
+          52404,
+          52405,
+          52406,
+          52413,
+          52414,
+          52415,
+          52416,
+          52417,
+          52418,
+          52419,
+          52420,
+          52421,
+          52422,
+          52423,
+          52424,
+          52425,
+          52426,
+          52427,
+          52428,
+          52429,
+          52430,
+          52431,
+          52432,
+          52433,
+          52434,
+          52435,
+          52436,
+          52437,
+          52438,
+          52439,
+          52440,
+          52441,
+          52442,
+          52443,
+          52444,
+          52445,
+          52446,
+          52447,
+          52448,
+          52449,
+          52450,
+          52451,
+          52452,
+          52453,
+          52454,
+          52455,
+          52456,
+          52457,
+          52458,
+          52459,
+          52460,
+          52461,
+          52462,
+          52463,
+          52464,
+          52465,
+          52466,
+          52467,
+          52468,
+          52469,
+          52470,
+          52471,
+          52472,
+          52473,
+          52474,
+          52475,
+          52476,
+          52477,
+          52478,
+          52479,
+          52480,
+          52481,
+          52482,
+          52483,
+          52484,
+          52485,
+          52486,
+          52487,
+          52488,
+          52489,
+          52490,
+          52491,
+          52492,
+          52493,
+          52494,
+          52495,
+          52496,
+          52497,
+          52498,
+          52499,
+          52500,
+          52501,
+          52502,
+          52503,
+          52504,
+          52505,
+          52506,
+          52507,
+          52508,
+          52509,
+          52510,
+          52511,
+          52512,
+          52513,
+          52514,
+          52515,
+          52516,
+          52517,
+          52518,
+          52519,
+          52520,
+          52521,
+          52522,
+          52523,
+          52524,
+          52525,
+          52526,
+          52527,
+          52528,
+          52529,
+          52530,
+          52531,
+          52532
+        ],
+        [
+          52847,
+          52848,
+          52849,
+          52850,
+          52851,
+          52852,
+          52853,
+          52854,
+          52855,
+          52856,
+          52857,
+          52858,
+          52859,
+          52860,
+          52861,
+          52862,
+          52863,
+          52864,
+          52865,
+          52866,
+          52867,
+          52868,
+          52870,
+          52874,
+          52875,
+          52876,
+          52877,
+          52878,
+          52879,
+          52880,
+          52881,
+          52882,
+          52883,
+          52884,
+          52885,
+          52886,
+          52887,
+          52888,
+          52889,
+          52890,
+          52891,
+          52892,
+          52893,
+          52894,
+          52895,
+          52896,
+          52897,
+          52898,
+          52899,
+          52900,
+          52901,
+          52902,
+          52903,
+          52904,
+          52905,
+          52906,
+          52907,
+          52908,
+          52909,
+          52910,
+          52911,
+          52912,
+          52913,
+          52914,
+          52915,
+          52916,
+          52917,
+          52918,
+          52919,
+          52920,
+          52921,
+          52922,
+          52923,
+          52924,
+          52925,
+          52926,
+          52927,
+          52928,
+          52929,
+          52930,
+          52931,
+          52932,
+          52938,
+          52939,
+          52946,
+          52947,
+          52677,
+          52963,
+          52966,
+          52967,
+          52978,
+          52979,
+          52982,
+          52983,
+          52994,
+          52995,
+          52998,
+          52999,
+          52689,
+          52690,
+          52691,
+          52692,
+          52693,
+          52694,
+          52695,
+          52696,
+          52697,
+          52698,
+          52699,
+          52700,
+          52701,
+          52702,
+          52703,
+          52704,
+          52705,
+          52706,
+          52707,
+          52708,
+          52709,
+          52710,
+          52711,
+          52712,
+          52713,
+          52714,
+          52715,
+          52716,
+          52717,
+          52718,
+          52719,
+          52720,
+          52721,
+          52722,
+          52723,
+          52724,
+          52725,
+          52726,
+          52727,
+          52728,
+          52729,
+          52730,
+          52731,
+          52732,
+          52733,
+          52734,
+          52735,
+          52736,
+          52737,
+          52738,
+          52739,
+          52740,
+          52741,
+          52742,
+          52743,
+          52744,
+          52745,
+          52746,
+          52747,
+          52748,
+          52749,
+          52750,
+          52751,
+          52752,
+          52753,
+          52754,
+          52755,
+          52756,
+          52757,
+          52758,
+          52759,
+          52760,
+          52761,
+          52762,
+          52763,
+          52764,
+          52765,
+          52766,
+          52767,
+          52768,
+          52769,
+          52770,
+          52771,
+          52772,
+          52773,
+          52774,
+          52775,
+          52776,
+          52777,
+          52778,
+          52779,
+          52780,
+          52781,
+          52782,
+          52783,
+          52784,
+          52785,
+          52786,
+          52787,
+          52788,
+          52789,
+          52790,
+          52791,
+          52792,
+          52793,
+          52794,
+          52795,
+          52796,
+          52797,
+          52798,
+          52799,
+          52800,
+          52801,
+          52802,
+          52803,
+          52804,
+          52805,
+          52806,
+          52807,
+          52808,
+          52809,
+          52810,
+          52811,
+          52812,
+          52813,
+          52814,
+          52815,
+          52816,
+          52817,
+          52818,
+          52819,
+          52820,
+          52821,
+          52822,
+          52823,
+          52824,
+          52825,
+          52826,
+          52827,
+          52828,
+          52829,
+          52830,
+          52831,
+          52832,
+          52833,
+          52834,
+          52835,
+          52836,
+          52837,
+          52838,
+          52839,
+          52840,
+          52841,
+          52842,
+          52843,
+          52844,
+          52845,
+          52846
+        ],
+        [
+          52533,
+          52534,
+          52535,
+          52536,
+          52537,
+          52538,
+          52539,
+          52540,
+          52541,
+          52542,
+          52543,
+          52544,
+          52545,
+          52546,
+          52547,
+          52548,
+          52549,
+          52550,
+          52551,
+          52552,
+          52553,
+          52554,
+          52555,
+          52556,
+          52557,
+          52558,
+          52559,
+          52560,
+          52561,
+          52562,
+          52563,
+          52564,
+          52565,
+          52566,
+          52567,
+          52568,
+          52569,
+          52570,
+          52571,
+          52572,
+          52573,
+          52574,
+          52575,
+          52576,
+          52577,
+          52578,
+          52579,
+          52580,
+          52581,
+          52582,
+          52583,
+          52584,
+          52585,
+          52586,
+          52587,
+          52588,
+          52589,
+          52590,
+          52591,
+          52592,
+          52593,
+          52594,
+          52595,
+          52596,
+          52597,
+          52598,
+          52599,
+          52600,
+          52601,
+          52602,
+          52603,
+          52604,
+          52605,
+          52606,
+          52607,
+          52608,
+          52609,
+          52610,
+          52611,
+          52612,
+          52613,
+          52614,
+          52615,
+          52616,
+          52355,
+          52618,
+          52619,
+          52620,
+          52621,
+          52622,
+          52623,
+          52624,
+          52625,
+          52626,
+          52627,
+          52628,
+          52629,
+          52630,
+          52631,
+          52632,
+          52633,
+          52634,
+          52635,
+          52374,
+          52637,
+          52638,
+          52639,
+          52640,
+          52641,
+          52642,
+          52869,
+          52871,
+          52872,
+          52873,
+          52933,
+          52934,
+          52387,
+          52936,
+          52937,
+          52954,
+          52955,
+          52958,
+          52959,
+          52970,
+          52971,
+          52396,
+          52986,
+          52987,
+          52990,
+          52991,
+          52401,
+          52402,
+          52403,
+          52404,
+          52405,
+          52406,
+          52413,
+          52414,
+          52415,
+          52416,
+          52417,
+          52418,
+          52419,
+          52420,
+          52421,
+          52422,
+          52423,
+          52424,
+          52425,
+          52426,
+          52427,
+          52428,
+          52429,
+          52430,
+          52431,
+          52432,
+          52433,
+          52434,
+          52435,
+          52436,
+          52437,
+          52438,
+          52439,
+          52440,
+          52441,
+          52442,
+          52443,
+          52444,
+          52445,
+          52446,
+          51483,
+          52448,
+          52449,
+          52450,
+          52451,
+          52452,
+          52453,
+          52454,
+          52455,
+          52456,
+          52457,
+          52458,
+          52459,
+          52460,
+          52461,
+          52462,
+          52463,
+          52464,
+          52465,
+          52466,
+          52467,
+          52468,
+          52469,
+          52470,
+          52471,
+          52472,
+          52473,
+          52474,
+          52475,
+          52476,
+          52477,
+          52478,
+          52479,
+          52480,
+          52481,
+          52482,
+          52483,
+          52484,
+          52485,
+          52486,
+          52487,
+          52488,
+          52489,
+          52490,
+          52491,
+          52492,
+          52493,
+          52494,
+          52495,
+          52496,
+          52497,
+          52498,
+          52499,
+          52500,
+          52501,
+          52502,
+          52503,
+          52504,
+          52505,
+          52506,
+          52507,
+          52508,
+          52509,
+          52510,
+          52511,
+          52512,
+          52513,
+          52514,
+          52515,
+          52516,
+          52517,
+          52518,
+          52519,
+          52520,
+          52521,
+          52522,
+          52523,
+          52524,
+          52525,
+          52526,
+          52527,
+          52528,
+          52529,
+          52530,
+          52531,
+          52532
+        ],
+        [
+          52847,
+          52848,
+          52849,
+          52850,
+          52851,
+          52852,
+          52853,
+          52854,
+          52855,
+          52856,
+          52857,
+          52858,
+          52859,
+          52860,
+          52861,
+          52862,
+          52863,
+          52864,
+          52865,
+          52866,
+          52867,
+          52868,
+          52870,
+          52874,
+          52875,
+          52876,
+          52877,
+          52878,
+          52879,
+          52880,
+          52881,
+          52882,
+          52883,
+          52884,
+          52885,
+          52886,
+          52887,
+          52888,
+          52889,
+          52890,
+          52891,
+          52892,
+          52893,
+          52894,
+          52895,
+          52896,
+          52897,
+          52898,
+          52899,
+          52900,
+          52901,
+          52902,
+          52903,
+          52904,
+          52905,
+          52906,
+          52907,
+          52908,
+          52909,
+          52910,
+          52911,
+          52912,
+          52913,
+          52914,
+          52915,
+          52916,
+          52917,
+          52918,
+          52919,
+          52920,
+          52921,
+          52922,
+          52923,
+          52924,
+          52925,
+          52926,
+          52927,
+          52928,
+          52929,
+          52930,
+          52931,
+          52932,
+          52938,
+          52939,
+          52962,
+          52963,
+          52966,
+          52967,
+          52978,
+          52979,
+          52982,
+          52983,
+          52683,
+          52995,
+          52998,
+          52999,
+          52687,
+          52688,
+          52689,
+          52690,
+          52691,
+          52692,
+          52693,
+          52694,
+          52695,
+          52696,
+          52697,
+          52698,
+          52699,
+          52700,
+          52701,
+          52702,
+          52703,
+          52704,
+          52705,
+          52706,
+          52707,
+          52708,
+          52709,
+          52710,
+          52711,
+          52712,
+          52713,
+          52714,
+          52715,
+          52716,
+          52717,
+          52718,
+          52719,
+          52720,
+          52721,
+          52722,
+          52723,
+          52724,
+          52725,
+          52726,
+          52727,
+          52728,
+          52729,
+          52730,
+          52731,
+          52732,
+          52733,
+          52734,
+          52735,
+          52736,
+          52737,
+          52738,
+          52739,
+          52740,
+          52741,
+          52742,
+          52743,
+          52744,
+          52745,
+          52746,
+          52747,
+          52748,
+          52749,
+          52750,
+          52751,
+          52752,
+          52753,
+          52754,
+          52755,
+          52756,
+          52757,
+          52758,
+          52759,
+          52760,
+          52761,
+          52762,
+          52763,
+          52764,
+          52765,
+          52766,
+          52767,
+          52768,
+          52769,
+          52770,
+          52771,
+          52772,
+          52773,
+          52774,
+          52775,
+          52776,
+          52777,
+          52778,
+          52779,
+          52780,
+          52781,
+          52782,
+          52783,
+          52784,
+          52785,
+          52786,
+          52787,
+          52788,
+          52789,
+          52790,
+          52791,
+          52792,
+          52793,
+          52794,
+          52795,
+          52796,
+          52797,
+          52798,
+          52799,
+          52800,
+          52801,
+          52802,
+          52803,
+          52804,
+          52805,
+          52806,
+          52807,
+          52808,
+          52809,
+          52810,
+          52811,
+          52812,
+          52813,
+          52814,
+          52815,
+          52816,
+          52817,
+          52818,
+          52819,
+          52820,
+          52821,
+          52822,
+          52823,
+          52824,
+          52825,
+          52826,
+          52827,
+          52828,
+          52829,
+          52830,
+          52831,
+          52832,
+          52833,
+          52834,
+          52835,
+          52836,
+          52837,
+          52838,
+          52839,
+          52840,
+          52841,
+          52842,
+          52843,
+          52844,
+          52845,
+          52846
+        ]
+      ],
+      "expected_slot_commands": [
+        [
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            3,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ]
+        ],
+        [
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            5,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            2,
+            0
+          ],
+          [
+            3,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            4,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            2
+          ],
+          [
+            0,
+            0
+          ],
+          [
+            0,
+            0
+          ]
+        ],
+        [
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            4,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            3
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            1
+          ],
+          [
+            0,
+            3
+          ]
+        ]
+      ],
+      "lifecycle": {
+        "phase": "Joined",
+        "threads_joined": true,
+        "runtimes_live": 0,
+        "admission_open": false,
+        "runtime_ready": false,
+        "owners_configured": 2,
+        "owners_initialized": 2,
+        "owners_finished": 2,
+        "failure_present": false,
+        "drain_timeouts": 0
+      },
+      "requests": 53002,
+      "admitted": 105931,
+      "terminal": 105931,
+      "completed": 105482,
+      "rejected": 73,
+      "operation_failed": 447,
+      "cpu_refused": 440,
+      "io_refused": 0,
+      "io_errors": 2,
+      "partial_header": 1,
+      "partial_body": 1,
+      "slow_deadline": 1,
+      "cancelled_accepted": 2,
+      "cancelled_completed": 2,
+      "cancelled_terminal": 4,
+      "wire_replies": 52999,
+      "session_refused": 0,
+      "accepted_target_sequence": 53002,
+      "accepted_target_owners": 3,
+      "successful_client_replies": 52502,
+      "explicit_client_errors": 430
+    },
+    "errors": []
+  },
+  "acceptance": "Automatic gates only; raw memory trend requires independent review.",
+  "error": "RuntimeError('actual cgroup limits differ from requested profile')",
+  "cleanup_remove_exit": 0,
+  "cleanup_exists_exit": 1,
+  "artifact_sha256_after": {
+    "foundation_qualification": "19d413d73a9a1afdbb6b2f338122da994015e8c0e55aeded369d90b1b738b3c0"
+  },
+  "source_sha256_after": {
+    "src/lib.rs": "5a768bfdeff18f472005a9640670cf81722ba65bad05090fa9130a31698824c5",
+    "src/resources.rs": "e6ff2a553ed162edbc1a69312ce525e683538f564c18ce03bbba366f59c1fd3f",
+    "src/buffer.rs": "662b13f3771299f1a50ffff7916900111d75be43415362ec6bed1aa0cd330db5",
+    "src/disk.rs": "7d73e099318a7f511765f8a267f92fc91aec888d11f848146541c93ff9674b09",
+    "src/config.rs": "be2a7c22c46014be1fac8f806497605d2e7cf175f6ac3535ebf2c2c22308c6e3",
+    "src/worker_config.rs": "214f0c16363839af34bac55b19c8f0037e9b1d2deefe1359f48851aebecdd1d2",
+    "src/identity.rs": "697751d49068b6c4e35d7d6e77204c57e098a5c6028559cc798d3f045726f26b",
+    "src/shared.rs": "42598a597a72e35f4865a05a85a1524d2bc57f46396772c8ac95e2c013bfb408",
+    "src/transport.rs": "7324838ab5499bde49de78ae767e069853b1d190e66217f0e0a187ea45a41007",
+    "src/replies.rs": "9b6fab41db7317dee9626a5d40ea9ff1bbf16369ec40a7abf7620b066f2b14bd",
+    "src/runtime.rs": "2a955a6a7f7f6d2041ab16e05537edced06039f63d509658b2a4ca4e76522ddb",
+    "src/routing.rs": "ffe5f4337eb5d52dba5ac3814e5ea7d97b794458e6987b1de982c08653527c05",
+    "src/io.rs": "c2a372108c2180ea37a0c9d71b58742ce27cc6712ce7d1fe60e2bf7e948909af",
+    "src/cpu.rs": "6bf844394cd0c928788eb382c143c1d73237b6769c2a4fa9ff93780ae08e4b91",
+    "examples/foundation_qualification.rs": "db20477f03d21d9ac735aa8bf8b6aac7afedb09b3e1673f81e1e855f273bd0b2",
+    "Cargo.toml": "6d276b3935c62171cda43721517484f8f44e7ff1221dce2d97a916e0a2e33ad3",
+    "Cargo.lock": "5264a6b67486eb529454c71442225c943c8f8064ac1496246b110c17542141e3",
+    "tools/qualify_foundation.py": "9e950a291047d31149aa1e944f7c6926403701cf35e1b8008a6f584046cbbf79",
+    "vendor/compio-driver/src/asyncify.rs": "fe1dd9ff1a287bbbcdb365a70d13429ab98f4583afe3003acce287ea4f591541",
+    "vendor/compio-driver/src/fd.rs": "e00dabfc2abc11f72d9a64bcff7ab528a35e0fa37e55004b7a3d45c93f5b159b",
+    "vendor/compio-driver/src/sys/op/socket/poll.rs": "5dcdeb20f2cd9c8153dff15505e06de157137c80947ba96269eb5f6f0a56a53c",
+    "docs/evidence/kas-3/seccomp-io-uring.json": "ec7f92aa23d23dd83549dc10be678291d4d9f0bf22d4a9efef8cbcc9d4f80fc4",
+    "vendor/compio-driver/src/buffer_pool.rs": "389ebf23a1d4c01ed554d0eeadf375a2edad94ec6be28df9b1371f5fff8848c7",
+    "vendor/compio-driver/src/cancel.rs": "30d9de963ed2b2f0258a589a4f47ae5beac39f819776dfd473cd98e9d7ffcb30",
+    "vendor/compio-driver/src/control.rs": "8331e16147d393289f3bb8bd451d83fb8ff603f8edb1727bc818b0bebe08e4dc",
+    "vendor/compio-driver/src/driver_type.rs": "62a8702676057f31ecf185c3ed7586133ca0ad85b8fd8fb2ceb9cb52f764f24c",
+    "vendor/compio-driver/src/key.rs": "22f7fb8144e88873a43ed8d048c716cd9fd29f2c236736e16251c42675d1f24a",
+    "vendor/compio-driver/src/lib.rs": "a26b3be2ff231d93c5cf825f7233923157f4a3824d02514d4074e9b900a4759e",
+    "vendor/compio-driver/src/macros.rs": "8d07938455ad9b23b7ac3f7179af45180f278275821cc572c0181f81624a7a88",
+    "vendor/compio-driver/src/panic.rs": "5f89215d6943c357423c171a49c16d410917bd758109e14ac822f1f2d4365852",
+    "vendor/compio-driver/src/sys/mod.rs": "6a1eb3b82b063157960f0d07a98113f1f525cd4f11b384250f8b3e2cd9c9565a",
+    "vendor/compio-driver/src/sys/sys_slice.rs": "5439be0c23d1d2c28b437c82dfdc93ed5292fb07322182cf3e0273f46a3e17db",
+    "vendor/compio-driver/src/sys/buffer_pool/fallback.rs": "8c8e8da7bc9fedac1e62637bcc57d280d7295aba45d9632fa3d01b5946c6d305",
+    "vendor/compio-driver/src/sys/buffer_pool/fusion.rs": "5b1cfeaf5c257251266f9a828e8298d8bb3e794e519397ab3607709942611a48",
+    "vendor/compio-driver/src/sys/buffer_pool/iour.rs": "906a6538e60cc0b997278c6bb54499bbc120be6e8056c878709e8fa7c50f0fcd",
+    "vendor/compio-driver/src/sys/buffer_pool/mod.rs": "454e97d6f670f3c1eb3e12310802a73c872e885a0768af40441a5323621fc476",
+    "vendor/compio-driver/src/sys/driver/mod.rs": "f34920a4bc7dc7dbeea4c250adc8d4b6547a48f740cba45065835fbbfc73c6c7",
+    "vendor/compio-driver/src/sys/extra/fusion.rs": "ccef55db2c3b7c72de590e844ce913ae4789f9260eae4052f91996782347937e",
+    "vendor/compio-driver/src/sys/extra/iocp.rs": "b2fe6c1d6e7996b955dc16728b2196fe49a9f53e6cf0b3a3032903a0541070aa",
+    "vendor/compio-driver/src/sys/extra/iour.rs": "8e5439d68e4e26e10dacc4bd6c2f7e2fc3429344082cce0265f794088f02ea8c",
+    "vendor/compio-driver/src/sys/extra/mod.rs": "e18e338b99150e6b3256e27cbb08c380deeb841086d39a8497fec5fdc25bec18",
+    "vendor/compio-driver/src/sys/extra/poll.rs": "1634578fbf1a03f6307d928735b7a318a3eddaf69885864ffa0188152aa5da6f",
+    "vendor/compio-driver/src/sys/extra/stub.rs": "c4b5a9fb2cccd8f25c4b990c543347b9971a42c6c66a55c4852f17adb91445d1",
+    "vendor/compio-driver/src/sys/op/ext.rs": "c84bba4985ce1f1615166e782690fe1a926fff31bbf839236ac8ae69575aa998",
+    "vendor/compio-driver/src/sys/op/flag.rs": "636aa72cd95a53d1dbea0f1161a5c7ba3d6c1e1c6f66c5dbc463ae6b8f400c8c",
+    "vendor/compio-driver/src/sys/op/mod.rs": "611224289f91ae742bfabd48aef6104de78961597590527c0d975df146ad816a",
+    "vendor/compio-driver/src/sys/op/unix.rs": "8db4ebdcf6ca37392a41b846f545c846985971caf1a5afe9dbbe37e4d698c821",
+    "vendor/compio-driver/src/sys/pal/mod.rs": "4edd3b9fec7e86077f8d7868949c40894edd40fcc8542abbc159f9d1b6d89b1d",
+    "vendor/compio-driver/src/sys/pal/iour/mod.rs": "144ed92ae3450a66ac223f778a5bc42a8e5b209e09413eaa9bfb0769d4665f5c",
+    "vendor/compio-driver/src/sys/pal/poll/aio.rs": "4fbe5fe958580f1cbcf975472caff12dba5d833a016813283e1ab48ab9ebbda3",
+    "vendor/compio-driver/src/sys/pal/poll/mod.rs": "68d6081778df7444831f9f364296add6a82ea02bdf20452b67573ebf0e163b30",
+    "vendor/compio-driver/src/sys/pal/stub/mod.rs": "d16cf6b5c876fcd166112f4e994279f1ac14390dbe6656d9443b0b9b39550db0",
+    "vendor/compio-driver/src/sys/pal/unix/mod.rs": "f0cb6a7abc900f1670b51434ae8dfe74d01ab1854f82d3a9e3c52dc8699ac9d6",
+    "vendor/compio-driver/src/sys/pal/unix/socket.rs": "5a8ecd824bbb837f867ed1a0a5d62e44e88021ab3d038a2df16425455e3fe52d",
+    "vendor/compio-driver/src/sys/pal/windows/fd.rs": "644b1d9ad4183636e87855d44206534d835d93ce9ffff3fe2615c207b6f315ee",
+    "vendor/compio-driver/src/sys/pal/windows/mod.rs": "e2b0a151c1d53e25cba013c368ce6cd91bd3bfaf6b712df29971a0cb63113518",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/apple.rs": "68a1238f8cbe5a87e93f22d3bffed0f2f2e1e10910d1d7b376d56a2251efddcb",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/mod.rs": "5a9b16cc90efab9e540473b7f7711119b0ed9ce9e5bb1f817be7ffae94fd95e8",
+    "vendor/compio-driver/src/sys/pal/unix/stat/linux.rs": "1e43d77d5840e627e163ede9d953a5697272fb37b2fb59b728169e94f5de4ac0",
+    "vendor/compio-driver/src/sys/pal/unix/stat/mod.rs": "914d389e31a21fe06ad994f1627a233f92b8aedf49347758051d144c39b7bb7f",
+    "vendor/compio-driver/src/sys/op/asyncify/iocp.rs": "fb501881e678d7572b779d01434e1638cac65f9f7a0dd33fc15b9967bb766e3e",
+    "vendor/compio-driver/src/sys/op/asyncify/iour.rs": "f0138386ac95b4391e60e7a5edee2fb43bce04737de207c3216cb1d95411ec4d",
+    "vendor/compio-driver/src/sys/op/asyncify/mod.rs": "a42da38a53c520fee93cd4ace02d2626d5e9146d3f681f61e9967798a23230a9",
+    "vendor/compio-driver/src/sys/op/asyncify/poll.rs": "2fd08ebb97c033662937061a560c092b91c87f2f18d440913a425ccaa8df2399",
+    "vendor/compio-driver/src/sys/op/asyncify/stub.rs": "67fa472d0a8c163d3a504ef09eb8c9d99f5efd15936fc267c251cb468513f18b",
+    "vendor/compio-driver/src/sys/op/fs/fusion.rs": "93aa38db49a2a502b5aa6eb06c98bce53a5a2c6385803d41d7adc3add7622e52",
+    "vendor/compio-driver/src/sys/op/fs/iocp.rs": "67d5c3c1156e2473653539f1901c4491d9dceec5b58ba6aae187028b9c1d3f98",
+    "vendor/compio-driver/src/sys/op/fs/iour.rs": "7d66eefe3ef65c2b8ed79a433eed07b1c311588fb47a91e08ca34a170f67334b",
+    "vendor/compio-driver/src/sys/op/fs/mod.rs": "88d82281a9a812d20b3e86775e1c4fe7ff24f31da48c45d80c48de55aafde36e",
+    "vendor/compio-driver/src/sys/op/fs/poll.rs": "15e21c92299b382a8224c757e430dd9af2c70efefeaf48f8533692280a007b7f",
+    "vendor/compio-driver/src/sys/op/fs/stub.rs": "7528695b3c7fa365d610c4a792d8a5765d7bada0be1f91e222fa502bee9988f8",
+    "vendor/compio-driver/src/sys/op/general/iocp.rs": "9bf0dc46f5569dccd65ec119e7112aafe292b3a316f2339d7531cdfd89ff1813",
+    "vendor/compio-driver/src/sys/op/general/iour.rs": "23a5e4686da46980f5b4abcf117397a8d349d4aa9b0492ab7a73e0373534e617",
+    "vendor/compio-driver/src/sys/op/general/mod.rs": "107844d28cc8efb8f9bbd16f4fa5e84f8edf305ff15214bfd57d19ccf4170ca6",
+    "vendor/compio-driver/src/sys/op/general/poll.rs": "b1d7b5bda01076c8a173563f31091448fc6673790d361a2668d84a1e55ce85d2",
+    "vendor/compio-driver/src/sys/op/general/stub.rs": "91bbbd37faef4e933e09a6c1a5ed8bf44771c859ff935c3c8c734fbe0739ac50",
+    "vendor/compio-driver/src/sys/op/managed/fallback.rs": "c6cfde306d76354069b71c33f89e5e43c6d8625c73e8b191cd38f0b601da6bc7",
+    "vendor/compio-driver/src/sys/op/managed/fusion.rs": "bf9e5bd6d3860c6305420711ba114b7f1194f6064c8664f23ba350c1e1b28a2c",
+    "vendor/compio-driver/src/sys/op/managed/iocp.rs": "293cc7c6b09f70ecd5ef3a38b78ae544f5001bf9d645933e245e5d474247d620",
+    "vendor/compio-driver/src/sys/op/managed/iour.rs": "90121b5f748d3735d8ce975334793b27edb8d60215cd5282bfb20a7cc4e265db",
+    "vendor/compio-driver/src/sys/op/managed/mod.rs": "5ea4fdefdca2bc885926f9c47ea75f28ad3768e5784e1c01269df7e39b64da9e",
+    "vendor/compio-driver/src/sys/op/managed/poll.rs": "248d95c4452b71bccb96c21d9b254c1e14b28fee78e4a44286b676d92486cd1c",
+    "vendor/compio-driver/src/sys/op/managed/stub.rs": "765fa2a27da0f0c715a80c68136e631f93264349b4ba72e554a052586533beec",
+    "vendor/compio-driver/src/sys/op/multishot/iour.rs": "098859036aeffbb677ab65680ad4bb6adb4ab13cf4a308e25754ec6ed2494d21",
+    "vendor/compio-driver/src/sys/op/multishot/mod.rs": "98e1366b6aeff02432a21b89a44de89f9d9f1e446f003c16baf574c7e030c52b",
+    "vendor/compio-driver/src/sys/op/multishot/poll.rs": "771d16760fc7c774d6cdd9823d732c2d4f6973cfc364961731025ecbb58c70f6",
+    "vendor/compio-driver/src/sys/op/multishot/stub.rs": "6bd523e9638ddb1f4ebc3928cd2e9b138a785ff9b19c8755dcf6be3358afc083",
+    "vendor/compio-driver/src/sys/op/socket/iocp.rs": "1228f7be905a56e5e0625c809773f1f3f717a55dbb6cf1459d57cc5b96366350",
+    "vendor/compio-driver/src/sys/op/socket/iour.rs": "183c51585bfe771934d47dcee4d1aa4fd1ac6fea711f21d8e820cc52e7b42e5f",
+    "vendor/compio-driver/src/sys/op/socket/mod.rs": "b8f76af82e890b5a34c07435ff8f3d792c2cc3bd3823e9dce19facb93e34710f",
+    "vendor/compio-driver/src/sys/op/socket/stub.rs": "b7609e77b2e7984a0895f037434762591ad344a39c17768f9a4e567ac1de1997",
+    "vendor/compio-driver/src/sys/op/socket/unix.rs": "f4a31c3bd5bcf481cf9b5039d5899a5de3129e9362e424e0d60e89b4d175ad78",
+    "vendor/compio-driver/src/sys/op/zerocopy/fallback.rs": "7d0a88aa00a7dcdff42b1017222c79ecff838ee9eba0a857b5774537aeed304d",
+    "vendor/compio-driver/src/sys/op/zerocopy/fusion.rs": "28221347c35e085bb9b4209bac921c60ef5c52bdc42fc02a2f0a3c2594b2ba19",
+    "vendor/compio-driver/src/sys/op/zerocopy/iour.rs": "1842c674bcd2991d54d811279adf2a8013e255f41c86c735d93ee2ca3ea7f837",
+    "vendor/compio-driver/src/sys/op/zerocopy/mod.rs": "44cea33d635c0a9be577bc56b3879bfe223ff8a5292736bac9c5593b8d269136",
+    "vendor/compio-driver/src/sys/driver/fusion/mod.rs": "b23287e969b6e57155f28f4b67063aeca6cea09a1732a31f5714af41a314b00a",
+    "vendor/compio-driver/src/sys/driver/fusion/op.rs": "11e96dfad2579d22c5d58583fa1ba207e91ed9ab0384ac144c71f576a3daa08f",
+    "vendor/compio-driver/src/sys/driver/iocp/mod.rs": "0d7449aae5e14d828a4c8480dd4deeb5f49326397c4d383ab1d165c7fe78b940",
+    "vendor/compio-driver/src/sys/driver/iocp/op.rs": "de10b58c5c3fc5613957f7b756b895b5d44aa45d3c8fbb5269d1e3d5791e4e02",
+    "vendor/compio-driver/src/sys/driver/iour/mod.rs": "b546e48a269f933ad6b851f87bb18a1984b4a72bf7de1c68d8577658d3c072cc",
+    "vendor/compio-driver/src/sys/driver/iour/notify.rs": "123f6d78c841606558d84a8ea2fa3104f3b6718d22f31eb3a62d66d42bd46a74",
+    "vendor/compio-driver/src/sys/driver/iour/op.rs": "6dd837619a46bde10f9c458972fa3c776aace81b73a42d6da8adadd907757f8b",
+    "vendor/compio-driver/src/sys/driver/poll/mod.rs": "2e4f1d54e02a39d0cbb05b67e92680c7dedcf78baadd1e7ac8153fb4c94592e9",
+    "vendor/compio-driver/src/sys/driver/poll/op.rs": "6ff0be7452e5179037154984602c33726194a0fae05bd40f801dc1f875637d72",
+    "vendor/compio-driver/src/sys/driver/stub/mod.rs": "3fc80c3a8c8a4ea5a5557552968080c070c7b6fab2de64704d6d3e0c37761196",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/global.rs": "7f54f2dfb480bd424760a3cfe67706a94918e0ac4c5d468779d6ea2ed9a03fb3",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/mod.rs": "a8c7eb269cf2329c4ba94baad8035a374c7888c1e29e98a666071b89ac24a913",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/multi.rs": "943a0fb76b775aaccee757ede588f1bba4823042b11a6b9e6bdaba071f3cce6c",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/mod.rs": "f90da192a358c09173d27ba389a807956107c4fb409feacbf4f976ba70aafe56",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/packet.rs": "0d53663621b4584c69cb9ee7e339c24624b7579a0f71e89dd8709668c206f17d",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/thread_pool.rs": "a31b51ae4c247cb789447c52d30bac33f92a76802fa56bdee64c1919f9c2e040"
+  },
+  "cleanup_diagnostics": []
+}

@@ -1,0 +1,2 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `release` profile [optimized] target(s) in 4.12s

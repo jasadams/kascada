@@ -1,0 +1,70 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /home/jason/repos/kascada/target/debug/deps/kascada-5a311c4119548924.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+Breakpoint 1 at 0xfa242c: file src/resources.rs, line 226.
+
+This GDB supports auto-downloading debuginfo from the following URLs:
+  <ima:enforcing>
+  <https://debuginfod.fedoraproject.org/>
+  <ima:ignore>
+Enable debuginfod for this session? (y or [n]) [answered N; input not from terminal]
+Debuginfod has been disabled.
+To make this setting permanent, add 'set debuginfod enabled off' to .gdbinit.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
+
+running 1 test
+test storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments ... [New Thread 0x7ffff7c5b6c0 (LWP 1450288)]
+[Switching to Thread 0x7ffff7c5b6c0 (LWP 1450288)]
+Warning: the current language does not match this frame.
+[New Thread 0x7ffff7a5a6c0 (LWP 1450289)]
+[New Thread 0x7ffff78596c0 (LWP 1450290)]
+[New Thread 0x7ffff76586c0 (LWP 1450291)]
+[New Thread 0x7ffff74576c0 (LWP 1450292)]
+[New Thread 0x7ffff72566c0 (LWP 1450293)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1450290)]
+[Switching to Thread 0x7ffff76586c0 (LWP 1450291)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1450290)]
+[Switching to Thread 0x7ffff76586c0 (LWP 1450291)]
+[Switching to Thread 0x7ffff78596c0 (LWP 1450290)]
+ACTUAL REFUSAL used=256 amount=1 limit=256
+#0  kascada::resources::take (counter=0x7ffff0004da8, amount=1, limit=256, high=0x7ffff0004db8) at src/resources.rs:226
+#1  0x00005555564f52ca in kascada::resources::Budget::try_reserve (self=0x7ffff0001bf8, charge=...) at src/resources.rs:187
+#2  0x000055555668b612 in kascada::shared::LeasedArc<kascada::io::Completion<core::result::Result<(), kascada::io::publication::StageFailure>>>::try_new<kascada::io::Completion<core::result::Result<(), kascada::io::publication::StageFailure>>> (budget=0x7ffff0001bf8, value=...) at src/shared.rs:26
+#3  0x0000555555eacb05 in kascada::io::IoAdapter::completion_control<core::result::Result<(), kascada::io::publication::StageFailure>> (self=0x7fffec00d0e0) at src/io.rs:1713
+#4  0x0000555555ea9b25 in kascada::io::IoAdapter::helper_output<core::result::Result<(), kascada::io::publication::StageFailure>> (self=0x7fffec00d0e0) at src/io.rs:1709
+#5  0x0000555556604533 in kascada::io::publication::{impl#10}::publication_file::{closure#0} () at src/io/publication.rs:960
+#6  0x0000555555f2b8b6 in kascada::io::IoAdapter::publication_file (self=0x7ffff6ed85c8, request=...) at src/io/publication.rs:940
+#7  0x0000555555f2caf7 in kascada::io::IoAdapter::prepare_publication_inner (self=0x7ffff6ed85c8, directory=0x7ffff6ed7be8, ancestors=..., temporary=..., final_name=..., policy=kascada::io::publication::PublicationPolicy::ReplacePartitionState, buffer=...) at src/io/publication.rs:862
+#8  0x0000555555f2d0e7 in kascada::io::IoAdapter::prepare_state_replacement (self=0x7ffff6ed85c8, directory=0x7ffff6ed7be8, temporary=..., buffer=..., predecessor=...) at src/io/publication.rs:889
+#9  0x000055555611ed98 in kascada::storage::append::Core<kascada::storage::segment_inventory::CanonicalCustody>::plan_roll_publication (self=0x7ffff6ed7b38, context=..., encoded=...) at src/storage/append/roll.rs:459
+#10 0x0000555556cba038 in kascada::storage::append::driver::Driver::roll_cpu_done (self=0x7ffff6ed7b38, completed=...) at src/storage/append/driver.rs:1358
+#11 0x0000555556d305a6 in kascada::storage::append::driver::{impl#15}::run::{async_fn#0} () at src/storage/append/driver.rs:2256
+#12 0x0000555556cc3f3b in kascada::storage::append::driver::{impl#10}::poll (self=..., cx=0x7ffff784d338) at src/storage/append/driver.rs:755
+#13 0x0000555556c4bd70 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::append::driver::ActorTask> () at src/runtime.rs:624
+#14 0x0000555555e3f560 in core::ops::function::FnOnce::call_once<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>, ()> () at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/core/src/ops/function.rs:250
+#15 0x0000555556514fba in core::panic::unwind_safe::{impl#23}::call_once<core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>, kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>> (self=...) at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/core/src/panic/unwind_safe.rs:275
+#16 0x00005555565439c8 in std::panicking::catch_unwind::do_call<core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>, core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>> (data=0x7ffff784cb80) at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/std/src/panicking.rs:576
+#17 0x000055555605816b in __rust_try ()
+#18 0x0000555556047929 in std::panicking::catch_unwind<core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>, core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>> (f=...) at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/std/src/panicking.rs:544
+#19 std::panic::catch_unwind<core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::append::driver::ActorTask>>, core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>> (f=...) at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/std/src/panic.rs:359
+[Thread 0x7ffff72566c0 (LWP 1450293) exited]
+[Thread 0x7ffff76586c0 (LWP 1450291) exited]
+[Thread 0x7ffff74576c0 (LWP 1450292) exited]
+[Thread 0x7ffff78596c0 (LWP 1450290) exited]
+
+thread 'storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments' (1450288) panicked at src/storage/creation.rs:672:9:
+Some(WorkerError("Io(Admission(Exhausted))"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+[Thread 0x7ffff7a5a6c0 (LWP 1450289) exited]
+FAILED
+
+failures:
+
+failures:
+    storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 218 filtered out; finished in 4.00s
+
+[Thread 0x7ffff7c5b6c0 (LWP 1450288) exited]
+[Inferior 1 (process 1450285) exited with code 0145]

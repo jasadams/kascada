@@ -1,0 +1,10 @@
+{
+  "src/io/publication.rs": "291673c633700c24243a1d717ecfecd77735e5359e5ab917474a2ad1d2f31a58",
+  "src/storage/owner.rs": "8f3768ba52bf753e90b03a844be8ed1ab9b7a980ab00322ac021956951a0bfd4",
+  "src/storage/append/checkpoint.rs": "3a69715ef41cb1d65112e68440d1f2be363284adf02e4e3f30c6e328546efea8",
+  "src/storage/append/roll.rs": "eb70e0fba349ca5d84f9f6d5f898bd94b360c45e275e423640141d1c02b8bec6",
+  "src/storage/append/roll_tests.rs": "0db9e3db5224d335ae1ce82e97755bc542718eb90595e1a020b42845cc7a7b24",
+  "src/storage/append/driver.rs": "3400bf3195121bc19d54b8d522e5906c2005693b40b94ad0f2895a86ad737a2a",
+  "docs/design/metadata-publication-session.md": "e0a71099075682a817601676c026dd054f7953fda41410cd6accb8771f9c5209",
+  "docs/design/roll-reconciliation.md": "bc083e195935f3b4255b585e97b9d91b778e2e092364580905a27633bd1decac"
+}

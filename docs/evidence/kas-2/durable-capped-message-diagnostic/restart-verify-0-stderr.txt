@@ -1,0 +1,4 @@
+Error: Meta data fetch error: NotLeaderForPartition (Broker: Not leader for partition)
+
+Caused by:
+    NotLeaderForPartition (Broker: Not leader for partition)

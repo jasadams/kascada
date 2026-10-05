@@ -1,0 +1,6 @@
+{
+  "source": "/usr/share/containers/seccomp.json",
+  "base_sha256": "2598b3b98e6970f37f917e210202fa8976aefcd99abf8955803a6e35bba17eb4",
+  "change": "Append one allow rule for io_uring_setup, io_uring_enter, io_uring_register; retain every existing rule and default action.",
+  "scope": "Disposable owned runtime experiment containers only."
+}

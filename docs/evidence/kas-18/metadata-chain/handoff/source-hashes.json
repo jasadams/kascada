@@ -1,0 +1,14 @@
+{
+  "src/storage/append.rs": {
+    "baseline_sha256": "8efd6a316ebc2fb0e60b153061cff924c3b8c76d2ce775450da2a20f95e6396f",
+    "staged_sha256": "c4571a6df7b624a4b5de9d65687a0e800d4f3c6dfde691def6640298106eb2c0"
+  },
+  "src/storage/append/checkpoint.rs": {
+    "baseline_sha256": "3f07de4cf5809ab7f8f7a78ca1e2cc209d13efbd81c1b03c5e3b772a079b1972",
+    "staged_sha256": "b92615fd122e5ce91e6603f099cdc40365bd940adf30bcff00edb7b4bc4eaa07"
+  },
+  "src/storage/append/metadata_chain.rs": {
+    "baseline_sha256": null,
+    "staged_sha256": "0c6a0b1f2329677ae2a11d2dad63008f6a9d1e91e99318daede6121aa2efaaac"
+  }
+}

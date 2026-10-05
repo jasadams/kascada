@@ -1,0 +1,330 @@
+//! Bounded no-create reconciliation beneath immutable root-bound directories.
+use super::publication::{
+    DirectoryHandle, MAX_PUBLICATION_DEPTH, helper_sync, rooted_open, valid_component, verify_root,
+};
+use super::*;
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct FileMetadata {
+    pub length: u64,
+    pub links: u64,
+    pub device: u64,
+    pub inode: u64,
+}
+struct FileMetadataJob {
+    root: Option<RootLease>,
+    fd: i32,
+    output: LeasedArc<Completion<std::io::Result<FileMetadata>>>,
+    _box: Lease,
+}
+impl Dispatchable for FileMetadataJob {
+    fn run(self: Box<Self>) {
+        let result = (|| {
+            if let Some(root) = &self.root {
+                verify_root(root)?;
+            }
+            let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+            // SAFETY: exact descriptor held by accepted handle/SharedFd references.
+            if unsafe { libc::fstat(self.fd, &mut stat) } != 0 {
+                return Err(std::io::Error::last_os_error());
+            }
+            if stat.st_mode & libc::S_IFMT != libc::S_IFREG || stat.st_size < 0 {
+                return Err(std::io::Error::from_raw_os_error(libc::EINVAL));
+            }
+            Ok(FileMetadata {
+                length: stat.st_size as u64,
+                links: stat.st_nlink,
+                device: stat.st_dev,
+                inode: stat.st_ino,
+            })
+        })();
+        helper_complete(&self.output, result);
+    }
+}
+struct OpenChildren {
+    files: [Option<std::fs::File>; MAX_PUBLICATION_DEPTH],
+}
+struct OpenChildrenJob {
+    root: RootLease,
+    parent_fd: i32,
+    names: [Option<CString>; MAX_PUBLICATION_DEPTH],
+    depth: usize,
+    regular: bool,
+    sync_path: bool,
+    output: LeasedArc<Completion<std::io::Result<OpenChildren>>>,
+    _box: Lease,
+    _paths: Lease,
+}
+impl Dispatchable for OpenChildrenJob {
+    fn run(self: Box<Self>) {
+        let result = (|| {
+            verify_root(&self.root)?;
+            let mut files = std::array::from_fn(|_| None);
+            let mut parent = self.parent_fd;
+            if self.sync_path && self.depth == 0 {
+                helper_sync(parent)?;
+            }
+            for (index, slot) in files.iter_mut().enumerate().take(self.depth) {
+                let file = rooted_open(
+                    parent,
+                    self.names[index].as_ref().expect("prevalidated name"),
+                    !self.regular,
+                    false,
+                )?;
+                if self.sync_path {
+                    helper_sync(file.as_raw_fd())?;
+                    helper_sync(parent)?;
+                }
+                parent = file.as_raw_fd();
+                *slot = Some(file);
+            }
+            Ok(OpenChildren { files })
+        })();
+        helper_complete(&self.output, result);
+    }
+}
+impl IoAdapter {
+    /// Finite helper fstat, never owner-side metadata I/O or a claimed length.
+    pub fn file_metadata(
+        self: &Rc<Self>,
+        file: &FileHandle,
+    ) -> Result<Receipt<Result<FileMetadata, IoError>>, IoError> {
+        file.validate(self)?;
+        let job = self.reserve(size_of::<FileMetadataJob>() as u64, false)?;
+        let file = file.try_clone()?;
+        let root = file
+            .core
+            .get()
+            .root
+            .as_ref()
+            .map(RootLease::try_clone)
+            .transpose()?;
+        let verification = if root.is_some() {
+            Some(
+                self.ctx
+                    .counts()
+                    .budget(Count::FileDescriptors)
+                    .try_reserve(Capacity::new(0, 1))?,
+            )
+        } else {
+            None
+        };
+        let credit = self
+            .ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(size_of::<FileMetadataJob>() as u64, 1))?;
+        let (receipt, output) = self.helper_output()?;
+        let mut waiter = self.ctx.file_helpers().capacity_waiter()?;
+        let helpers = self.ctx.file_helpers().clone();
+        self.launch(job, async move {
+            let _verification = verification;
+            let fd = file.fd().expect("accepted metadata file");
+            let mut helper = FileMetadataJob {
+                root,
+                fd: fd.as_raw_fd(),
+                output,
+                _box: credit,
+            };
+            loop {
+                waiter.reset();
+                match helpers.dispatch(helper) {
+                    Ok(()) => break,
+                    Err(compio::driver::DispatchError(returned)) => {
+                        helper = returned;
+                        if helpers.is_closed() {
+                            return Err(IoError::Closed);
+                        }
+                        waiter.wait().await.map_err(IoError::System)?;
+                    }
+                }
+            }
+            receipt.wait()?.await?.map_err(IoError::System)
+        })
+    }
+    /// No-create, fixed-depth directory traversal. A missing Active namespace is
+    /// an error; this primitive never recreates it from filenames or empty state.
+    pub fn open_descendant_directory(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        components: &[&str],
+    ) -> Result<Receipt<Result<DirectoryHandle, IoError>>, IoError> {
+        self.directory_path(directory, components, false)
+    }
+    /// Reestablish every existing ancestor child/parent barrier without mkdir.
+    pub fn sync_existing_directory_path(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        components: &[&str],
+    ) -> Result<Receipt<Result<(), IoError>>, IoError> {
+        let (prepared, parent, mut handles, helper, receipt, waiter, verification) =
+            self.prepare_children(directory, components, false, true)?;
+        let helpers = self.ctx.file_helpers().clone();
+        Ok(self.start(prepared, async move {
+            let _verification = verification;
+            let opened = run_children(&helpers, helper, receipt, waiter).await?;
+            for (handle, file) in handles.iter_mut().zip(opened.files) {
+                if let Some(file) = file {
+                    *handle
+                        .as_ref()
+                        .expect("preaccepted synced ancestor")
+                        .core
+                        .get()
+                        .fd
+                        .borrow_mut() = Some(SharedFd::new(file));
+                }
+            }
+            drop(parent);
+            Ok(())
+        }))
+    }
+    fn directory_path(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        components: &[&str],
+        sync_path: bool,
+    ) -> Result<Receipt<Result<DirectoryHandle, IoError>>, IoError> {
+        let (prepared, parent, mut handles, helper, receipt, waiter, verification) =
+            self.prepare_children(directory, components, false, sync_path)?;
+        let helpers = self.ctx.file_helpers().clone();
+        Ok(self.start(prepared, async move {
+            let _verification = verification;
+            let opened = run_children(&helpers, helper, receipt, waiter).await?;
+            if components_empty(&handles) {
+                return Ok(parent);
+            }
+            let mut last = None;
+            for (handle, file) in handles.iter_mut().zip(opened.files) {
+                if let Some(file) = file {
+                    let handle = handle.take().expect("preaccepted child handle");
+                    *handle.core.get().fd.borrow_mut() = Some(SharedFd::new(file));
+                    last = Some(DirectoryHandle { file: handle });
+                }
+            }
+            // Parent and intervening handles close only after this helper returns.
+            drop(parent);
+            Ok(last.expect("nonempty validated directory path"))
+        }))
+    }
+    /// Exact root-bound regular-file open with no O_CREAT/O_TRUNC fallback.
+    pub fn open_directory_file(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        name: &str,
+    ) -> Result<Receipt<Result<FileHandle, IoError>>, IoError> {
+        let (prepared, parent, mut handles, helper, receipt, waiter, verification) =
+            self.prepare_children(directory, &[name], true, false)?;
+        let helpers = self.ctx.file_helpers().clone();
+        Ok(self.start(prepared, async move {
+            let _verification = verification;
+            let mut opened = run_children(&helpers, helper, receipt, waiter).await?;
+            let handle = handles[0].take().expect("preaccepted regular handle");
+            *handle.core.get().fd.borrow_mut() = Some(SharedFd::new(
+                opened.files[0].take().expect("opened regular file"),
+            ));
+            drop(parent);
+            Ok(handle)
+        }))
+    }
+    fn prepare_children<T: 'static>(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        components: &[&str],
+        regular: bool,
+        sync_path: bool,
+    ) -> Result<ChildrenPrepared<T>, IoError> {
+        directory.validate(self)?;
+        if components.len() > MAX_PUBLICATION_DEPTH
+            || (regular && components.len() != 1)
+            || components.iter().any(|name| !valid_component(name))
+        {
+            return Err(IoError::Invalid);
+        }
+        let bytes = components
+            .iter()
+            .try_fold(0usize, |n, name| n.checked_add(name.len() + 1))
+            .ok_or(IoError::Invalid)?;
+        let prepared = self.prepare(self.reserve(
+            bytes as u64 + size_of::<OpenChildrenJob>() as u64,
+            sync_path,
+        )?)?;
+        let parent = directory.try_clone()?;
+        let parent_fd = parent.file.fd()?;
+        let root = directory.root().try_clone()?;
+        let mut handles = std::array::from_fn(|_| None);
+        let mut names = std::array::from_fn(|_| None);
+        let box_credit = self
+            .ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(size_of::<OpenChildrenJob>() as u64, 1))?;
+        let paths = self
+            .ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(bytes as u64, 1))?;
+        let verification = self
+            .ctx
+            .counts()
+            .budget(Count::FileDescriptors)
+            .try_reserve(Capacity::new(0, 1))?;
+        for (index, name) in components.iter().enumerate() {
+            handles[index] = Some(self.unopened_handle(Some(directory.root().try_clone()?))?);
+            names[index] = Some(CString::new(*name).map_err(|_| IoError::Invalid)?);
+        }
+        let (receipt, output) = self.helper_output()?;
+        let waiter = self.ctx.file_helpers().capacity_waiter()?;
+        let helper = OpenChildrenJob {
+            root,
+            parent_fd: parent_fd.as_raw_fd(),
+            names,
+            depth: components.len(),
+            regular,
+            sync_path,
+            output,
+            _box: box_credit,
+            _paths: paths,
+        };
+        Ok((
+            prepared,
+            parent,
+            handles,
+            helper,
+            receipt,
+            waiter,
+            verification,
+        ))
+    }
+}
+type ChildrenPrepared<T> = (
+    Prepared<T>,
+    DirectoryHandle,
+    [Option<FileHandle>; MAX_PUBLICATION_DEPTH],
+    OpenChildrenJob,
+    Receipt<std::io::Result<OpenChildren>>,
+    CapacityWaiter,
+    Lease,
+);
+fn components_empty(handles: &[Option<FileHandle>; MAX_PUBLICATION_DEPTH]) -> bool {
+    handles[0].is_none()
+}
+async fn run_children(
+    helpers: &compio::driver::AsyncifyPool,
+    mut helper: OpenChildrenJob,
+    receipt: Receipt<std::io::Result<OpenChildren>>,
+    mut waiter: CapacityWaiter,
+) -> Result<OpenChildren, IoError> {
+    loop {
+        waiter.reset();
+        match helpers.dispatch(helper) {
+            Ok(()) => break,
+            Err(compio::driver::DispatchError(returned)) => {
+                helper = returned;
+                if helpers.is_closed() {
+                    return Err(IoError::Closed);
+                }
+                waiter.wait().await.map_err(IoError::System)?;
+            }
+        }
+    }
+    receipt.wait()?.await?.map_err(IoError::System)
+}

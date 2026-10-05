@@ -1,0 +1,137 @@
+{
+  "ticket": "KAS-6",
+  "date": "2026-10-04",
+  "scope": "Independent design integration and prerequisite-gated plan; no broker/client/crash/performance test claim",
+  "documents": {
+    "README.md": "ede623d529ca56edaad492d62f0f476ef08ec7f0b588d5dae8a50186fd18cc39",
+    "docs/planning.md": "7168810b72f0a6cf98a1035778bdf61fcdb90b3e38d0f3913354f9c66a4300d2",
+    "docs/architecture.md": "deb4500fbbbfac988b63047f6ca3f5adabfe3b94e7d74118fbc488239624a02a",
+    "docs/design/mvp-design-review.md": "21cd57edbc3c0c6cb0f4b703dafbe1e802d5b6030661a140794ad83e424ce70d",
+    "docs/design/mvp-compatibility.md": "b5c1edb8d59cbc22196cc336085fbf9ffb3407dfc029a4a949aababb5c2348a6",
+    "docs/design/mvp-operating-envelope.md": "3cd9f4ef8b419ec776c274960de0d49d62a63c92d8ea3dd439ebbf1dc3feaf42",
+    "docs/design/runtime-io.md": "d0557c27f683d293852ea8f30c9ddf99a9f76b9ad1e37a71647ec66e94654a8c",
+    "docs/design/log-durability.md": "1a3fcb69872b38be4bb667a80a7c4cb602b9e902e89672e9fa0314e389a09618",
+    "docs/design/ownership-metadata.md": "5b7fb64c0b1dc7672a958916690069bdec7ba1d198146e863f35ba4ce39b8f72",
+    "docs/evidence/kas-6/README.md": "594c013c4c5a48d52ce0c87ae13bf8220f45972e49c44b9ca08182d53e1b0035",
+    "docs/evidence/kas-6/compatibility-review.md": "b1b8dcb44f1fe0ee8251f1052d2ed8597224cef06fb1db85c4c213cfc434fd07",
+    "docs/evidence/kas-6/storage-integration-review.md": "0a1ff4704566f9871a5c74d342d88d5bec56903fa57240981bf73de142914261",
+    "docs/evidence/kas-6/resource-review.md": "7195cbff38253d132f1bc6fb02a90c265569b0818fbed0a6052912bca1521c57",
+    "docs/evidence/kas-6/tracker-plan.json": "0e98daa71e1113d3268027e147e579f4b79181e4b20850e6d9e1730ec75956bb"
+  },
+  "checks": {
+    "relative_links": 81,
+    "whitespace": "pass",
+    "memory_pools_mib": 336,
+    "planning_envelope_mib": 384,
+    "fixture_disk_subbudgets_mib": 896,
+    "fixture_disk_headroom_mib": 128,
+    "ready_tracker_tickets": 7,
+    "implementation_slices": 19
+  },
+  "tracker_verification": {
+    "date": "2026-10-04",
+    "project_id": "db617d47-f002-475e-91e9-fae57d3c8ffb",
+    "tickets": [
+      {
+        "slice": "F1",
+        "key": "KAS-7",
+        "issue_id": "842b2fef-a40c-42f6-94c9-24c35fd5af5d",
+        "milestone_id": "25253dee-be68-40ca-a5b0-a4b4d6e830df",
+        "prerequisites": [
+          "KAS-6"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "F2",
+        "key": "KAS-8",
+        "issue_id": "8bc9ed2f-5e62-40ab-bee4-557a2695ea6b",
+        "milestone_id": "25253dee-be68-40ca-a5b0-a4b4d6e830df",
+        "prerequisites": [
+          "KAS-7"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "F3",
+        "key": "KAS-9",
+        "issue_id": "49b32d39-46f3-4bd5-be43-6c72b11cc869",
+        "milestone_id": "25253dee-be68-40ca-a5b0-a4b4d6e830df",
+        "prerequisites": [
+          "KAS-7",
+          "KAS-8"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "F4",
+        "key": "KAS-10",
+        "issue_id": "26f65ab5-cafa-479a-8ede-eb5460587a61",
+        "milestone_id": "25253dee-be68-40ca-a5b0-a4b4d6e830df",
+        "prerequisites": [
+          "KAS-7",
+          "KAS-8"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "F5",
+        "key": "KAS-11",
+        "issue_id": "7d2ac7d4-815a-4279-8909-75116dcee5e3",
+        "milestone_id": "25253dee-be68-40ca-a5b0-a4b4d6e830df",
+        "prerequisites": [
+          "KAS-10",
+          "KAS-9"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "L1",
+        "key": "KAS-12",
+        "issue_id": "1d00e0c6-6ce1-49a1-898d-8042a1c54d65",
+        "milestone_id": "e541a672-876b-4cb4-9be8-a3b384b72b06",
+        "prerequisites": [
+          "KAS-7"
+        ],
+        "status": "Backlog"
+      },
+      {
+        "slice": "A1",
+        "key": "KAS-13",
+        "issue_id": "a7708359-b6a2-4f45-a459-2237833fc732",
+        "milestone_id": "210d993c-a333-4b88-bcc2-0c5fff81e089",
+        "prerequisites": [
+          "KAS-2",
+          "KAS-6"
+        ],
+        "status": "Backlog"
+      }
+    ]
+  },
+  "reference_checkouts": {
+    "kafka": {
+      "head": "bec089ce82688e6eec8ec57a8fb04f0aae058bc3",
+      "status": "clean"
+    },
+    "redpanda": {
+      "head": "3cfce474a872090e7c74d14181885f5838c54cf2",
+      "status": "clean"
+    },
+    "iggy": {
+      "head": "2d7fddba5552640518aa7f1372f69af9c77e436a",
+      "status": "clean"
+    }
+  },
+  "independent_review": {
+    "compat_review": "No remaining blocking findings; implementation evidence gates retained",
+    "fork_assessment": "No remaining blocking findings; implementation evidence gates retained",
+    "iggy_adoption": "No remaining blocking findings; implementation evidence gates retained"
+  },
+  "remaining_acceptance_gates": [
+    "Exact production registry/schema/SQLite qualification before corresponding path activation",
+    "Real supported API/client/recovery/fault proof before advertisement",
+    "KAS-13 quiet baseline feasibility and stable full Arcstream recovery",
+    "Actual RSS/cgroup/cache/pressure and ten-minute qualification",
+    "Separate physical power-loss qualification"
+  ]
+}

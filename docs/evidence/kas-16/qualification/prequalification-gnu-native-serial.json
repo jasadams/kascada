@@ -1,0 +1,18 @@
+{
+  "phase": "prequalification serial native diagnostic after parallel host-ring startup ENOMEM",
+  "command": [
+    "cargo",
+    "test",
+    "--offline",
+    "--",
+    "--test-threads=1"
+  ],
+  "env": {
+    "KASCADA_TEST_DRIVER": "native"
+  },
+  "started_unix": 1791114915.532482,
+  "pid": 3368523,
+  "exit": 0,
+  "finished_unix": 1791114923.341946,
+  "passed": 345
+}

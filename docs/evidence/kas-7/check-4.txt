@@ -1,0 +1,49 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.81s
+     Running unittests src/lib.rs (target/x86_64-unknown-linux-musl/debug/deps/kascada-fca55e160887a2d4)
+
+running 8 tests
+test config::tests::aggregate_overflow_and_profile_overcommit_are_errors ... ok
+test config::tests::impossible_native_and_fetch_plans_are_rejected ... ok
+test config::tests::counts_are_independent_from_bytes ... ok
+test config::tests::zero_hold_is_valid_but_unsupported_execution_is_rejected ... ok
+test config::tests::snapshots_catalog_and_disk_need_complete_peak_plans ... ok
+test config::tests::reviewed_profiles_and_read_only_accessors ... ok
+test config::tests::emergency_counts_and_complete_allocations_cannot_be_consumed_by_payloads ... ok
+test config::tests::retention_sentinels_and_planning_reserves_are_explicit ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/resource_contract.rs (target/x86_64-unknown-linux-musl/debug/deps/resource_contract-cb8f784cc247b667)
+
+running 20 tests
+test admission_failure_never_leaves_partial_partition_or_completion_credit ... ok
+test copy_growth_preserves_source_and_charges_both_full_live_allocations ... ok
+test count_and_bytes_each_enforce_exact_limits_and_failed_axes_refund ... ok
+test disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes ... ok
+test disk_pending_refunds_but_physical_credit_requires_explicit_cleanup ... ok
+test failed_share_conversion_returns_payload_and_refunds_partial_control_reservation ... ok
+test failed_shared_reference_clone_cannot_damage_backing_or_existing_handle ... ok
+test impossible_disk_class_is_rejected_without_memory_or_object_side_effects ... ok
+test physical_object_cap_is_shared_and_failed_object_acquisition_refunds_bytes ... ok
+test plan_preflight_rejects_impossible_and_aliased_quotas ... ok
+test shared_worker_holder_retains_backing_after_original_interest_disappears ... ok
+test production_count_factory_has_all_twenty_two_distinct_default_quotas ... ok
+test transaction_rolls_back_at_every_acquisition_index ... ok
+test zero_and_maximal_charges_have_no_overflow_or_wraparound ... ok
+test zero_buffer_is_initialized_charged_and_invalid_layout_allocates_nothing ... ok
+test sync_count_factory_scales_per_owner_and_rolls_back_failed_public_admission ... ok
+test validated_disk_categories_enforce_individual_and_aggregate_byte_bounds ... ok
+test concurrent_live_leases_equal_independently_summed_holders_at_barriers ... ok
+test simultaneous_last_shared_drops_retire_allocation_credit_exactly_once ... ok
+test production_ordinary_object_saturation_preserves_emergency_publication_progress ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+   Doc-tests kascada
+
+running 1 test
+test src/resources.rs - resources::Lease (line 131) - compile fail ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+

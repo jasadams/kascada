@@ -1,0 +1,356 @@
+{
+  "status": "failed_checks",
+  "manifest_sha256": "ee34190baea191193bcc5acb12ef348e3b418fbda5c4add4f11538bfbb5eb4e7",
+  "run_token": "1e22b3731e954965aec656ae55742fb5",
+  "images": {
+    "redpanda": "075dbe36397d3a1c0a8e52764f1b835f7d0a1c71767bb917d3bbb5f25ec7ab54",
+    "flink": "cbb65caa37ba6b2107812d32802c87e1bc66029c277812e88bdc7b0b62300fac",
+    "flaredb": "8831f953f487226244c1312f9c87dfd4c7ac3e74e390b287159cb3eee4f5a333",
+    "event-producer": "6003a68875ccf316f3bcfde8ba42bdceebcab3a3957a93fe82a8669593af8910",
+    "query-api": "5e255922d1bb5859e8561742e61452ba2526b99e22a3ead46d9bc27abedbb695"
+  },
+  "checks": {
+    "nonempty_backfill_and_normal": true,
+    "all_raw_ids_in_unified_and_database": true,
+    "raw_keys_timestamps_tenants": true,
+    "profile_keys": true,
+    "sessions_closed_and_counted": false,
+    "websocket_events_and_profiles": true,
+    "restart_records_and_jobs": true
+  },
+  "phases": {
+    "backfill": {
+      "producer_wall_seconds": 2.81547001799845,
+      "delivery_verification_wall_seconds": 7.632998820001376,
+      "raw_records": 14523,
+      "raw_unique_ids": 14523,
+      "raw_payload_bytes": 6362699,
+      "payload_bytes_min": 408,
+      "payload_bytes_max": 455,
+      "raw_id_sha256": "e6bac467347259f0b79532eebe3799d85c2683b749e0ff65c017d04bd0ae2375",
+      "verified_unified_ids": 14523,
+      "verified_database_ids": 14523,
+      "missing_unified_ids": [],
+      "missing_database_ids": [],
+      "raw_highwatermarks": {
+        "0": 5943,
+        "1": 3082,
+        "2": 5498
+      },
+      "unified_highwatermarks": {
+        "0": 4839,
+        "1": 5526,
+        "2": 4158
+      },
+      "same_event_time_and_tenant": true,
+      "raw_keys_match_tenant": true,
+      "groups": {
+        "flink-identity-resolution": {
+          "unavailable": "RuntimeError"
+        },
+        "flink-profile-updater": {
+          "unavailable": "RuntimeError"
+        },
+        "flink-sessionization": {
+          "unavailable": "RuntimeError"
+        },
+        "query-api-events": {
+          "unavailable": "RuntimeError"
+        },
+        "query-api-subscriptions": {
+          "unavailable": "RuntimeError"
+        }
+      }
+    },
+    "normal": {
+      "producer_wall_seconds": 77.50756942999942,
+      "delivery_verification_wall_seconds": 6.65001351400133,
+      "raw_records": 203,
+      "raw_unique_ids": 203,
+      "raw_payload_bytes": 86598,
+      "payload_bytes_min": 416,
+      "payload_bytes_max": 435,
+      "raw_id_sha256": "b290a7c929e5129eb184d7892af5cb2c5cda382f7d1227e3fc33a98faac7fdf2",
+      "verified_unified_ids": 203,
+      "verified_database_ids": 203,
+      "missing_unified_ids": [],
+      "missing_database_ids": [],
+      "raw_highwatermarks": {
+        "0": 6037,
+        "1": 3122,
+        "2": 5567
+      },
+      "unified_highwatermarks": {
+        "0": 4870,
+        "1": 5616,
+        "2": 4240
+      },
+      "same_event_time_and_tenant": true,
+      "raw_keys_match_tenant": true,
+      "groups": {
+        "flink-identity-resolution": {
+          "unavailable": "RuntimeError"
+        },
+        "flink-profile-updater": {
+          "unavailable": "RuntimeError"
+        },
+        "flink-sessionization": {
+          "unavailable": "RuntimeError"
+        },
+        "query-api-events": {
+          "unavailable": "RuntimeError"
+        },
+        "query-api-subscriptions": {
+          "unavailable": "RuntimeError"
+        }
+      }
+    }
+  },
+  "durability": {
+    "broker": "Redpanda v24.3.7 dev-container single replica",
+    "acks": "existing defaults; all",
+    "stable_storage_barrier": "not established; write caching enabled and dev-container unsafe-bypass-fsync=true"
+  },
+  "limitations": [
+    "Not Kascada acceptance; synthetic single-node baseline.",
+    "No proxy and no application code or Kafka client settings changed.",
+    "Host CPU is shared, without resource guarantees; wall time includes harness scheduling; no saturation or throughput equivalence claim."
+  ],
+  "startup_wall_seconds": 42.350373143999605,
+  "business_outputs": {
+    "profile_records": 1042,
+    "profile_highwatermarks": {
+      "0": 341,
+      "1": 402,
+      "2": 299
+    },
+    "profile_keys_match_canonical_id": true,
+    "session_records": 0,
+    "session_highwatermarks": {
+      "0": 0,
+      "1": 0,
+      "2": 0
+    },
+    "session_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "session_event_counts_match_raw": true,
+    "database_profiles": 281,
+    "database_sessions": 0,
+    "diagnostic_watermark_fixture": {
+      "count": 3,
+      "event_time": "2026-10-03T12:05:22.346556+00:00",
+      "direct_topic": "unified-events",
+      "purpose": "advance watermarks to close application sessions; not app delivery"
+    }
+  },
+  "flink_jobs": {
+    "jobs": [
+      {
+        "jid": "9ace72698d5d2c298a5e0eacbcd070f5",
+        "name": "Identity Resolution",
+        "start-time": 1791026585069,
+        "end-time": -1,
+        "duration": 190300,
+        "state": "RUNNING",
+        "last-modification": 1791026588225,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      },
+      {
+        "jid": "aacff2910d10d9ab895b329bd5a99221",
+        "name": "Profile Updater",
+        "start-time": 1791026592610,
+        "end-time": -1,
+        "duration": 182757,
+        "state": "RUNNING",
+        "last-modification": 1791026593301,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      },
+      {
+        "jid": "1019552e3265394c625cedcf16d8175a",
+        "name": "Sessionization",
+        "start-time": 1791026601797,
+        "end-time": -1,
+        "duration": 173571,
+        "state": "RUNNING",
+        "last-modification": 1791026603253,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      }
+    ]
+  },
+  "restart": {
+    "broker_ready_seconds": 1.607787749999261,
+    "before_highwatermarks": {
+      "raw-events": {
+        "0": 6037,
+        "1": 3122,
+        "2": 5567
+      },
+      "unified-events": {
+        "0": 4871,
+        "1": 5617,
+        "2": 4241
+      },
+      "identity-merges": {
+        "0": 0,
+        "1": 0,
+        "2": 3
+      },
+      "session-events": {
+        "0": 0,
+        "1": 0,
+        "2": 0
+      },
+      "profile-updates": {
+        "0": 341,
+        "1": 402,
+        "2": 299
+      }
+    },
+    "after_highwatermarks": {
+      "raw-events": {
+        "0": 6037,
+        "1": 3122,
+        "2": 5567
+      },
+      "unified-events": {
+        "0": 4872,
+        "1": 5618,
+        "2": 4242
+      },
+      "identity-merges": {
+        "0": 0,
+        "1": 0,
+        "2": 3
+      },
+      "session-events": {
+        "0": 0,
+        "1": 0,
+        "2": 0
+      },
+      "profile-updates": {
+        "0": 341,
+        "1": 404,
+        "2": 300
+      }
+    },
+    "raw_records_retained": true,
+    "database_ids_retained": true,
+    "after_jobs": {
+      "jobs": [
+        {
+          "jid": "9ace72698d5d2c298a5e0eacbcd070f5",
+          "name": "Identity Resolution",
+          "start-time": 1791026585069,
+          "end-time": -1,
+          "duration": 267017,
+          "state": "RUNNING",
+          "last-modification": 1791026835090,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        },
+        {
+          "jid": "1019552e3265394c625cedcf16d8175a",
+          "name": "Sessionization",
+          "start-time": 1791026601797,
+          "end-time": -1,
+          "duration": 250288,
+          "state": "RUNNING",
+          "last-modification": 1791026834933,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        },
+        {
+          "jid": "aacff2910d10d9ab895b329bd5a99221",
+          "name": "Profile Updater",
+          "start-time": 1791026592610,
+          "end-time": -1,
+          "duration": 259478,
+          "state": "RUNNING",
+          "last-modification": 1791026834999,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        }
+      ]
+    },
+    "scope": "same broker/FlareDB volumes, query restart, TaskManager checkpoint recovery; no power-loss proof"
+  },
+  "websocket": {
+    "event": "subscription_stop",
+    "time_unix_ns": 1791026856197924357,
+    "reason": "signal",
+    "connection_acks": 2,
+    "profiles_data_messages": 1034,
+    "events_data_messages": 424,
+    "graphql_errors": 0,
+    "connection_errors": 1
+  },
+  "cleanup_errors": []
+}

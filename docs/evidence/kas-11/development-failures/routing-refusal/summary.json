@@ -1,0 +1,27 @@
+{
+  "scope": "Test-only diagnostic; frozen production sources and integrated fixture unchanged",
+  "diagnostic_source_sha256": "9625aaaf8f8e427fad3c7396e2653f22c9fec77252f938afec9b424bd3b9663f",
+  "original_timeout_evidence": "../../contracts-native-768/verification.json",
+  "single_cpu_attempts": 40,
+  "single_cpu_passed": 40,
+  "unrestricted_attempts": 26,
+  "unrestricted_passed": 25,
+  "captured_error": "second peer send: NoAdmission(Busy)",
+  "diagnostic_cleanup": "Stop-aware receiver permits Foundation drain and reports original error; no lost-wake claim",
+  "diagnostic_command": [
+    "target/x86_64-unknown-linux-musl/debug/deps/routing_contract-6253d161a0233e24",
+    "--exact",
+    "two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work",
+    "--nocapture",
+    "--test-threads=1"
+  ],
+  "environment": {
+    "KASCADA_TEST_DRIVER": "native"
+  },
+  "single_cpu_prefix": [
+    "taskset",
+    "-c",
+    "0"
+  ],
+  "timeout_per_attempt_seconds": 15
+}

@@ -1,0 +1,158 @@
+{"driver": "native", "cpu_max": "100000 100000", "memory_max": "805306368"}
+CONTRACT cpu_contract-2b556ec0d8e3d52a
+
+running 7 tests
+test checksum_and_serialization_match_independent_golden_values_off_owner ... ok
+test completed_cpu_callbacks_reject_another_owner_and_a_fresh_runtime ... ok
+test cooperative_owned_jobs_yield_and_survive_dropped_waiters ... ok
+test cooperative_record_limit_yields_even_when_the_byte_allowance_would_fit_every_record ... ok
+test invalid_serialization_refuses_owned_input_without_leaking_admission ... ok
+test permanently_oversized_local_execution_plan_is_invalid_not_retry_pressure ... ok
+test two_owners_share_one_prestarted_cpu_worker_and_global_result_count ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+CONTRACT dynamic_budget_contract-b2c2263a6cf601e1
+
+running 3 tests
+test clone_handles_share_one_ceiling_and_concurrent_final_drop_refunds_once ... ok
+test dynamic_backing_survives_handles_until_last_outstanding_lease_retires ... ok
+test failed_dynamic_creation_rolls_back_both_axes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CONTRACT foundation_contract-e332665c12865442
+
+running 1 test
+test owner_failure_after_cpu_result_drains_accepted_peer_file_work_before_join ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 2.81s
+
+CONTRACT helper_capacity_contract-dbdccf78af5b6e1e
+
+running 5 tests
+test dequeue_between_snapshot_and_wait_registration_cannot_lose_notification ... ok
+test fixed_waiter_slots_exhaust_and_dropped_slots_are_reusable ... ok
+test full_pool_returns_original_owned_job_and_capacity_notification_allows_safe_handoff ... ok
+test panicking_notification_cannot_suppress_later_waiter_or_accepted_job ... ok
+test pending_capacity_wait_wakes_on_close_and_returns_explicit_closed_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT helper_contract-518d972a26339448
+
+running 5 tests
+test held_worker_full_queue_and_concurrent_close_drain_then_join ... ok
+test helper_cannot_join_itself_but_supervisor_can_join_it ... ok
+test job_panic_is_recorded_without_detaching_or_losing_queued_work ... ok
+test last_external_drop_joins_and_zero_pool_refuses_owned_job ... ok
+test saturated_and_closed_blocking_opcodes_complete_without_owner_spin ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+CONTRACT io_contract-2265305d57ab0b33
+
+running 8 tests
+test abandoned_receipts_still_write_sync_close_and_refund_after_terminal ... ok
+test accepted_receipt_rejects_another_owner_before_state_application ... ok
+test close_obligation_parks_with_real_helper_saturation_then_drains ... ok
+test drain_deadline_preserves_close_descriptor_and_helper_lifetime_until_release ... ok
+test file_job_count_and_sync_count_are_bounded_before_launch ... ok
+test local_file_byte_and_global_fd_limits_return_unchanged_admission_ownership ... ok
+test real_errors_and_preflight_rejections_do_not_leak_or_fake_success ... ok
+test real_positioned_io_sync_rename_directory_sync_and_independent_readback ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.17s
+
+CONTRACT kascada-5019f75008812899
+
+running 19 tests
+test config::tests::aggregate_overflow_and_profile_overcommit_are_errors ... ok
+test config::tests::counts_are_independent_from_bytes ... ok
+test config::tests::emergency_counts_and_complete_allocations_cannot_be_consumed_by_payloads ... ok
+test config::tests::impossible_native_and_fetch_plans_are_rejected ... ok
+test config::tests::retention_sentinels_and_planning_reserves_are_explicit ... ok
+test config::tests::reviewed_profiles_and_read_only_accessors ... ok
+test config::tests::snapshots_catalog_and_disk_need_complete_peak_plans ... ok
+test config::tests::zero_hold_is_valid_but_unsupported_execution_is_rejected ... ok
+test cpu::tests::dropped_offload_waiter_remains_in_owner_deadline_drain_until_real_terminal ... ok
+test cpu::tests::panicking_active_and_queued_wakers_do_not_interrupt_failure_cleanup ... ok
+test cpu::tests::worker_panic_fails_active_and_queued_receipts_and_closes_broker_admission ... ok
+test identity::tests::types_preserve_incarnations_and_checked_ranges ... ok
+test io::tests::gated_real_write_sync_fifo_and_failed_task_terminal ... ok
+test io::tests::injected_short_zero_and_failed_completion_progress ... ok
+test resources::observation_tests::cumulative_observation_counter_saturates_without_wrapping ... ok
+test shared::tests::failed_creation_returns_value_and_releases_control ... ok
+test shared::tests::last_reference_retires_control_and_failed_clone_rolls_back ... ok
+test worker_config::tests::cpu_max_is_strict_and_integer_based ... ok
+test worker_config::tests::membership_and_mount_roots_are_component_matched ... ok
+
+test result: ok. 19 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+CONTRACT observability_contract-ae7123a1f6bada73
+
+running 7 tests
+test actual_helper_panic_closes_runtime_gate_and_reports_live_and_retired_occupancy ... ok
+test budget_observation_distinguishes_retirement_refusal_and_rollback_high_water ... ok
+test child_failure_closes_admission_without_waiting_for_owner_reap ... ok
+test cloned_budget_observations_are_bounded_under_concurrent_reservations ... ok
+test io_observation_records_synchronous_enqueue_before_executor_poll ... ok
+test runtime_readiness_is_explicitly_independent_of_quota_capacity ... ok
+test timed_out_drain_reports_retained_owner_obligations_and_later_join ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+CONTRACT replies_contract-933e1918796c3e63
+
+running 10 tests
+test abandoned_dispatch_and_incomplete_ticket_fail_closed ... ok
+test canceled_accepted_ticket_retains_request_credit_until_real_terminal_drop ... ok
+test completed_replies_are_ordered_counted_and_correlation_ids_may_repeat ... ok
+test dropped_write_closes_and_preserves_its_credits_until_actual_terminal_drop ... ok
+test failed_construction_and_impossible_wire_capacity_release_all_credits ... ok
+test no_response_slots_skip_only_after_success_and_errors_close ... ok
+test only_connection_owner_dispatches_and_encodes_but_completion_ticket_is_send ... ok
+test pending_requests_count_before_reply_or_body_and_local_cap_includes_writes ... ok
+test shared_global_request_limit_rolls_back_without_ordinal_consumption ... ok
+test wrong_thread_dispatch_guard_finish_fails_closed ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT resource_contract-f524a5523628dba1
+
+running 20 tests
+test admission_failure_never_leaves_partial_partition_or_completion_credit ... ok
+test concurrent_live_leases_equal_independently_summed_holders_at_barriers ... ok
+test copy_growth_preserves_source_and_charges_both_full_live_allocations ... ok
+test count_and_bytes_each_enforce_exact_limits_and_failed_axes_refund ... ok
+test disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes ... ok
+test disk_pending_refunds_but_physical_credit_requires_explicit_cleanup ... ok
+test failed_share_conversion_returns_payload_and_refunds_partial_control_reservation ... ok
+test failed_shared_reference_clone_cannot_damage_backing_or_existing_handle ... ok
+test impossible_disk_class_is_rejected_without_memory_or_object_side_effects ... ok
+test physical_object_cap_is_shared_and_failed_object_acquisition_refunds_bytes ... ok
+test plan_preflight_rejects_impossible_and_aliased_quotas ... ok
+test production_count_factory_has_all_twenty_two_distinct_default_quotas ... ok
+test production_ordinary_object_saturation_preserves_emergency_publication_progress ... ok
+test shared_worker_holder_retains_backing_after_original_interest_disappears ... ok
+test simultaneous_last_shared_drops_retire_allocation_credit_exactly_once ... ok
+test sync_count_factory_scales_per_owner_and_rolls_back_failed_public_admission ... ok
+test transaction_rolls_back_at_every_acquisition_index ... ok
+test validated_disk_categories_enforce_individual_and_aggregate_byte_bounds ... ok
+test zero_and_maximal_charges_have_no_overflow_or_wraparound ... ok
+test zero_buffer_is_initialized_charged_and_invalid_layout_allocates_nothing ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+CONTRACT routing_contract-6253d161a0233e24
+
+running 9 tests
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... 

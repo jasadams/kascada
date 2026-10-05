@@ -1,0 +1,6 @@
+{
+  "time_unix_ns": 1791026819075865113,
+  "event_time": "2026-10-03 12:06:55.179",
+  "count": 3,
+  "reason": "Initial ISO sentinel parses as current wall time in application; use existing application timestamp format to advance session watermarks. Direct-to-unified fixture remains excluded from application delivery."
+}

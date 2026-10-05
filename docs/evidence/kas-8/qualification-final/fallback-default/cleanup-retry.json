@@ -1,0 +1,34 @@
+{
+  "time_unix_ns": 1791070499966594170,
+  "name": "kascada-kas8-5adb9627c22d",
+  "attempts": [
+    {
+      "phase": "remove_verified_owner",
+      "exit_code": 0,
+      "stderr": ""
+    }
+  ],
+  "verified_ownership": {
+    "container_id": "1af966097d6a84ec9268c3f5c87269cd8e20e5803deac21b8f7e3eeaa4f10404",
+    "label": {
+      "io.kascada.kas8-owner": "kascada-kas8-5adb9627c22d"
+    },
+    "state": {
+      "OciVersion": "1.2.1",
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 0,
+      "Error": "",
+      "StartedAt": "2026-10-04T10:31:36.90159522+11:00",
+      "FinishedAt": "2026-10-04T10:31:46.920656138+11:00",
+      "CheckpointedAt": "0001-01-01T00:00:00Z",
+      "RestoredAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "removed": true
+}

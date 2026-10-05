@@ -1,0 +1,146 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.05s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 96 tests
+test io::append_parts::tests::abandoned_interest_retains_actual_job_and_shared_lane_until_sync_and_catalog_retire ... ok
+test io::append_parts::tests::accepted_bind_and_piece_sync_execute_in_actual_closing_with_all_pools_saturated ... ok
+test io::append_parts::tests::actual_all_piece_writes_then_injected_sync_eintr_is_terminal_and_retains_image ... ok
+test io::append_parts::tests::distinct_canonical_scope_refuses_even_with_same_partition_root_epoch_and_file ... ok
+test io::append_parts::tests::dropped_unbound_builder_cancels_parked_task_without_entering_fifo_or_mutating_file ... ok
+test io::append_parts::tests::extent_pressure_and_binding_refusal_preserve_inputs_before_mutation ... ok
+test io::append_parts::tests::interrupted_short_prefix_and_unknown_error_retain_whole_group_and_exact_stage ... ok
+test io::append_parts::tests::none_and_lz4_write_exact_readonly_parts_and_seal_then_sync_without_new_admission ... ok
+test io::append_parts::tests::retired_binding_while_queued_returns_unchanged_group_with_zero_write_prefix ... ok
+test io::close_tests::accepted_rooted_close_drains_during_actual_closing_with_full_native_pressure ... ok
+test io::close_tests::dropped_external_waiter_preserves_private_pending_waiter_and_actual_close_credit ... ok
+test io::close_tests::helper_panic_after_actual_close_cannot_close_descriptor_twice ... 
+thread 'compio-helper-0' (2700539) panicked at src/io/close_tests.rs:23:9:
+close fixture after actual close syscall
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+test io::close_tests::helper_panic_before_raw_transfer_closes_owned_file_and_publishes_task_failed ... 
+thread 'compio-helper-0' (2700543) panicked at src/io/close_tests.rs:17:9:
+close fixture before raw descriptor transfer
+ok
+test io::close_tests::injected_post_syscall_errno_is_sticky_for_both_independent_waiters ... ok
+test io::close_tests::panicking_external_wake_does_not_strand_internal_close_task ... 
+thread 'compio-helper-0' (2700552) panicked at src/io/close_tests.rs:278:13:
+external wake fixture
+ok
+test io::inventory::abandonment_tests::actual_partial_initializer_pressure_and_drop_retire_bounded_without_opening ... ok
+test io::inventory::custody_tests::accepted_scanner_closes_cursor_during_actual_closing_and_full_native ... ok
+test io::inventory::custody_tests::actual_first_helper_panic_closes_uninstalled_cursor_without_mask_success ... 
+thread 'compio-helper-0' (2700568) panicked at src/io/inventory.rs:408:9:
+actual inventory helper body panic
+ok
+test io::inventory::custody_tests::actual_later_helper_panic_closes_installed_cursor_without_mask_success ... 
+thread 'compio-helper-0' (2700572) panicked at src/io/inventory.rs:408:9:
+actual inventory helper body panic
+ok
+test io::inventory::custody_tests::detached_interest_keeps_private_cursor_paths_and_helper_retirement ... ok
+test io::inventory::custody_tests::owner_panic_installs_unconsumed_first_open_before_tracked_close ... 
+thread 'kascada-shard-0' (2700579) panicked at src/io/inventory.rs:490:9:
+actual inventory worker panic
+ok
+test io::inventory::manifest_tests::concrete_manifest_preflight_ledger_retires_without_opening ... manifest ledger count=6 turns=2 Native_bytes=282564 Native_items=30 FD_items=2 packed=36 table=144 slots=4864 guard_backing=96 helper_box=2472 worker_frames=10160 custodian_frame=144 Physical=288 Owner=544 mask=96
+manifest ledger count=645 turns=82 Native_bytes=502694 Native_items=110 FD_items=2 packed=3870 table=15480 slots=199424 guard_backing=3936 helper_box=2472 worker_frames=10160 custodian_frame=144 Physical=288 Owner=544 mask=96
+ok
+test io::inventory::manifest_tests::duplicate_saved_dirent_fixture_fails_in_actual_shared_helper ... ok
+test io::inventory::manifest_tests::manifest_foreign_names_fail_closed_and_legacy_mask_retains_original_order ... ok
+test io::inventory::manifest_tests::manifest_preflight_refuses_unsorted_duplicate_oversized_and_pressure_before_open ... ok
+test io::inventory::manifest_tests::maximum_table_preserves_partial_dirents_and_independent_cursor_and_close ... ok
+test io::inventory::retained_tests::actual_closing_full_native_keeps_candidates_until_cursor_close ... ok
+test io::inventory::retained_tests::actual_postpublication_helper_panic_retires_unconsumed_paid_candidate_result ... 
+thread 'compio-helper-0' (2700620) panicked at src/io/inventory.rs:408:9:
+actual inventory helper body panic
+ok
+test io::inventory::retained_tests::canonical_generation_boundaries_and_known_checkpoint_priority ... ok
+test io::inventory::retained_tests::dropped_interest_retains_actual_candidate_helper_custody ... ok
+test io::inventory::retained_tests::funded_sort_handles_reverse_duplicates_and_abandoned_work ... ok
+test io::inventory::retained_tests::invalid_policy_and_total_envelope_refuse_before_opening ... ok
+test io::inventory::retained_tests::malformed_unknown_overbound_and_nonregular_candidates_fail_without_mutation ... ok
+test io::inventory::retained_tests::maximum_combined_inventory_repeats_and_output_keeps_its_paid_backing ... ok
+test io::inventory::retained_tests::partial_candidate_initializer_drop_and_refusal_retire_paid_buffer ... ok
+test io::inventory::tests::empty_and_exact_six_entry_inventories_use_independent_cursors ... ok
+test io::inventory::tests::invalid_expected_names_and_descriptor_pressure_refuse_before_dispatch ... ok
+test io::inventory::tests::maximum_length_components_fit_the_fixed_dirent_scratch ... ok
+test io::inventory::tests::symlink_directory_and_multiple_links_are_not_regular_inventory ... ok
+test io::inventory::tests::unknown_and_overfull_namespace_refuse_without_changes ... ok
+test io::publication::session::tests::actual_closing_with_full_native_drains_preaccepted_three_stage_session ... ok
+test io::publication::session::tests::actual_finish_helper_body_panic_retires_owned_descriptors_paths_and_fifo ... 
+thread 'compio-helper-0' (2700765) panicked at src/io/publication.rs:110:9:
+actual publication helper body panic
+ok
+test io::publication::session::tests::actual_open_helper_body_panic_retires_owned_descriptors_paths_and_fifo ... 
+thread 'compio-helper-0' (2700770) panicked at src/io/publication.rs:110:9:
+actual publication helper body panic
+ok
+test io::publication::session::tests::concrete_preflight_ledger_compares_same_three_physical_plans ... SESSION_LEDGER standalone=83 items/794096 bytes; session=67 items/537664 bytes; workerOuter=48 inner=3080 custody=88 Source=48 WriteRawOp=216 SyncRawOp=144
+ok
+test io::publication::session::tests::dropped_interest_drains_current_helper_and_never_starts_later_stage ... ok
+test io::publication::session::tests::failed_stage_returns_exact_prefix_and_stops_future_files ... ok
+test io::publication::session::tests::preflight_pressure_returns_exact_buffers_and_predecessor ... ok
+test io::publication::session::tests::saturated_native_after_preclaim_requires_no_new_admission ... ok
+test io::publication::session::tests::semantic_waker_can_take_stage_and_reentrantly_request_and_poll_next ... ok
+test io::publication::session::tests::three_stages_are_exact_monotonic_and_park_outside_fifo ... ok
+test io::publication::session::tests::worker_unwind_after_actual_source_opcode_submission_drains_driver_disposal ... 
+thread 'kascada-shard-0' (2700821) panicked at src/io/publication/session.rs:73:9:
+qualification session worker panic
+ok
+test io::publication::session::tests::worker_unwind_while_finish_helper_held_retains_descriptors_paths_and_fifo ... 
+thread 'kascada-shard-0' (2700826) panicked at src/io/publication/session.rs:73:9:
+qualification session worker panic
+ok
+test io::publication::session::tests::worker_unwind_while_open_helper_held_retains_descriptors_paths_and_fifo ... 
+thread 'kascada-shard-0' (2700831) panicked at src/io/publication/session.rs:73:9:
+qualification session worker panic
+ok
+test io::publication::tests::accepted_cancellation_does_not_cancel_publication_or_release_live_resources ... ok
+test io::publication::tests::bundle_stops_on_failure_preserving_prior_files_current_artifact_and_untouched_state ... ok
+test io::publication::tests::cancelled_serial_reconciliation_still_unlinks_and_retires_exact_fd ... ok
+test io::publication::tests::cancelled_unlink_keeps_accepted_helper_and_exact_descriptor_lifetime ... ok
+test io::publication::tests::exact_close_observer_waits_for_all_handle_clones_and_never_steals_private_close_result ... ok
+test io::publication::tests::exact_unlink_and_close_witnesses_conserve_bound_physical_disk_credits ... ok
+test io::publication::tests::exclusive_initial_state_and_each_single_file_failure_preserve_uncertainty ... ok
+test io::publication::tests::generation_collision_preserves_old_file_and_retains_new_artifact_for_reconciliation ... ok
+test io::publication::tests::guarded_preflight_pressure_returns_exact_predecessor_and_buffer_and_legacy_replace_is_unsupported ... ok
+test io::publication::tests::guarded_state_replacement_rejects_wrong_inode_symlink_and_extra_link_before_temp_creation ... ok
+test io::publication::tests::hardlinked_orphan_is_rejected_before_unlink_and_no_retirement_witness_is_fabricated ... ok
+test io::publication::tests::helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_work ... ok
+test io::publication::tests::invalid_policy_components_and_depth_refuse_without_reserving_stage_capacity ... ok
+test io::publication::tests::namespace_publication_reopens_exact_bytes_and_deliberately_replaces_state ... ok
+test io::publication::tests::no_create_reconciliation_and_wrong_inode_or_symlink_unlink_never_mutate_namespace ... ok
+test io::publication::tests::polling_driver_never_dispatched_write_parks_without_losing_owned_suffix ... ok
+test io::publication::tests::private_owned_orchestration_waits_for_nested_publication_without_holding_io_lane ... ok
+test io::publication::tests::reconciliation_preserves_durable_prefix_and_rejects_wrong_physical_directory ... ok
+test io::publication::tests::replaced_root_path_refuses_before_creation_in_both_old_and_new_namespaces ... ok
+test io::publication::tests::replacement_rechecks_predecessor_after_actual_file_sync_and_retains_unknown_artifact ... ok
+test io::publication::tests::reusable_sync_capacity_pressure_refuses_adapter_before_any_namespace_work ... ok
+test io::publication::tests::root_replacement_after_file_sync_reports_mutation_and_retains_synced_temp_artifact ... ok
+test io::publication::tests::serial_reconciliation_preclaims_one_lane_and_releases_exact_orphan_refs ... ok
+test io::publication::tests::single_file_pause_retains_accepted_work_after_dropped_interest ... ok
+test io::publication::tests::sparse_bundle_first_present_file_owns_ancestry_and_state_remains_last ... ok
+test io::publication::tests::symlink_ancestor_is_rejected_and_existing_temporary_is_never_truncated ... ok
+test io::publication::tests::three_file_bundle_uses_one_serial_sync_allowance_and_one_pinned_destination ... ok
+test io::publication::tests::three_preaccepted_plans_bind_prospective_state_and_refund_only_displacement_plus_actual_close ... ok
+test io::publication::tests::uncertain_replacement_directory_sync_has_no_displacement_proof_and_cancelled_interest_keeps_pins ... ok
+test io::publication::tests::unlink_directory_sync_error_never_yields_namespace_retirement ... ok
+test io::publication::tests::unstarted_bundle_witness_refunds_only_exact_unused_disk_plan ... ok
+test io::publication::tests::whole_plan_refuses_before_mutation_and_returns_original_buffer_under_ready_job_pressure ... ok
+test io::read_parts::tests::accepted_read_executes_under_actual_closing_and_full_ordinary_pressure ... ok
+test io::read_parts::tests::actual_short_reads_continue_original_capacity_then_report_eof_prefix ... ok
+test io::read_parts::tests::detached_read_interest_keeps_canonical_descriptor_and_source_until_actual_completion ... ok
+test io::read_parts::tests::preflight_pressure_and_overflow_return_original_buffer_without_reading ... ok
+test io::tests::gated_real_write_sync_fifo_and_failed_task_terminal ... 
+thread 'kascada-shard-0' (2701098) panicked at src/io.rs:2222:25:
+injected fallback wake panic
+ok
+test io::tests::injected_short_zero_and_failed_completion_progress ... ok
+test io::transfer_tests::accepted_continuation_keeps_operation_credit_buffer_and_descriptor_after_owner_drop ... ok
+test io::transfer_tests::interrupted_short_write_reuses_exact_suffix_and_terminal_error_prefix ... ok
+test io::transfer_tests::preaccepted_write_fdatasync_needs_no_postwrite_admission_and_survives_lost_interest ... ok
+test io::transfer_tests::raw_interrupt_cap_resets_after_progress_and_kind_only_interrupt_is_terminal ... ok
+test io::transfer_tests::write_sync_returns_stage_prefix_and_real_success_and_refuses_before_write ... ok
+
+test result: ok. 96 passed; 0 failed; 0 ignored; 0 measured; 183 filtered out; finished in 0.38s
+

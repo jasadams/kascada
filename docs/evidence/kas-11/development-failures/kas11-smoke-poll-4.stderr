@@ -1,0 +1,4 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 1.43s
+     Running `target/debug/examples/foundation_qualification --diagnostic --idle-seconds 1 --load-seconds 3 --cycles 3 --driver polling --output /tmp/kas11-smoke-poll-4`
+foundation qualification: foundation qualification checks failed

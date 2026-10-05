@@ -1,0 +1,12 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 26.83s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 4 tests
+test storage::source_replay::failure_tests::accepted_metadata_await_refuses_exact_scope_fence ... ok
+test storage::source_replay::failure_tests::closing_retains_accepted_scope_and_drains_metadata_before_new_read_refusal ... ok
+test storage::source_replay::failure_tests::dropped_reader_interest_retains_accepted_metadata_until_actual_join ... ok
+test storage::source_replay::failure_tests::full_native_pre_read_admission_refuses_sticky_and_refunds ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 288 filtered out; finished in 0.06s
+

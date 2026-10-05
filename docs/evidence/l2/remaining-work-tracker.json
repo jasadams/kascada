@@ -1,0 +1,114 @@
+{
+  "review": "Independent scope/dependency review clear, /root/roll_actor_review",
+  "milestone_id": "cf72fe61-00ac-4f4f-82a4-0333984cf37d",
+  "tickets": [
+    {
+      "slice": "L3",
+      "key": "KAS-21",
+      "issue_id": "218f3cd2-f8f2-4222-ad8d-17d564e4c9b2",
+      "dependencies": [
+        "KAS-11",
+        "KAS-12",
+        "KAS-20"
+      ],
+      "title": "Durable catalog, lifecycle authority and broker bootstrap"
+    },
+    {
+      "slice": "L4",
+      "key": "KAS-22",
+      "issue_id": "7752bd08-84e1-4d82-9b57-f81a3ad2c60d",
+      "dependencies": [
+        "KAS-20",
+        "KAS-21"
+      ],
+      "title": "Kafka listener and durable produce/fetch vertical path"
+    },
+    {
+      "slice": "L5",
+      "key": "KAS-23",
+      "issue_id": "04c860e8-85d4-454c-bb95-a9fd375360a5",
+      "dependencies": [
+        "KAS-22"
+      ],
+      "title": "Sealed indexes, retention and durable Kafka log qualification"
+    },
+    {
+      "slice": "C1",
+      "key": "KAS-24",
+      "issue_id": "7147ec92-0484-4351-813f-425e9f5721ba",
+      "dependencies": [
+        "KAS-23"
+      ],
+      "title": "Durable producer IDs, epochs and idempotent retries"
+    },
+    {
+      "slice": "C2",
+      "key": "KAS-25",
+      "issue_id": "ed582a74-f775-40d9-b92c-f33b5b1c498e",
+      "dependencies": [
+        "KAS-23",
+        "KAS-12"
+      ],
+      "title": "Durable coordinator commands, snapshots and replay"
+    },
+    {
+      "slice": "C3",
+      "key": "KAS-26",
+      "issue_id": "ccfc3fa1-b4fc-4e09-9c85-666a67d1f7fb",
+      "dependencies": [
+        "KAS-25"
+      ],
+      "title": "Classic consumer groups and durable committed offsets"
+    },
+    {
+      "slice": "C4",
+      "key": "KAS-27",
+      "issue_id": "d6bd4c5f-88e9-42db-8616-2916e942b8ed",
+      "dependencies": [
+        "KAS-22",
+        "KAS-24",
+        "KAS-26"
+      ],
+      "title": "Kafka admin/configuration and Fetch interoperability"
+    },
+    {
+      "slice": "C5",
+      "key": "KAS-28",
+      "issue_id": "d942e84c-9416-4e0c-85d0-2e46238aa221",
+      "dependencies": [
+        "KAS-24",
+        "KAS-26",
+        "KAS-27"
+      ],
+      "title": "Pinned Arcstream client compatibility suite"
+    },
+    {
+      "slice": "A2",
+      "key": "KAS-29",
+      "issue_id": "825e50a3-7829-4883-82c8-53a5b1d57e5a",
+      "dependencies": [
+        "KAS-28"
+      ],
+      "title": "Isolated unchanged Arcstream deployment and business output"
+    },
+    {
+      "slice": "A3",
+      "key": "KAS-30",
+      "issue_id": "ac2ebf96-bbe2-47a7-8343-e3f374eca6c8",
+      "dependencies": [
+        "KAS-13",
+        "KAS-29"
+      ],
+      "title": "Arcstream backfill, restart and replay acceptance"
+    },
+    {
+      "slice": "A4",
+      "key": "KAS-31",
+      "issue_id": "6904dd06-cad1-4410-a234-1a737efeefa5",
+      "dependencies": [
+        "KAS-30"
+      ],
+      "title": "Arcstream failure, footprint and matched performance acceptance"
+    }
+  ]
+}

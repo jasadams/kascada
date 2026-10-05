@@ -1,0 +1,19 @@
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Blocking waiting for file lock on package cache
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 4.84s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 9 tests
+test io::append_parts::tests::abandoned_interest_retains_actual_job_and_shared_lane_until_sync_and_catalog_retire ... ok
+test io::append_parts::tests::accepted_bind_and_piece_sync_execute_in_actual_closing_with_all_pools_saturated ... ok
+test io::append_parts::tests::actual_all_piece_writes_then_injected_sync_eintr_is_terminal_and_retains_image ... ok
+test io::append_parts::tests::distinct_canonical_scope_refuses_even_with_same_partition_root_epoch_and_file ... ok
+test io::append_parts::tests::dropped_unbound_builder_cancels_parked_task_without_entering_fifo_or_mutating_file ... ok
+test io::append_parts::tests::extent_pressure_and_binding_refusal_preserve_inputs_before_mutation ... ok
+test io::append_parts::tests::interrupted_short_prefix_and_unknown_error_retain_whole_group_and_exact_stage ... ok
+test io::append_parts::tests::none_and_lz4_write_exact_readonly_parts_and_seal_then_sync_without_new_admission ... ok
+test io::append_parts::tests::retired_binding_while_queued_returns_unchanged_group_with_zero_write_prefix ... ok
+
+test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 195 filtered out; finished in 0.06s
+

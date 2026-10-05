@@ -1,0 +1,456 @@
+{
+  "scope": "Process SIGKILL image validity only; not powerloss persistence or engine recovery.",
+  "source_sha256": "9c8feda036c257e292eea85e04b259ce4ad33c200e15089fbbb75e8f310a22b8",
+  "artifacts": [
+    {
+      "file": "java-lz4-acknowledged.log",
+      "sha256": "d77d3682facea1d0f908907befe129fbf48e0ea159bc56a326917db26341df7a",
+      "bytes": 681,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 681,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 845244797,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361672
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361672,
+        "truncate_to": null
+      }
+    },
+    {
+      "file": "java-lz4-before-sync.log",
+      "sha256": "3581e947405be327ec2b96f63062b49dc9ae6b97502e11ec71fa46cd10403a4d",
+      "bytes": 681,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 681,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 253579250,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361549
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361549,
+        "truncate_to": null
+      }
+    },
+    {
+      "file": "java-lz4-detached-flushed.log",
+      "sha256": "cbc38c578e6e1d0a46d98a87ad1c1aa2e47663372350cebe3995a193cb3d7083",
+      "bytes": 681,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 681,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 1841175609,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361787
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361787,
+        "truncate_to": null
+      }
+    },
+    {
+      "file": "java-none-acknowledged.log",
+      "sha256": "e96ea3bce12b3914015cf1d9ea4f157ee46bdf67efbb669d5326ec4534208ada",
+      "bytes": 2696,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 2586530135,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361235
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361235,
+        "truncate_to": null
+      }
+    },
+    {
+      "file": "java-none-before-sync.log",
+      "sha256": "658e0b6f8e2c2cbc99e6b9f31f70e76daa1ad0c32f362151ca3e5ae31e9d8a40",
+      "bytes": 2696,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 3512726347,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361073
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361073,
+        "truncate_to": null
+      }
+    },
+    {
+      "file": "java-none-detached-flushed.log",
+      "sha256": "9b6a00dd23462b11f40b5141847bb398491c870a35ae041a6809eae63cf5a39f",
+      "bytes": 2696,
+      "decoded": {
+        "c": 3,
+        "epoch": 7,
+        "epochs": [
+          [
+            7,
+            0
+          ]
+        ],
+        "groups": [
+          {
+            "count": 1,
+            "end": 320,
+            "epoch": 7,
+            "first_ordinal": 0,
+            "next_c": 0,
+            "previous_c": 0,
+            "previous_end": 160,
+            "rolling_crc": 621502848,
+            "sequence": 1
+          },
+          {
+            "count": 2,
+            "end": 2696,
+            "epoch": 7,
+            "first_ordinal": 2,
+            "next_c": 3,
+            "previous_c": 0,
+            "previous_end": 320,
+            "rolling_crc": 1155439326,
+            "sequence": 2
+          }
+        ],
+        "header": {
+          "base": 0,
+          "epoch": 7,
+          "generation": 1,
+          "identities": [
+            "01010101010101010101010101010101",
+            "02020202020202020202020202020202",
+            "03030303030303030303030303030303",
+            "04040404040404040404040404040404"
+          ],
+          "partition": 0,
+          "predecessor": 0,
+          "predecessor_c": 0
+        },
+        "producers": {
+          "42": {
+            "activity": 1,
+            "epoch": 2,
+            "next_sequence": 1,
+            "producer": 42,
+            "retries": [
+              {
+                "base_offset": 0,
+                "first_sequence": 2147483646,
+                "last_offset": 2,
+                "last_sequence": 0,
+                "max_timestamp": 1010
+              }
+            ],
+            "time": 1791115361415
+          }
+        },
+        "reason": "complete sealed prefix",
+        "record_validation": "separate exact-source Java decoder evidence required",
+        "time": 1791115361415,
+        "truncate_to": null
+      }
+    }
+  ]
+}

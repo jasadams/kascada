@@ -1,0 +1,6 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+error: test failed, to rerun pass `--lib`
+
+Caused by:
+  process didn't exit successfully: `/home/jason/repos/kascada/target/debug/deps/kascada-5a311c4119548924 --test-threads=1` (signal: 15, SIGTERM: termination signal)

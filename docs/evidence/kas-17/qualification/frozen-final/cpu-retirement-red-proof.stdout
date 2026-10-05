@@ -1,0 +1,7 @@
+running 1 test
+test cpu::retirement_tests::consumed_actual_results_release_execution_quota_with_funded_observers_alive ... FAILED
+
+thread 'cpu::retirement_tests::consumed_actual_results_release_execution_quota_with_funded_observers_alive' (4023934) panicked at src/cpu/retirement_tests.rs:91:5:
+Some(WorkerError("Pressure"))
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 190 filtered out; finished in 0.00s

@@ -1,0 +1,11 @@
+{
+  "admin_ready_seconds": 1.4965344299998833,
+  "total_verified_ready_seconds": 8.405334225000843,
+  "verification_exit_code": 0,
+  "verification_pass": true,
+  "attempts": [
+    "restart-verify-0",
+    "restart-verify-1"
+  ],
+  "note": "Orderly process restart; readiness and verification measured separately; not power loss."
+}

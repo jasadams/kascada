@@ -1,0 +1,163 @@
+{
+  "acks": "all",
+  "config": {
+    "batch_size": 1000000,
+    "brokers": "127.0.0.1:45829",
+    "compression": "none",
+    "linger_ms": 5,
+    "max_inflight": 10000,
+    "max_queue_bytes": 33554432,
+    "message_timeout_ms": 5000,
+    "mode": "serial",
+    "partitions": 3,
+    "payload_bytes": 1024,
+    "records": 1,
+    "run_id": "kascada-kas2-durable-d1d87a44-disk-recovered",
+    "skew": 0.0,
+    "topic": "kas2-disk-recovered",
+    "verify_only": false,
+    "verify_timeout_secs": 60
+  },
+  "effective_linger_ms": 5,
+  "effective_max_inflight": 1,
+  "effective_message_max_bytes": 1000000,
+  "idempotence": false,
+  "latency_definition": "accepted by librdkafka until application observes delivery callback; successful deliveries only",
+  "librdkafka_version": "2.12.1",
+  "pass": true,
+  "payload_model": "exact-size deterministic JSON with variable hexadecimal padding",
+  "production": {
+    "accepted": 1,
+    "ack_latency_ms": {
+      "max": 10.798968,
+      "min": 10.798968,
+      "p50": 10.798968,
+      "p95": 10.798968,
+      "p99": 10.798968,
+      "samples": 1
+    },
+    "attempted": 1,
+    "client_batch_windows": {
+      "dropped_windows": 0,
+      "interval_ms": 100,
+      "scope": "librdkafka per-topic rolling HDR estimates across partitions; not wire/disk batch measurements; percentile windows cannot be averaged into global percentiles",
+      "window_limit": 1024,
+      "windows": [
+        {
+          "batch_bytes": {
+            "avg": 1102,
+            "cnt": 1,
+            "hdrsize": 14448,
+            "max": 1102,
+            "min": 1102,
+            "outofrange": 0,
+            "p50": 1103,
+            "p75": 1103,
+            "p90": 1103,
+            "p95": 1103,
+            "p99": 1103,
+            "p99_99": 1103,
+            "stddev": 0,
+            "sum": 1102
+          },
+          "batch_message_count": {
+            "avg": 1,
+            "cnt": 1,
+            "hdrsize": 8304,
+            "max": 1,
+            "min": 1,
+            "outofrange": 0,
+            "p50": 1,
+            "p75": 1,
+            "p90": 1,
+            "p95": 1,
+            "p99": 1,
+            "p99_99": 1,
+            "stddev": 0,
+            "sum": 1
+          },
+          "time_unix_ns": 1791029798616158816,
+          "topic": "kas2-disk-recovered"
+        }
+      ]
+    },
+    "delivered": 1,
+    "delivered_payload_bytes": 1024,
+    "elapsed_seconds": 0.010807575,
+    "end_unix_ns": 1791029798570735698,
+    "error_examples": [],
+    "errors": 0,
+    "queue_full_retries": 0,
+    "start_unix_ns": 1791029798559927492
+  },
+  "rdkafka_crate_version": "0.39.0",
+  "role": "synthetic surrogate, not unchanged Arcstream producer",
+  "throughput": {
+    "denominator": "production interval through final delivery result; verification runs afterwards",
+    "verified_payload_bytes_per_second": 94748.35936831342,
+    "verified_records_per_second": 92.52769469561858
+  },
+  "tool": "kascada-kafka-probe",
+  "tool_version": "0.1.0",
+  "verification": {
+    "consumer_errors": {},
+    "counts": {
+      "corrupt": 0,
+      "duplicate": 0,
+      "partitions": {
+        "0": 1
+      },
+      "unexpected": 0,
+      "valid_unique": 1,
+      "verified_payload_bytes": 1024
+    },
+    "elapsed_seconds": 0.012424392,
+    "missing": 0,
+    "observed_messages": 1,
+    "observed_payload_bytes": {
+      "max": 1024.0,
+      "min": 1024.0,
+      "p50": 1024.0,
+      "p95": 1024.0,
+      "p99": 1024.0,
+      "samples": 1
+    },
+    "offsets": [
+      {
+        "current_earliest": 0,
+        "current_end": 1,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 1,
+        "partition": 0,
+        "snapshot_end": 1
+      },
+      {
+        "current_earliest": 0,
+        "current_end": 0,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 0,
+        "partition": 1,
+        "snapshot_end": 0
+      },
+      {
+        "current_earliest": 0,
+        "current_end": 0,
+        "earliest": 0,
+        "lag": 0,
+        "live_end_sampled": true,
+        "next_read_offset": 0,
+        "partition": 2,
+        "snapshot_end": 0
+      }
+    ],
+    "pass": true,
+    "payload_size_sample_limit": 1000000,
+    "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+    "scope_stable": true,
+    "snapshot_complete": true
+  }
+}

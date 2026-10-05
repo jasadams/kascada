@@ -1,0 +1,40 @@
+{
+  "time_unix_ns": 1791070499115794015,
+  "name": "kascada-kas8-01ea5526803f",
+  "attempts": [
+    {
+      "phase": "initial_ownership_inspect",
+      "error_class": "TimeoutExpired",
+      "timeout_seconds": 15,
+      "verified_ownership": false
+    },
+    {
+      "phase": "remove_verified_owner",
+      "exit_code": 0,
+      "stderr": ""
+    }
+  ],
+  "verified_ownership": {
+    "container_id": "9849a2e9d75af0c50468a82c269d3b74a9b0a19d6c4ba8e7ace3a86b24a3f493",
+    "label": {
+      "io.kascada.kas8-owner": "kascada-kas8-01ea5526803f"
+    },
+    "state": {
+      "OciVersion": "1.2.1",
+      "Status": "exited",
+      "Running": false,
+      "Paused": false,
+      "Restarting": false,
+      "OOMKilled": false,
+      "Dead": false,
+      "Pid": 0,
+      "ExitCode": 1,
+      "Error": "",
+      "StartedAt": "2026-10-04T10:30:42.331027988+11:00",
+      "FinishedAt": "2026-10-04T10:30:42.355829015+11:00",
+      "CheckpointedAt": "0001-01-01T00:00:00Z",
+      "RestoredAt": "0001-01-01T00:00:00Z"
+    }
+  },
+  "removed": true
+}

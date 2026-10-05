@@ -1,0 +1,35 @@
+{
+  "command": [
+    "cargo",
+    "test",
+    "--locked",
+    "--offline",
+    "--manifest-path",
+    "vendor/compio-driver/Cargo.toml",
+    "--features",
+    "polling,io-uring",
+    "--lib",
+    "pool_tests",
+    "--",
+    "--test-threads=1"
+  ],
+  "environment": {
+    "CARGO_TARGET_DIR": "owned temporary directory removed after test"
+  },
+  "exit": 0,
+  "source_and_package_sha256": {
+    "vendor/compio-driver/src/asyncify.rs": "fe1dd9ff1a287bbbcdb365a70d13429ab98f4583afe3003acce287ea4f591541",
+    "vendor/compio-driver/Cargo.toml": "b34c401e70339e944c0ae61c66a84b72913732cf9d564c432a8ca451cd489c6a",
+    "vendor/compio-driver/Cargo.lock": "d6e358fb27b15ed0a40001273c348ccbb357638411eecce26480256de695d26b"
+  },
+  "sha256_after": {
+    "vendor/compio-driver/src/asyncify.rs": "fe1dd9ff1a287bbbcdb365a70d13429ab98f4583afe3003acce287ea4f591541",
+    "vendor/compio-driver/Cargo.toml": "b34c401e70339e944c0ae61c66a84b72913732cf9d564c432a8ca451cd489c6a",
+    "vendor/compio-driver/Cargo.lock": "d6e358fb27b15ed0a40001273c348ccbb357638411eecce26480256de695d26b"
+  },
+  "log_sha256": "202353270cf8141339345bfd8240a3c5ca55d17a28c5ad8dccf60e3bc612cd81",
+  "scope": "Private helper control regressions using original vendored standalone lock; dependencies differ from root broker lock. Not container/driver/broker qualification.",
+  "vendor_manifest_and_lock_unchanged": true,
+  "temporary_targets_removed": true,
+  "vendor_target_absent": true
+}

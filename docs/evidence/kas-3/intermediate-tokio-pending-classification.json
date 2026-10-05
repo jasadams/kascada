@@ -1,0 +1,7 @@
+{
+  "accepted": false,
+  "role": "retained intermediate host diagnostic",
+  "source_sha256": "7e92786377e012627f8f342176bf52d07bc87ed5a343894230b285fe7eed8087",
+  "binary_sha256": "867b22703a5e529453ea0056b940380f0efa25ada8c090619642898b431bd35b",
+  "explanation": "File worker could complete before first completion-future poll. A bounded start handshake now transfers the job and lease before allowing physical I/O, so delayed-completion ownership proof does not depend on worker speed."
+}

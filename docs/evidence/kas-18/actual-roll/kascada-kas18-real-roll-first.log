@@ -1,0 +1,22 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 34.74s
+     Running unittests src/lib.rs (target/debug/deps/kascada-5a311c4119548924)
+
+running 1 test
+test storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments ... FAILED
+
+failures:
+
+---- storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments stdout ----
+
+thread 'storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments' (1423260) panicked at src/storage/creation.rs:659:9:
+Some(WorkerError("Cpu(InvalidInput)"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+
+failures:
+    storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 214 filtered out; finished in 0.02s
+
+error: test failed, to rerun pass `--lib`

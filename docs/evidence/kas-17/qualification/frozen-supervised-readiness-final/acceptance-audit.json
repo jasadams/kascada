@@ -1,0 +1,67 @@
+{
+  "success": true,
+  "scope": "Source archive, unchanged335 inputs/25 artifacts, exact CPU/memory readbacks, zero OOM and owned container cleanup; actual ENOSPC errno assertion is inside the hash-qualified fixture, successful harness output suppresses its body.",
+  "source_inputs": 335,
+  "artifacts": 25,
+  "source_archive_sha256": "33cb066c026c5bfa3d7377546e47ae1ab653942fa4beef232492a1769f25666c",
+  "gnu": [
+    [
+      "polling",
+      385
+    ],
+    [
+      "native",
+      385
+    ]
+  ],
+  "rows": [
+    {
+      "name": "native-768",
+      "passed": 380,
+      "peak_bytes": 42684416,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "native-1024",
+      "passed": 380,
+      "peak_bytes": 31318016,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "polling-768",
+      "passed": 380,
+      "peak_bytes": 31301632,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "polling-1024",
+      "passed": 380,
+      "peak_bytes": 30801920,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "enospc-native-768",
+      "passed": 1,
+      "peak_bytes": 20496384,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "enospc-native-1024",
+      "passed": 1,
+      "peak_bytes": 20541440,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "enospc-polling-768",
+      "passed": 1,
+      "peak_bytes": 20246528,
+      "cleanup_absence_verified": true
+    },
+    {
+      "name": "enospc-polling-1024",
+      "passed": 1,
+      "peak_bytes": 20520960,
+      "cleanup_absence_verified": true
+    }
+  ]
+}

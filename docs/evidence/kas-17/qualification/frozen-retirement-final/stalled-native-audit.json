@@ -1,0 +1,7 @@
+{
+  "source_files": 334,
+  "unchanged": true,
+  "stalled_process": 4056517,
+  "test": "storage::append::tests::held_sync_keeps_pending_duplicates_and_next_group_ordered_after_interest_loss",
+  "scope": "read-only native stack diagnosis; not successful qualification"
+}

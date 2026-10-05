@@ -1,0 +1,532 @@
+{"driver": "native", "cpu_max": "100000 100000", "memory_max": "805306368"}
+CONTRACT cpu_contract-8c4d11c50701c427
+
+running 14 tests
+test actual_java_expansion_limit_runs_with_precharged_scratch_and_bounded_steps ... ok
+test checksum_and_serialization_match_independent_golden_values_off_owner ... ok
+test completed_cpu_callbacks_reject_another_owner_and_a_fresh_runtime ... ok
+test cooperative_owned_jobs_yield_and_survive_dropped_waiters ... ok
+test cooperative_record_limit_yields_even_when_the_byte_allowance_would_fit_every_record ... ok
+test framed_checksum_excludes_only_checksum_field_and_runs_off_owner ... ok
+test invalid_serialization_refuses_owned_input_without_leaking_admission ... ok
+test permanently_oversized_local_execution_plan_is_invalid_not_retry_pressure ... ok
+test real_java_batches_validate_on_cpu_worker_with_charged_lz4_scratch ... ok
+test retained_native_proofs_do_not_pin_finished_cpu_job_slots ... ok
+test sha_and_crc_run_on_worker_with_bounded_progress_and_known_digest ... ok
+test snapshot_hash_admission_uses_snapshot_budget_above_expansion_ceiling ... ok
+test two_owners_share_one_prestarted_cpu_worker_and_global_result_count ... ok
+test typed_documents_validate_off_owner_and_refund_all_workspaces ... ok
+
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.22s
+
+CONTRACT disk_publication_ledger-e11be65e35ca878b
+
+running 8 tests
+test complete_destination_plan_rolls_back_before_first_mutation ... ok
+test destination_preclaim_does_not_duplicate_shared_total_or_object ... ok
+test destination_pressure_refuses_before_mutation_and_rolls_back_partial_claims ... ok
+test foreign_budget_cannot_change_a_physical_owner ... ok
+test growth_merges_exact_deltas_without_per_append_objects_or_chains ... ok
+test reconstruction_preclaims_complete_inventory_before_enabling_admission ... ok
+test shared_object_saturation_preserves_reserved_emergency_object_slots ... ok
+test uncertain_extent_retains_full_credit_and_ordinary_pressure_protects_emergency ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT dynamic_budget_contract-f8e396b4b3d772eb
+
+running 3 tests
+test clone_handles_share_one_ceiling_and_concurrent_final_drop_refunds_once ... ok
+test dynamic_backing_survives_handles_until_last_outstanding_lease_retires ... ok
+test failed_dynamic_creation_rolls_back_both_axes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CONTRACT foundation_contract-3f2045a0ab2adf96
+
+running 1 test
+test owner_failure_after_cpu_result_drains_accepted_peer_file_work_before_join ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+CONTRACT helper_capacity_contract-f7fc1483f9dbf834
+
+running 5 tests
+test dequeue_between_snapshot_and_wait_registration_cannot_lose_notification ... ok
+test fixed_waiter_slots_exhaust_and_dropped_slots_are_reusable ... ok
+test full_pool_returns_original_owned_job_and_capacity_notification_allows_safe_handoff ... ok
+test panicking_notification_cannot_suppress_later_waiter_or_accepted_job ... ok
+test pending_capacity_wait_wakes_on_close_and_returns_explicit_closed_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT helper_contract-6f7a1867ee69d175
+
+running 5 tests
+test held_worker_full_queue_and_concurrent_close_drain_then_join ... ok
+test helper_cannot_join_itself_but_supervisor_can_join_it ... ok
+test job_panic_is_recorded_without_detaching_or_losing_queued_work ... ok
+test last_external_drop_joins_and_zero_pool_refuses_owned_job ... ok
+test saturated_and_closed_blocking_opcodes_complete_without_owner_spin ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+CONTRACT io_contract-1015d7658ad944dc
+
+running 8 tests
+test abandoned_receipts_still_write_sync_close_and_refund_after_terminal ... ok
+test accepted_receipt_rejects_another_owner_before_state_application ... ok
+test close_obligation_parks_with_real_helper_saturation_then_drains ... ok
+test drain_deadline_preserves_close_descriptor_and_helper_lifetime_until_release ... ok
+test file_job_count_and_sync_count_are_bounded_before_launch ... ok
+test local_file_byte_and_global_fd_limits_return_unchanged_admission_ownership ... ok
+test real_errors_and_preflight_rejections_do_not_leak_or_fake_success ... ok
+test real_positioned_io_sync_rename_directory_sync_and_independent_readback ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.12s
+
+CONTRACT kascada-0dee7d7ac5340cd2
+
+running 198 tests
+test buffer::fixed_slot_tests::exact_layout_alignment_and_partial_initialization_keep_backing_charged ... ok
+test buffer::fixed_slot_tests::underfunded_and_invalid_layouts_return_exact_lease_without_allocation ... ok
+test config::tests::aggregate_overflow_and_profile_overcommit_are_errors ... ok
+test config::tests::counts_are_independent_from_bytes ... ok
+test config::tests::emergency_counts_and_complete_allocations_cannot_be_consumed_by_payloads ... ok
+test config::tests::impossible_native_and_fetch_plans_are_rejected ... ok
+test config::tests::retention_sentinels_and_planning_reserves_are_explicit ... ok
+test config::tests::reviewed_profiles_and_read_only_accessors ... ok
+test config::tests::snapshots_catalog_and_disk_need_complete_peak_plans ... ok
+test config::tests::terminal_reserve_covers_fixed_executor_control_for_custom_profiles ... ok
+test config::tests::zero_hold_is_valid_but_unsupported_execution_is_rejected ... ok
+test cpu::checkpoint::tests::actual_cpu_chain_matches_independent_five_modular_literal_and_exact_hashes ... ok
+test cpu::checkpoint::tests::every_nonvalidation_worker_quantum_is_bounded_and_merge_sort_preserves_rows ... ok
+test cpu::checkpoint::tests::exact_staging_arrays_and_output_pressure_preserve_original_backing_for_retry ... ok
+test cpu::checkpoint::tests::isolated_owned_committed_capture_matches_expiry_and_empty_epoch_literals ... ok
+test cpu::checkpoint::tests::staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total ... ok
+test cpu::framing::tests::accepted_framing_dispatches_in_actual_supervisor_closing_with_all_pools_saturated ... ok
+test cpu::framing::tests::dropped_framing_interest_retains_sources_until_real_worker_retirement ... ok
+test cpu::framing::tests::every_source_is_rechecked_and_second_source_corruption_is_terminal ... ok
+test cpu::framing::tests::exact_none_and_lz4_sources_remain_readonly_views_with_checked_images ... ok
+test cpu::framing::tests::full_32_frame_group_and_legal_oversized_source_are_incremental ... ok
+test cpu::framing::tests::independent_native_stream_oracle_accepts_actual_none_and_lz4_images ... ok
+test cpu::framing::tests::independently_bound_foreign_claim_cannot_substitute_for_source_scope ... ok
+test cpu::framing::tests::malformed_companions_scopes_and_pressure_refuse_owned_inputs ... ok
+test cpu::framing::tests::preaccepted_epoch_command_matches_independent_literal_without_native_source ... ok
+test cpu::framing::tests::preaccepted_member_rejects_missing_effect_and_unrepresentable_successor_unchanged ... ok
+test cpu::framing::tests::staged_membership_abort_and_donor_pressure_preserve_exact_owned_input ... ok
+test cpu::framing::tests::undispatched_empty_and_abandoned_permits_publish_terminal_and_watcher_retires ... ok
+test cpu::retirement_tests::consumed_actual_results_release_execution_quota_with_funded_observers_alive ... ok
+test cpu::retirement_tests::dropped_unpolled_receipt_releases_quota_only_after_actual_execution_retires ... ok
+test cpu::retirement_tests::terminal_result_and_watcher_wait_for_actual_job_retirement_before_direct_reuse ... ok
+test cpu::retirement_tests::unconsumed_actual_results_keep_execution_quota_after_worker_source_retirement ... ok
+test cpu::tests::cancelled_native_job_keeps_decompression_scratch_until_real_terminal ... ok
+test cpu::tests::dropped_offload_waiter_remains_in_owner_deadline_drain_until_real_terminal ... ok
+test cpu::tests::panicking_active_and_queued_wakers_do_not_interrupt_failure_cleanup ... ok
+test cpu::tests::worker_panic_fails_active_and_queued_receipts_and_closes_broker_admission ... ok
+test disk::owned_growth_tests::borrowed_growth_invalidates_owned_anchor_and_identity_pressure_refunds_complete_plan ... ok
+test disk::owned_growth_tests::cancelled_predecessor_cannot_be_substituted_by_same_size_same_version_growth ... ok
+test disk::owned_growth_tests::foreign_file_and_distinct_ledger_same_file_refuse_unchanged_owned_claim ... ok
+test disk::owned_growth_tests::owned_claims_retire_backings_even_when_budget_and_ledger_retire_first ... ok
+test disk::owned_growth_tests::owned_extensions_are_fixed_cells_pressure_rollback_and_following_staleness ... ok
+test disk::owned_growth_tests::owned_following_claim_merges_without_new_admission_and_uncertainty_retains_capacity ... ok
+test disk::owned_growth_tests::staged_growth_refunds_on_abort_and_commits_under_full_pressure ... ok
+test disk::owned_growth_tests::unbound_owner_and_nonce_or_version_exhaustion_refuse_without_side_effects ... ok
+test disk::retirement_tests::abandoned_physical_objects_strand_counters_without_leaking_volatile_backings ... ok
+test disk::retirement_tests::budgets_can_retire_before_last_physical_token_without_hidden_strong_refs ... ok
+test disk::retirement_tests::legacy_confirmed_refund_and_conservative_drop_each_retire_once ... ok
+test identity::tests::types_preserve_incarnations_and_checked_ranges ... ok
+test io::append_parts::tests::abandoned_interest_retains_actual_job_and_shared_lane_until_sync_and_catalog_retire ... ok
+test io::append_parts::tests::accepted_bind_and_piece_sync_execute_in_actual_closing_with_all_pools_saturated ... ok
+test io::append_parts::tests::actual_all_piece_writes_then_injected_sync_eintr_is_terminal_and_retains_image ... ok
+test io::append_parts::tests::distinct_canonical_scope_refuses_even_with_same_partition_root_epoch_and_file ... ok
+test io::append_parts::tests::dropped_unbound_builder_cancels_parked_task_without_entering_fifo_or_mutating_file ... ok
+test io::append_parts::tests::extent_pressure_and_binding_refusal_preserve_inputs_before_mutation ... ok
+test io::append_parts::tests::interrupted_short_prefix_and_unknown_error_retain_whole_group_and_exact_stage ... ok
+test io::append_parts::tests::none_and_lz4_write_exact_readonly_parts_and_seal_then_sync_without_new_admission ... ok
+test io::append_parts::tests::retired_binding_while_queued_returns_unchanged_group_with_zero_write_prefix ... ok
+test io::inventory::tests::empty_and_exact_six_entry_inventories_use_independent_cursors ... ok
+test io::inventory::tests::invalid_expected_names_and_descriptor_pressure_refuse_before_dispatch ... ok
+test io::inventory::tests::maximum_length_components_fit_the_fixed_dirent_scratch ... ok
+test io::inventory::tests::symlink_directory_and_multiple_links_are_not_regular_inventory ... ok
+test io::inventory::tests::unknown_and_overfull_namespace_refuse_without_changes ... ok
+test io::publication::tests::accepted_cancellation_does_not_cancel_publication_or_release_live_resources ... ok
+test io::publication::tests::bundle_stops_on_failure_preserving_prior_files_current_artifact_and_untouched_state ... ok
+test io::publication::tests::cancelled_serial_reconciliation_still_unlinks_and_retires_exact_fd ... ok
+test io::publication::tests::cancelled_unlink_keeps_accepted_helper_and_exact_descriptor_lifetime ... ok
+test io::publication::tests::exact_close_observer_waits_for_all_handle_clones_and_never_steals_private_close_result ... ok
+test io::publication::tests::exact_unlink_and_close_witnesses_conserve_bound_physical_disk_credits ... ok
+test io::publication::tests::exclusive_initial_state_and_each_single_file_failure_preserve_uncertainty ... ok
+test io::publication::tests::generation_collision_preserves_old_file_and_retains_new_artifact_for_reconciliation ... ok
+test io::publication::tests::guarded_preflight_pressure_returns_exact_predecessor_and_buffer_and_legacy_replace_is_unsupported ... ok
+test io::publication::tests::guarded_state_replacement_rejects_wrong_inode_symlink_and_extra_link_before_temp_creation ... ok
+test io::publication::tests::hardlinked_orphan_is_rejected_before_unlink_and_no_retirement_witness_is_fabricated ... ok
+test io::publication::tests::helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_work ... ok
+test io::publication::tests::invalid_policy_components_and_depth_refuse_without_reserving_stage_capacity ... ok
+test io::publication::tests::namespace_publication_reopens_exact_bytes_and_deliberately_replaces_state ... ok
+test io::publication::tests::no_create_reconciliation_and_wrong_inode_or_symlink_unlink_never_mutate_namespace ... ok
+test io::publication::tests::polling_driver_never_dispatched_write_parks_without_losing_owned_suffix ... ok
+test io::publication::tests::private_owned_orchestration_waits_for_nested_publication_without_holding_io_lane ... ok
+test io::publication::tests::reconciliation_preserves_durable_prefix_and_rejects_wrong_physical_directory ... ok
+test io::publication::tests::replaced_root_path_refuses_before_creation_in_both_old_and_new_namespaces ... ok
+test io::publication::tests::replacement_rechecks_predecessor_after_actual_file_sync_and_retains_unknown_artifact ... ok
+test io::publication::tests::reusable_sync_capacity_pressure_refuses_adapter_before_any_namespace_work ... ok
+test io::publication::tests::root_replacement_after_file_sync_reports_mutation_and_retains_synced_temp_artifact ... ok
+test io::publication::tests::serial_reconciliation_preclaims_one_lane_and_releases_exact_orphan_refs ... ok
+test io::publication::tests::single_file_pause_retains_accepted_work_after_dropped_interest ... ok
+test io::publication::tests::sparse_bundle_first_present_file_owns_ancestry_and_state_remains_last ... ok
+test io::publication::tests::symlink_ancestor_is_rejected_and_existing_temporary_is_never_truncated ... ok
+test io::publication::tests::three_file_bundle_uses_one_serial_sync_allowance_and_one_pinned_destination ... ok
+test io::publication::tests::three_preaccepted_plans_bind_prospective_state_and_refund_only_displacement_plus_actual_close ... ok
+test io::publication::tests::uncertain_replacement_directory_sync_has_no_displacement_proof_and_cancelled_interest_keeps_pins ... ok
+test io::publication::tests::unlink_directory_sync_error_never_yields_namespace_retirement ... ok
+test io::publication::tests::unstarted_bundle_witness_refunds_only_exact_unused_disk_plan ... ok
+test io::publication::tests::whole_plan_refuses_before_mutation_and_returns_original_buffer_under_ready_job_pressure ... ok
+test io::read_parts::tests::accepted_read_executes_under_actual_closing_and_full_ordinary_pressure ... ok
+test io::read_parts::tests::actual_short_reads_continue_original_capacity_then_report_eof_prefix ... ok
+test io::read_parts::tests::detached_read_interest_keeps_canonical_descriptor_and_source_until_actual_completion ... ok
+test io::read_parts::tests::preflight_pressure_and_overflow_return_original_buffer_without_reading ... ok
+test io::tests::gated_real_write_sync_fifo_and_failed_task_terminal ... ok
+test io::tests::injected_short_zero_and_failed_completion_progress ... ok
+test io::transfer_tests::accepted_continuation_keeps_operation_credit_buffer_and_descriptor_after_owner_drop ... ok
+test io::transfer_tests::interrupted_short_write_reuses_exact_suffix_and_terminal_error_prefix ... ok
+test io::transfer_tests::preaccepted_write_fdatasync_needs_no_postwrite_admission_and_survives_lost_interest ... ok
+test io::transfer_tests::raw_interrupt_cap_resets_after_progress_and_kind_only_interrupt_is_terminal ... ok
+test io::transfer_tests::write_sync_returns_stage_prefix_and_real_success_and_refuses_before_write ... ok
+test resources::observation_tests::cumulative_observation_counter_saturates_without_wrapping ... ok
+test resources::observation_tests::fixed_reservation_forfeiture_preserves_all_counters_and_retires_backings ... ok
+test resources::observation_tests::forfeiture_strands_live_capacity_but_releases_dynamic_budget_backing ... ok
+test resources::observation_tests::merging_linear_leases_preserves_accounting_and_returns_foreign_donor ... ok
+test runtime::notification_tests::panicking_stop_callback_does_not_skip_other_waiters_or_trap_supervised_joins ... ok
+test runtime::notification_tests::poisoned_stop_registration_does_not_trap_cpu_fallback_or_actual_joins ... ok
+test runtime::notification_tests::terminal_cleanup_retires_every_waker_outside_poisoned_lock_before_actual_joins ... ok
+test runtime::reap_tests::accepted_closing_maintenance_joins_finished_tasks_without_new_admission ... ok
+test runtime::reap_tests::bounded_join_reports_the_actual_supervised_failure_and_still_retires_its_credit ... ok
+test runtime::reap_tests::completed_tasks_retain_credit_until_actual_bounded_join_and_running_prefix_is_fair ... ok
+test runtime::timer::tests::dormant_slot_exhaustion_refunds_prepare_and_real_deadline_latches_without_new_credit ... ok
+test runtime::timer::tests::preaccepted_timer_arms_after_actual_closing_with_native_pressure_and_retires_on_joins ... ok
+test shared::tests::failed_creation_returns_value_and_releases_control ... ok
+test shared::tests::last_reference_retires_control_and_failed_clone_rolls_back ... ok
+test storage::append::checkpoint::closing_tests::actual_closing_drains_burned_checkpoint_under_full_native_and_file_jobs ... ok
+test storage::append::checkpoint::crash_tests::actual_sigkill_after_burn_after_checkpoint_and_after_acknowledged_final_reference ... ok
+test storage::append::checkpoint::crash_tests::checkpoint_crash_child_entrypoint ... ok
+test storage::append::checkpoint::panic_tests::actual_checkpoint_actor_panic_fences_and_drains_burned_chain ... ok
+test storage::append::checkpoint::panic_tests::actual_checkpoint_metadata_task_panic_fences_and_retires_on_joins ... ok
+test storage::append::checkpoint::tests::actor_checkpoint_captures_five_modular_ranges_preserves_later_commits_and_burns_next_generation ... ok
+test storage::append::checkpoint::tests::actor_checkpoint_final_namespace_barrier_delays_ticket_and_detached_interest_finishes ... ok
+test storage::append::checkpoint::tests::actor_checkpoint_preflight_pressure_preserves_committed_state_and_generation ... ok
+test storage::append::checkpoint::tests::actor_checkpoint_three_stage_uncertain_io_errors_fence_without_a_success_receipt ... ok
+test storage::append::crash_tests::actual_sigkill_before_sync_and_after_published_receipt_or_detached_interest ... ok
+test storage::append::crash_tests::append_crash_child_entrypoint ... ok
+test storage::append::driver::tests::actual_tracked_actor_panic_wakes_ready_and_terminal_requests_and_retires_on_joins ... ok
+test storage::append::driver::tests::completed_old_ticket_cannot_clear_reused_generation_and_waiter_is_single_terminal ... ok
+test storage::append::driver::tests::lost_interest_preserves_accepted_slot_until_actual_terminal_and_controls_retire ... ok
+test storage::append::driver::tests::retirement_guard_fences_actual_owner_wakes_typed_waiters_and_returns_queued_source ... ok
+test storage::append::enospc_tests::actual_tmpfs_enospc_fences_accepted_actor_without_committed_success ... ok
+test storage::append::readback::tests::committed_lz4_eof_is_damage_and_fences_without_success ... ok
+test storage::append::readback::tests::committed_none_eof_is_damage_and_fences_without_success ... ok
+test storage::append::tests::actor_preaccept_refusals_return_exact_native_source_without_assignment ... ok
+test storage::append::tests::actor_readback_uses_committed_native_bytes_and_fences_actual_corruption ... ok
+test storage::append::tests::actor_receipts_bind_actual_canonical_sync_and_committed_retry ... ok
+test storage::append::tests::actual_closing_drains_preaccepted_sync_under_full_native_and_file_job_pressure ... ok
+test storage::append::tests::actual_pending_duplicate_bypasses_unused_append_plan_under_full_file_jobs ... ok
+test storage::append::tests::actual_qualification_task_panic_wakes_fixture_waiter_and_retires_on_joins ... ok
+test storage::append::tests::authority_loss_after_actual_sync_keeps_group_unpublished_and_refuses_reuse ... ok
+test storage::append::tests::canonical_epoch_gate_and_native_activity_publish_after_real_sync ... ok
+test storage::append::tests::held_sync_keeps_pending_duplicates_and_next_group_ordered_after_interest_loss ... ok
+test storage::append::tests::real_librdkafka_native_batches_commit_without_a_producer_activity_command ... ok
+test storage::append::tests::startup_pressure_returns_exact_prepared_files_and_known_authority_for_retry ... ok
+test storage::append::tests::two_partition_owners_share_fifo_io_without_bypassing_an_older_ready_group ... ok
+test storage::authority::tests::accepted_authority_survives_actual_closing_but_not_fencing ... ok
+test storage::authority::tests::authority_cannot_cross_partition_owners_or_fenced_owners ... ok
+test storage::authority::tests::authority_oracle_child ... ok
+test storage::authority::tests::damaged_linked_and_foreign_authority_records_cannot_reissue ... ok
+test storage::authority::tests::durable_reservation_reopens_and_unknown_ids_fail_honestly ... ok
+test storage::authority::tests::initial_grant_requires_canonical_preparation_and_exact_creation_epoch ... ok
+test storage::authority::tests::invalid_or_pressured_authority_leaves_namespace_empty ... ok
+test storage::creation::tests::durable_fixture_publication_reopens_before_issuing_grant ... ok
+test storage::creation::tests::durable_grant_restores_across_actual_processes ... ok
+test storage::creation::tests::foreign_definition_and_stale_incarnation_refuse_before_persistence ... ok
+test storage::creation::tests::grant_restore_subprocess ... ok
+test storage::creation::tests::issuance_pressure_and_invalid_reservations_fail_before_namespace_mutation ... ok
+test storage::creation::tests::linked_or_corrupt_durable_intent_cannot_reissue_authority ... ok
+test storage::creation::tests::missing_or_foreign_intent_cannot_issue_or_recreate ... ok
+test storage::creation::tests::strict_intent_codec_matches_independent_literal_and_rejects_damage ... ok
+test storage::epoch_owned::tests::cancelled_initializer_and_projection_drop_retire_real_backing ... ok
+test storage::epoch_owned::tests::committed_capture_freezes_points_and_returns_pending_epoch_unchanged ... ok
+test storage::epoch_owned::tests::complete_plan_pressure_preserves_projection_and_counts ... ok
+test storage::epoch_owned::tests::dropped_effect_and_interrupted_changes_fence_but_retire ... ok
+test storage::epoch_owned::tests::exact_effect_identity_and_pre_io_cancellation ... ok
+test storage::epoch_owned::tests::new_epoch_commits_during_closing_with_all_later_admission_saturated ... ok
+test storage::epoch_owned::tests::reserved_commit_same_c_replacement_at_full_capacity_and_prune ... ok
+test storage::epoch_owned::tests::retirement_lane_and_effect_admission_failure_refund_complete_plans ... ok
+test storage::preparation::crash_tests::crash_child_entrypoint ... ok
+test storage::preparation::crash_tests::killed_after_each_file_namespace_barrier_recovers_same_intent_in_fresh_runtime ... ok
+test storage::preparation::namespace_tests::exact_final_and_temporary_hardlinks_refuse_without_retiring_either_name ... ok
+test storage::preparation::namespace_tests::exact_same_intent_partial_temporary_resumes_each_stage_without_temporary_debt ... ok
+test storage::preparation::namespace_tests::exact_temporary_corruption_and_oversized_prefix_are_damage ... ok
+test storage::preparation::namespace_tests::exact_temporary_symlink_and_directory_never_become_cleanup_candidates ... ok
+test storage::preparation::namespace_tests::unknown_higher_generation_and_foreign_temporaries_are_never_imported_or_removed ... ok
+test storage::preparation::tests::complete_preflight_pressure_returns_original_owner_and_grant ... ok
+test storage::preparation::tests::empty_preparation_matches_independent_complete_files_after_join ... ok
+test storage::preparation::tests::every_initial_file_barrier_failure_fences_and_same_intent_resumes ... ok
+test storage::preparation::tests::existing_exact_preparation_resynchronizes_without_rewriting_or_new_generation ... ok
+test storage::preparation::tests::lost_reply_interest_does_not_cancel_accepted_preparation_or_refund_disk ... ok
+test storage::preparation::tests::missing_published_dependency_or_foreign_final_is_damage_never_fresh_fallback ... ok
+test storage::preparation::tests::no_prepared_receipt_at_intermediate_barriers_and_no_fresh_admission_after_write ... ok
+test storage::preparation::tests::pressure_after_admission_returns_unmutated_owner_and_exact_grant ... ok
+test storage::producer_owned::tests::bounded_collision_lookup_and_fifo_modular_higher_epoch_effects ... ok
+test storage::producer_owned::tests::committed_capture_refuses_foreign_and_undersized_inputs_and_abort_releases_guard ... ok
+test storage::producer_owned::tests::committed_capture_scans_real_slots_and_blocks_mutations_only_after_activation ... ok
+test storage::producer_owned::tests::configured_full_capacity_refuses_without_inventing_row ... ok
+test storage::producer_owned::tests::detached_refusal_discarded_effect_and_exact_install_binding ... ok
+test storage::producer_owned::tests::full_tombstone_probe_and_reuse_remain_bounded ... ok
+test storage::producer_owned::tests::partial_initializer_and_populated_table_drop_retire_after_actual_joins ... ok
+test storage::producer_owned::tests::producer_and_backing_pressure_refund_absent_reservations ... ok
+test storage::producer_owned::tests::replaced_entry_pid_cannot_rebind_vacancy_or_stable_key ... ok
+test worker_config::tests::cpu_max_is_strict_and_integer_based ... ok
+test worker_config::tests::membership_and_mount_roots_are_component_matched ... ok
+
+test result: ok. 198 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 6.43s
+
+CONTRACT native_codec-0ea22cfdece31455
+
+running 12 tests
+test adversarial_crc_valid_mutations_have_bounded_progress_and_no_parser_panics ... ok
+test crc_valid_malformed_inner_records_counts_varints_and_offsets_are_rejected ... ok
+test framing_flags_identity_limits_crc_and_workspace_fail_before_success ... ok
+test incremental_lz4_decoding_matches_independent_library_for_both_clients ... ok
+test lz4_frame_damage_and_valid_crc_expansion_attacks_are_rejected ... ok
+test lz4_independent_frame_variants_checksums_and_content_size_are_validated ... ok
+test malformed_lz4_last_literals_are_not_accepted_even_when_permissive_decoder_can_expand ... ok
+test mutation_preserves_payload_and_reconciles_max_with_crc_then_stored_validation ... ok
+test pinned_record_reader_semantics_do_not_invent_utf8_or_timestamp_filters ... ok
+test real_java_boundary_batches_enforce_native_expanded_and_record_caps ... ok
+test real_java_none_lz4_match_fixed_summary_at_small_and_large_quantums ... ok
+test real_librdkafka_none_lz4_and_java_decode_artifacts_are_native ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s
+
+CONTRACT observability_contract-9c4145350b83dd6c
+
+running 7 tests
+test actual_helper_panic_closes_runtime_gate_and_reports_live_and_retired_occupancy ... ok
+test budget_observation_distinguishes_retirement_refusal_and_rollback_high_water ... ok
+test child_failure_closes_admission_without_waiting_for_owner_reap ... ok
+test cloned_budget_observations_are_bounded_under_concurrent_reservations ... ok
+test io_observation_records_synchronous_enqueue_before_executor_poll ... ok
+test runtime_readiness_is_explicitly_independent_of_quota_capacity ... ok
+test timed_out_drain_reports_retained_owner_obligations_and_later_join ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+CONTRACT replies_contract-75e5dee6c126fd17
+
+running 10 tests
+test abandoned_dispatch_and_incomplete_ticket_fail_closed ... ok
+test canceled_accepted_ticket_retains_request_credit_until_real_terminal_drop ... ok
+test completed_replies_are_ordered_counted_and_correlation_ids_may_repeat ... ok
+test dropped_write_closes_and_preserves_its_credits_until_actual_terminal_drop ... ok
+test failed_construction_and_impossible_wire_capacity_release_all_credits ... ok
+test no_response_slots_skip_only_after_success_and_errors_close ... ok
+test only_connection_owner_dispatches_and_encodes_but_completion_ticket_is_send ... ok
+test pending_requests_count_before_reply_or_body_and_local_cap_includes_writes ... ok
+test shared_global_request_limit_rolls_back_without_ordinal_consumption ... ok
+test wrong_thread_dispatch_guard_finish_fails_closed ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT resource_contract-99cb0d050e51ead1
+
+running 20 tests
+test admission_failure_never_leaves_partial_partition_or_completion_credit ... ok
+test concurrent_live_leases_equal_independently_summed_holders_at_barriers ... ok
+test copy_growth_preserves_source_and_charges_both_full_live_allocations ... ok
+test count_and_bytes_each_enforce_exact_limits_and_failed_axes_refund ... ok
+test disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes ... ok
+test disk_pending_refunds_but_physical_credit_requires_explicit_cleanup ... ok
+test failed_share_conversion_returns_payload_and_refunds_partial_control_reservation ... ok
+test failed_shared_reference_clone_cannot_damage_backing_or_existing_handle ... ok
+test impossible_disk_class_is_rejected_without_memory_or_object_side_effects ... ok
+test physical_object_cap_is_shared_and_failed_object_acquisition_refunds_bytes ... ok
+test plan_preflight_rejects_impossible_and_aliased_quotas ... ok
+test production_count_factory_has_all_twenty_two_distinct_default_quotas ... ok
+test production_ordinary_object_saturation_preserves_emergency_publication_progress ... ok
+test shared_worker_holder_retains_backing_after_original_interest_disappears ... ok
+test simultaneous_last_shared_drops_retire_allocation_credit_exactly_once ... ok
+test sync_count_factory_scales_per_owner_and_rolls_back_failed_public_admission ... ok
+test transaction_rolls_back_at_every_acquisition_index ... ok
+test validated_disk_categories_enforce_individual_and_aggregate_byte_bounds ... ok
+test zero_and_maximal_charges_have_no_overflow_or_wraparound ... ok
+test zero_buffer_is_initialized_charged_and_invalid_layout_allocates_nothing ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT routing_contract-78532a63221bb476
+
+running 10 tests
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test original_busy_envelope_is_retried_before_acceptance_without_duplicate_preparation ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+CONTRACT runtime_contract-acc1b2bf4cb08534
+
+running 12 tests
+test bounded_stop_slots_and_task_handles_reject_pressure_and_reuse_dropped_slots ... ok
+test child_future_destructor_panic_does_not_skip_other_admitted_children ... ok
+test child_panic_closes_global_admission_and_drains_stop_woken_siblings ... ok
+test close_wakes_root_and_every_polled_child_stop_waiter ... ok
+test drain_timeout_keeps_ownership_until_accepted_child_finishes ... ok
+test every_owner_reuses_foundation_budgets_and_tracked_tasks_hold_global_credit ... ok
+test ordinary_root_error_closes_and_drains_the_other_owners_child ... ok
+test oversized_root_future_is_rejected_before_factory_construction ... ok
+test partial_startup_affinity_failure_never_runs_factories_and_can_start_again ... ok
+test root_future_destructor_panic_does_not_cancel_admitted_children ... ok
+test two_real_owners_keep_non_send_state_and_tasks_on_reported_threads ... ok
+test wrong_shard_and_previous_runtime_tokens_are_rejected_without_reusing_authority ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+CONTRACT runtime_permit_contract-ab8fe2e09d5ad137
+
+running 1 test
+test precharged_obligation_launches_after_close_without_new_admission ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT shared_buffer_reclaim-69508a82214b6f41
+
+running 4 tests
+test remote_immutable_holder_blocks_mutability_until_actual_retirement ... ok
+test retained_clone_refuses_without_changing_source_or_credits ... ok
+test sole_reference_returns_exact_original_allocation_and_credit ... ok
+test zero_length_recovery_preserves_dangling_address_and_allocation_lease ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CONTRACT state_codec-02a3b708c904144b
+
+running 12 tests
+test all_command_types_and_full_snapshot_match_independent_golden_shapes ... ok
+test callers_cannot_expand_identifier_limits_beyond_bounded_profile ... ok
+test checkpoint_frontier_clock_and_epoch_constraints_reject_validly_framed_bad_state ... ok
+test checkpoint_generation_cannot_alias_segment_and_epoch_projection_keeps_l_anchor ... ok
+test command_validator_cannot_stop_after_first_valid_vector_entry ... ok
+test independently_authored_inventory_and_all_five_modular_retry_ranges ... ok
+test manually_modified_views_cannot_bypass_admission_framing ... ok
+test optional_unknown_field_is_one_cursor_item_and_bounded_validation ... ok
+test protocol_preferences_are_linear_bounded_and_not_limited_by_member_count ... ok
+test required_version_order_unknown_and_no_admission_workspace_errors ... ok
+test static_group_generation_and_snapshot_receipt_frontiers_are_closed ... ok
+test two_maximum_identifier_fields_cannot_overrun_one_validation_quantum ... ok
+
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+
+CONTRACT storage_encode-cfd3e45e77319d23
+
+running 5 tests
+test bounded_planning_and_refusal_preserve_inputs_and_output ... ok
+test coordinator_snapshot_is_preserved_in_bounded_direct_copies ... ok
+test empty_checkpoint_and_fresh_authority_match_independent_literals ... ok
+test pending_roll_and_multiple_inventory_entries_are_complete ... ok
+test populated_checkpoint_serializes_every_typed_field_and_five_wrap_retries ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+CONTRACT storage_envelopes-0610be376b266bc7
+
+running 7 tests
+test checksum_valid_corruption_and_every_truncation_fail_closed ... ok
+test crc_valid_foreign_identity_cannot_bind_to_authoritative_root ... ok
+test field_order_flags_and_lengths_are_checked_without_allocation ... ok
+test independent_frame_crc_and_whole_checkpoint_hash ... ok
+test independent_literal_headers_commands_and_seal ... ok
+test internal_native_size_matches_independent_java_boundaries ... ok
+test work_quantum_and_incomplete_digests_are_explicit ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT storage_identity_boundary-d084a117ea8283eb
+
+running 3 tests
+test authority_for_a_different_live_root_inode_cannot_bind_and_claim_rolls_back ... ok
+test foreign_owner_returns_exact_native_capability_without_assignment ... ok
+test fresh_runtime_returns_original_native_capability_and_old_credits_retire ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.56s
+
+CONTRACT storage_owner-3585f5f22ea55a7e
+
+running 4 tests
+test partition_pending_bytes_hold_through_proof_and_refusal_returns_original ... ok
+test scope_and_epoch_checks_preserve_proof_and_exact_source ... ok
+test stored_proof_cannot_be_used_as_producer_assignment ... ok
+test unknown_producer_and_foreign_authority_are_not_successful_admission ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s
+
+CONTRACT storage_reducer-b7e25f7910942810
+
+running 8 tests
+test abandoned_projection_changes_fence_availability_and_retire_safely ... ok
+test charged_speculative_effects_fifo_duplicates_abort_and_final_identity_retirement ... ok
+test errors_higher_epoch_and_expiry_versions_leave_input_unchanged ... ok
+test expiry_closes_mutation_admission_and_commits_only_exact_prepared_state ... ok
+test failed_factories_and_admission_preserve_all_prior_credits ... ok
+test golden_five_ranges_modular_sequence_and_exact_companion_replay ... ok
+test incremental_empty_epochs_l_anchor_pruning_capacity_and_retirement ... ok
+test wrong_executor_refuses_mutation_and_returns_owned_effect_unchanged ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+CONTRACT storage_root-b6981b585355a829
+
+running 6 tests
+test abandoned_acquisition_still_installs_supervisor_lock_before_retiring_interest ... ok
+test cancelled_accepted_child_open_keeps_lock_and_handles_through_stalled_drain ... ok
+test directory_lock_survives_root_pin_retirement_until_actual_supervisor_join ... ok
+test root_is_shared_across_two_owners_and_actual_read_keeps_root_anchored ... ok
+test root_path_replacement_does_not_redirect_open_to_new_inode ... ok
+test symlink_refusal_rolls_back_registration_and_child_symlinks_are_rejected ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s
+
+CONTRACT transport_contract-47f89091ba92fd02
+
+running 10 tests
+test cancel_abort_caller_then_drop_keeps_shutdown_and_read_completion_owned ... ok
+test cancel_caller_then_drop_session_uses_precharged_tracked_drain ... ok
+test cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drain ... ok
+test eof_classes_and_oversize_do_not_allocate_a_body ... ok
+test fragmented_prefix_body_and_pipelined_frames_preserve_exact_bytes ... ok
+test incorrect_response_header_is_rejected_before_any_wire_bytes ... ok
+test nonreading_peer_forces_real_partial_write_and_deadline_drain ... ok
+test partial_read_deadline_shuts_socket_and_reconciles_actual_completion ... ok
+test saturated_helpers_cannot_prevent_socket_deadline_shutdown_and_close ... ok
+test valid_replies_reach_peer_and_release_the_ordered_slot_only_after_write ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.82s
+
+CONTRACT worker_config_contract-153c743d0eeacc78
+
+running 7 tests
+test affinity_requires_exact_distinct_allowed_owner_assignments ... ok
+test defaults_and_explicit_sharing_preserve_shard_count ... ok
+test fractional_and_ancestor_limits_are_not_rounded_up ... ok
+test maximal_integer_ratios_have_no_float_or_multiplication_overflow ... ok
+test per_thread_affinity_applies_and_reads_back_without_changing_parent ... ok
+test real_linux_discovery_is_a_valid_visible_snapshot ... ok
+test unknown_and_invalid_environment_never_become_unlimited ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+{"qualification_usage": {"memory_peak": "42684416", "memory_events": {"low": "0", "high": "0", "max": "0", "oom": "0", "oom_kill": "0", "oom_group_kill": "0", "sock_throttled": "0"}}}

@@ -1,0 +1,124 @@
+{
+  "captured_at_utc": "2026-10-03",
+  "scope": "local base-stack image capture, not deployed-production inventory",
+  "source_head": "365e6eb00162e671366b23175929b00e7e59c135",
+  "worktree_status": [
+    " M dashboard/Cargo.toml",
+    " M deploy/config/pinot-tables/events.json",
+    " M event-producer/Cargo.toml",
+    " M event-producer/src/main.rs",
+    " M query-api/Cargo.toml",
+    "?? deploy/config/flaredb-profiles-only/",
+    "?? deploy/config/pinot-tables/events.json.bench-bak",
+    "?? deploy/docker-compose.override.yml.m2-bak",
+    "?? deploy/docker-compose.override.yml.m3-profiles-bak",
+    "?? query-api/.dockerignore",
+    "?? query-api/Dockerfile",
+    "?? scripts/"
+  ],
+  "file_sha256": {
+    "deploy/docker-compose.yml": "1cc9b0030a971a6655dac4960591f53ef6ec14e7f36da9faca211b0220c719d6",
+    "deploy/docker-compose.override.yml": "f8c62b3f66b9e1779efbc7e14e7aab5d423003953f3549e9bbdd597fe603d3a8",
+    "event-producer/Cargo.toml": "839b04ed81867a0efaec037ce83d294c2ca8bf12717de01a5246d4e2ebfa7389",
+    "event-producer/Cargo.lock": "b96c7c2320632cc49392f07acd5c870ead3923d0f42f8b9f0adfee3e9d3a5ae0",
+    "event-producer/src/main.rs": "ad05d7edefb258c6e70c95abcf4c098c893462a441b0cfe1f39c1b7eaea7806d",
+    "query-api/Cargo.toml": "2beb1f7460bb6ad6e0c79f040fbf3908a80adef243c14503fc20659cac6dcc6d",
+    "query-api/Cargo.lock": "0fc57b38f182bc612684887443dc0c371cfbc3d52e61881c5ac7071a3508d371",
+    "query-api/src/main.rs": "e284580da007f257f673ec937b4e968e7c63434ccd95e255c28ecf6e36e5854d",
+    "query-api/src/streaming/consumer.rs": "d7a4d8fd06b4a1baa7417dd652e72fc1b3049a43025a50a4486743d26fb403f7",
+    "query-api/src/streaming/event_consumer.rs": "d30d7277bf68e43e422eb49f4bc1e97b719ab20e9a4005625bf1bf6e99b9cfe8",
+    "flink/Dockerfile": "203544ce6e599835b9d62a6f6e161095f5398950cda6f066d0b2bad34fea0da7",
+    "flink/identity-resolution/pom.xml": "3d210ef0330bd4e33589c02b2061b86e94339ec4cd4e49f98644aa262e647ce1",
+    "deploy/config/flaredb-tables/events.json": "6d62f28f674b3fe6684bb23ee903ddde4e62e3ce02fa1cc930cb27ec8b005bb7",
+    "deploy/config/flaredb-tables/profiles.json": "c11421ad51194f8b18515d0c24ec09889c1ec9a727124e5bce0748316bbf0afb",
+    "deploy/config/flaredb-tables/sessions.json": "d3d2e13917559a7021760f5db50ea5210b45276d5563c939d79ad9f80a3343df"
+  },
+  "images": [
+    {
+      "reference": "docker.io/redpandadata/redpanda:v24.3.7",
+      "image_id": "075dbe36397d3a1c0a8e52764f1b835f7d0a1c71767bb917d3bbb5f25ec7ab54",
+      "repo_digests": [
+        "docker.io/redpandadata/redpanda@sha256:cab4be29c87c6bd529aff6fcfe89f1e6d98307d167b3dcf121ab7b57b2cede32",
+        "docker.io/redpandadata/redpanda@sha256:f3049dcb004ce1ccc0a8b3dc3c7d6ca1f32cb4d6d1da98a47874457dd8cb9907"
+      ],
+      "created": "2025-03-14T22:10:06.986685814Z",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "reference": "ghcr.io/jasadams/arcstream/flink:latest",
+      "image_id": "cbb65caa37ba6b2107812d32802c87e1bc66029c277812e88bdc7b0b62300fac",
+      "repo_digests": [
+        "ghcr.io/jasadams/arcstream/flink@sha256:eff67450f35a297f0db3876c309ddb77d56787d453a1c68cde41de6e59d6890c",
+        "ghcr.io/jasadams/arcstream/flink@sha256:f5aa04216533720184c7e4d47cfac967cefee3e670cf7afbaef30f4bbf25f559"
+      ],
+      "created": "2026-06-13T04:33:46.587003784Z",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "reference": "ghcr.io/jasadams/arcstream/flaredb:1.0.49",
+      "image_id": "8831f953f487226244c1312f9c87dfd4c7ac3e74e390b287159cb3eee4f5a333",
+      "repo_digests": [
+        "ghcr.io/jasadams/arcstream/flaredb@sha256:6aa949d4070b9747e5004712c60a25551a7578af94e2ab148c3d3e2c555b3040"
+      ],
+      "created": "2026-06-05T01:09:44.245571161Z",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "reference": "ghcr.io/jasadams/arcstream/event-producer:latest",
+      "image_id": "6003a68875ccf316f3bcfde8ba42bdceebcab3a3957a93fe82a8669593af8910",
+      "repo_digests": [
+        "ghcr.io/jasadams/arcstream/event-producer@sha256:c91c5dff796078b60101943d73d9d00c415aa913ec99b7698b7ec72829654c07",
+        "ghcr.io/jasadams/arcstream/event-producer@sha256:dc13fef396fb19db97260a6a521defe04361a73142269b670c2d352cd8027280"
+      ],
+      "created": "2026-06-18T05:45:51.77036357Z",
+      "architecture": "amd64",
+      "os": "linux"
+    },
+    {
+      "reference": "ghcr.io/jasadams/arcstream/query-api:latest",
+      "image_id": "5e255922d1bb5859e8561742e61452ba2526b99e22a3ead46d9bc27abedbb695",
+      "repo_digests": [
+        "ghcr.io/jasadams/arcstream/query-api@sha256:2e293c5e3f83daf5eec7a5707aa7667f5a94edb014d5943b4504a2251c4cbdb2",
+        "ghcr.io/jasadams/arcstream/query-api@sha256:763a253ac24d19cebe1a74748252d7a587a142dbd093ddd3a5e55209d89b448c"
+      ],
+      "created": "2026-06-20T03:08:24.993478352Z",
+      "architecture": "amd64",
+      "os": "linux"
+    }
+  ],
+  "override_policy": "Existing override has additional benchmark services and credentials. Record hash only; exclude contents and override from isolated base scenario.",
+  "artifact_source_provenance": "Image IDs are authoritative for captures; source HEAD and current lockfiles do not prove image contents.",
+  "artifact_dependency_evidence": {
+    "event-producer": {
+      "binary_strings": [
+        "rdkafka-0.36.2",
+        "rdkafka-sys-4.10.0+2.12.1"
+      ]
+    },
+    "query-api": {
+      "binary_strings": [
+        "rdkafka-0.39.0",
+        "rdkafka-sys-4.10.0+2.12.1"
+      ]
+    },
+    "flaredb": {
+      "binary_strings": [
+        "rdkafka-0.39.0",
+        "rdkafka-sys-4.10.0+2.12.1"
+      ],
+      "source_provenance": "No commit label; exact build source unknown. Historical db76470230bfd1601776c65508579ec02b765686 and current 0c85161a2a54f18296f43b15a268179e41ef65cb manual-assignment lifecycle inspected separately."
+    },
+    "flink": {
+      "image_jars": [
+        "flink-connector-kafka-3.3.0-1.20",
+        "kafka-clients-3.4.0"
+      ],
+      "job_jar_sha256": "376dd862bc17631c1202ed65cace1a1222a4088fc4c48bff871ca82ee6581e3c",
+      "bytecode_evidence": "committedOffsets source initializer, explicit assignment in connector, no sink delivery/idempotence overrides, KafkaSinkBuilder default NONE"
+    }
+  },
+  "capture_only_image": "414a398990af718f018ff9c23cea0e7489b7986eb54f2b1d7cc874c99ebc7364"
+}

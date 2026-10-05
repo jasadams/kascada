@@ -1,0 +1,5 @@
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 3.47s
+     Running `target/debug/examples/foundation_qualification --diagnostic --idle-seconds 1 --load-seconds 3 --cycles 3 --driver polling --output /tmp/kas11-smoke-poll-3`
+qualification session error: TCP framing: Deadline
+foundation qualification: failed to fill whole buffer

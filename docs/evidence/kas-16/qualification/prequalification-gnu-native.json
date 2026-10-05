@@ -1,0 +1,15 @@
+{
+  "phase": "prequalification regression discovery; source not frozen",
+  "command": [
+    "cargo",
+    "test",
+    "--offline"
+  ],
+  "env": {
+    "KASCADA_TEST_DRIVER": "native"
+  },
+  "started_unix": 1791114875.0441248,
+  "pid": 3360165,
+  "exit": 101,
+  "finished_unix": 1791114875.695645
+}

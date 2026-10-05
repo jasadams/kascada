@@ -1,0 +1,94 @@
+import hashlib, json, os, pathlib, re, subprocess, sys, time
+assert len(sys.argv)==2, 'requires exact actual ENOSPC test name'
+enospc_test=sys.argv[1]
+root = pathlib.Path('/home/jason/repos/kascada')
+output = root / 'docs/evidence/kas-16/qualification/frozen'
+output.mkdir(exist_ok=False)
+def hashes():
+    paths = [*root.glob('src/**/*.rs'), *root.glob('tests/**/*.rs'),
+             *root.glob('tests/fixtures/**/*'), *root.glob('vendor/compio-driver/src/**/*.rs'),
+             *root.glob('vendor/compio-driver/**/Cargo.toml'),
+             *root.glob('tools/*.py'), *root.glob('tools/codec-fixtures/**/*'),
+             *root.glob('.cargo/*'), root/'Cargo.toml', root/'Cargo.lock', root/'rust-toolchain.toml',
+             root/'docs/evidence/kas-3/seccomp-io-uring.json']
+    return {str(p.relative_to(root)): hashlib.sha256(p.read_bytes()).hexdigest()
+            for p in sorted(set(paths)) if p.is_file() and '__pycache__' not in p.parts}
+record = {'scope': 'Canonical append/readback and foundation regressions with controlled faults; below Kafka Serving and Arcstream, no physical power-loss or throughput claim',
+          'started_unix': time.time(), 'source_sha256_before': hashes(), 'gnu_runs': [], 'runs': [],
+          'enospc_test':enospc_test, 'orchestrator_sha256': hashlib.sha256(pathlib.Path(__file__).read_bytes()).hexdigest()}
+(output/'orchestration.py').write_bytes(pathlib.Path(__file__).read_bytes())
+(output/'verify-crash.py').write_bytes(pathlib.Path('/tmp/kascada-kas16-verify-crash.py').read_bytes())
+record['crash_java_verifier_sha256']=hashlib.sha256((output/'verify-crash.py').read_bytes()).hexdigest()
+def logged(argv, name, env=None):
+    print('RUN '+name, flush=True)
+    with (output/(name+'.stdout')).open('w') as stdout, (output/(name+'.stderr')).open('w') as stderr:
+        result = subprocess.run(argv,cwd=root,env=env,stdout=stdout,stderr=stderr)
+    return result.returncode
+try:
+    for driver in ('polling','native'):
+        argv=['cargo','test','--offline','--','--test-threads=1']
+        env=dict(os.environ,KASCADA_TEST_DRIVER=driver,KASCADA_APPEND_CRASH_ORACLE='1',
+                 KASCADA_APPEND_CRASH_EVIDENCE_DIR=str(output/('crash-'+driver)))
+        code=logged(argv,'gnu-'+driver,env)
+        text=(output/('gnu-'+driver+'.stdout')).read_text()
+        run={'driver':driver,'command':argv,'env':{k:env[k] for k in ('KASCADA_TEST_DRIVER','KASCADA_APPEND_CRASH_ORACLE','KASCADA_APPEND_CRASH_EVIDENCE_DIR')},'exit':code,
+             'passed':sum(map(int,re.findall(r'test result: ok\. (\d+) passed',text)))}
+        record['gnu_runs'].append(run)
+        assert code==0, run
+        java_argv=['python3',str(output/'verify-crash.py'),str(output/('crash-'+driver)),str(output/('crash-'+driver+'-java.json'))]
+        java_code=logged(java_argv,'crash-java-'+driver)
+        record.setdefault('crash_java_runs',[]).append({'command':java_argv,'exit':java_code})
+        assert java_code==0, 'crash Java verification failed'
+    argv=['cargo','test','--offline','--target','x86_64-unknown-linux-musl','--no-run','--message-format=json']
+    record['build_command']=argv
+    code=logged(argv,'static-build')
+    assert code==0, 'static build failed'
+    rows=[json.loads(line) for line in (output/'static-build.stdout').read_text().splitlines()]
+    assert rows[-1]=={'reason':'build-finished','success':True}
+    artifacts=sorted({row['executable'] for row in rows if row.get('reason')=='compiler-artifact'
+        and row.get('profile',{}).get('test') and row.get('executable')
+        and row['manifest_path']==str(root/'Cargo.toml')})
+    assert artifacts
+    record['artifact_sha256_before']={p:hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest() for p in artifacts}
+    assert record['source_sha256_before']==hashes(), 'sources changed during GNU/build'
+    for driver in ('native','polling'):
+        for memory in (768,1024):
+            name=f'{driver}-{memory}'
+            argv=['python3','tools/qualify_append.py','--driver',driver,'--memory-mib',str(memory),'--output',str(output/name)]
+            for artifact in artifacts: argv+=['--artifact',artifact]
+            code=logged(argv,name+'-control')
+            run={'driver':driver,'memory_mib':memory,'command':argv,'exit':code}
+            record['runs'].append(run)
+            assert code==0, run
+            text=(output/name/'stdout.txt').read_text()
+            run['passed']=sum(map(int,re.findall(r'test result: ok\. (\d+) passed',text)))
+            print('PASS '+name+' '+str(run['passed']),flush=True)
+    libs=sorted({row['executable'] for row in rows if row.get('reason')=='compiler-artifact'
+        and row.get('profile',{}).get('test') and row.get('executable')
+        and row['manifest_path']==str(root/'Cargo.toml') and row.get('target',{}).get('kind')==['lib']})
+    assert len(libs)==1, libs
+    for driver in ('native','polling'):
+        for memory in (768,1024):
+            name=f'enospc-{driver}-{memory}'
+            argv=['python3','tools/qualify_append.py','--driver',driver,'--memory-mib',str(memory),
+                  '--enospc-test',enospc_test,'--output',str(output/name),'--artifact',libs[0]]
+            code=logged(argv,name+'-control')
+            run={'driver':driver,'memory_mib':memory,'fault':'actual ENOSPC in isolated 2MiB tmpfs',
+                 'command':argv,'exit':code}
+            record['runs'].append(run)
+            assert code==0, run
+            text=(output/name/'stdout.txt').read_text()
+            run['passed']=sum(map(int,re.findall(r'test result: ok\. (\d+) passed',text)))
+            assert run['passed']==1, run
+            print('PASS '+name,flush=True)
+    record['source_sha256_after']=hashes()
+    assert record['source_sha256_before']==record['source_sha256_after'], 'sources changed during qualification'
+    record['artifact_sha256_after']={p:hashlib.sha256(pathlib.Path(p).read_bytes()).hexdigest() for p in artifacts}
+    assert record['artifact_sha256_before']==record['artifact_sha256_after'], 'artifacts changed during qualification'
+    record['success']=True
+except BaseException as error:
+    record['error']=repr(error)
+    raise
+finally:
+    record['finished_unix']=time.time()
+    (output/'verification.json').write_text(json.dumps(record,indent=2)+'\n')

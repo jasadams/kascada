@@ -1,0 +1,8 @@
+{
+  "src/storage/append/metadata_chain.rs": "5b962b085aa061cf06ab5994097c647a0459fde003143a243fceb29c29fafa3f",
+  "src/storage/append/roll.rs": "8cf5a909a49e959e9cd330598595ecdfbafb08c0a24aeb221d9cf3845d4bc92c",
+  "src/storage/append/checkpoint.rs": "991b81e5484526b24bf85864460972a25a451ffbf67064510f879387f34c3e81",
+  "src/storage/append/driver.rs": "d369c3fe462eb68692846695fb5e3b9c2d04099c98a077ad25606d387964a16d",
+  "src/storage/append/roll_tests.rs": "0db9e3db5224d335ae1ce82e97755bc542718eb90595e1a020b42845cc7a7b24",
+  "src/storage/append/roll_trigger_tests.rs": "68d55fd2590726a5ec79dc68ed9e5906956067aa93bac34f2c9714ba5dad6752"
+}

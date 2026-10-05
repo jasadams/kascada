@@ -1,0 +1,21 @@
+{
+  "tests/fixtures/kas-18/sources/lz4-actual-g1.log": "be13d1d5c764ce8e37d27182fcec1e3427f144215242c14ec1458f74dc8313c3",
+  "tests/fixtures/kas-18/sources/lz4-client-0.batch": "088c912d6d07a7870720ade51c4a65502d51de851afdca0c0558900dada6cb46",
+  "tests/fixtures/kas-18/sources/lz4-client-1.batch": "bbf29212ea1abd61748736b717e8d0db95500fd8fdd73cd1ff637eefef3c839c",
+  "tests/fixtures/kas-18/sources/lz4-client-2.batch": "06fba45e7b6c466198ae50d9503918060302f40c45d3b1441dd1375184659766",
+  "tests/fixtures/kas-18/sources/lz4-client-3.batch": "056cbfe9162a0cbda8defcdf693c6c1a9b333e2c51f9135aa0ee860642893e30",
+  "tests/fixtures/kas-18/sources/lz4-client-4.batch": "1731ad5991f88af46b229deefb82141138ab4e3efa6cc93f1b8dca79ff6b37b3",
+  "tests/fixtures/kas-18/sources/lz4-client-5.batch": "f2349ecb41be29b44cf1999736807f50ef4d6eb58848f26dc6b4fdad81c3f59c",
+  "tests/fixtures/kas-18/sources/lz4-client-6.batch": "55173cfb017522867db38c70345b84173708c2aebb63e802a67dc26fc0d3588d",
+  "tests/fixtures/kas-18/sources/lz4-constructed-g3.log": "ed9302c7c439930ddce91b24a268f7cfece22b30c5e6f90e6e610bebba2843d5",
+  "tests/fixtures/kas-18/sources/none-actual-g1.log": "191a4b1775da68c86bd4ee135b684ddc08561f1742547f7e06fbf773d45c8f79",
+  "tests/fixtures/kas-18/sources/none-client-0.batch": "91640b9a3da008ab2ae97712cd428c8894c97a1c1789d06788f7df7bd7431926",
+  "tests/fixtures/kas-18/sources/none-client-1.batch": "7ed2d0f37616851fca32130c4def6f38714f631f58e0bd7958b24fda59b14ca0",
+  "tests/fixtures/kas-18/sources/none-client-2.batch": "b937560287bd8aa00de61122d9c5195686547fd5aad8741114d2b23c2c785b94",
+  "tests/fixtures/kas-18/sources/none-client-3.batch": "7da6f0d13da343b2c6222bc7f456d13198e827c789d60d1b308a3a1f6f9dd256",
+  "tests/fixtures/kas-18/sources/none-client-4.batch": "06f9b262d94fe2bcb1cdb6c717ef3bc1cd4215b1e771b2dd1922f5f915c002b0",
+  "tests/fixtures/kas-18/sources/none-client-5.batch": "200068a5b7b77df935743b46cc1f64814ac17aef0a458f7bac38ef45b617d574",
+  "tests/fixtures/kas-18/sources/none-client-6.batch": "6f860a887727cedfc7de4072f96b802110f2e4a91828f32fdd18732df6018c11",
+  "tests/fixtures/kas-18/sources/none-constructed-g3.log": "a864d23ddc070b27b5503abdd568f78cb2f6f157059705ac1ae740a12d750d19",
+  "tests/fixtures/kas-18/sources/source-references.json": "91d59d9278611b7e99408f2567cdf24e1592a09908763c22c79d0a8b03fbd77a"
+}

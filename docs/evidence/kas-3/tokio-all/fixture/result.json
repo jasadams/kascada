@@ -1,0 +1,1187 @@
+{
+  "config": {
+    "affinity": null,
+    "backend": "tokio",
+    "byte_limit": 1048576,
+    "count_limit": 8,
+    "data_dir": "/evidence/data",
+    "driver": "IoUring",
+    "duration_seconds": 30,
+    "frame_bytes": 1024,
+    "max_connections": 16,
+    "max_frame": 262144,
+    "output": "/evidence/result.json",
+    "records": 128,
+    "scenario": "all"
+  },
+  "experiment": "KAS-3 isolated runtime IO probe",
+  "pass": false,
+  "phases": [
+    {
+      "ack_latency_ms": {
+        "p50": 9.172547,
+        "p95": 46.445128000000004,
+        "p99": 292.71057900000005,
+        "samples": 128
+      },
+      "acknowledged": 128,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 128,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 10560,
+        "peak_count": 5,
+        "released": 128
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "four_partitions_on_two_dedicated_owners": true,
+        "independent_expected_records": true,
+        "partition_order_and_owner_stable": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.84174177,
+      "end_unix_ns": 1791032502812835871,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 131072,
+      "file_sha256": [
+        "49dfba595688d136f8044c1bdbb65507118c70de1f33d69a184add9cb7b3e576",
+        "076e0d72b3fa9f08a4fee2c7254b7f296a5c77002946fc575e7ec8f7ebaffdd1",
+        "e44c07cb78ca048e28b762a5aab408c8e61a4489467bb7f68cb5c6460e39e2c4",
+        "0c075624f954fecee643e7836d629401479ad7fe72ec9eb8eb303d0f6a649a7b"
+      ],
+      "file_verified_records": 128,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 0,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 0,
+        "peak_count": 0,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        171.000614,
+        290.737891
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 32,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 32
+        },
+        {
+          "acquired": 32,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 32
+        },
+        {
+          "acquired": 32,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 32
+        },
+        {
+          "acquired": 32,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 32
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(2)",
+        "ThreadId(3)",
+        "ThreadId(2)",
+        "ThreadId(3)"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 4,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032502808059420,
+      "production_start_unix_ns": 1791032501974988242,
+      "record_count": 128,
+      "scenario": "normal",
+      "shutdown_finished_unix_ns": 1791032502810583251,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032501971094798,
+      "timer_10ms_max_delay_ms": [
+        12.547772,
+        3.609407
+      ],
+      "timer_ticks": [
+        74,
+        75
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 259.23508899999996,
+        "p95": 269.23008500000003,
+        "p99": 269.23008500000003,
+        "samples": 9
+      },
+      "acknowledged": 9,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 9,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 1,
+        "peak_bytes": 16896,
+        "peak_count": 8,
+        "released": 9
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "completion_buffers_still_charged": true,
+        "count_saturated_and_blocked": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.287379627,
+      "end_unix_ns": 1791032503101104409,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 9216,
+      "file_sha256": [
+        "cc822c1ee9b30ba67e6da0790c8364404b2546878dfabbb523dba2ec43892458",
+        "7194ffcf9144fd2a35a726fb0b9ba5b34d98a9e9a77d18d7017187838aa38a10",
+        "a8633062f78afd4f526f2fb729463d76bcbf282f62530323d9d4dcf5ce7c4e51",
+        "601cb5eebf9f171fef0c407d015b851892d3aae3317f6f631dae83810111a1a4"
+      ],
+      "file_verified_records": 9,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 8,
+        "byte_waits": 0,
+        "bytes": 16896,
+        "count": 8,
+        "count_waits": 1,
+        "peak_bytes": 16896,
+        "peak_count": 8,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        199.927275,
+        239.842186
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 3,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 3,
+          "released": 3
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(10)",
+        "ThreadId(11)",
+        "ThreadId(10)",
+        "ThreadId(11)"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 9,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032503097235131,
+      "production_start_unix_ns": 1791032502826985571,
+      "record_count": 9,
+      "scenario": "count_saturation",
+      "shutdown_finished_unix_ns": 1791032503100844633,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032502813725194,
+      "timer_10ms_max_delay_ms": [
+        27.642483,
+        79.442232
+      ],
+      "timer_ticks": [
+        21,
+        17
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 30111.711957,
+        "p95": 30111.711957,
+        "p99": 30111.711957,
+        "samples": 2
+      },
+      "acknowledged": 2,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 2,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 524352,
+        "peak_count": 1,
+        "released": 2
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "bytes_saturated_and_blocked": false,
+        "client_errors_empty": true,
+        "completion_buffers_still_charged": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 30.269494318,
+      "end_unix_ns": 1791032533370908105,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 524288,
+      "file_sha256": [
+        "5cd427ff40d11a2326def796304aa9e72c2a4fd11569a9904de4b303d8914c0c",
+        "28bef5dc83b0799ab6a02e2f44794ad729e8cb4bff1354ffb8b69fa660221df8",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 2,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 2,
+        "byte_waits": 0,
+        "bytes": 524352,
+        "count": 1,
+        "count_waits": 0,
+        "peak_bytes": 524352,
+        "peak_count": 1,
+        "released": 1
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        0.0,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(23)",
+        "ThreadId(24)",
+        "no_work",
+        "no_work"
+      ],
+      "pass": false,
+      "peak_connection_tasks": 1,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032533357573175,
+      "production_start_unix_ns": 1791032503120417085,
+      "record_count": 2,
+      "scenario": "byte_saturation",
+      "shutdown_finished_unix_ns": 1791032533366866520,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032503101414059,
+      "timer_10ms_max_delay_ms": [
+        142.775095,
+        168.743754
+      ],
+      "timer_ticks": [
+        2590,
+        2597
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "samples": 0
+      },
+      "acknowledged": 0,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 0,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 0,
+        "peak_count": 0,
+        "released": 0
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "independent_expected_records": true,
+        "oversized_header_before_credit_or_body": true,
+        "partition_order_and_owner_stable": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.01180588,
+      "end_unix_ns": 1791032533382945252,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 0,
+      "file_sha256": [
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 0,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 0,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 0,
+        "peak_count": 0,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 1,
+      "owner_max_service_gap_ms": [
+        0.0,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "no_work",
+        "no_work",
+        "no_work",
+        "no_work"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 1,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032533371627202,
+      "production_start_unix_ns": 1791032533371455010,
+      "record_count": 0,
+      "scenario": "oversized",
+      "shutdown_finished_unix_ns": 1791032533382892042,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032533371139504,
+      "timer_10ms_max_delay_ms": [
+        1.241139,
+        1.290672
+      ],
+      "timer_ticks": [
+        1,
+        1
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 152.430085,
+        "p95": 158.123017,
+        "p99": 158.123017,
+        "samples": 5
+      },
+      "acknowledged": 5,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 5,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 8448,
+        "peak_count": 4,
+        "released": 5
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "cold_same_owner_progress_before_hot_release": true,
+        "completion_buffers_still_charged": true,
+        "hot_partition_admission_bounded": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": 51.820777,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.167159994,
+      "end_unix_ns": 1791032533550273855,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 5120,
+      "file_sha256": [
+        "659393dfc7580235ab23b02f573f71e52ada970a005480cbace13f65d2d48f38",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "f6239c9ec2327cc08f5880d58ccfc49ead18c89c78c143fdf668af6cbba823da",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 5,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 4,
+        "byte_waits": 0,
+        "bytes": 6336,
+        "count": 3,
+        "count_waits": 0,
+        "peak_bytes": 8448,
+        "peak_count": 4,
+        "released": 1
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        104.729711,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 4,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 1,
+          "peak_bytes": 0,
+          "peak_count": 3,
+          "released": 4
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(33)",
+        "no_work",
+        "ThreadId(33)",
+        "no_work"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 5,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032533543802196,
+      "production_start_unix_ns": 1791032533383471583,
+      "record_count": 5,
+      "scenario": "fairness",
+      "shutdown_finished_unix_ns": 1791032533550118220,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032533383113991,
+      "timer_10ms_max_delay_ms": [
+        1.456555,
+        1.236086
+      ],
+      "timer_ticks": [
+        15,
+        15
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 102.154111,
+        "p95": 102.154111,
+        "p99": 102.154111,
+        "samples": 1
+      },
+      "acknowledged": 1,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 1,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 2112,
+        "peak_count": 1,
+        "released": 1
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "completion_buffers_still_charged": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "real_io_future_was_pending": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.112214736,
+      "end_unix_ns": 1791032533662707132,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 1024,
+      "file_sha256": [
+        "76a422cb83ff2bdb91e312bd8b4a91b16104c4ab1343b74d48f29c33f8d523d2",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 1,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 1,
+        "byte_waits": 0,
+        "bytes": 2112,
+        "count": 1,
+        "count_waits": 0,
+        "peak_bytes": 2112,
+        "peak_count": 1,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        0.0,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(42)",
+        "no_work",
+        "no_work",
+        "no_work"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 1,
+      "pending_io_future_observed": 1,
+      "production_end_unix_ns": 1791032533653275291,
+      "production_start_unix_ns": 1791032533550909544,
+      "record_count": 1,
+      "scenario": "slow",
+      "shutdown_finished_unix_ns": 1791032533662577780,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032533550492627,
+      "timer_10ms_max_delay_ms": [
+        1.997131,
+        1.214104
+      ],
+      "timer_ticks": [
+        10,
+        10
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 1.739179,
+        "p95": 1.739179,
+        "p99": 1.739179,
+        "samples": 2
+      },
+      "acknowledged": 1,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 2,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 4224,
+        "peak_count": 2,
+        "released": 2
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "independent_expected_records": false,
+        "partition_order_and_owner_stable": true,
+        "real_ebadf_and_no_success_ack": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.011983902,
+      "end_unix_ns": 1791032533674936365,
+      "error_acknowledgements": 1,
+      "failed_reply_writes": 0,
+      "file_bytes": 1024,
+      "file_sha256": [
+        "c4e63e8f851ae040364c1ae5c7fbaf175f10071c6ca0a27a7df94a13789868ac",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 1,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 0,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 0,
+        "peak_count": 0,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        0.0,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(47)",
+        "ThreadId(48)",
+        "no_work",
+        "no_work"
+      ],
+      "pass": false,
+      "peak_connection_tasks": 2,
+      "pending_io_future_observed": 0,
+      "production_end_unix_ns": 1791032533665532318,
+      "production_start_unix_ns": 1791032533663441634,
+      "record_count": 2,
+      "scenario": "io_error",
+      "shutdown_finished_unix_ns": 1791032533674799275,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032533662952699,
+      "timer_10ms_max_delay_ms": [
+        1.149902,
+        1.180948
+      ],
+      "timer_ticks": [
+        1,
+        1
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "samples": 0
+      },
+      "acknowledged": 0,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 1,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 2112,
+        "peak_count": 1,
+        "released": 1
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "completion_buffers_still_charged": true,
+        "disconnect_while_io_future_retained": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "real_io_future_was_pending": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 1,
+      "elapsed_seconds": 0.112178798,
+      "end_unix_ns": 1791032533787393976,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 1,
+      "file_bytes": 1024,
+      "file_sha256": [
+        "76a422cb83ff2bdb91e312bd8b4a91b16104c4ab1343b74d48f29c33f8d523d2",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+        "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+      ],
+      "file_verified_records": 1,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 1,
+        "byte_waits": 0,
+        "bytes": 2112,
+        "count": 1,
+        "count_waits": 0,
+        "peak_bytes": 2112,
+        "peak_count": 1,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        0.0,
+        0.0
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 1,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 1,
+          "released": 1
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        },
+        {
+          "acquired": 0,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 0,
+          "released": 0
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(53)",
+        "no_work",
+        "no_work",
+        "no_work"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 1,
+      "pending_io_future_observed": 1,
+      "production_end_unix_ns": 1791032533779937658,
+      "production_start_unix_ns": 1791032533675628991,
+      "record_count": 1,
+      "scenario": "disconnect",
+      "shutdown_finished_unix_ns": 1791032533787304261,
+      "shutdown_started_unix_ns": null,
+      "start_unix_ns": 1791032533675215407,
+      "timer_10ms_max_delay_ms": [
+        1.393761,
+        1.141919
+      ],
+      "timer_ticks": [
+        10,
+        10
+      ]
+    },
+    {
+      "ack_latency_ms": {
+        "p50": 103.70200799999999,
+        "p95": 104.685782,
+        "p99": 104.685782,
+        "samples": 8
+      },
+      "acknowledged": 8,
+      "backend_actual": "tokio/current_thread+LocalSet/bounded_std_file_worker",
+      "budget": {
+        "acquired": 8,
+        "byte_waits": 0,
+        "bytes": 0,
+        "count": 0,
+        "count_waits": 0,
+        "peak_bytes": 16896,
+        "peak_count": 8,
+        "released": 8
+      },
+      "checks": {
+        "all_credits_reconciled": true,
+        "client_errors_empty": true,
+        "completion_buffers_still_charged": true,
+        "independent_expected_records": true,
+        "operation_future_reached_gate": true,
+        "partition_order_and_owner_stable": true,
+        "real_io_future_was_pending": true,
+        "reply_offsets_match_verified_log": true,
+        "resource_bounds": true,
+        "shutdown_has_pressure": true,
+        "successful_ack_count": true
+      },
+      "client_errors": [],
+      "cold_completion_ms": null,
+      "disconnected_clients": 0,
+      "elapsed_seconds": 0.111188948,
+      "end_unix_ns": 1791032533898924998,
+      "error_acknowledgements": 0,
+      "failed_reply_writes": 0,
+      "file_bytes": 8192,
+      "file_sha256": [
+        "99c65e145f0c38167688660a68ce4468d1e8f9b93c2c9380d85d90a948c99a02",
+        "641e7cb50c73f189f693c2c5237b4bd1922df31b272ddac258fdefcb14ff281c",
+        "96a13491f8c364a3dae35f2ca551207afd10c4c87358b724b89a942a19698359",
+        "d28e2711fa81cf4ccdef904ed2af5e6fc67e1ba2c9eac7c7a02c337a4071c792"
+      ],
+      "file_verified_records": 8,
+      "note": "Experimental opaque frames; sync_all then readback before response. No Kafka/crash/power-loss claim. Disconnected requests can commit without acknowledged reply. Closed-loop clients; bounded file helpers serialize shard IO; fairness gates delay replies after real IO; slow/disconnect/shutdown retain a once-polled pending IO future until release, physical completion may happen during gate.",
+      "observed_before_release": {
+        "acquired": 8,
+        "byte_waits": 0,
+        "bytes": 16896,
+        "count": 8,
+        "count_waits": 0,
+        "peak_bytes": 16896,
+        "peak_count": 8,
+        "released": 0
+      },
+      "ordered": true,
+      "oversized_rejections": 0,
+      "owner_max_service_gap_ms": [
+        1.177369,
+        1.206693
+      ],
+      "partition_budgets": [
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        },
+        {
+          "acquired": 2,
+          "byte_waits": 0,
+          "bytes": 0,
+          "count": 0,
+          "count_waits": 0,
+          "peak_bytes": 0,
+          "peak_count": 2,
+          "released": 2
+        }
+      ],
+      "partition_owners": [
+        "ThreadId(58)",
+        "ThreadId(59)",
+        "ThreadId(58)",
+        "ThreadId(59)"
+      ],
+      "pass": true,
+      "peak_connection_tasks": 8,
+      "pending_io_future_observed": 8,
+      "production_end_unix_ns": 1791032533893514500,
+      "production_start_unix_ns": 1791032533788106163,
+      "record_count": 8,
+      "scenario": "shutdown",
+      "shutdown_finished_unix_ns": 1791032533898733239,
+      "shutdown_started_unix_ns": 1791032533790773547,
+      "start_unix_ns": 1791032533787736228,
+      "timer_10ms_max_delay_ms": [
+        1.168493,
+        1.153475
+      ],
+      "timer_ticks": [
+        10,
+        10
+      ]
+    }
+  ]
+}

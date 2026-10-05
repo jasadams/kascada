@@ -1,0 +1,59 @@
+{
+  "status": "drained",
+  "pass": true,
+  "requested_mode": "polling",
+  "failure_case": "task",
+  "phase": "Failed",
+  "owners": [
+    {
+      "shard": 0,
+      "actual_driver": "Polling",
+      "thread": "ThreadId(2)",
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    },
+    {
+      "shard": 1,
+      "actual_driver": "Polling",
+      "thread": "ThreadId(3)",
+      "allowed_cpus": [
+        0,
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7
+      ]
+    }
+  ],
+  "owner_joins": 2,
+  "children_done": 2,
+  "owners_done": 2,
+  "drain_failure": "qualification injected task failure",
+  "startup_failure": null,
+  "helper_jobs_done": 2,
+  "helper_threads": [
+    "ThreadId(4)",
+    "ThreadId(5)"
+  ],
+  "idle_seconds": 10.000293318,
+  "idle_cpu_percent_one_core": 0,
+  "idle_endpoint_rss_max_bytes": 962560,
+  "visible_quotas": [
+    {
+      "quota_us": 100000,
+      "period_us": 100000
+    }
+  ],
+  "environment": "sched_getaffinity; cgroup2 root=/ mount=/sys/fs/cgroup membership=/; checked [\"/sys/fs/cgroup/cpu.max\"]; only visible ancestors, namespace-hidden ancestors and future changes are unobserved"
+}

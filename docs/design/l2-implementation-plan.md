@@ -1,0 +1,296 @@
+# L2: Arcstream compatibility — storage work plan
+
+Status: implementation in progress, 2026-10-05. KAS-14–KAS-17 are qualified;
+KAS-18 segment inventory and crash-safe rolling is in progress. Actual size/age
+rolls and checkpoint session integration pass on both GNU backends; the unchanged
+repeated-roll scenario now passes through its final checkpoint and full-source
+oracle at the original Native limit. Actual roll-stage failures and process-kill
+images are qualified on both GNU backends. Exact Preparing reconciliation and
+final constrained qualification remain unfinished. KAS-19 recovery
+and KAS-20 integrated qualification have not been completed.
+This plan implements the
+reviewed KAS-4/5/6 contracts; it does not change their durability or MVP scope.
+Prerequisites KAS-11 (F5) and KAS-12 (L1) are complete. Tracker mappings are in
+[planning.md](../planning.md). Completion claims require the evidence below.
+
+## L2 completion boundary
+
+User clarification, 2026-10-05: **L2 means Arcstream compatibility.** It completes
+when the existing Arcstream pipeline runs against Kascada in place of Redpanda,
+with durable local storage and no tiering, under the unchanged application/client
+contract in [mvp.md](../mvp.md). Full practical Kafka compatibility remains future
+work. Storage qualification alone does not complete L2.
+
+KAS-14–KAS-20 are the storage work package within L2. This document details that
+package; it is not the complete L2 backlog. KAS-12 delivered codecs and bounded
+CPU jobs. KAS-20 qualifies storage and hands it to the remaining L2 work; it does
+not establish Arcstream compatibility or close the milestone.
+
+Existing slice IDs L2.1–L2.7, L3–L5, C1–C5 and A1–A4 are retained as internal
+planning references so dependency links and frozen evidence remain traceable.
+Earlier evidence used “L2” for storage only; that historical usage is superseded
+by this completion definition. These IDs do not move any required work beyond L2.
+
+| Work package within L2 | Required outcome |
+| --- | --- |
+| Storage, KAS-14–KAS-20 | Canonical append/commit, checkpoints, rolling, strict recovery and independent storage qualification |
+| Catalog/bootstrap and Kafka serving, existing L3–L5 slices | Durable catalog, honest supported produce/fetch APIs, readback/indexes and required retention |
+| Required client semantics, existing C1–C5 slices | Producer identities/idempotence, groups, durable offsets, required admin/configuration and pinned client integrations |
+| Arcstream acceptance, existing A1–A4 slices | Unchanged isolated pipeline, verified backfill, restart/replay, bounded failures and measured baseline comparison |
+
+The remaining work packages are tracked as KAS-21–KAS-31 with blocking relations;
+see [the ticket map](../planning.md). They are existing MVP requirements, not new
+scope after L2. Ticket population does not establish implementation or acceptance. KAS-13/A1 remains a required acceptance investigation. None of this
+authorizes live cutover, application/client-setting changes, replication or tiering.
+
+Legacy dependency notation: bare `L2` in the technical slice tables/bodies below
+means the storage package KAS-14–KAS-20, not the full Arcstream milestone. For
+example, L3's dependency on that legacy L2 package is a storage prerequisite;
+it does not require Arcstream acceptance first. Keep those internal references
+and historical evidence stable; use the completion definition above for status.
+
+## Owner, authority and failure invariants
+
+The partition's shard owns admission, assigned offsets, speculative/committed
+state, ordered append, commitment and visibility. Existing routing, owned I/O,
+CPU receipts, count/byte/disk leases and shutdown supervision remain canonical.
+Protocol/coordinator callers cannot write files or publish C independently.
+No global mutable partition lock, alternate append engine or arbitrary callback
+crossing the owner boundary is permitted.
+
+L2 owns the exclusive storage-root lease and its lifetime. It accepts immutable
+identity/configuration/creation-intent/assigned-epoch witnesses from the metadata
+authority; it does not allocate production identities or epochs. L3 will qualify
+and persist the catalog, then invoke this engine below Serving for bootstrap,
+lifecycle preparation/recovery and committed EpochStart barriers. Engine fixtures
+may provide explicitly labelled witnesses for isolated roots. They are not a
+production formatter, authority database or compatibility test.
+
+The root lock outlives all accepted I/O, CPU work, file/read leases and actual
+helper/owner joins. A drain timeout cannot release it while work remains live.
+Foreign/missing Active files are errors, never healthy empty recreation. A local
+lock does not fence a separately copied data directory or provide distributed
+leadership.
+L2 takes the local exclusive lock on the pinned directory inode, leaving no lock
+file artifact. L3's new-root check permits only recognized bootstrap artifacts;
+the held inode lock cannot cause a false nonempty-root rejection. This does not
+authorize ignoring foreign data.
+
+An opaque validated-batch capability retains the exact immutable source lease,
+selected range, summary and admission limits/owner binding. Assignment consumes
+that capability through owner admission; a separately copied NativeSummary plus
+matching header/CRC cannot authorize append. Offset/epoch assignment preserves
+compressed record bytes. Owner-local producer and epoch reducers are shared by
+commit application and recovery, with typed deterministic effects and no opaque
+replacement-state command.
+
+Reserve the complete group plan before irreversible writes: native/frame/seal
+bytes, companion commands, producer/epoch updates, file operations, timers,
+completion/publication capacity and required disk/emergency reserves. Unknown
+producer IDs and unsupported semantics reject honestly. L2 can qualify known
+producer transitions using explicit seeded test authority and real native client
+vectors; it does not expose InitProducerId or claim Kafka idempotence before C1.
+Nonempty coordinator semantic replay/readiness belongs to C2; internal roots can
+be prepared empty, and unknown/unavailable required replay fails closed.
+
+The order is whole frames → matching seal → completed ordered writes → actual
+segment fdatasync → deterministic committed state application → C/D publication
+→ commit receipt. No later group bypasses an uncertain earlier one. Post-sync
+application failure fences the partition Offline for recovery; it cannot undo
+persisted data or emit success. Waiter cancellation after admission removes reply
+interest, not accepted work or leases.
+
+## Dependency-ordered tickets
+
+### L2.1 — Storage-root lifetime, partition ownership and source-bound admission
+
+Implement the exclusive root lease, identity-bound engine handles and the
+metadata-authority input boundary. Route engine operations through existing
+owners; define lifecycle/nonserving/Offline states. Add the source-bound native
+capability, checked offset/epoch assignment and owner-local deterministic
+producer/activity/expiry and epoch projection reducers, separating speculative
+from committed effects. Reconfirm actual registry-derived bytes, counts and
+allocation plans, including completion reserves, before path activation.
+
+Acceptance: two-owner wrong-root/identity/token/epoch refusal; validated source
+cannot be substituted; unknown PID/overflow/exhaustion rejected unchanged;
+modular five-range producer transitions and repeated empty epoch projections;
+bounded reducer work and no credit leaks; exclusive-open and timeout/join tests.
+No append starts before L2.2's durable preparation. Prerequisites: KAS-11, KAS-12.
+
+### L2.2 — Durable empty preparation and canonical authority publication
+
+Implement complete charged typed encoders and the shared publication operation:
+unique same-directory temporary → complete write → file fsync → rename →
+directory fsync → owner publication/receipt, including newly created ancestors.
+Use the canonical engine to prepare identity-bound empty segments/checkpoints and
+partition.state under a supplied exact creation intent. Initial segment g1 and
+checkpoint g2 share a burned allocator; C=L=0, sequence0/source position160,
+with no invented EpochStart. Match receipts to exact identities, revisions,
+operation IDs and hashes. Uncertain namespace outcomes fence mutation.
+Before any generation-named file exists, the supplied creation grant must refer
+to the exact durably recorded new-identity Preparing intent reserving initial
+g1/g2; a volatile configuration/witness is insufficient. Full catalog transaction
+proof belongs to L3. Isolated fixture authority persistence is separately labelled
+and never installed as an alternative production authority store.
+
+Acceptance: golden bytes match L1, wrong/missing identities fail; crash/lost
+outcomes around each publication barrier; no receipt before namespace durability;
+same recorded intent resumes without guessing from filenames or reusing burned
+generations; real file/directory I/O and zero final leases. This is below Serving;
+production catalog/bootstrap integration remains L3. Prerequisite: L2.1.
+Publication acceptance tests must actually close/reopen and independently read
+the durable identities, bytes and references; an in-process receipt alone is
+insufficient evidence. Apply this check to later checkpoint/roll publication
+gates too; this is test evidence, not an added full-file read on each live commit.
+Extend the independent publication/authority oracle for each new required
+preparation state before activating its writer; retain literal fixtures.
+
+### L2.3 — Ordered native append, sealed groups and durable commitment
+
+Implement one partition write chain using owned positioned I/O and explicit
+short/EINTR continuations. Write complete native/command frames, ordinal chain,
+rolling CRC and co-located seal; fdatasync only after all writes finish. Apply
+admitted typed effects in order and publish C/receipts only afterward. Commands
+must satisfy already-qualified reducers; no fabricated coordinator application.
+
+Use the reviewed 1ms oldest-batch hold, 256KiB collection trigger and 32-frame
+cap, with complete companion charges and intact legal oversized batches. Only
+one in-flight group and one bounded collecting group per partition; preserve an
+overdue collecting deadline across sync. At most two active sync jobs per shard,
+one per partition, with bounded fair visits and no idle polling/timer churn.
+
+Acceptance: independently decoded real Java/librdkafka none/LZ4 vectors survive
+assigned headers; receipt blocked by delayed write/sync; failures/stalls/cancel
+preserve prior prefix and retain jobs; full companion/count plans fit limits;
+hot partition cannot starve another; no read/query exposes A rather than C.
+Engine receipts express commitment; wire acks=0/1/-1 mapping belongs to L4.
+Prerequisites: L2.1, L2.2.
+Provide bounded owner readback of committed ranges, retaining file/read leases
+and excluding speculative tails, for storage tests and later L4 reuse. Extend
+independent framing/seal/reducer checks to real native frames and paired
+ProducerActivity before their writer activation; the L1 Python oracle rejects
+native frames and cannot qualify this unchanged. Decode extracted record payloads
+through pinned Java separately from the envelope/frontier oracle.
+
+### L2.4 — Exact committed checkpoints and replay anchors
+
+Capture a bounded committed snapshot at a known seal and encode complete producer
+retry/activity state, epoch lookup projection, inventory and source reference.
+Use the same deterministic reducers for committed/replayed state. Publish immutable
+checkpoint then canonical state with its exact whole-file hash. A concurrent
+append/roll cannot publish stale inventory or roll back newer owner state.
+Shared generation reservation must be durable before creating generation-named
+files; retain the checkpoint's source segment until a durable replacement anchor.
+
+Acceptance: exact independent producer snapshots including modular five-range
+retries, activity/expiry and nonempty epochs; same-time empty epoch projection;
+bounded incremental encoding/copy/CPU work and actual staging plans; old authority
+remains usable only when publication is certainly unchanged; uncertain outcomes
+fence mutation. No physical prefix retention/reclamation or coordinator snapshot
+reclamation is activated here; those remain L5/C2. Prerequisite: L2.3.
+
+### L2.5 — Segment inventory and durable live rolling
+
+Scope reset after KAS-32, 2026-10-05: KAS-33–KAS-42 simplify the underlying
+resource/lifetime machinery; KAS-43 requalifies this existing live path. Restart
+Preparing reconciliation is allocated to L2.6/KAS-19 rather than making the live
+writer depend on recovery that was scheduled after it. The acceptance is retained.
+
+At a committed boundary, durably publish old Sealed plus nonserving active=0 and
+the complete Preparing successor intent before creating its header. Include
+generation, exact base/predecessor, operation UUID and reserved inventory/disk
+capacity. Sync successor file/name, publish Active and only then reopen admission.
+Group sequences continue across rolls; frame ordinals restart per segment.
+High-water alone is not a roll intent. Preserve publication's retained checkpoint
+anchors. Restart must resume the exact reserved generation or durably burn/abort
+it under L2.6; crash images alone do not establish that recovery.
+Extend independent pending-roll/publication fixtures before writer activation;
+the existing oracle does not yet interpret pendingRoll.
+
+Acceptance: crashes/lost namespace outcomes at every transition, generation
+exhaustion/nonreuse and sealed terminal position/C/sequence verification.
+Missing Active-file rejection and exact Preparing recovery remain required in
+L2.6. Size/age triggers are bounded
+and do not induce idle busy work. No retention deletion yet. Prerequisite: L2.4.
+
+### L2.6 — Strict bounded recovery and safe restart handoff
+
+KAS-19 is a tracking umbrella, not one implementation ticket. Split its vertical
+replay, resume and handoff outcomes before coding, following the session boundary
+in AGENTS.md. It owns exact interrupted Preparing recovery and missing Active-file
+rejection transferred from L2.5; these requirements are not waived.
+
+Under the root lease and supplied authority witnesses, validate canonical state,
+required checkpoint identity/hash/frontier and recorded inventory. Scan strictly
+in byte order with bounded I/O/CPU work: native/frame CRC, producer companions,
+commands, epoch transitions, ordinals, group rolling CRC and seals. Restore the
+checkpoint exactly, replay subsequent complete groups through the same reducers,
+and validate older retained required bytes without reconstructing legitimately
+expired pre-checkpoint producer state.
+
+Only an incomplete/unsealed active tail under the declared crash model may be
+truncated; synchronize truncation before reuse. Complete CRC-invalid/impossible
+frames, interior damage, damaged required seals/checkpoints or Sealed tails go
+Offline. Never search forward for another magic or import orphan filenames as
+authority. Adopt valid persisted-but-unobserved groups, then resynchronize their
+prefix before publishing recovered D/C. Resolve exact roll intents and quarantine
+bounded foreign/orphan work after validating authority. No serving until the
+future catalog/lifecycle/epoch/coordinator barriers complete.
+
+Acceptance: independent state/frontier/readback agrees across complete/lost
+outcomes, torn tails, CRC-valid malformed structures, required versions and
+identity corruption. C never loses a receipted prefix; speculative tails do not
+leak; restart performs no healthy empty fallback. Prerequisites: L2.4, L2.5.
+
+### L2.7 — Integrated storage fault/resource qualification and L3 handoff
+
+Drive the real canonical engine in isolated roots on two owners. An independent
+external ledger records only observed committed engine receipts, with operation
+ID, assigned offset interval and record identities/content hashes. Preserve
+ledger persistence and receipt/crash race limitations explicitly: missing ledger
+entry is an unknown outcome, not proof of no commitment. After restart compare
+all recorded receipts with independent retained readback and exact reducer state.
+
+Exercise actual short/interrupted/error I/O, delayed completions, dropped waiters,
+lost receipts, process kills and publication/roll/recovery faults. Include isolated
+real ENOSPC, bounded disk/emergency reserve exhaustion, hot/cold partition fairness,
+overload/stalled drain, and unchanged aggregate credits after actual joins. Run
+native and polling with one CPU under 768MiB and 1GiB limits; retain source/build
+hashes, limits/readbacks, failures, syscall ordering and reproduction commands.
+Report measured group/queue/write/sync times separately, with no invented throughput
+gate or summation of heterogeneous CpuStats byte units.
+Distinguish real kernel ENOSPC and process kills from adapter-injected short,
+EINTR/error results or deliberately held completion gates. A delayed callback is
+not evidence of a physical kernel/device stall. Record which mechanism exercised
+each failure case and its limits.
+
+Obtain independent architecture/failure review and resolve applicable findings.
+Completion labels syscall ordering/process-crash evidence and the conditional
+stable-storage contract separately. Real power-loss/filesystem/device qualification
+remains a separate gate before a physical survival claim. Handoff documents exact
+L3 authority/bootstrap inputs, L4 receipt/visibility mapping and L5/C2 retention
+and coordinator replay prerequisites. Prerequisite: L2.6.
+
+## Alternatives and scope choices
+
+Publishing empty roots/state before append avoids acknowledging files whose names
+are not durably reachable. Using explicit authority inputs avoids the apparent
+L2/L3 bootstrap cycle without a temporary catalog: L3 persists Bootstrapping,
+calls L2 preparation/recovery, assigns epochs and commits their barriers, then
+publishes Serving. Root lifetime and typed receipt boundaries remain reusable
+for later distribution; no consensus placeholders or unused remote transport.
+
+Serializing checkpoint qualification before roll keeps the first rolling path's
+generation/inventory/anchor behavior tight. Physical retention and disposable
+indexes stay in L5; until qualified, bounded capacity exhaustion causes pressure,
+not deletion of necessary producer/coordinator history. Populated coordinator
+interpretation stays in C2, where all mutation still uses this append path.
+
+Every ticket includes independent review and evidence-linked completion. Narrow
+supported scope rather than relax a contract. Fixtures are labelled; no fabricated
+client success, permissive corruption recovery or Arcstream-specific code.
+Early crash/resume tests exercise shared canonical preparation/publication/roll
+phase reconcilers, later composed by L2.6; do not add temporary recovery/repair
+paths. Full restart recovery is qualified only by L2.6/L2.7, not an earlier
+single-phase test.

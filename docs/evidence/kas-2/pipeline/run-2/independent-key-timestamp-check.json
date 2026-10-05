@@ -1,0 +1,41 @@
+{
+  "time_unix_ns": 1791026776814194013,
+  "count": 14726,
+  "id_digest": "47a715434f1afab79f348f5362c87d851279ead238edcdd9ad282d8e454ced6a",
+  "key_matches_tenant": true,
+  "record_timestamp_matches_payload_event_time_within_1ms": true,
+  "timestamp_mismatches": [],
+  "finite_highwatermarks": [
+    {
+      "partition": 0,
+      "leader": 0,
+      "epoch": 1,
+      "replicas": [
+        0
+      ],
+      "log_start_offset": 0,
+      "high_watermark": 6037
+    },
+    {
+      "partition": 1,
+      "leader": 0,
+      "epoch": 1,
+      "replicas": [
+        0
+      ],
+      "log_start_offset": 0,
+      "high_watermark": 3122
+    },
+    {
+      "partition": 2,
+      "leader": 0,
+      "epoch": 1,
+      "replicas": [
+        0
+      ],
+      "log_start_offset": 0,
+      "high_watermark": 5567
+    }
+  ],
+  "timestamp_interpretation": "Producer emits timezone-free UTC text; checker explicitly uses UTC, not host Australia/Sydney timezone."
+}
