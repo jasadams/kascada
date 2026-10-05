@@ -37,7 +37,9 @@ The [focused architecture review](reviews/architecture-2026-10-05.md) recommends
 refactoring I/O/resource lifecycles and resetting ticket boundaries before more
 KAS-18 work, while preserving native logs and thread-per-core ownership.
 The user authorized creating the simplification tickets below. Implementation
-has not started; KAS-33 is the first ready ticket.
+has started; KAS-33 and KAS-34 are complete. Follow the current tracker status
+and dependency order rather than treating this planning snapshot as a claim of
+whole-engine readiness.
 
 ## Simplification work after KAS-32
 
@@ -63,9 +65,12 @@ workflow framework, quota inflation or weakened durability is authorized.
 KAS-18 now covers live rolling, inventory, triggers and durable transition images,
 and remains open until KAS-43 passes. Exact interrupted Preparing recovery and
 missing Active-file rejection move to KAS-19, retaining their acceptance.
-KAS-19 is a tracking umbrella: split fresh replay, exact resume and actor handoff
-into session-sized vertical tickets before implementation. Comprehensive
-constrained storage qualification stays in KAS-20. No restart, Serving or product
+KAS-19 is a tracking umbrella with approved agent-ready recovery children
+KAS-44–KAS-50. See [the recovery execution plan](planning-backlog-split-proposal.md)
+for their acceptance and dependencies. The earlier 66-ticket proposal is
+superseded. Comprehensive constrained storage qualification stays in KAS-20
+as an acceptance gate to refine after recovery exists; later work packages
+are refined near implementation, with approval before creating new tickets. No restart, Serving or product
 readiness follows from closing the narrower live-roll ticket.
 
 ## Milestones

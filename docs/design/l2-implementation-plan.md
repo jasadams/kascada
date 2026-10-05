@@ -216,9 +216,11 @@ and do not induce idle busy work. No retention deletion yet. Prerequisite: L2.4.
 
 ### L2.6 — Strict bounded recovery and safe restart handoff
 
-KAS-19 is a tracking umbrella, not one implementation ticket. Split its vertical
-replay, resume and handoff outcomes before coding, following the session boundary
-in AGENTS.md. It owns exact interrupted Preparing recovery and missing Active-file
+KAS-19 is a tracking umbrella, not one implementation ticket. Its approved
+replay, resynchronization, resume, tail, quarantine and handoff work is tracked
+as KAS-44–KAS-50 in the [recovery execution plan](../planning-backlog-split-proposal.md).
+Follow their prerequisites and the session boundary in AGENTS.md. KAS-19 owns
+exact interrupted Preparing recovery and missing Active-file
 rejection transferred from L2.5; these requirements are not waived.
 
 Under the root lease and supplied authority witnesses, validate canonical state,

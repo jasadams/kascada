@@ -16,6 +16,10 @@
   approval before creating tickets or implementing the expanded scope.
   Decision tickets deliver
   reviewed decisions; validation tickets deliver evidence and separate fixes.
+- Planning horizon: KAS-19 has approved agent-ready recovery children KAS-44–50.
+  KAS-20 remains an acceptance gate; refine it after recovery exists. KAS-13 and
+  KAS-21–31 remain coarse work packages, not worker tickets. The previous
+  66-ticket proposal is withdrawn; do not recreate its future children.
 - Agent roles: project-local `.claude/agents/` instructions.
 
 `AGENTS.md` is authoritative. The user-selected local delivery flow replaces
