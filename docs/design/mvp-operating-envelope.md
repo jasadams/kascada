@@ -83,6 +83,10 @@ with summaries rather than treating these as exact physical disk throughput.
 
 ## Measured standalone results
 
+The table below retains the original KAS-2 shared-host measurements. The dated
+[KAS-13 evidence map](../evidence/kas-13/README.md) records the newer matched
+light-load comparison separately; no earlier failure or observation is erased.
+
 Each row summarizes three completed, independently verified trials with the
 corrected 1,000,000-byte request and batch limits. ACK columns are the median
 of the three trial percentiles, not pooled message percentiles. All normal trials
@@ -103,6 +107,21 @@ later measurements. CPU quota does not isolate scheduling or disk contention.
 Do not attribute all stock/durable differences to fsync or treat these values as
 portable capacity promises. Recheck matched profiles on a quiet host before
 making a runtime or release-performance decision.
+
+The 2026-10-08 KAS-13 follow-up completed three interleaved fresh stock/durable
+pairs with the same pinned image and exact probe binary, client settings and
+one-CPU/768 MiB resource limits. Sampled one-minute host load was 0.85–2.35 on
+eight logical CPUs, without exclusive resource reservation. All normal serial
+and bulk deliveries and independent verification passed, with zero missing,
+duplicate or corrupt records. Every fixture preserved an early failed restart
+readback and its later successful bounded retry; all six fixture processes
+exited 0 with successful cleanup. Durable serial median was 127.56/s
+(127.43–127.88), and median trial p99 was 9.18 ms. Durable bulk median was
+182,172/s (174,160–186,860), with median trial p99 112.38 ms (111.21–113.13).
+N=3 finite bursts do not establish maximum capacity or a portable guarantee.
+The historical loaded-host bulk latency and newer light-load results cannot be
+attributed to load alone by an uncontrolled cross-date comparison. See the
+current evidence map and raw manifests/results for exact provenance and limits.
 
 An earlier probe accidentally set `message.max.bytes` near 66 KiB, constraining
 bulk batches despite requesting a 1 MB batch cap. Those internally matched runs
@@ -249,16 +268,18 @@ TaskManager restart. A later observation found all three jobs RESTARTING again.
 Its exception metadata includes `NoResourceAvailableException`; this is an
 observed class, not an established cause of the original run's instability.
 This diagnostic did not wait for session timers and cannot establish full-pipeline
-acceptance. Stable recovery remains unresolved; separate runs or brief snapshots
-cannot be stitched into a claimed passing full run. See its
+acceptance. Those historical runs left stable recovery unresolved; separate runs
+or brief snapshots cannot be stitched into a passing full run. The completed
+KAS-13 fixture below supplies new scoped recovery evidence. See the diagnostic's
 [summary and audit evidence](../evidence/kas-2/pipeline/README.md).
 
 ## Product acceptance budgets
 
 These are proposed engineering gates for the MVP, grounded in the reference
 fixture and desired workload. They must be exercised against a real broker;
-they are not forecasts of Kascada performance. KAS-6 may revise a gate with
-explicit evidence and review, never silently relax it to close a ticket.
+they are not forecasts of Kascada performance. KAS-13 records feasibility and
+concrete options; changing a product gate requires an explicit user decision
+with evidence and review, never silent relaxation to close a ticket.
 
 | Dimension | MVP gate |
 | --- | --- |
@@ -294,17 +315,23 @@ when hardware, payloads, durability or client versions change.
 
 ## Decisions still required
 
-- The proposed 135/s serial gate exceeds this durable reference's 36–44/s;
-  the proposed 500 ms bulk p99 ceiling is tighter than all three of its trials.
-  These express desired performance, not evidence that the reference or Kascada
-  meets them. Recheck on a quiet host before treating them as release guarantees;
-  retaining durable semantics takes priority over achieving a rate by skipping
-  synchronization. KAS-6 must resolve any infeasible gate explicitly.
-- Stable application recovery remains an acceptance blocker: the full baseline
-  failed its restart snapshot, and the recovery-only diagnostic briefly ran before
-  restarting again. Diagnose task/job resource and restart behavior with preserved
-  exceptions on a quiet fixture before claiming stable recovery; do not infer a
-  broker fault or waive the unchanged application/client contract.
+- The proposed 135/s serial gate exceeds all three newer light-load durable
+  trials (127.43–127.88/s), requiring about 5.84% above their median. The 500 ms
+  ceiling fits those new bulk trials but missed every historical loaded-host
+  durable bulk trial. The user retained 135/s and 500 ms as deliberate
+  desired gates during resumed KAS-13 qualification; the measured gap remains
+  explicit. These are neither
+  Kascada results nor portable release guarantees. Synchronization and unchanged
+  client semantics take precedence; no budget adjustment is implemented.
+- The final KAS-13 reference fixture passed scoped all-three-job recovery and
+  fresh business output checks, including 128 fresh post-restart sessions in
+  Kafka and FlareDB after the unchanged 30-minute timer. All jobs restored
+  checkpoints, completed further checkpoints and stayed healthy at 61 timer
+  observations. Historical run-3 remains failed and recovery-diagnostic-1
+  remains unstable; neither historical failure was reproduced, and missing
+  full root-cause responses cannot be reconstructed. Initial sessions closed
+  before restart, leaving outstanding open-session/timer replay unverified.
+  This does not establish Kascada compatibility or waive unchanged clients.
 - The storage/durability design must establish synchronization and recovery
   ordering, including interrupted writes and lost replies. These reference
   restarts do not validate Kascada's future crash or power-loss contract.
@@ -320,3 +347,15 @@ when hardware, payloads, durability or client versions change.
 - This ticket's finite measurements cannot substitute for the ten-minute
   sustained-load and longer retention/recovery gates on the implemented broker.
   Session timer waiting is application semantics, not evidence of saturation.
+
+The subsequent user instruction for resumed KAS-13 qualification retains the
+135/s serial and 500 ms p99 targets unchanged. The measured durable serial
+reference gap remains evidence to assess against those targets, without lowering
+them or changing durability or client settings.
+
+On 2026-10-09 Jason explicitly accepted the completed KAS-13 recovery evidence
+with the historical failure unreproduced and cause unknown, replacing the
+requirement to reconstruct that historical cause. The original failed/unstable
+artifacts remain unchanged. This acceptance retains the scoped limits, including
+unverified outstanding open-session state/timer replay, and does not establish
+Kascada compatibility or performance.

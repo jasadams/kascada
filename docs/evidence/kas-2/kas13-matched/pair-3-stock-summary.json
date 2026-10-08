@@ -1,0 +1,625 @@
+{
+  "profile": "pair-3-stock",
+  "trials": [
+    {
+      "label": "serial-0",
+      "exit_code": 0,
+      "pass": true,
+      "throughput": {
+        "denominator": "production interval through final delivery result; verification runs afterwards",
+        "verified_payload_bytes_per_second": 170176.35387517608,
+        "verified_records_per_second": 166.18784558122664
+      },
+      "ack_latency_ms": {
+        "max": 13.510936,
+        "min": 5.363238,
+        "p50": 6.02439,
+        "p95": 6.473427,
+        "p99": 7.357876,
+        "samples": 1000
+      },
+      "delivered": 1000,
+      "errors": 0,
+      "verification": {
+        "consumer_errors": {},
+        "counts": {
+          "corrupt": 0,
+          "duplicate": 0,
+          "partitions": {
+            "0": 334,
+            "1": 333,
+            "2": 333
+          },
+          "unexpected": 0,
+          "valid_unique": 1000,
+          "verified_payload_bytes": 1024000
+        },
+        "elapsed_seconds": 0.184096351,
+        "missing": 0,
+        "observed_messages": 1000,
+        "observed_payload_bytes": {
+          "max": 1024.0,
+          "min": 1024.0,
+          "p50": 1024.0,
+          "p95": 1024.0,
+          "p99": 1024.0,
+          "samples": 1000
+        },
+        "offsets": [
+          {
+            "current_earliest": 0,
+            "current_end": 334,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 334,
+            "partition": 0,
+            "snapshot_end": 334
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 333,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 333,
+            "partition": 1,
+            "snapshot_end": 333
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 333,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 333,
+            "partition": 2,
+            "snapshot_end": 333
+          }
+        ],
+        "pass": true,
+        "payload_size_sample_limit": 1000000,
+        "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+        "scope_stable": true,
+        "snapshot_complete": true
+      },
+      "client_batch_estimates": {
+        "scope": "librdkafka per-topic rolling HDR estimates across partitions; not wire/disk batch measurements; percentile windows cannot be averaged into global percentiles",
+        "windows": 60,
+        "dropped_windows": 0,
+        "observed_window_ranges": {
+          "batch_message_count": {
+            "min": [
+              1,
+              1
+            ],
+            "max": [
+              1,
+              1
+            ],
+            "p50": [
+              1,
+              1
+            ],
+            "p95": [
+              1,
+              1
+            ],
+            "p99": [
+              1,
+              1
+            ]
+          },
+          "batch_bytes": {
+            "min": [
+              1102,
+              1102
+            ],
+            "max": [
+              1102,
+              1102
+            ],
+            "p50": [
+              1103,
+              1103
+            ],
+            "p95": [
+              1103,
+              1103
+            ],
+            "p99": [
+              1103,
+              1103
+            ]
+          }
+        }
+      },
+      "resources_approximate": {
+        "available": true,
+        "inside_samples": 10,
+        "sample_interval_seconds": 6.736526708,
+        "boundary_padding_seconds": 0.719238858,
+        "cpu_percent_of_one_core": 7.487612264655478,
+        "nr_throttled_delta": 0,
+        "rss_mib_max_sampled": 228.03125,
+        "cgroup_memory_mib_max_sampled": 139.79296875,
+        "io_delta": {
+          "rbytes": 36864,
+          "wbytes": 1867776,
+          "rios": 9,
+          "wios": 378,
+          "dbytes": 0,
+          "dios": 0
+        },
+        "network_delta": {
+          "rx": 2469201,
+          "tx": 2469115
+        },
+        "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+      }
+    },
+    {
+      "label": "bulk-0",
+      "exit_code": 0,
+      "pass": true,
+      "throughput": {
+        "denominator": "production interval through final delivery result; verification runs afterwards",
+        "verified_payload_bytes_per_second": 190774382.6176756,
+        "verified_records_per_second": 186303.10802507383
+      },
+      "ack_latency_ms": {
+        "max": 122.26925600000001,
+        "min": 8.034671,
+        "p50": 19.637729,
+        "p95": 28.425935,
+        "p99": 115.39335100000001,
+        "samples": 100000
+      },
+      "delivered": 100000,
+      "errors": 0,
+      "verification": {
+        "consumer_errors": {},
+        "counts": {
+          "corrupt": 0,
+          "duplicate": 0,
+          "partitions": {
+            "0": 33334,
+            "1": 33333,
+            "2": 33333
+          },
+          "unexpected": 0,
+          "valid_unique": 100000,
+          "verified_payload_bytes": 102400000
+        },
+        "elapsed_seconds": 1.5800439640000001,
+        "missing": 0,
+        "observed_messages": 100000,
+        "observed_payload_bytes": {
+          "max": 1024.0,
+          "min": 1024.0,
+          "p50": 1024.0,
+          "p95": 1024.0,
+          "p99": 1024.0,
+          "samples": 100000
+        },
+        "offsets": [
+          {
+            "current_earliest": 0,
+            "current_end": 33334,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 33334,
+            "partition": 0,
+            "snapshot_end": 33334
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 33333,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 33333,
+            "partition": 1,
+            "snapshot_end": 33333
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 33333,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 33333,
+            "partition": 2,
+            "snapshot_end": 33333
+          }
+        ],
+        "pass": true,
+        "payload_size_sample_limit": 1000000,
+        "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+        "scope_stable": true,
+        "snapshot_complete": true
+      },
+      "client_batch_estimates": {
+        "scope": "librdkafka per-topic rolling HDR estimates across partitions; not wire/disk batch measurements; percentile windows cannot be averaged into global percentiles",
+        "windows": 6,
+        "dropped_windows": 0,
+        "observed_window_ranges": {
+          "batch_message_count": {
+            "min": [
+              727,
+              959
+            ],
+            "max": [
+              728,
+              959
+            ],
+            "p50": [
+              727,
+              959
+            ],
+            "p95": [
+              731,
+              959
+            ],
+            "p99": [
+              731,
+              959
+            ]
+          },
+          "batch_bytes": {
+            "min": [
+              640169,
+              843947
+            ],
+            "max": [
+              640872,
+              846191
+            ],
+            "p50": [
+              643071,
+              847871
+            ],
+            "p95": [
+              643071,
+              847871
+            ],
+            "p99": [
+              643071,
+              847871
+            ]
+          }
+        }
+      },
+      "resources_approximate": {
+        "available": true,
+        "inside_samples": 1,
+        "sample_interval_seconds": 1.175370336,
+        "boundary_padding_seconds": 0.638610554,
+        "cpu_percent_of_one_core": 28.626807202321633,
+        "nr_throttled_delta": 0,
+        "rss_mib_max_sampled": 314.3125,
+        "cgroup_memory_mib_max_sampled": 216.28125,
+        "io_delta": {
+          "rbytes": 0,
+          "wbytes": 88559616,
+          "rios": 0,
+          "wios": 5570,
+          "dbytes": 0,
+          "dios": 0
+        },
+        "network_delta": {
+          "rx": 146543854,
+          "tx": 146543838
+        },
+        "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+      }
+    },
+    {
+      "label": "skew-90",
+      "exit_code": 0,
+      "pass": true,
+      "throughput": {
+        "denominator": "production interval through final delivery result; verification runs afterwards",
+        "verified_payload_bytes_per_second": 179005632.4174683,
+        "verified_records_per_second": 174810.1879076839
+      },
+      "ack_latency_ms": {
+        "max": 119.612864,
+        "min": 6.203532,
+        "p50": 17.715968,
+        "p95": 40.430793,
+        "p99": 100.61055400000001,
+        "samples": 100000
+      },
+      "delivered": 100000,
+      "errors": 0,
+      "verification": {
+        "consumer_errors": {},
+        "counts": {
+          "corrupt": 0,
+          "duplicate": 0,
+          "partitions": {
+            "0": 93306,
+            "1": 3286,
+            "2": 3408
+          },
+          "unexpected": 0,
+          "valid_unique": 100000,
+          "verified_payload_bytes": 102400000
+        },
+        "elapsed_seconds": 1.496319298,
+        "missing": 0,
+        "observed_messages": 100000,
+        "observed_payload_bytes": {
+          "max": 1024.0,
+          "min": 1024.0,
+          "p50": 1024.0,
+          "p95": 1024.0,
+          "p99": 1024.0,
+          "samples": 100000
+        },
+        "offsets": [
+          {
+            "current_earliest": 0,
+            "current_end": 93306,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 93306,
+            "partition": 0,
+            "snapshot_end": 93306
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 3286,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 3286,
+            "partition": 1,
+            "snapshot_end": 3286
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 3408,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 3408,
+            "partition": 2,
+            "snapshot_end": 3408
+          }
+        ],
+        "pass": true,
+        "payload_size_sample_limit": 1000000,
+        "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+        "scope_stable": true,
+        "snapshot_complete": true
+      },
+      "client_batch_estimates": {
+        "scope": "librdkafka per-topic rolling HDR estimates across partitions; not wire/disk batch measurements; percentile windows cannot be averaged into global percentiles",
+        "windows": 6,
+        "dropped_windows": 0,
+        "observed_window_ranges": {
+          "batch_message_count": {
+            "min": [
+              230,
+              959
+            ],
+            "max": [
+              283,
+              959
+            ],
+            "p50": [
+              246,
+              959
+            ],
+            "p95": [
+              283,
+              959
+            ],
+            "p99": [
+              283,
+              959
+            ]
+          },
+          "batch_bytes": {
+            "min": [
+              202487,
+              842763
+            ],
+            "max": [
+              249456,
+              845380
+            ],
+            "p50": [
+              217087,
+              847871
+            ],
+            "p95": [
+              249855,
+              847871
+            ],
+            "p99": [
+              249855,
+              847871
+            ]
+          }
+        }
+      },
+      "resources_approximate": {
+        "available": true,
+        "inside_samples": 1,
+        "sample_interval_seconds": 1.200903327,
+        "boundary_padding_seconds": 0.628853599,
+        "cpu_percent_of_one_core": 26.076536966742868,
+        "nr_throttled_delta": 0,
+        "rss_mib_max_sampled": 399.15625,
+        "cgroup_memory_mib_max_sampled": 301.8359375,
+        "io_delta": {
+          "rbytes": 0,
+          "wbytes": 88453120,
+          "rios": 0,
+          "wios": 5577,
+          "dbytes": 0,
+          "dios": 0
+        },
+        "network_delta": {
+          "rx": 92373428,
+          "tx": 92373412
+        },
+        "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+      }
+    },
+    {
+      "label": "restart-verify-0",
+      "exit_code": 1,
+      "pass": false,
+      "throughput": null,
+      "ack_latency_ms": null,
+      "delivered": null,
+      "errors": null,
+      "verification": null,
+      "client_batch_estimates": {
+        "scope": null,
+        "windows": 0,
+        "dropped_windows": null,
+        "observed_window_ranges": {}
+      }
+    },
+    {
+      "label": "restart-verify-1",
+      "exit_code": 0,
+      "pass": true,
+      "throughput": null,
+      "ack_latency_ms": null,
+      "delivered": null,
+      "errors": null,
+      "verification": {
+        "consumer_errors": {},
+        "counts": {
+          "corrupt": 0,
+          "duplicate": 0,
+          "partitions": {
+            "0": 93306,
+            "1": 3286,
+            "2": 3408
+          },
+          "unexpected": 0,
+          "valid_unique": 100000,
+          "verified_payload_bytes": 102400000
+        },
+        "elapsed_seconds": 1.544242543,
+        "missing": 0,
+        "observed_messages": 100000,
+        "observed_payload_bytes": {
+          "max": 1024.0,
+          "min": 1024.0,
+          "p50": 1024.0,
+          "p95": 1024.0,
+          "p99": 1024.0,
+          "samples": 100000
+        },
+        "offsets": [
+          {
+            "current_earliest": 0,
+            "current_end": 93306,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 93306,
+            "partition": 0,
+            "snapshot_end": 93306
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 3286,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 3286,
+            "partition": 1,
+            "snapshot_end": 3286
+          },
+          {
+            "current_earliest": 0,
+            "current_end": 3408,
+            "earliest": 0,
+            "lag": 0,
+            "live_end_sampled": true,
+            "next_read_offset": 3408,
+            "partition": 2,
+            "snapshot_end": 3408
+          }
+        ],
+        "pass": true,
+        "payload_size_sample_limit": 1000000,
+        "scope": "dedicated nontransactional topic; captured high-watermark snapshot",
+        "scope_stable": true,
+        "snapshot_complete": true
+      },
+      "client_batch_estimates": {
+        "scope": null,
+        "windows": 0,
+        "dropped_windows": null,
+        "observed_window_ranges": {}
+      }
+    }
+  ],
+  "idle_after_first_five_samples": {
+    "available": true,
+    "inside_samples": 45,
+    "sample_interval_seconds": 26.569701391,
+    "boundary_padding_seconds": 0.0,
+    "cpu_percent_of_one_core": 0.5795172393324547,
+    "nr_throttled_delta": 0,
+    "rss_mib_max_sampled": 215.765625,
+    "cgroup_memory_mib_max_sampled": 127.1796875,
+    "io_delta": {
+      "rbytes": 0,
+      "wbytes": 0,
+      "rios": 0,
+      "wios": 0,
+      "dbytes": 0,
+      "dios": 0
+    },
+    "network_delta": {
+      "rx": 350,
+      "tx": 210
+    },
+    "note": "Bracketing periodic samples include boundary padding; not exact per-trial CPU/IO. io.stat can count stacked devices; see raw device rows."
+  },
+  "scope": "Finite independently verified bursts, shared developer host; synthetic producer. Full application pipeline is separate.",
+  "cgroup_memory_peak_scope": "Lifetime since cgroup creation, not reset for each trial.",
+  "serial_repeated_summary": {
+    "repetitions": 1,
+    "records_per_second_median": 166.18784558122664,
+    "records_per_second_min": 166.18784558122664,
+    "records_per_second_max": 166.18784558122664,
+    "median_of_trial_ack_percentiles_ms": {
+      "p50": 6.02439,
+      "p95": 6.473427,
+      "p99": 7.357876
+    },
+    "ack_p99_ms_range": [
+      7.357876,
+      7.357876
+    ]
+  },
+  "bulk_repeated_summary": {
+    "repetitions": 1,
+    "records_per_second_median": 186303.10802507383,
+    "records_per_second_min": 186303.10802507383,
+    "records_per_second_max": 186303.10802507383,
+    "median_of_trial_ack_percentiles_ms": {
+      "p50": 19.637729,
+      "p95": 28.425935,
+      "p99": 115.39335100000001
+    },
+    "ack_p99_ms_range": [
+      115.39335100000001,
+      115.39335100000001
+    ]
+  }
+}

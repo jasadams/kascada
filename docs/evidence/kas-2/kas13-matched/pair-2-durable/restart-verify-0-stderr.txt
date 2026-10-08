@@ -1,0 +1,4 @@
+Error: Meta data fetch error: UnknownTopicOrPartition (Broker: Unknown topic or partition)
+
+Caused by:
+    UnknownTopicOrPartition (Broker: Unknown topic or partition)

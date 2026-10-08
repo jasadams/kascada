@@ -1,0 +1,11 @@
+{
+  "run": "kas13-replay-complete",
+  "observed_process_exit": 0,
+  "captured_unix_ns": 1791498298512202371,
+  "owned_resource_queries": {
+    "ps": [],
+    "volume": [],
+    "network": []
+  },
+  "remaining_owned_containers_volumes_networks": 0
+}

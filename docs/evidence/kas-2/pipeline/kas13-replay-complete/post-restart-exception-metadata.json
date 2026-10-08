@@ -1,0 +1,35 @@
+{
+  "Identity Resolution": {
+    "response_sha256": "24f5a54e0e2be4d5cc3063de2597740467e8533b44f4d179e4b3185cd490167f",
+    "exception_classes": [
+      "concurrentException",
+      "java.util.concurrent.CompletableFuture.completeException",
+      "java.util.concurrent.CompletionException",
+      "org.apache.flink.runtime.jobmanager.scheduler.NoResourceAvailableException",
+      "org.apache.flink.util.FlinkExpectedException"
+    ],
+    "safe_root_cause_lines": []
+  },
+  "Sessionization": {
+    "response_sha256": "dea538c0088eff3d176420877db95a2cc75922cd5ff70f67f416462fa1af9fca",
+    "exception_classes": [
+      "concurrentException",
+      "java.util.concurrent.CompletableFuture.completeException",
+      "java.util.concurrent.CompletionException",
+      "org.apache.flink.runtime.jobmanager.scheduler.NoResourceAvailableException",
+      "org.apache.flink.util.FlinkExpectedException"
+    ],
+    "safe_root_cause_lines": []
+  },
+  "Profile Updater": {
+    "response_sha256": "a86cbbbe6d7ae9ead5ad93cb00df1b8e15b0c9782e6ab1f4a5b77a8e88ee93a6",
+    "exception_classes": [
+      "concurrentException",
+      "java.util.concurrent.CompletableFuture.completeException",
+      "java.util.concurrent.CompletionException",
+      "org.apache.flink.runtime.jobmanager.scheduler.NoResourceAvailableException",
+      "org.apache.flink.util.FlinkExpectedException"
+    ],
+    "safe_root_cause_lines": []
+  }
+}

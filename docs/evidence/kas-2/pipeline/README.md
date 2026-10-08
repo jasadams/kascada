@@ -176,3 +176,50 @@ python3 tools/benchmark/pipeline_baseline.py \
   --output docs/evidence/kas-2/pipeline/recovery-diagnostic-new \
   --recovery-only --normal-seconds 60 --max-wall-seconds 480
 ```
+
+## KAS-13 bounded follow-up
+
+[KAS-13's current evidence map](../../kas-13/README.md) records the follow-up
+runs separately. Historical run-3 and recovery-diagnostic-1 remain failed and
+unstable respectively. Their exact executed snapshots and original metadata
+are preserved; later success cannot establish their missing root cause.
+
+The updated runner observes the entire `--recovery-observation-seconds` interval
+(default 180 seconds, bounded to 180–600), requires the final 120 seconds of
+sampled job/task observations to be fully RUNNING, and refreshes state after
+fresh post-restart producer traffic. All three named jobs and every task must
+be running; a RUNNING job with initializing/scheduled tasks is insufficient.
+It retains cluster slot counts, host load, full exception responses at unhealthy
+observations, final exception responses and bounded JobManager/TaskManager logs.
+The executed runner is archived automatically with its SHA-256 in the summary.
+No application code, client settings, parallelism, slot count or timer changes
+are made. A fresh seed adds independently distinguishable input identities;
+raw/unified/FlareDB events, new profile identities in Kafka/FlareDB and retention
+of earlier raw/database IDs must pass. The full run waits a genuine 1,860 seconds
+both before restart and after fresh post-restart input, then independently checks
+fresh tenant/session counts and canonical lineage in Kafka and FlareDB. During
+the second wait all sampled job/tasks must remain RUNNING, and each restored job
+must complete further checkpoints. Initial sessions close before restart, so this
+scenario does not validate recovery of outstanding open-session state/timers.
+Recovery-only mode omits both genuine timer waits and makes no session claim.
+
+Use a new empty output directory and unique owned prefix for a full rerun:
+
+```sh
+python3 tools/benchmark/pipeline_baseline.py \
+  --arcstream-root /home/jason/repos/arcstream \
+  --prefix kascada-kas2-pipeline-kas13-full-new \
+  --output docs/evidence/kas-2/pipeline/kas13-full-new \
+  --normal-seconds 65 --session-wait-seconds 1860 \
+  --recovery-observation-seconds 180 --max-wall-seconds 5400
+```
+
+This remains an orderly reference restart, with stock dev-container caching,
+not Kascada qualification or a power-loss test. A bounded healthy observation
+cannot promise indefinite stability or erase an earlier failure.
+
+On 2026-10-09 Jason accepted the completed KAS-13 recovery evidence, recording
+the historical failure as unreproduced/cause unknown rather than requiring its
+root-cause reconstruction. See the current evidence map for the accepted
+disposition, complete final fixture and unchanged limitations. Original
+failed/unstable artifacts and exact executed snapshots remain preserved.

@@ -1,0 +1,1326 @@
+{
+  "captured_unix_ns": 1791498368373307283,
+  "scope": "New retained KAS-13 fixture artifacts; completed final snapshot distinguished from interrupted earlier fixture.",
+  "files": [
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/bulk-0-stdout.json",
+      "sha256": "6b993b9e95cb0ecc3e83317fb1afc650d298d2c835d7eaa86bbffa83ce4e861b",
+      "bytes": 9131
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/complete.json",
+      "sha256": "5479f56a42f3bd82443a4ad86c664c4b55fc47bca0348b2f859197c7873e0057",
+      "bytes": 78
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/data-size-before-restart.json",
+      "sha256": "9a084577b603f343f774febc7ec71f76cb77023458ed3f5b3c0ce24ecd7d646a",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/data-size.txt",
+      "sha256": "d645efc70944401a0612b4c795b3475176c6b6444b22c558f74513276a7907f9",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/final-container.json",
+      "sha256": "74ccb36e6b03939784b158c094811e72487f541278b0851652508a7a634e6d3b",
+      "bytes": 621
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/kas2-bulk-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/kas2-serial-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/kas2-skew-90-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/manifest.json",
+      "sha256": "55050505311185ab98a16674a3fe8f5f3d9c9c6190d1ca7bf2f4021474a72242",
+      "bytes": 2551
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/resources.jsonl",
+      "sha256": "39366105cd837c9de6d32264ab3af113f166104dd0ad4175e122026863f271e0",
+      "bytes": 252288
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/restart-verify-1-stdout.json",
+      "sha256": "e133b8f33138f2903913ee9a80141cccc3c795962531e5b20ad490e7a13b76bf",
+      "bytes": 2589
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/restart.json",
+      "sha256": "7368ba741b5801e9d8691c00841fc382494274a889d503fb120820df646b8d1d",
+      "bytes": 331
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/results.json",
+      "sha256": "8984e411ecad0f3b978753fdfb3190437b44636c78600515b19cc8b46542012b",
+      "bytes": 113108
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/serial-0-stdout.json",
+      "sha256": "cf927262109b7d502b4de42bf431c49145f94d44404a5ddbd5f35783be405692",
+      "bytes": 73074
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable/skew-90-stdout.json",
+      "sha256": "9af1c49773c0525c9733406b063defd45262f5571c7bb6e4015f5ce25174c3a7",
+      "bytes": 9147
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable-process.log",
+      "sha256": "013ccb2a7a408acc11454cfb6ad3a8ece303da0b831e7f5be58eae55cccee546",
+      "bytes": 72
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-durable-summary.json",
+      "sha256": "c9570957ef8e614687d4aecf433a4752e8c78e7d7d8952bc2976c855506dc328",
+      "bytes": 17059
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/bulk-0-stdout.json",
+      "sha256": "41f9c7b8368bbc7e50d01d078387432fb951d3a97011c554d426db1fc44638cd",
+      "bytes": 9129
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/complete.json",
+      "sha256": "b4b6837773a7b889da66e48d4260c9c3399813a2ff0eb3b27b51c167e09ed673",
+      "bytes": 76
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/data-size-before-restart.json",
+      "sha256": "6a8694d8fe62a3c1282c7b1d5cea033565cb869d3bd09d3215b2cdc1a21d3c1e",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/data-size.txt",
+      "sha256": "580599beef826b122d59f9aedf441256b44a60f68741cdb0982916a51feea5dc",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/final-container.json",
+      "sha256": "a61e5435265f99d7a64cd73cba4fd5323e3ca18567b23f093dc953831fc47811",
+      "bytes": 621
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/kas2-bulk-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/kas2-serial-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/kas2-skew-90-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/manifest.json",
+      "sha256": "4e9136f65906a02150e9873d4594d29a9eccb9971ba8cc2ddf7a9ba4a395965f",
+      "bytes": 2499
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/resources.jsonl",
+      "sha256": "648f11155fb9442dc23eb5c639a2a3300d1fbaf5fc493e7817d860c6f9aff758",
+      "bytes": 238920
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/restart-verify-1-stdout.json",
+      "sha256": "ad6bbb4c3df45cddc9df8a56393c60a1d653be7844bdcd4052e85479ca0187cc",
+      "bytes": 2580
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/restart.json",
+      "sha256": "c06ac449df75ba8515421d773dd892e5e44e9487b2c76b9cfc91e1222658cc4d",
+      "bytes": 331
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/results.json",
+      "sha256": "84c8368a99406276ed0b453be8ad6e24b80f4f9114c25b604d416effc4ae7c75",
+      "bytes": 92584
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/serial-0-stdout.json",
+      "sha256": "ca7b311e60dc8dcc3f742613bd62c821ffa443d108076b33136b260df2f1b612",
+      "bytes": 56367
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock/skew-90-stdout.json",
+      "sha256": "cab25537352d89f87860e606f3ebbba2c8a50aadbf82a74c17d44b0f22862b70",
+      "bytes": 8231
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock-process.log",
+      "sha256": "c85fa2e506044fd4fb4a1b2e8848ec68174a7dfffae6d89f83376b24833cd66f",
+      "bytes": 64
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-1-stock-summary.json",
+      "sha256": "9961c30643a6aae2348aa1de668192d4e83f40c4dcad88db48940fc7871b8e7e",
+      "bytes": 17052
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/bulk-0-stdout.json",
+      "sha256": "d877974712b0599a22a802daedd92e920afc759d498ef4f6b3eedc02000d4883",
+      "bytes": 9138
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/complete.json",
+      "sha256": "8c15a1219a1ed1233c7e0d5f1448cc145f679f71d59aa3908b6361b8b2a6037a",
+      "bytes": 78
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/data-size-before-restart.json",
+      "sha256": "9a084577b603f343f774febc7ec71f76cb77023458ed3f5b3c0ce24ecd7d646a",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/data-size.txt",
+      "sha256": "2ccb187d243a35355f3933856438e94a7d43fdd2b9330c60da7a034d3bcef1f8",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/final-container.json",
+      "sha256": "55cff922b67271780552e37ad223af8984d416cb3410399186867f978c4c0a36",
+      "bytes": 621
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/kas2-bulk-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/kas2-serial-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/kas2-skew-90-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/manifest.json",
+      "sha256": "4384763e03ecc2176a76b94ee0b4e02b05cc4ed844283dc33ca3c48afc6e2d9d",
+      "bytes": 2552
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/resources.jsonl",
+      "sha256": "ac4425cb039f00f03513f6accae3e81223be290fc8ef348a819b95b5d4232537",
+      "bytes": 249671
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/restart-verify-1-stdout.json",
+      "sha256": "a9d4fd4e8affe46f8921d9eadabb3e7e44130d66bd8ddd8666b6975fa845f354",
+      "bytes": 2582
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/restart.json",
+      "sha256": "15b1e2b919b41c4d3380fb2f668fea14c50fa711fb42fb204ab8e453ffe0ae57",
+      "bytes": 330
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/results.json",
+      "sha256": "05affebccccbaa051ca0fa0b8d5dc8616d43740103aaa56561a437099a056e5a",
+      "bytes": 113134
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/serial-0-stdout.json",
+      "sha256": "8920881d521e5b4a59aebc882ba94f55bc0f5969a2bec57bb14a7b977f393032",
+      "bytes": 73094
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable/skew-90-stdout.json",
+      "sha256": "ef771162dd832baf495c40721ffc587657d0ccc6a5e958995b982c2257322c6f",
+      "bytes": 9153
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable-process.log",
+      "sha256": "013ccb2a7a408acc11454cfb6ad3a8ece303da0b831e7f5be58eae55cccee546",
+      "bytes": 72
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-durable-summary.json",
+      "sha256": "2cccd98a930a7bfe1357fb5e43274a9890ca8bbe5c216395fe70db9f4e5769b0",
+      "bytes": 17110
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/bulk-0-stdout.json",
+      "sha256": "d7c0c2d1c4d33c967051a040a11638bff2c0527b0a42d28aa5e50cbed1b22270",
+      "bytes": 9131
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/complete.json",
+      "sha256": "5d9e5921cda749f8bb26354d5fbf3b6ebef491af49a03416f39cbbd1d5c13b02",
+      "bytes": 76
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/data-size-before-restart.json",
+      "sha256": "2096553c210674d460dd14c2b6ed63c519773892c2d661a5488479a78cf363c1",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/data-size.txt",
+      "sha256": "cca922a9410373485c39c4cad3305b9a6cc406babe074ac7f9f8c9b81197cebb",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/final-container.json",
+      "sha256": "17a603b36baf59a826b0f119ac912559c08b66bf5cbd9f6ff1d482dbc22a07e0",
+      "bytes": 620
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/kas2-bulk-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/kas2-serial-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/kas2-skew-90-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/manifest.json",
+      "sha256": "93f7eeba8da5c46787c98111573ff5a95a8b55052d05971150bcd25ed6e4fac2",
+      "bytes": 2499
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/resources.jsonl",
+      "sha256": "2420f929d7e7e829c53613c4b6be01b10915d3b028f2e950381123c16931325a",
+      "bytes": 238688
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/restart-verify-1-stdout.json",
+      "sha256": "badd3b613598c886ec503bf8b6ea46357342fb89b24a2ad3faeb49aa18112ac9",
+      "bytes": 2580
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/restart.json",
+      "sha256": "3159a7cbb184239e7bffc234cb579bd9e22b4348db1247fa748975a42f2275de",
+      "bytes": 331
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/results.json",
+      "sha256": "0621c95b016f202c8e80c81899f7f10113232a90e9a8308619dea0a915a0eff9",
+      "bytes": 92590
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/serial-0-stdout.json",
+      "sha256": "b103b0dada6d86b30314b237b61df4f291a84bce55e44cea14fb39ad880f33be",
+      "bytes": 56356
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock/skew-90-stdout.json",
+      "sha256": "86bb8581ce10b0e7b3096b77ae6a99ebad96d63600487846c555f12ffb278e29",
+      "bytes": 8246
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock-process.log",
+      "sha256": "c85fa2e506044fd4fb4a1b2e8848ec68174a7dfffae6d89f83376b24833cd66f",
+      "bytes": 64
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-2-stock-summary.json",
+      "sha256": "ac467053d7419e4a668358b3af1e78611a1c462225dff502e3a60c2c0091aade",
+      "bytes": 17070
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/bulk-0-stdout.json",
+      "sha256": "10a092bba1844cd3e17a30cd95528965f09a352c5f0d54171150c380e659c67e",
+      "bytes": 9137
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/complete.json",
+      "sha256": "c2561170b3189386d05c7c2ffc786864203a3f8e10070358fc7313a6b3e447ce",
+      "bytes": 78
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/data-size-before-restart.json",
+      "sha256": "9a084577b603f343f774febc7ec71f76cb77023458ed3f5b3c0ce24ecd7d646a",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/data-size.txt",
+      "sha256": "f95a7b66d5994704295419213ea21678edaaa636e46c85d10f37ccaeebc409d9",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/final-container.json",
+      "sha256": "14520398d79a11721e0c2c7689d883c87af2a69b69f990f41be09e5fe13e51b1",
+      "bytes": 620
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/kas2-bulk-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/kas2-serial-0-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/kas2-skew-90-config.txt",
+      "sha256": "b874c4eff02ef491a0290049685f9ca77d6a69d39d527879325594802587cbda",
+      "bytes": 1493
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/manifest.json",
+      "sha256": "b76777366c1f24869654af612c7707a7748f6885607b271499ca63257bd53db5",
+      "bytes": 2552
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/resources.jsonl",
+      "sha256": "26f48e3eacd04bce45f31ea12c4abbba629df90f1b19fa74fd42925be1b5b3ce",
+      "bytes": 249663
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/restart-verify-1-stdout.json",
+      "sha256": "1b0ffcf779fbb313b927cb42833a4709ff1813fb4d917188ed7218c54602737a",
+      "bytes": 2582
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/restart.json",
+      "sha256": "8fca09257da4d73900e7f8310dc64696f8a048890c0fd5ddf4e1bec252ed93be",
+      "bytes": 331
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/results.json",
+      "sha256": "75300d6664235b6a69506e6af01cb26a961c3e2f09b79b3ca75b0e4e9352962e",
+      "bytes": 112107
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/serial-0-stdout.json",
+      "sha256": "c3be5d1506d11136d2c7a6bc0a858398686db5b9ab4c6f5e0cc82d84b70150f5",
+      "bytes": 72218
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable/skew-90-stdout.json",
+      "sha256": "5a2a2296093d9982168354d39d80a08dcd4438aa7f19b889d788e3ce583d15c4",
+      "bytes": 9147
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable-process.log",
+      "sha256": "013ccb2a7a408acc11454cfb6ad3a8ece303da0b831e7f5be58eae55cccee546",
+      "bytes": 72
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-durable-summary.json",
+      "sha256": "0a967e90536cf51756690d6f7801657d1ea2b31b73bd5ba87ce80866c25ff6c2",
+      "bytes": 17134
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/bulk-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/bulk-0-stdout.json",
+      "sha256": "f4b7ad8bcb3297fce21a58c1d8ae8e49f86e8f94919143971449c684c7359a94",
+      "bytes": 9146
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/cleanup.json",
+      "sha256": "986dcea34aa034dfc9bc0bf710805567483176aa26fe61e5b934c49daa102f9c",
+      "bytes": 15
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/complete.json",
+      "sha256": "8e87fabb80ff2b90a79514298567da0d857ebf4017d033a1a229c2e346a966d9",
+      "bytes": 76
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/data-size-before-restart.json",
+      "sha256": "6a8694d8fe62a3c1282c7b1d5cea033565cb869d3bd09d3215b2cdc1a21d3c1e",
+      "bytes": 66
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/data-size.txt",
+      "sha256": "4141713a91b8328acf5652220637dfa70633b36da763ce8dbf91fcd03a896bd9",
+      "bytes": 33
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/final-container.json",
+      "sha256": "a06f1ea6c76fd7247e5e7f0ffd5c035c92112699278fc2f9aad3e7a77376528d",
+      "bytes": 621
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/kas2-bulk-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/kas2-serial-0-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/kas2-skew-90-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/manifest.json",
+      "sha256": "53a5f014830d2a8485f23c4c53e0b415ae3b89765e51b7b12e88d40dafe69083",
+      "bytes": 2499
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/resources.jsonl",
+      "sha256": "c6bc97748829cd527da59d577fefd89e236e8a85bb1801f5ea71f53bf197549d",
+      "bytes": 238737
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/restart-verify-0-stderr.txt",
+      "sha256": "d0b93586ef88d87c020fc7f083c9ad0b515eed9342442f6cd257b37843e19afe",
+      "bytes": 168
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/restart-verify-0-stdout.json",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/restart-verify-1-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/restart-verify-1-stdout.json",
+      "sha256": "cd929b6d8bbcab70aa0e84c7f5977d4d86507304f8bf6e77cbf05e5c13895116",
+      "bytes": 2580
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/restart.json",
+      "sha256": "eb7a454b2b4c989c9962f6cd6334d2d75d3891ddea732fcb48d32cef3cd81cf9",
+      "bytes": 331
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/results.json",
+      "sha256": "a7ec4b5d3ed4e979d5dbbdeac4fefc638ef6dee1ab0b26a679f1c1a34b6d69bb",
+      "bytes": 93664
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/runner-at-launch.py",
+      "sha256": "dd0cf68b7ee2790b14d79b3ea9f6df4d387fe7b589ae01f64a68513e166b8156",
+      "bytes": 19261
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/sampler-at-launch.py",
+      "sha256": "e98771d0dcd26f5a376154800d8ba0284180c63a8b8221f24de7bc0e6cd52a99",
+      "bytes": 3386
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/serial-0-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/serial-0-stdout.json",
+      "sha256": "34d43a9df65138d83edd279e390c7696001a8940c8e7ebc7ad1d888205f5197e",
+      "bytes": 56357
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/skew-90-stderr.txt",
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "bytes": 0
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock/skew-90-stdout.json",
+      "sha256": "58578b4961aaf1f81dba3a4146805b65fb7c73ba607a7c6857a60f29806c7cd1",
+      "bytes": 9160
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock-process.log",
+      "sha256": "c85fa2e506044fd4fb4a1b2e8848ec68174a7dfffae6d89f83376b24833cd66f",
+      "bytes": 64
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/pair-3-stock-summary.json",
+      "sha256": "de3550b83e704d72c0d767fdbe41989b38d095cfbefae98373beea06357852c8",
+      "bytes": 17087
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/process-outcomes.json",
+      "sha256": "ef2a91d9fe81b5ec47014f01dfdf50ca8f567cd01a38acbb20f5c5fe45a8860b",
+      "bytes": 5269
+    },
+    {
+      "path": "docs/evidence/kas-2/kas13-matched/run-matched.py",
+      "sha256": "ffaccce56fe8e532dcc18295ba11a467a9225d230bf50929bbfca3b619000b87",
+      "bytes": 1687
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/backfill-producer.log",
+      "sha256": "ceeb2303c85ea1e16cb3579c44ed2b9f3130fdf8c5c7407028aeddd18644404b",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/checkpoints-07b8b386c822d8d8d296d26f2bce0d3e.json",
+      "sha256": "c31f811165c07d0b3cab03dcdccf55bd2b36d867dfcfaee2e740ad2329208c11",
+      "bytes": 2663
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/checkpoints-e1744db483b4a1ce8ab3a119df18f41b.json",
+      "sha256": "d43376f80682d49ce2963d769e193a3e549cbbf67b5348fe4990c7795f9595b8",
+      "bytes": 2653
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/checkpoints-ec7eab845dc4bf57f43347a92e3ded0a.json",
+      "sha256": "dc7ed68c138261027492b817cd2d94801ecfb7732a95031a88c0cd0e7e614528",
+      "bytes": 2663
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/harness-executed.py.gz",
+      "sha256": "98af6bf880311f1d4b3e4a5ba7ebccda7a432e8115afa0a8083ccf7c4ec44daf",
+      "bytes": 9641
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/identity-merges-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/independent-restart-observations.jsonl",
+      "sha256": "2265cf513c54eba54c2b4f928ff482e6db042b2cc55f0881120db0f2b08c70b9",
+      "bytes": 160250
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/jm-container.json",
+      "sha256": "c656eb90800a756bd981e8e4a5548d2823366e4e2cb3b10c2d2032cb6bad19bc",
+      "bytes": 17543
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/jm-restart.log.gz",
+      "sha256": "7589972d4c0d7f1e081693db73df254dbc2e64516b2c4cedafc23752e9ee4d1a",
+      "bytes": 12058
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/normal-producer.log",
+      "sha256": "ef9bae86528e86e818066044dbe11ff66b30c224ac7193b7fffe7137b455dab5",
+      "bytes": 1308
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/post-restart-checkpoints-07b8b386c822d8d8d296d26f2bce0d3e.json",
+      "sha256": "da01d584914f44f96b03555dcd1e374519792ea97b1c850b2115115c246b334c",
+      "bytes": 2840
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/post-restart-checkpoints-e1744db483b4a1ce8ab3a119df18f41b.json",
+      "sha256": "29920328ed336d1cec7dea7ecc3ef1636d589a82d7036fe1fb4964030bb6239b",
+      "bytes": 3475
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/post-restart-checkpoints-ec7eab845dc4bf57f43347a92e3ded0a.json",
+      "sha256": "9dbee21ed8355a972ebb22995c95631169b8b856d2a818b8d2179552ac7e747c",
+      "bytes": 4142
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/post-restart-exception-metadata.json",
+      "sha256": "a3a14d65aef755eebddd003f551c277d6c3c5d80c7bedc92533283ff88ceb512",
+      "bytes": 807
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/profile-updates-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/raw-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/resources.jsonl",
+      "sha256": "753fa97116b3db0d9fea62f21244eedcf05b67369e756931b217e8fe24027822",
+      "bytes": 36322
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/scenario.jsonl",
+      "sha256": "06d3faa5d5afdea5610dd9c8f4b39dfd8c4c3e3e4010c811d4521229ed6a839c",
+      "bytes": 5444
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/session-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/subscriptions.jsonl",
+      "sha256": "801529a8967ca74a9588a1ea4eaae7e9160d9cdc6aa8ff28213849e99a20dd9b",
+      "bytes": 2256
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/summary.json",
+      "sha256": "763df203baf6f0ed4855ff586de534c0cb1d853c8251da625e554844c4f1c510",
+      "bytes": 62274
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/tm-container.json",
+      "sha256": "6e90850dbdf58ac35f5380d98b9c257d82760fb80c1ed049c1496708c6ed4e9a",
+      "bytes": 17433
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/tm-restart.log.gz",
+      "sha256": "89654c571590317381c8f8bc0f5d9c013e719dae19fa840eaa8b0da390b01b30",
+      "bytes": 25558
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-original/unified-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/backfill-producer.log",
+      "sha256": "9ea5357e4c6fa0f1a5bee2a3bf43cf910d28f0124c3ca0be0720b140de2996d6",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/checkpoints-16ee63c6d7eb9468c35857d6f6ba03f7.json",
+      "sha256": "7359e9a40be9525a3a537d913e3047f8756111a8dc92cad32c7ed3734993b32f",
+      "bytes": 2663
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/checkpoints-76347d4e4c610b65677b71e0583a42e5.json",
+      "sha256": "fba86e4c47d0396fa35b9a0564cd3002dca5cdb9535ff65b053907613e7954c0",
+      "bytes": 3322
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/checkpoints-adf6a98ff1fd3de8692fa0ff4a8834bc.json",
+      "sha256": "5c3efbd885ed97573a143d5009529ed143dc7fb43b3d45b11d861606bab6f057",
+      "bytes": 2643
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/harness-executed.py.gz",
+      "sha256": "fd4fd63d21d76a97aa08712e3c24708c5a13ed7d114b52c79e0e52a78a531dcb",
+      "bytes": 10323
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/identity-merges-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/jobmanager-container.json",
+      "sha256": "5dcd18ba1a2cd156dc9989b9dd85e8d9051e828340f821cf70d1a7eb2f275597",
+      "bytes": 17542
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/jobmanager-restart.log.gz",
+      "sha256": "bc823673ab5f716dcd16eb5e64ad75269fc1f99a254375bc94b3acdaab9eea4b",
+      "bytes": 12449
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/normal-producer.log",
+      "sha256": "7d2c2c7f24683721597cbe34dbf75d92f14447f54395877767e8b9d8cbc8ae62",
+      "bytes": 1308
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-checkpoints-16ee63c6d7eb9468c35857d6f6ba03f7.json",
+      "sha256": "c5b72ffdd23a5e32a87ce22a9532d8901fdcebbab2c8550f7310c6225425bf1d",
+      "bytes": 5444
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-checkpoints-76347d4e4c610b65677b71e0583a42e5.json",
+      "sha256": "c8129be308b24d7d512ce5240531916de2ac20262eac5d955e881720165c1fcb",
+      "bytes": 5450
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-checkpoints-adf6a98ff1fd3de8692fa0ff4a8834bc.json",
+      "sha256": "226d3ea1f7ba810fedca0ccd335a70c67f17524f42146c7ee550ff485805ccd6",
+      "bytes": 5416
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-exception-metadata.json",
+      "sha256": "a9f0b6558b5af7a8c24e1768f3662a2bb3890a458ee7cee6a211e69bd62b9973",
+      "bytes": 807
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-exceptions-16ee63c6d7eb9468c35857d6f6ba03f7.json",
+      "sha256": "5a8fa5480c2cb75c9a041316513d6c2313bad0666585469be26f780fc6d98979",
+      "bytes": 4972
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-exceptions-76347d4e4c610b65677b71e0583a42e5.json",
+      "sha256": "5a8fa5480c2cb75c9a041316513d6c2313bad0666585469be26f780fc6d98979",
+      "bytes": 4972
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/post-restart-exceptions-adf6a98ff1fd3de8692fa0ff4a8834bc.json",
+      "sha256": "fec51183ac8a7da8d479dde30f7efdc676e4346ce32193a7bcf78ed64539d697",
+      "bytes": 4968
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/profile-updates-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/raw-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/resources.jsonl",
+      "sha256": "0e8f610642e21d59c01d9024b194ba2ae4fd6cd37467862700a5c7509d22a4c0",
+      "bytes": 95840
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/restart-observations.jsonl",
+      "sha256": "f3d758029781f5cad212d0f28bb7787d6357b00cb9e105ffd14ed1107c319548",
+      "bytes": 80707
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/resumed-producer.log",
+      "sha256": "094e5da47b4033e9eadfa7fa700cf237c436ce1e295358547cb88cbe2490812e",
+      "bytes": 1316
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/scenario.jsonl",
+      "sha256": "c8f56b4092838493d3240bf5a913f4cbae278bb8c0d2a39a2a9426a6c5de5044",
+      "bytes": 6063
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/session-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/subscriptions.jsonl",
+      "sha256": "0b361c8609c8a6edab3eb6c56847507097aa92f7e1ff79afb65f988dfdad54ae",
+      "bytes": 2453
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/summary.json",
+      "sha256": "ac6ab2f2cec652efc9b02ae598641db5cb703af3626235b9c19a2df43884effa",
+      "bytes": 184587
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/taskmanager-container.json",
+      "sha256": "b12842ab75a572374f7ad8bcbe0c7fdd7e66b416d443692e4c33b6727309dbd3",
+      "bytes": 17433
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/taskmanager-restart.log.gz",
+      "sha256": "5848bf6b17e4d181ffee593eee2a5e7c8b21ac07b888514cad71ff4c79618328",
+      "bytes": 26107
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-observed/unified-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/backfill-producer.log",
+      "sha256": "3015157ea3d43a62e62caf4ac77d5eced616d7742cada5d7801eb7861ac5349c",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/broker-container.json",
+      "sha256": "82d06173249e2b4e678b0b2d7729d78de9effc0bc8d74ed1525e2bfae0811643",
+      "bytes": 14728
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/final-exceptions-32104cc75fff1c0f377ab37c0afe262e.json",
+      "sha256": "e46d1beb4fcbdedb1fdd3d4bb58ad057e881a3c941f9bfd3977e4dd7c85c64af",
+      "bytes": 130
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/final-exceptions-3a097c6af848510f24c30207ba779495.json",
+      "sha256": "e46d1beb4fcbdedb1fdd3d4bb58ad057e881a3c941f9bfd3977e4dd7c85c64af",
+      "bytes": 130
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/final-exceptions-a9a9b427eaeea5004c5f2bee9e41fa6f.json",
+      "sha256": "e46d1beb4fcbdedb1fdd3d4bb58ad057e881a3c941f9bfd3977e4dd7c85c64af",
+      "bytes": 130
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/harness-executed.py.gz",
+      "sha256": "121ca6d0240dd46038f55698edba4de020e408500ed16f7a54ba2c67c1e7095f",
+      "bytes": 10780
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/identity-merges-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/jobmanager-final.log.gz",
+      "sha256": "4d9110ed85e999bd95c17d9dbab0a1bb5c6158ad002afe4ceca95c52be0f9d11",
+      "bytes": 9340
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/normal-producer.log",
+      "sha256": "c004c168d0965aba8d2d94d7b3080db65974ff0151e50e4550cc96a76842e6bc",
+      "bytes": 1513
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/operator-stop.json",
+      "sha256": "5671aef7d185bb498adc750706e5086ba0c42d59161fa62efde4cffc073e12b0",
+      "bytes": 339
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/profile-updates-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/raw-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/resources.jsonl",
+      "sha256": "6442c0ec76b27ed6c686196adf5aa1cce9f11fa0309f432ad43e1949666a6e3e",
+      "bytes": 41215
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/scenario.jsonl",
+      "sha256": "31f0a9ef4dd4ea9e225b56752187011c17d31e46a15b5d5c2946e2b0ac74653f",
+      "bytes": 5189
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/session-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/subscriptions.jsonl",
+      "sha256": "9f2cea69df13fa58e050daea038c136cfcb78622d86dcd16ebf6ac330077a05a",
+      "bytes": 3255
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/summary.json",
+      "sha256": "7861de1056ad2c0703b40cc88a0cf7a81eb6a8eb8118ba4d21c63e167e2952a5",
+      "bytes": 21651
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/taskmanager-final.log.gz",
+      "sha256": "29baa1a268d1f6b0c3367150be6efcefdca8c3d562efec049ed77f31cc8120e7",
+      "bytes": 11685
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-full/unified-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/backfill-producer.log",
+      "sha256": "58996c62a1f129d2e2afe76699c21dcb91f60c4349dbd9c9b1bfb071b71f4a74",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/broker-container.json",
+      "sha256": "b0952cd4f8f833a52795497b12bbfe50270c7a6c07d8e445ef0674c70eb79360",
+      "bytes": 14816
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/checkpoints-0d611b3ad37ba54fe91d7a9ea6abc5e8.json",
+      "sha256": "b82755e8f6e54b92f2d9feb4efa86940a236fda2f164f7c6e39119131841ed76",
+      "bytes": 8538
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/checkpoints-665239d4f6422e26eb848ebc8d756568.json",
+      "sha256": "cd14d04bfb7981e11d26a480ff67146a16c2c27eeae9c48b3a7bd1ff9c133682",
+      "bytes": 8559
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/checkpoints-fb44397b34fa04a9b87d449a17684348.json",
+      "sha256": "6f670407ea851e1c67ecc604d2600675c2e3394c5f0d841ab7171eae97116b82",
+      "bytes": 8593
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/final-exceptions-0d611b3ad37ba54fe91d7a9ea6abc5e8.json",
+      "sha256": "9d78a1d29fd1752df567871e464b2a9d573e94421aedfe591ef03876c1a1b734",
+      "bytes": 25436
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/final-exceptions-665239d4f6422e26eb848ebc8d756568.json",
+      "sha256": "dbd39958b4b4eca6a2ad3efb1d6b75dfa34f79978009a01f2a2a095d9b3b34ab",
+      "bytes": 25456
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/final-exceptions-fb44397b34fa04a9b87d449a17684348.json",
+      "sha256": "38c54069fb4ad7c348edfe0fb9efa25b1a76c331d99a2a4e293ea30aa25fffdc",
+      "bytes": 25456
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/harness-executed.py.gz",
+      "sha256": "2b2e051ea2fe06304771c3ddc52e9390fc3983a3a1493d2c9a0aae8e1abb705b",
+      "bytes": 11698
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/identity-merges-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/jobmanager-container.json",
+      "sha256": "5aea79cdc7a244b18aabbfad4909ac1b6c67b94f74e9781877f98fcaf13889f3",
+      "bytes": 17599
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/jobmanager-final.log.gz",
+      "sha256": "994eb41e62d53dd39a14ebb5ad01a7cb29f7c98ed5f15d2821a991268212a823",
+      "bytes": 21054
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/jobmanager-restart.log.gz",
+      "sha256": "45376525c6d1d60dded963eb707035752ff6c43afe5f090dd414b4ddfc3b0dbc",
+      "bytes": 18069
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/normal-producer.log",
+      "sha256": "9decee679dcfbf7eefc7e8e87f7ca1007a6d3ae8399d3a13e1a5940566553d89",
+      "bytes": 1513
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-checkpoints-0d611b3ad37ba54fe91d7a9ea6abc5e8.json",
+      "sha256": "77ad8eca7ab51fae308650706335dec726b7c714949cbecb6a87dc9defde07a7",
+      "bytes": 8717
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-checkpoints-665239d4f6422e26eb848ebc8d756568.json",
+      "sha256": "3625f0d8b3c2399a193a1ee0193655267c51f955cd58755feaa8d5b7527b0da3",
+      "bytes": 8751
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-checkpoints-fb44397b34fa04a9b87d449a17684348.json",
+      "sha256": "22f2620ae8501b2c31387587e16c33a4d247d9fd232ccd1136a2bc2090f3c7e1",
+      "bytes": 8739
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-exception-metadata.json",
+      "sha256": "5163134970d189d14e6b43437a89e65907d41bbb2974e9b56587db7435f4a7bf",
+      "bytes": 1407
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-exceptions-0d611b3ad37ba54fe91d7a9ea6abc5e8.json",
+      "sha256": "9c5df7a0cf842a1f4a6b2301c8f1128b9df3a6122ad52b66c88e9cbf177fffa1",
+      "bytes": 25878
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-exceptions-665239d4f6422e26eb848ebc8d756568.json",
+      "sha256": "9f1643a78963b2a358d6dd553de3780703c41b51e24f0415f43234553751e0e1",
+      "bytes": 25898
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/post-restart-exceptions-fb44397b34fa04a9b87d449a17684348.json",
+      "sha256": "8d21af5c80b224fde40766f7efd7a4426c1cf42546364e0e595613a82594402e",
+      "bytes": 25898
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/process-outcome.json",
+      "sha256": "9a17004088ac0c773a5819a64ce98f70cb18efc58519f1372b7babdf058f8b1e",
+      "bytes": 247
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/profile-updates-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/raw-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/resources.jsonl",
+      "sha256": "8a82b35cca25b560a6bc6387b5f3423f523f8f68b1188e728c2d88fb1de017fe",
+      "bytes": 1109055
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/restart-observations.jsonl",
+      "sha256": "69841a67b628b619340440865760b1bbbabf2e2d911359517c397bf61afca164",
+      "bytes": 202160
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/resumed-producer.log",
+      "sha256": "649bcc3468660560fc2eaa6ff14ba061b0288d6ee6252947af0045ebb0d27eff",
+      "bytes": 1522
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/scenario.jsonl",
+      "sha256": "6d834328a356a7daf4eb9c021a457f88237af701e1b9ac260eedee94d0acb745",
+      "bytes": 1393463
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/session-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/subscriptions.jsonl",
+      "sha256": "ead689cbe3c39d59563635f10d776cfb6fe4382baed952ffa663ec695e208f24",
+      "bytes": 39089
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/summary.json",
+      "sha256": "f3a4c0a8d390c695abbace58b973f2cef22b458098d78749751b8192278a56d6",
+      "bytes": 294928
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/taskmanager-container.json",
+      "sha256": "ee6e56311d3e5a3e086ae041dcfb4d6721c79d729b818bb513424ba82c7caad3",
+      "bytes": 17489
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/taskmanager-final.log.gz",
+      "sha256": "762e969c9e41168d471a1e27fe6aa6e9ab75f493f9152d3ac414cbd65ef80f3f",
+      "bytes": 28837
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/taskmanager-restart.log.gz",
+      "sha256": "2620b1eec30b0c2071fa8095e00a812f717645e94f059714083488d0b5fab615",
+      "bytes": 28008
+    },
+    {
+      "path": "docs/evidence/kas-2/pipeline/kas13-replay-complete/unified-events-config.txt",
+      "sha256": "cd6da0c76deea3c8a0bd8e4d3e6527fb736b22e9dc2c962e70a028814d173abd",
+      "bytes": 1487
+    }
+  ]
+}
