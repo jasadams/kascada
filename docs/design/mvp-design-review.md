@@ -1,6 +1,8 @@
 # Integrated MVP design review and implementation entry gate
 
-Issue: [KAS-6](https://trakkt.app/issues/KAS-6). Status: independently reviewed implementation plan, completed 2026-10-04.
+Issue: [KAS-6](https://trakkt.app/issues/KAS-6). Historical integrated review completed 2026-10-04.
+MVP scope reconciled by [KAS-42](https://trakkt.app/issues/KAS-42), 2026-10-08;
+use the approved scope in [MVP compatibility](mvp-compatibility.md#approved-mvp-scope-reconciliation--2026-10-08).
 This approves a dependency-ordered plan, not implemented Kafka compatibility,
 physical durability, benchmark targets or completion of the Arcstream MVP.
 
@@ -33,7 +35,7 @@ feature, a dummy quorum nor unused transport is added for the MVP.
 | Append → commitment | Complete frames, matching ProducerActivity for idempotent batches → co-located seal → ordered fdatasync → deterministic state application → C/HW → response eligibility |
 | Cancellation | Before admission: no append. After admission: interest can disappear, job/credits remain through terminal completion; no socket-dependent authority |
 | Catalog → files | Durable UUID/lifecycle intent precedes preparation; exact storage receipts precede Active; existing Active missing files stay offline |
-| Roll/retention → recovery | Exact Preparing successor and immutable checkpoint reference precede creation/deletion; source anchor pinned; no filename-derived healthy fallback |
+| Roll/internal lifecycle → recovery | Exact Preparing successor and immutable checkpoint reference precede creation/reclamation; source anchor pinned; no filename-derived healthy fallback; no automatic user-log deletion |
 | Groups → internal log | Eligible offset vector and generation/assignment/fence operations are committed versioned commands; complete snapshot preserves terminal generation floors |
 | Startup → Serving | Root lock/catalog/boot incarnation → recover roots/logs/coordinators → resolve lifecycle and authority epoch barriers → serving views/listener discovery |
 | Fetch → response | L/C/LSO and request-wide limits; committed batch/index lookup only; read buffers survive submitted I/O after waiter cancellation |
@@ -88,32 +90,32 @@ collapsing repeated empty epochs at one offset as pinned Kafka does. Authority's
 current epoch stays durable; the projection retains the L anchor and later distinct
 starts, with bounded history/snapshot bytes rather than one permanent entry per reboot.
 
-L3/L4 use startup topic definitions or a local CLI routed through the same catalog
-authority/lifecycle engine, with bounded validated configuration and durable receipts.
-This route is explicit general provisioning, not a listener-to-file bypass or a
-claimed Kafka CreateTopics implementation. C4 supplies the complete CreateTopics6
-route used by the pinned provisioning harness before C5/A2 start applications.
-Provision ordinary configured topics before Flink sources through those operations; application names/layouts stay deployment inputs. CreateTopics v6 is
-per-topic atomic and uses actual UUID/lifecycle receipts, timeout/unknown-outcome
-semantics and validateOnly with no files/IDs. RF=-1 resolves configured single-node
-RF1, RF1 succeeds, RF>1 rejects; partition-count defaults must be explicit and
-bounded. Duplicate topic names, invalid configs, unsupported assignments, quota
-and already-exists errors require pinned schema fixtures. DescribeConfigs v4 reads
-actual supported effective values/sources/defaults and requested synonyms/documentation
-flags; it cannot fabricate Redpanda-only settings or claim unsupported admin scope.
+KAS-53/54 implement bounded durable catalog/creation authority and general startup
+topic definitions or a local CLI through the same canonical storage engine.
+Provision configured topics before Flink sources; application names/layouts are
+deployment inputs. Creation/restart keeps UUID identity and exact durable receipts.
+No supported topic deletion/recreation workflow or all-bucket deletion acceptance
+is required. CreateTopics6/DescribeConfigs4 were capture-admin calls only and are
+excluded from mandatory MVP support; KAS-27 qualifies Fetch interoperability.
+Startup/local provisioning must never imply Kafka admin advertisement.
 
-Supported initial topic settings: cleanup.policy=delete, compression.type=producer,
-message.timestamp.type=CreateTime, max.message.bytes=1048576, retention.ms (default
-604800000), retention.bytes (default -1), segment.bytes (default 16777216), segment.ms
-(default 3600000). Validate legal ranges and budget interactions before mutation.
-Reject compaction, broker recompression, LogAppendTime and tiering/Redpanda-only
-write-caching settings when unsupported, rather than accept and ignore. Exact
-CreateTopics returned config/error fields and DescribeConfigs source IDs are wire
-fixture prerequisites. CreateTopics6 returns effective counts/configs, not the TopicId
-field added in v7. DescribeConfigs4 uses ConfigSource rather than v0 IsDefault.
-Null config-key selection means all supported keys; empty means none. Pin actual
-throttle/tag fields, optional synonyms/documentation and read-only/sensitive flags. Flush settings must describe the actual durable policy; do
-not expose a knob that silently weakens acks=1/all or copy reference caching defaults.
+User logs retain history locally until configured disk/reserve bounds, with no
+automatic deletion. The earlier cleanup.policy=delete and retention.ms=604800000 /
+retention.bytes defaults are superseded. Reject unsupported cleanup/retention
+requests/options, including retention.ms and retention.bytes, before mutation.
+Keep truthful log-start and bounded disk-pressure refusal, preserving prior durable
+state. Compression.type=producer, message.timestamp.type=CreateTime, native batch
+limits and bounded segment roll settings must describe actual implemented behavior;
+reject compaction, broker recompression, LogAppendTime, tiering and unsupported
+Redpanda-only write-caching options instead of accepting/ignoring them. Flush policy
+cannot silently weaken acks=1/all or copy the reference caching defaults.
+
+Persisted indexes are optional acceleration if bounded committed scanning meets
+limits. Physical orphan movement is optional if safe nonadoption, charged artifacts
+and restart hold. Required producer activity/expiry and coordinator offset-expiry /
+internal replacement-anchor lifecycle are separate from excluded user-log deletion.
+The broader config whitelist-removal experiment is post-MVP, not KAS-42 work or a
+KAS-43 prerequisite. Existing resource safety/profile qualification stays binding.
 
 Nontransactional InitProducerId v3 allocates fresh durable PID/epoch0; a local producer
 epoch bump is validated by its partition. Five-range retries, absent-state initialization
@@ -165,7 +167,7 @@ Kernel/page-cache charges and hidden library copies are measured separately.
 | Producers | 16,384 partition-producer entries globally, 4,096/partition, five retry ranges; actual capacity overhead also bound by 32MiB pool |
 | Groups/offsets | 64 group identities including retained terminal floors, 1,024 members/pending IDs globally/64 per group; 65,536 offset entries; offset metadata <=4KiB, all in shared 32MiB coordinator pool |
 | Fetch/session waits | 128 cached sessions globally, 128 partition bindings/session, 256 pending Fetch waits globally; session metadata charged within Fetch pool, monotonic 60s idle eviction |
-| Retained catalog intents | 1,024 deleted/aborted topic identities, 128 unfinished lifecycle intents globally; actual bytes still bounded by catalog pool/view and disk |
+| Retained catalog intents | 128 unfinished creation/bootstrap lifecycle intents globally; actual bytes bounded by catalog pool/view and disk. Historical 1,024 deletion/tombstone ceiling is not supported deletion/recreation scope |
 | Epoch/inventory state | 65,536 epoch-projection entries globally/4,096 per partition; owner inventory/projection charged to checkpoint/index pool; no silent required-history eviction |
 | Internal commands | Complete encoded native command batch <=1MiB; subtract Kafka record/batch and command overhead before accepting eligible vector, never silently split it |
 | Catalog/SQL | Four live catalog revisions <=4MiB each; one worker/connection, SQL cache <=4MiB/mmap disabled, eight queued commands <=8MiB combined command/result bytes |
@@ -257,16 +259,17 @@ commands/groups/offsets → unchanged integrations → complete pipeline/recover
 matched performance. An early non-idempotent client test is scoped intermediate
 verification; it never changes Arcstream's idempotent Java defaults for MVP acceptance.
 
-## Integrated reviewers, findings and resolutions
+## Historical integrated reviewers, findings and resolutions
 
 Reviewers: compat_review (client scope/protocol), fork_assessment (catalog/storage/
 recovery), iggy_adoption (resources/scheduling). Each reviewed prior consequential
-decisions and rechecked this integrated plan. No blocking findings remain.
+decisions and rechecked the original 2026-10-04 plan. No blocking findings remained
+at that snapshot; this is not final review evidence for KAS-42.
 
 | Integrated finding | Resolution |
 | --- | --- |
 | Fetch11 was advertised before session semantics | Move full bounded session/error/reset/close behavior into L4; C4 qualifies interoperability/pressure |
-| Early provisioning route was vague | Startup definitions/local CLI use catalog authority in L3/L4; Kafka CreateTopics6 completes at C4 before pinned deployment acceptance |
+| Early provisioning route was vague | Startup definitions/local CLI use catalog authority before applications; the historical CreateTopics6-before-acceptance requirement is superseded by KAS-42 capture-admin exclusion |
 | ProducerActivity wording conflated all batches | Companion is required for idempotent batches; limited non-idempotent L4 scope remains honest |
 | Full memory shape cannot be proven from byte counters | 336MiB global leased pools plus 48MiB planning reserve; separate loaded RSS/cgroup/cache/kernel growth qualification and limits |
 | F1 cannot calculate final absent schema/registry encodings | F1 proves envelopes/reservation mechanics; L1/L2/L3 reconfirm actual encodings before path activation |

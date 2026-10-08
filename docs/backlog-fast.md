@@ -88,16 +88,18 @@ Kyomi UI/server behavior. Script reuse and license attribution are recorded in
 Read-only Trakkt checks confirmed KAS has required agent-ready/needs-jason/
 bug/feature/improvement labels and Backlog/Todo/In Progress/In Review/Done/
 Cancelled statuses. Discover IDs at run time; this setup made no tracker changes.
-GitHub authentication works, but this checkout has no `origin` and no confirmed
-Kascada GitHub repository. No URL is invented. Until a real origin with main is
-configured, fetch/guard/worktree/push/PR gates cannot qualify real delivery.
+At the initial setup inspection, GitHub authentication worked but `origin` was
+absent; the missing-remote refusal below is historical. Current 2026-10-08
+read-only verification finds `origin=git@github.com:jasadams/kascada.git`, with
+local main and fetched origin/main 0/0 at `f31ae3c`. Recheck remote, fetch, guards
+and GitHub access on each pickup; documentation does not configure infrastructure.
 The local workflow file and helper tests are not hosted CI results. Hosted
 checks, branch protection and a Kascada merge-sweeper consumer remain unverified;
 report those dependencies explicitly rather than reverting to local-only Done.
 
 The local primary branch was renamed from `master` to `main` without changing
 history. `scripts/setup-hooks.sh` activated the tracked hooks for this clone and
-its worktrees. A real `check-ticket-in-flight.sh KAS-33` smoke check returned 3
-for missing remote/PR access, correctly refusing pickup. Formatting, all-target
+its worktrees. The initial `check-ticket-in-flight.sh KAS-33` smoke check returned 3
+for then-missing remote/PR access, correctly refusing pickup. Formatting, all-target
 check, Clippy and all-target tests passed locally; these do not qualify native
 I/O, Kafka client compatibility or hosted CI.

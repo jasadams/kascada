@@ -1,6 +1,7 @@
 # L2: Arcstream compatibility — storage work plan
 
-Status: implementation in progress, 2026-10-05. KAS-14–KAS-17 are qualified;
+Status: implementation in progress; historical evidence snapshot 2026-10-05,
+approved execution scope reconciled by KAS-42 on 2026-10-08. KAS-14–KAS-17 are qualified;
 KAS-18 segment inventory and crash-safe rolling is in progress. Actual size/age
 rolls and checkpoint session integration pass on both GNU backends; the unchanged
 repeated-roll scenario now passes through its final checkpoint and full-source
@@ -34,8 +35,8 @@ by this completion definition. These IDs do not move any required work beyond L2
 | Work package within L2 | Required outcome |
 | --- | --- |
 | Storage, KAS-14–KAS-20 | Canonical append/commit, checkpoints, rolling, strict recovery and independent storage qualification |
-| Catalog/bootstrap and Kafka serving, existing L3–L5 slices | Durable catalog, honest supported produce/fetch APIs, readback/indexes and required retention |
-| Required client semantics, existing C1–C5 slices | Producer identities/idempotence, groups, durable offsets, required admin/configuration and pinned client integrations |
+| Catalog/bootstrap and Kafka serving, existing L3–L5 slices | Durable catalog, honest supported produce/fetch APIs, bounded committed readback and safe disk-pressure refusal |
+| Required client semantics, existing C1–C5 slices | Producer identities/idempotence, groups, durable offsets, general startup/local provisioning and pinned client integrations |
 | Arcstream acceptance, existing A1–A4 slices | Unchanged isolated pipeline, verified backfill, restart/replay, bounded failures and measured baseline comparison |
 
 The remaining work packages are tracked as KAS-21–KAS-31 with blocking relations;
@@ -192,8 +193,8 @@ reclamation is activated here; those remain L5/C2. Prerequisite: L2.3.
 
 ### L2.5 — Segment inventory and durable live rolling
 
-Scope reset after KAS-32, 2026-10-05: KAS-33–KAS-42 simplify the underlying
-resource/lifetime machinery; KAS-43 requalifies this existing live path. Restart
+Scope reset after KAS-32, 2026-10-05: KAS-33–41 simplify the underlying
+resource/lifetime machinery; KAS-42 reconciles documentation only; KAS-43 requalifies this existing live path. Restart
 Preparing reconciliation is allocated to L2.6/KAS-19 rather than making the live
 writer depend on recovery that was scheduled after it. The acceptance is retained.
 
@@ -212,16 +213,16 @@ Acceptance: crashes/lost namespace outcomes at every transition, generation
 exhaustion/nonreuse and sealed terminal position/C/sequence verification.
 Missing Active-file rejection and exact Preparing recovery remain required in
 L2.6. Size/age triggers are bounded
-and do not induce idle busy work. No retention deletion yet. Prerequisite: L2.4.
+and do not induce idle busy work. Automatic user-log deletion is excluded. Prerequisite: L2.4.
 
 ### L2.6 — Strict bounded recovery and safe restart handoff
 
-KAS-19 is a tracking umbrella, not one implementation ticket. Its approved
-replay, resynchronization, resume, tail, quarantine and handoff work is tracked
+KAS-19 is a bounded final recovery evidence-review worker. Its approved
+replay, resynchronization, resume, tail, artifact accounting and handoff implementation is tracked
 as KAS-44–KAS-50 in the [recovery execution plan](../planning-backlog-split-proposal.md).
-Follow their prerequisites and the session boundary in AGENTS.md. KAS-19 owns
-exact interrupted Preparing recovery and missing Active-file
-rejection transferred from L2.5; these requirements are not waived.
+Follow their prerequisites and the session boundary in AGENTS.md. KAS-19 reviews evidence for
+exact interrupted Preparing recovery and missing Active-file rejection implemented
+by those children and transferred from L2.5; these requirements are not waived.
 
 Under the root lease and supplied authority witnesses, validate canonical state,
 required checkpoint identity/hash/frontier and recorded inventory. Scan strictly
@@ -236,8 +237,9 @@ truncated; synchronize truncation before reuse. Complete CRC-invalid/impossible
 frames, interior damage, damaged required seals/checkpoints or Sealed tails go
 Offline. Never search forward for another magic or import orphan filenames as
 authority. Adopt valid persisted-but-unobserved groups, then resynchronize their
-prefix before publishing recovered D/C. Resolve exact roll intents and quarantine
-bounded foreign/orphan work after validating authority. No serving until the
+prefix before publishing recovered D/C. Resolve exact roll intents and classify/
+account bounded foreign/orphan work after validating authority. Physical movement
+is optional if safe nonadoption, exact accounting and repeat-restart hold. No serving until the
 future catalog/lifecycle/epoch/coordinator barriers complete.
 
 Acceptance: independent state/frontier/readback agrees across complete/lost
@@ -246,6 +248,10 @@ identity corruption. C never loses a receipted prefix; speculative tails do not
 leak; restart performs no healthy empty fallback. Prerequisites: L2.4, L2.5.
 
 ### L2.7 — Integrated storage fault/resource qualification and L3 handoff
+
+KAS-52 composes the runner after KAS-19; KAS-20 alone performs this integrated
+qualification after KAS-52. KAS-19 reviews recovery child coverage without rerunning
+this matrix. These evidence workers do not absorb implementation fixes.
 
 Drive the real canonical engine in isolated roots on two owners. An independent
 external ledger records only observed committed engine receipts, with operation
@@ -271,8 +277,8 @@ Obtain independent architecture/failure review and resolve applicable findings.
 Completion labels syscall ordering/process-crash evidence and the conditional
 stable-storage contract separately. Real power-loss/filesystem/device qualification
 remains a separate gate before a physical survival claim. Handoff documents exact
-L3 authority/bootstrap inputs, L4 receipt/visibility mapping and L5/C2 retention
-and coordinator replay prerequisites. Prerequisite: L2.6.
+KAS-53/54 authority/bootstrap inputs, KAS-56 receipt/visibility mapping and
+KAS-23 disk refusal plus KAS-62/63 coordinator replay/internal lifecycle prerequisites. Prerequisite: L2.6.
 
 ## Alternatives and scope choices
 
@@ -284,9 +290,13 @@ publishes Serving. Root lifetime and typed receipt boundaries remain reusable
 for later distribution; no consensus placeholders or unused remote transport.
 
 Serializing checkpoint qualification before roll keeps the first rolling path's
-generation/inventory/anchor behavior tight. Physical retention and disposable
-indexes stay in L5; until qualified, bounded capacity exhaustion causes pressure,
-not deletion of necessary producer/coordinator history. Populated coordinator
+generation/inventory/anchor behavior tight. Automatic user-log deletion is
+excluded from this MVP: retain history to configured disk bounds, report truthful
+log-start and refuse safely at capacity. Reject unsupported cleanup/retention
+options; no cleanup.policy=delete or seven-day user-log default. Persisted indexes
+are optional acceleration if bounded scanning meets the limits. Required durable
+producer activity/expiry and coordinator offset-expiry/internal replacement-anchor
+lifecycle remain mandatory; pressure never deletes required history. Populated coordinator
 interpretation stays in C2, where all mutation still uses this append path.
 
 Every ticket includes independent review and evidence-linked completion. Narrow

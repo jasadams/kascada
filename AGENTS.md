@@ -26,8 +26,11 @@ Kyomi ticket IDs, crates or repository URLs for Kascada work.
 Select the highest-priority unblocked `agent-ready` KAS ticket, breaking ties by
 creation time. Completed or cancelled prerequisites do not block selection.
 The urgent simplification tickets KAS-33 through KAS-43 take precedence over
-remaining milestone work; honor dependency order. KAS-33 is first. Do not pick
-tracking umbrellas as implementation tickets.
+remaining milestone work; honor dependency order and completed prerequisites.
+KAS-42 reconciles documentation; broad configuration whitelist removal is post-MVP
+and does not block KAS-43. KAS-19 and KAS-21–KAS-26 now own bounded final evidence
+checks after their approved implementation children, not tracking umbrellas.
+Do not pick tracking umbrellas as implementation tickets.
 
 Use one implementation worker per ticket worktree and inspect existing changes
 before starting. Fetch `origin/main`, run the shared in-flight guard before

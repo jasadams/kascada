@@ -7,8 +7,10 @@ commands; it does not waive any canonical gate.
 ## Worktree Setup
 
 Run pickup and stranded-claim checks from `/home/jason/repos/kascada`. Confirm the
-actual `origin` exists and GitHub access works before claiming; no remote is
-currently configured. Do not fabricate one. Fetch before trusting cached refs:
+actual `origin` exists and GitHub access works before claiming. On 2026-10-08
+`origin` is `git@github.com:jasadams/kascada.git`; local main and fetched origin/main
+were 0/0 at `f31ae3c`. This is a dated observation, not a future pickup check or
+hosted CI result. Do not configure a remote. Fetch before trusting cached refs:
 
 ```sh
 git -C /home/jason/repos/kascada fetch origin main
