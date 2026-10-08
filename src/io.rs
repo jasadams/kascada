@@ -36,7 +36,7 @@ use std::{
     rc::Rc,
     sync::{
         Mutex,
-        atomic::{AtomicBool, Ordering},
+        atomic::{AtomicBool, AtomicU64, Ordering},
     },
     task::{Context, Poll, Waker},
 };
@@ -564,6 +564,7 @@ struct CloseState {
 struct CloseControl {
     state: Mutex<CloseState>,
     claimed: AtomicBool,
+    growth_obligations: AtomicU64,
     owner: OwnerToken,
     root: Option<RootInode>,
 }
@@ -671,6 +672,44 @@ impl FileIdentity {
             .map_err(|_| IoError::StaleOwner)
     }
 }
+/// One pending canonical growth claim; shares the already paid identity control.
+/// The claim's existing inline/reference admission funds this RAII observation.
+pub(crate) struct GrowthIdentity(FileIdentity);
+impl std::ops::Deref for GrowthIdentity {
+    type Target = FileIdentity;
+    fn deref(&self) -> &FileIdentity {
+        &self.0
+    }
+}
+impl Drop for GrowthIdentity {
+    fn drop(&mut self) {
+        let old = self
+            .0
+            .control
+            .get()
+            .growth_obligations
+            .fetch_sub(1, Ordering::AcqRel);
+        assert!(old != 0, "live growth obligation");
+    }
+}
+impl FileIdentity {
+    pub(crate) fn has_growth_obligations(&self) -> bool {
+        self.control
+            .get()
+            .growth_obligations
+            .load(Ordering::Acquire)
+            != 0
+    }
+    pub(crate) fn claim_growth(&self) -> Result<GrowthIdentity, IoError> {
+        let identity = self.try_clone()?;
+        self.control
+            .get()
+            .growth_obligations
+            .fetch_update(Ordering::AcqRel, Ordering::Acquire, |n| n.checked_add(1))
+            .map_err(|_| IoError::Admission(ReserveError::Exhausted))?;
+        Ok(GrowthIdentity(identity))
+    }
+}
 /// One pre-mutation observer of this exact handle's eventual physical close.
 /// It does not keep the descriptor alive and does not consume the close task's
 /// private receipt. Dropping observer interest cannot cancel physical close.
@@ -765,6 +804,11 @@ pub struct FileHandle {
     core: LeasedArc<FileCore>,
 }
 impl FileHandle {
+    /// Owner-local observation; accepted operations retain their own core reference.
+    /// Callers must exclude any new admission between this check and transfer.
+    pub(crate) fn is_exclusively_held(&self) -> bool {
+        self.core.is_unique()
+    }
     /// Read-only identity of this canonical FileCore. This creates no alias or
     /// ordinary admission; the caller separately verifies accepted owner scope.
     pub(crate) fn matches_identity(&self, identity: &FileIdentity) -> bool {
@@ -1088,6 +1132,7 @@ impl IoAdapter {
                     task_waker: None,
                 }),
                 claimed: AtomicBool::new(false),
+                growth_obligations: AtomicU64::new(0),
                 owner: self.ctx.token(),
                 root: root.as_ref().map(RootLease::identity),
             },

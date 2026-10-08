@@ -464,5 +464,268 @@ fn paid<F: Future>(pool: &crate::resources::Budget, work: F) -> Result<PaidRun<F
         _credit: credit,
     })
 }
+
+/// Accepted private one-file qualification. No raw custody accessor is exposed:
+/// even a read-only FileHandle borrow would permit a later write alias.
+pub(crate) struct SealedQualification {
+    custody: ReconciliationCustody,
+    snapshot: QualifiedSnapshot,
+    key: ImportedKey,
+    expected: crate::codec::state::InventoryEntry,
+    proof: Option<super::source_replay::SealedSource>,
+    failed: bool,
+    _credit: Lease,
+}
+pub(crate) struct SealedCustody {
+    qualification: SealedQualification,
+}
+pub(crate) struct SealedRefusal {
+    pub(crate) custody: ReconciliationCustody,
+    pub(crate) snapshot: QualifiedSnapshot,
+    pub(crate) error: ImportError,
+}
+impl ReconciliationCustody {
+    /// Before acceptance every refusal returns the exact original backing,
+    /// owner, root, files, ledgers and retirement control without mutation.
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn prepare_sealed(
+        self,
+        snapshot: QualifiedSnapshot,
+        key: ImportedKey,
+    ) -> Result<SealedQualification, SealedRefusal> {
+        let result = (|| {
+            self.owner().verify_storage().map_err(ImportError::Owner)?;
+            snapshot
+                .validate(self.owner())
+                .map_err(|_| ImportError::Invalid)?;
+            let state = self
+                .state_key()
+                .and_then(|k| self.file(k))
+                .ok_or(ImportError::Invalid)?;
+            let file = self.file(key).ok_or(ImportError::Invalid)?;
+            use crate::codec::state::{ArrayItem, Limits, RecordKind, RecordRef, ValueRef};
+            let record = RecordRef::payload(RecordKind::PartitionState, &snapshot.bytes()[112..]);
+            let ValueRef::Array(rows) = record
+                .field(4, Limits::default())
+                .map_err(|_| ImportError::Invalid)?
+            else {
+                return Err(ImportError::Invalid);
+            };
+            // Canonical State validation already proves ordered unique rows.
+            // Generation 1 can only be first; no unbounded inventory search.
+            let Some(Ok(ArrayItem::Inventory(expected))) = rows.iter().next() else {
+                return Err(ImportError::Invalid);
+            };
+            if expected.generation != 1
+                || expected.status != 3
+                || self.entries()[key.index].name() != "segment-0000000000000001.log"
+                || !state.file().is_exclusively_held()
+            {
+                return Err(ImportError::Invalid);
+            }
+            if !self.directory().is_exclusively_held()
+                || !self.accounted()
+                || key.index == 0
+                || snapshot.header().kind != crate::codec::envelope::SnapshotKind::State
+                || !snapshot.matches_file(state.file())
+                || Some(snapshot.metadata()) != self.entries()[0].metadata
+                || !file.file().is_exclusively_held()
+                || file.disk().class() != Some(DiskClass::Log)
+                || file.disk().pending_destination().is_some()
+                || file
+                    .disk()
+                    .file_identity()
+                    .is_none_or(|id| id.has_growth_obligations())
+                || self
+                    .metadata(key)
+                    .is_none_or(|m| file.disk().charge() != Capacity::new(m.length, 1))
+            {
+                return Err(ImportError::Invalid);
+            }
+            self.owner()
+                .context()
+                .memory()
+                .pool(Pool::Checkpoint)
+                .try_reserve(Capacity::new(
+                    (size_of::<SealedQualification>() + size_of::<SealedCustody>()) as u64,
+                    1,
+                ))
+                .map(|credit| (credit, expected))
+                .map_err(|_| ImportError::Pressure)
+        })();
+        match result {
+            Ok((credit, expected)) => Ok(SealedQualification {
+                custody: self,
+                snapshot,
+                key,
+                expected,
+                proof: None,
+                failed: false,
+                _credit: credit,
+            }),
+            Err(error) => Err(SealedRefusal {
+                custody: self,
+                snapshot,
+                error,
+            }),
+        }
+    }
+}
+impl SealedQualification {
+    /// The workspace must retain independent empty-origin provenance. Existing
+    /// SourceReplay enforces that constraint; no checkpoint seed is accepted.
+    pub(crate) fn qualify<'a>(
+        &'a mut self,
+        workspace: &'a mut super::replay_workspace::ReplayWorkspace,
+    ) -> Result<impl Future<Output = Result<(), ImportError>> + use<'a>, ImportError> {
+        if self.failed || self.proof.is_some() {
+            return Err(ImportError::Failed);
+        }
+        let pool = self
+            .custody
+            .owner()
+            .context()
+            .memory()
+            .pool(Pool::Checkpoint)
+            .clone();
+        paid(&pool, self.run(workspace))
+    }
+    async fn run(
+        &mut self,
+        workspace: &mut super::replay_workspace::ReplayWorkspace,
+    ) -> Result<(), ImportError> {
+        self.failed = true; // Sticky on entered cancellation or unknown outcome.
+        // Requalify the current named state through its existing verifier. The
+        // supplied proof could have preceded an alias write before acceptance.
+        let state = self
+            .custody
+            .file(self.custody.state_key().ok_or(ImportError::Invalid)?)
+            .ok_or(ImportError::Invalid)?;
+        let state_metadata = named_metadata(
+            &self.custody,
+            self.custody.state_key().ok_or(ImportError::Invalid)?,
+        )
+        .await?;
+        if state_metadata != self.snapshot.metadata() {
+            return Err(ImportError::Invalid);
+        }
+        let current = super::snapshot_inspection::SnapshotInspection::prepare(
+            self.custody.owner(),
+            self.custody.io.clone(),
+            state.file(),
+            crate::codec::envelope::SnapshotKind::State,
+        )
+        .map_err(|_| ImportError::Failed)?
+        .inspect()
+        .await
+        .map_err(|_| ImportError::Failed)?;
+        if current.sha256() != self.snapshot.sha256()
+            || current.metadata() != self.snapshot.metadata()
+        {
+            return Err(ImportError::Invalid);
+        }
+        let expected = self.expected;
+        let file = self.custody.file(self.key).ok_or(ImportError::Invalid)?;
+        let mut replay = super::source_replay::SourceReplay::prepare(
+            self.custody.owner(),
+            self.custody.io.clone(),
+            workspace,
+        )
+        .map_err(|_| ImportError::Failed)?;
+        replay
+            .begin_source(file, expected)
+            .map_err(|_| ImportError::Invalid)?;
+        while replay
+            .next_boundary()
+            .map_err(|_| ImportError::Failed)?
+            .await
+            .map_err(|_| ImportError::Failed)?
+            .is_some()
+        {}
+        let proof = replay.take_sealed().ok_or(ImportError::Invalid)?;
+        if !file.file().matches_identity(&proof.identity)
+            || Some(proof.metadata) != self.custody.metadata(self.key)
+            || proof.expected != expected
+            || proof.terminal.anchor.generation != expected.generation
+        {
+            return Err(ImportError::Invalid);
+        }
+        drop(replay);
+        if named_metadata(&self.custody, self.key).await? != proof.metadata
+            || named_metadata(
+                &self.custody,
+                self.custody.state_key().ok_or(ImportError::Invalid)?,
+            )
+            .await?
+                != self.snapshot.metadata()
+        {
+            return Err(ImportError::Invalid);
+        }
+        self.snapshot
+            .validate(self.custody.owner())
+            .map_err(|_| ImportError::Failed)?;
+        self.proof = Some(proof);
+        self.failed = false;
+        Ok(())
+    }
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn finish(self) -> Result<SealedCustody, Self> {
+        if self.failed
+            || self.proof.is_none()
+            || self.snapshot.validate(self.custody.owner()).is_err()
+        {
+            return Err(self);
+        }
+        Ok(SealedCustody {
+            qualification: self,
+        })
+    }
+}
+impl SealedCustody {
+    pub(crate) fn generation(&self) -> u64 {
+        self.qualification
+            .proof
+            .as_ref()
+            .expect("qualified")
+            .expected
+            .generation
+    }
+    pub(crate) fn metadata(&self) -> FileMetadata {
+        self.qualification
+            .proof
+            .as_ref()
+            .expect("qualified")
+            .metadata
+    }
+    pub(crate) fn header(&self) -> &[u8; crate::codec::envelope::SEGMENT_LEN] {
+        &self.qualification.proof.as_ref().expect("qualified").header
+    }
+}
+
+async fn named_metadata(
+    custody: &ReconciliationCustody,
+    key: ImportedKey,
+) -> Result<FileMetadata, ImportError> {
+    let file = custody.file(key).ok_or(ImportError::Invalid)?;
+    let receipt = custody
+        .io
+        .named_file_metadata(
+            custody.directory(),
+            file.file(),
+            custody.entries()[key.index].name(),
+        )
+        .map_err(ImportError::Io)?;
+    let metadata = receipt
+        .wait()
+        .map_err(ImportError::Io)?
+        .await
+        .map_err(ImportError::Io)?
+        .map_err(ImportError::Io)?;
+    receipt
+        .validate_owner(custody.owner().context())
+        .map_err(ImportError::Io)?;
+    Ok(metadata)
+}
+
 #[cfg(test)]
 mod tests;

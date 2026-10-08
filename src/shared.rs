@@ -51,6 +51,9 @@ impl<T> LeasedArc<T> {
             reference,
         })
     }
+    pub(crate) fn is_unique(&self) -> bool {
+        Arc::strong_count(self.inner.as_ref().expect("live leased metadata")) == 1
+    }
     pub fn get(&self) -> &T {
         &self.inner.as_ref().expect("live leased metadata").value
     }
@@ -91,7 +94,10 @@ mod tests {
             budget.used(),
             Capacity::new(control.bytes + reference.bytes, 1)
         );
+        assert!(value.is_unique());
         let other = value.try_clone().unwrap();
+        assert!(!value.is_unique());
+        assert!(!other.is_unique());
         let used = Capacity::new(control.bytes + 2 * reference.bytes, 1);
         assert_eq!(budget.used(), used);
         assert_eq!(value.try_clone().unwrap_err(), ReserveError::Exhausted);
@@ -99,6 +105,7 @@ mod tests {
         assert!(LeasedArc::try_new(&budget, 99u64).is_err());
         assert_eq!(budget.used(), used);
         drop(value);
+        assert!(other.is_unique());
         assert_eq!(*other.get(), 17);
         assert_eq!(
             budget.used(),

@@ -55,6 +55,12 @@ impl IoAdapter {
     }
 }
 impl ReadPermit {
+    #[cfg(test)]
+    pub(crate) fn fixture_execute_unknown_read(self) -> Receipt<FileCompletion> {
+        use super::transfer_tests::{Script, Step};
+        let (script, _) = Script::new(&[Step::Limit(1), Step::Error(libc::EIO)]);
+        self.execute_inner(Some(script), None)
+    }
     pub(crate) fn identity(&self) -> &FileIdentity {
         &self.identity
     }

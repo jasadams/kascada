@@ -12,7 +12,7 @@ use crate::{
         state::{InventoryEntry, SourcePosition},
     },
     cpu::{CpuFailure, CpuValue, CpuWork},
-    io::{FileIdentity, IoAdapter, IoError},
+    io::{FileIdentity, FileMetadata, IoAdapter, IoError},
     resources::{Capacity, Lease, Pool, ReserveError},
     runtime::ShardContext,
 };
@@ -64,10 +64,23 @@ struct Source<'f> {
     stored: &'f StoredFile,
     identity: FileIdentity,
     expected: InventoryEntry,
+    metadata: Option<FileMetadata>,
+    header: Option<[u8; SEGMENT_LEN]>,
     length: Option<u64>,
     framing: Option<FramingScan>,
     position: u64,
     collecting: bool,
+    proof_credit: Option<Lease>,
+}
+/// Only the canonical complete framing and semantic EOF path constructs this.
+/// Facts alone grant no custody, mutation, recovery or descriptor-close rights.
+pub(super) struct SealedSource {
+    pub(super) identity: FileIdentity,
+    pub(super) expected: InventoryEntry,
+    pub(super) metadata: FileMetadata,
+    pub(super) header: [u8; SEGMENT_LEN],
+    pub(super) terminal: FramingEnd,
+    _credit: Lease,
 }
 /// Keeps one projection lineage across all source files. The caller must retain
 /// canonical custody and exclusion for the complete chain; no inode is reopened.
@@ -78,6 +91,7 @@ pub(crate) struct SourceReplay<'w, 'f> {
     workspace: &'w mut ReplayWorkspace,
     source: Option<Source<'f>>,
     previous: Option<FramingEnd>,
+    sealed: Option<SealedSource>,
     failed: bool,
     terminal: bool,
     _representation: Lease,
@@ -116,6 +130,7 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             workspace,
             source: None,
             previous: None,
+            sealed: None,
             failed: false,
             terminal: false,
             _representation: representation,
@@ -130,6 +145,9 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
         if self.failed || self.terminal || self.source.is_some() {
             return Err(ReplayError::Damage);
         }
+        // A new source consumes the prior terminal's extraction opportunity.
+        // Lineage remains in `previous`; proof/control storage stays bounded.
+        self.sealed = None;
         let result = (|| {
             self.scope.validate(&self.ctx).map_err(ReplayError::Cpu)?;
             if !(1..=3).contains(&expected.status)
@@ -161,14 +179,28 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             if expected.base != anchor.c || (self.previous.is_none() && expected.generation != 1) {
                 return Err(ReplayError::Damage);
             }
+            let proof_credit = if expected.status == 3 {
+                Some(
+                    self.ctx
+                        .memory()
+                        .pool(Pool::Checkpoint)
+                        .try_reserve(Capacity::new(size_of::<SealedSource>() as u64, 1))
+                        .map_err(ReplayError::Pressure)?,
+                )
+            } else {
+                None
+            };
             self.source = Some(Source {
                 stored,
                 identity,
                 expected,
+                metadata: None,
+                header: None,
                 length: None,
                 framing: None,
                 position: SEGMENT_LEN as u64,
                 collecting: false,
+                proof_credit,
             });
             Ok(())
         })();
@@ -176,6 +208,12 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             self.failed = true;
         }
         result
+    }
+    pub(super) fn take_sealed(&mut self) -> Option<SealedSource> {
+        if self.failed || self.source.is_some() {
+            return None;
+        }
+        self.sealed.take()
     }
     pub(crate) fn workspace(&self) -> Result<&ReplayWorkspace> {
         if self.failed || self.source.as_ref().is_some_and(|s| s.collecting) {
@@ -253,6 +291,13 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             {
                 return Err(ReplayError::Damage);
             }
+            source.header = Some(
+                bytes
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| ReplayError::Damage)?,
+            );
+            source.metadata = Some(observed);
             source.framing = Some(framing);
             source.length = Some(observed.length);
             return Ok(Some(SourcePosition {
@@ -275,7 +320,7 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
                 .map_err(ReplayError::Io)?;
             receipt.validate_owner(&self.ctx).map_err(ReplayError::Io)?;
             drop(receipt);
-            if actual.links != 1 || actual.length != length {
+            if Some(actual) != source.metadata {
                 return Err(ReplayError::Damage);
             }
             self.scope
@@ -301,8 +346,16 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             }
             // A successor may only follow a completely verified Sealed source.
             if source.expected.status == 3 {
+                let source = self.source.take().ok_or(ReplayError::Damage)?;
+                self.sealed = Some(SealedSource {
+                    identity: source.identity,
+                    expected: source.expected,
+                    metadata: actual,
+                    header: source.header.ok_or(ReplayError::Damage)?,
+                    terminal: end,
+                    _credit: source.proof_credit.ok_or(ReplayError::Damage)?,
+                });
                 self.previous = Some(end);
-                self.source = None;
             } else {
                 // Terminal Active/Preparing cannot be used to start a successor.
                 self.previous = None;
