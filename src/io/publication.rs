@@ -1,6 +1,9 @@
 //! Root-bound, serial namespace publication. This is an I/O capability only:
 //! the partition owner supplies durable authority and retains physical disk credits.
 //! Every ordinary reservation precedes the first filesystem mutation.
+use super::helper_custody::{
+    HelperCell, HelperInput, HelperJob, HelperPayload, HelperTerminal, HelperToken, dispatch_helper,
+};
 use super::*;
 use crate::storage::root::RootLease;
 pub(in crate::io) mod session;
@@ -347,7 +350,7 @@ pub struct PublicationPermit {
     plan: PublicationPlan,
     resources: ExecutionResources,
 }
-struct StageFailure {
+pub(super) struct StageFailure {
     stage: PublicationStage,
     error: std::io::Error,
     mutation_attempted: bool,
@@ -384,7 +387,7 @@ struct PublicationWork {
     publication_identity: FileIdentity,
     buffer: OwnedBuffer,
     initial: OpenWait,
-    initial_output: OpenOutput,
+    initial_output: HelperToken,
     terminal: FinishWait,
     terminal_output: FinishOutput,
     helper_root: RootLease,
@@ -402,36 +405,36 @@ struct ExecutionResources {
     #[cfg(test)]
     after_file_sync: Option<tests::AfterSyncPause>,
 }
-struct OpenedPublication {
+pub(super) struct OpenedPublication {
     // One owned helper pin crosses the actual open completion and is consumed
     // by the serial finish helper. No post-creation root alias is admitted.
     root: RootLease,
     directories: [Option<std::fs::File>; MAX_PUBLICATION_DEPTH],
     file: std::fs::File,
 }
+struct OpenAdmission<'a> {
+    io: Rc<IoAdapter>,
+    lanes: Rc<Lanes>,
+    slot: usize,
+    lane: &'a mut Option<Lane>,
+    sync: &'a mut Option<SyncLane>,
+}
+struct OpenCustody {
+    cell: HelperCell,
+    pending: RefCell<Option<HelperJob>>,
+    consumed: Cell<bool>,
+}
 enum OpenWait {
-    Standalone(Receipt<Result<OpenedPublication, StageFailure>>),
+    Standalone(HelperCell),
     Session(usize),
 }
 enum FinishWait {
     Standalone(Receipt<Result<(), StageFailure>>),
     Session(usize),
 }
-enum OpenOutput {
-    Standalone(LeasedArc<Completion<Result<OpenedPublication, StageFailure>>>),
-    Session(session::HelperGuard),
-}
 enum FinishOutput {
     Standalone(LeasedArc<Completion<Result<(), StageFailure>>>),
     Session(session::HelperGuard),
-}
-impl OpenOutput {
-    fn complete(&self, result: Result<OpenedPublication, StageFailure>) {
-        match self {
-            Self::Standalone(output) => helper_complete(output, result),
-            Self::Session(output) => output.complete(session::HelperResult::Open(result)),
-        }
-    }
 }
 impl FinishOutput {
     fn complete(&self, result: Result<(), StageFailure>) {
@@ -444,17 +447,38 @@ impl FinishOutput {
 impl OpenWait {
     async fn receive(
         self,
-        physical: Option<&session::PhysicalRoot>,
+        opens: Option<&[Option<OpenCustody>; 3]>,
     ) -> Result<Result<OpenedPublication, StageFailure>, IoError> {
-        match self {
-            Self::Standalone(receipt) => receipt.wait()?.await,
+        let terminal = match self {
+            Self::Standalone(cell) => poll_fn(|cx| cell.poll_terminal(cx)).await,
             Self::Session(index) => {
-                match poll_fn(|cx| physical.expect("session control").poll_helper(index, cx))
-                    .await?
-                {
-                    session::HelperResult::Open(result) => Ok(result),
-                    _ => Err(IoError::Invalid),
-                }
+                let opens = opens.expect("session Open custody");
+                let result = poll_fn(|cx| {
+                    opens[index]
+                        .as_ref()
+                        .expect("Open cell")
+                        .cell
+                        .poll_terminal(cx)
+                })
+                .await;
+                opens[index]
+                    .as_ref()
+                    .expect("Open custody")
+                    .consumed
+                    .set(true);
+                result
+            }
+        };
+        match terminal {
+            HelperTerminal::Returned(HelperPayload::RootedOpen(result)) => Ok(result),
+            HelperTerminal::FailedUnknown => Err(IoError::TaskFailed),
+            HelperTerminal::NotDispatched => Ok(Err(StageFailure {
+                stage: PublicationStage::RootVerification,
+                error: std::io::Error::from(std::io::ErrorKind::BrokenPipe),
+                mutation_attempted: false,
+            })),
+            HelperTerminal::Returned(HelperPayload::Reconciliation(_)) => {
+                unreachable!("Open result type")
             }
         }
     }
@@ -471,25 +495,10 @@ impl FinishWait {
                     .await?
                 {
                     session::HelperResult::Finish(result) => Ok(result),
-                    _ => Err(IoError::Invalid),
                 }
             }
         }
     }
-}
-struct OpenPublicationJob {
-    predecessor_fd: Option<i32>,
-    predecessor_name: Option<CString>,
-    #[cfg(test)]
-    open_pause: Option<FixturePublicationGate>,
-    root: RootLease,
-    parent_fd: i32,
-    ancestors: [Option<CString>; MAX_PUBLICATION_DEPTH],
-    depth: usize,
-    temporary: CString,
-    output: OpenOutput,
-    #[cfg(test)]
-    fault: Option<FixturePublicationFault>,
 }
 struct FinishPublicationJob {
     predecessor_fd: Option<i32>,
@@ -631,7 +640,7 @@ impl Dispatchable for DuplicateDirectoryJob {
         helper_complete(&self.output, result);
     }
 }
-struct OpenBody {
+pub(super) struct OpenBody {
     predecessor_fd: Option<i32>,
     predecessor_name: Option<CString>,
     #[cfg(test)]
@@ -644,44 +653,7 @@ struct OpenBody {
     #[cfg(test)]
     fault: Option<FixturePublicationFault>,
 }
-impl OpenPublicationJob {
-    // A separate call boundary frees the helper Box before the result guard
-    // can signal retirement, including unwind of the owned body.
-    #[allow(clippy::boxed_local)]
-    fn unbox(job: Box<Self>) -> (OpenBody, OpenOutput) {
-        let Self {
-            predecessor_fd,
-            predecessor_name,
-            #[cfg(test)]
-            open_pause,
-            root,
-            parent_fd,
-            ancestors,
-            depth,
-            temporary,
-            output,
-            #[cfg(test)]
-            fault,
-        } = *job;
-        (
-            OpenBody {
-                predecessor_fd,
-                predecessor_name,
-                #[cfg(test)]
-                open_pause,
-                root,
-                parent_fd,
-                ancestors,
-                depth,
-                temporary,
-                #[cfg(test)]
-                fault,
-            },
-            output,
-        )
-    }
-}
-fn open_body(body: OpenBody) -> Result<OpenedPublication, StageFailure> {
+pub(super) fn open_body(body: OpenBody) -> Result<OpenedPublication, StageFailure> {
     let OpenBody {
         predecessor_fd,
         predecessor_name,
@@ -753,23 +725,6 @@ fn open_body(body: OpenBody) -> Result<OpenedPublication, StageFailure> {
         error,
         mutation_attempted,
     })
-}
-impl Dispatchable for OpenPublicationJob {
-    fn run(self: Box<Self>) {
-        // The unbox call returns only after its Box allocation is deallocated.
-        // The called owned body retires all its fields before output guard Drop.
-        let (body, output) = Self::unbox(self);
-        match std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| open_body(body))) {
-            Ok(result) => output.complete(result),
-            Err(panic) => {
-                match output {
-                    OpenOutput::Standalone(output) => drop(TerminalGuard { output }),
-                    OpenOutput::Session(guard) => drop(guard),
-                }
-                std::panic::resume_unwind(panic);
-            }
-        }
-    }
 }
 struct FinishBody {
     predecessor_fd: Option<i32>,
@@ -1140,7 +1095,7 @@ impl IoAdapter {
             .memory()
             .pool(Pool::Native)
             .try_reserve(Capacity::new(
-                size_of::<OpenPublicationJob>()
+                size_of::<HelperJob>()
                     .max(size_of::<FinishPublicationJob>())
                     .max(compio::driver::opcode_allocation_bytes::<
                         op::WriteAt<compio::buf::Slice<IoOwned>, PositionedSource>,
@@ -1174,7 +1129,7 @@ impl IoAdapter {
     fn publication_file_outputs(
         self: &Rc<Self>,
         request: PublicationRequest<'_>,
-        guards: Option<(usize, session::HelperGuard, session::HelperGuard)>,
+        guards: Option<(usize, session::HelperGuard)>,
     ) -> Result<PublicationPlan, (OwnedBuffer, IoError)> {
         let PublicationRequest {
             directory,
@@ -1202,19 +1157,15 @@ impl IoAdapter {
             }
             let file = self.unopened_handle(Some(directory.root().try_clone()?))?;
             let publication_identity = file.identity()?;
-            let (initial, initial_output, terminal, terminal_output) = match guards {
-                Some((index, open, finish)) => (
-                    OpenWait::Session(2 * index),
-                    OpenOutput::Session(open),
-                    FinishWait::Session(2 * index + 1),
-                    FinishOutput::Session(finish),
-                ),
+            let (initial, initial_output) = HelperCell::prepare(&self.ctx)?;
+            let initial = OpenWait::Standalone(initial);
+            let (terminal, terminal_output) = match guards {
+                Some((index, finish)) => {
+                    (FinishWait::Session(index), FinishOutput::Session(finish))
+                }
                 None => {
-                    let (initial, initial_output) = self.helper_output()?;
                     let (terminal, terminal_output) = self.helper_output()?;
                     (
-                        OpenWait::Standalone(initial),
-                        OpenOutput::Standalone(initial_output),
                         FinishWait::Standalone(terminal),
                         FinishOutput::Standalone(terminal_output),
                     )
@@ -1916,6 +1867,28 @@ fn work_failure(
     }
 }
 impl PublicationBindings {
+    // Both normal delivery and unobserved retirement use the exact reserved cores.
+    fn adopt_opened(&mut self, opened: OpenedPublication) -> RootLease {
+        let OpenedPublication {
+            root,
+            directories: opened_directories,
+            file: opened_file,
+        } = opened;
+        for (handle, descriptor) in self.directories.iter().zip(opened_directories) {
+            if let Some(descriptor) = descriptor {
+                *handle
+                    .as_ref()
+                    .expect("preaccepted directory")
+                    .core
+                    .get()
+                    .fd
+                    .borrow_mut() = Some(SharedFd::new(descriptor));
+            }
+        }
+        *self.file.core.get().fd.borrow_mut() = Some(SharedFd::new(opened_file));
+        root
+    }
+
     fn destination(&self, depth: usize) -> &FileHandle {
         if depth == 0 {
             &self.directory.file
@@ -1965,7 +1938,7 @@ async fn execute_file(
 ) -> PublicationCompletion {
     let PublicationPlan { mut bindings, work } = plan;
     let depth = work.depth;
-    let done = execute_file_work(work, &mut bindings, helpers, resources, None).await;
+    let done = execute_file_work(work, &mut bindings, helpers, resources, None, None, None).await;
     bindings.finish(done, depth)
 }
 // The single filesystem/transfer body borrows physical handle custody. Ordinary
@@ -1977,6 +1950,8 @@ async fn execute_file_work(
     helpers: &compio::driver::AsyncifyPool,
     resources: &mut ExecutionResources,
     physical: Option<&session::PhysicalRoot>,
+    opens: Option<&[Option<OpenCustody>; 3]>,
+    admission: Option<OpenAdmission<'_>>,
 ) -> PublicationWorkCompletion {
     let PublicationWork {
         ancestors,
@@ -2035,40 +2010,39 @@ async fn execute_file_work(
             );
         }
     };
-    let mut opening = OpenPublicationJob {
-        predecessor_fd,
-        predecessor_name,
-        #[cfg(test)]
-        open_pause,
-        root: helper_root,
-        parent_fd: parent.as_raw_fd(),
-        ancestors,
-        depth,
-        temporary,
-        output: initial_output,
-        #[cfg(test)]
-        fault,
+    let opening = HelperJob {
+        input: HelperInput::RootedOpen(OpenBody {
+            predecessor_fd,
+            predecessor_name,
+            #[cfg(test)]
+            open_pause,
+            root: helper_root,
+            parent_fd: parent.as_raw_fd(),
+            ancestors,
+            depth,
+            temporary,
+            #[cfg(test)]
+            fault,
+        }),
+        token: initial_output,
     };
-    loop {
-        resources.waiter.reset();
-        match helpers.dispatch(opening) {
-            Ok(()) => break,
-            Err(compio::driver::DispatchError(returned)) => {
-                opening = returned;
-                if helpers.is_closed() || resources.waiter.wait().await.is_err() {
-                    return work_failure(
-                        buffer,
-                        0,
-                        PublicationStage::RootVerification,
-                        std::io::Error::other("publication helper unavailable"),
-                        false,
-                        false,
-                    );
-                }
-            }
+    match &initial {
+        OpenWait::Standalone(_) => {
+            let pending = RefCell::new(Some(opening));
+            dispatch_helper(helpers, &pending, &mut resources.waiter).await;
+        }
+        OpenWait::Session(index) => {
+            let opens = opens.expect("session Open custody");
+            let control = opens[*index].as_ref().expect("Open custody");
+            *control.pending.borrow_mut() = Some(opening);
+            let admission = admission.expect("session Open lane custody");
+            let entered = lane(admission.lanes, admission.slot).await;
+            *admission.lane = Some(entered);
+            *admission.sync = Some(SyncLane::acquire(admission.io));
+            dispatch_helper(helpers, &control.pending, &mut resources.waiter).await;
         }
     }
-    let opened = match initial.receive(physical).await {
+    let opened = match initial.receive(opens).await {
         Ok(Ok(opened)) => opened,
         Ok(Err(error)) => {
             return PublicationWorkCompletion {
@@ -2089,23 +2063,7 @@ async fn execute_file_work(
             );
         }
     };
-    let OpenedPublication {
-        root: helper_root,
-        directories: opened_directories,
-        file: opened_file,
-    } = opened;
-    for (handle, descriptor) in bindings.directories.iter().zip(opened_directories) {
-        if let Some(descriptor) = descriptor {
-            *handle
-                .as_ref()
-                .expect("preaccepted directory")
-                .core
-                .get()
-                .fd
-                .borrow_mut() = Some(SharedFd::new(descriptor));
-        }
-    }
-    *bindings.file.core.get().fd.borrow_mut() = Some(SharedFd::new(opened_file));
+    let helper_root = bindings.adopt_opened(opened);
     #[cfg(test)]
     if fault == Some(FixturePublicationFault::Write) {
         return work_failure(

@@ -8,7 +8,6 @@ use std::{
 };
 
 pub(in crate::io::publication) enum HelperResult {
-    Open(Result<OpenedPublication, StageFailure>),
     Finish(Result<(), StageFailure>),
 }
 struct Slot {
@@ -16,7 +15,7 @@ struct Slot {
     retired: bool,
 }
 struct State {
-    slots: [Slot; 6],
+    slots: [Slot; 3],
     native: bool,
     terminal: bool,
     loan: Option<Lease>,
@@ -57,7 +56,7 @@ impl PhysicalRoot {
     pub(in crate::io::publication::session) fn backing_native_for_test(&self) -> bool {
         self.backing.control.state.lock().unwrap().native
     }
-    pub(in crate::io) fn prepare(ctx: &ShardContext) -> Result<(Self, [HelperGuard; 6]), IoError> {
+    pub(in crate::io) fn prepare(ctx: &ShardContext) -> Result<(Self, [HelperGuard; 3]), IoError> {
         let pool = ctx.memory().pool(Pool::Native);
         let allocation = pool.try_reserve(Capacity::new(
             (size_of::<Backing>() + 2 * size_of::<usize>() + align_of::<Backing>()) as u64,
@@ -65,7 +64,7 @@ impl PhysicalRoot {
         ))?;
         let reference = pool.try_reserve(Capacity::new(size_of::<Self>() as u64, 1))?;
         let loan = pool.try_reserve(Capacity::new(size_of::<NativeGuard>() as u64, 1))?;
-        let mut references: [Option<Lease>; 6] = std::array::from_fn(|_| None);
+        let mut references: [Option<Lease>; 3] = std::array::from_fn(|_| None);
         for item in &mut references {
             *item = Some(pool.try_reserve(Capacity::new(size_of::<HelperGuard>() as u64, 1))?);
         }
@@ -159,7 +158,7 @@ impl PhysicalRoot {
         state.worker = Some(cx.waker().clone());
         Poll::Pending
     }
-    pub(in crate::io::publication) fn take_results(&self) -> [Option<HelperResult>; 6] {
+    pub(in crate::io::publication) fn take_results(&self) -> [Option<HelperResult>; 3] {
         let mut state = self
             .backing
             .control

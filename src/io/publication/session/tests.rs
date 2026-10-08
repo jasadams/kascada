@@ -220,10 +220,10 @@ fn preflight_pressure_returns_exact_buffers_and_predecessor() {
         // including early file cores. Refusal still returns all original bytes
         // and predecessor; no partially accepted worker or task remains.
         let baseline = pool.used();
-        // Twelve initial items: worker/custody tasks, helper allocation and
-        // PhysicalRoot's nine unchanged charges. First path/candidate add six;
-        // next path/descriptor backing add two, refusing the second close box.
-        let partial_items = 2 + 1 + 9 + (1 + 5) + 2;
+        // Initial worker/custody tasks, helper box and Finish/native control
+        // consume nine items. The first path/candidate/Open cell adds seven;
+        // the next path/descriptor backing adds two before close-box refusal.
+        let partial_items = 2 + 1 + 6 + (1 + 5 + 1) + 2;
         let pressure = pool
             .try_reserve(Capacity::new(
                 0,
@@ -264,22 +264,45 @@ fn preflight_pressure_returns_exact_buffers_and_predecessor() {
     );
     assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 1);
 }
-#[test]
-fn dropped_interest_drains_current_helper_and_never_starts_later_stage() {
+fn dropped_interest_qualification(open: bool) {
     let fixture = fixture();
-    fixture.run(|ctx, path| async move {
+    fixture.run(move |ctx, path| async move {
         let (_root, io, dir) = directory(&ctx, &path).await?;
         let old = old_file(&io, &dir).await?;
         let gate = FixturePublicationGate::new();
-        let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), false);
+        let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), open);
         let mut session = permit.start();
         session.request_next(0).map_err(error)?;
         gate.wait_entered().await;
         let held = io.snapshot();
         assert_eq!(held.sync_active, 1);
+        let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+        let native = ctx.memory().pool(Pool::Native).used();
+        assert_eq!(
+            !session.owner.get().opens[0]
+                .as_ref()
+                .unwrap()
+                .consumed
+                .get(),
+            open
+        );
         drop(session);
         compio::time::sleep(Duration::from_millis(5)).await;
         assert_eq!(io.snapshot().sync_active, 1);
+        assert_eq!(
+            ctx.counts().budget(Count::FileDescriptors).used(),
+            descriptors
+        );
+        assert_eq!(
+            ctx.memory().pool(Pool::Native).used(),
+            Capacity::new(
+                native.bytes - LeasedArc::<Owner>::reference_charge().bytes,
+                native.items,
+            )
+        );
+        if open {
+            assert!(std::fs::read(path.join(".intent.tmp")).unwrap().is_empty());
+        }
         gate.release();
         Ok(())
     });
@@ -289,6 +312,14 @@ fn dropped_interest_drains_current_helper_and_never_starts_later_stage() {
     );
     assert!(!fixture.0.join("segment-3").exists());
     assert!(!fixture.0.join(".final.tmp").exists());
+}
+#[test]
+fn dropped_interest_drains_current_helper_and_never_starts_later_stage() {
+    dropped_interest_qualification(false);
+}
+#[test]
+fn dropped_interest_while_shared_open_held_retains_funding_and_stops_later_stages() {
+    dropped_interest_qualification(true);
 }
 #[test]
 fn failed_stage_returns_exact_prefix_and_stops_future_files() {
@@ -326,7 +357,14 @@ fn failed_stage_returns_exact_prefix_and_stops_future_files() {
 
 /// Expected task panic uses its own supervisor fixture: the ordinary primitive
 /// fixture continues to reject every unexpected supervisor failure.
-fn panic_qualification(open: bool, native: bool, helper: bool) {
+fn panic_qualification(
+    open: bool,
+    native: bool,
+    helper: bool,
+    stored: bool,
+    capacity: bool,
+    fifo: bool,
+) {
     use crate::{
         config::BrokerConfig,
         runtime::Foundation,
@@ -361,6 +399,13 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
             let old = old_file(&io, &dir).await?;
             let gate = FixturePublicationGate::new();
             let blocker = FixturePublicationGate::new();
+            let queued = FixturePublicationGate::new();
+            struct Block(FixturePublicationGate);
+            impl Dispatchable for Block {
+                fn run(self: Box<Self>) {
+                    self.0.helper_wait().unwrap();
+                }
+            }
             let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), open);
             let paths = permit.owner.get().bindings.borrow()[0]
                 .as_ref()
@@ -379,15 +424,68 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
                 PublicationPolicy::NewGeneration,
                 b"following",
             );
+            let mut leading = if fifo {
+                let mut permit = plan(
+                    &io,
+                    &dir,
+                    &[],
+                    ".leading.tmp",
+                    "leading",
+                    PublicationPolicy::NewGeneration,
+                    b"leading",
+                );
+                permit.plan.work.open_pause = Some(blocker.clone());
+                let receipt = permit.execute();
+                blocker.wait_entered().await;
+                Some(receipt)
+            } else {
+                None
+            };
+            let refusals = ctx.file_helpers().snapshot().refusals;
+            if capacity {
+                assert!(ctx.file_helpers().dispatch(Block(blocker.clone())).is_ok());
+                blocker.wait_entered().await;
+                assert!(ctx.file_helpers().dispatch(Block(queued.clone())).is_ok());
+            }
             session.request_next(0).map_err(error)?;
-            gate.wait_entered().await;
-            if native {
-                struct Block(FixturePublicationGate);
-                impl Dispatchable for Block {
-                    fn run(self: Box<Self>) {
-                        self.0.helper_wait().unwrap();
-                    }
+            if fifo {
+                let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                while session.owner.get().opens[0]
+                    .as_ref()
+                    .unwrap()
+                    .pending
+                    .borrow()
+                    .is_none()
+                {
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "Open accepted before FIFO wait"
+                    );
+                    compio::time::sleep(Duration::from_millis(1)).await;
                 }
+                assert!(!path.join(".intent.tmp").exists());
+            } else if capacity {
+                let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                while ctx.file_helpers().snapshot().refusals <= refusals {
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "actual Open dispatch refusal"
+                    );
+                    compio::time::sleep(Duration::from_millis(1)).await;
+                }
+                assert!(
+                    session.owner.get().opens[0]
+                        .as_ref()
+                        .unwrap()
+                        .pending
+                        .borrow()
+                        .is_some()
+                );
+                assert!(!path.join(".intent.tmp").exists());
+            } else {
+                gate.wait_entered().await;
+            }
+            if native {
                 ctx.file_helpers()
                     .dispatch(Block(blocker.clone()))
                     .map_err(|_| error("fixture helper queue full"))?;
@@ -420,11 +518,43 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
                 }
             }
             let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+            if open && !native {
+                assert!(session.owner.get().opens[0].is_some());
+                assert!(
+                    !session.owner.get().opens[0]
+                        .as_ref()
+                        .unwrap()
+                        .cell
+                        .retired_for_test()
+                );
+                if !capacity && !fifo {
+                    assert!(std::fs::read(path.join(".intent.tmp")).unwrap().is_empty());
+                }
+            }
             assert!(paths.bytes > 0);
             if helper {
                 gate.fixture_panic_after_release();
                 gate.release();
             } else {
+                if stored {
+                    gate.release();
+                    // Keep this owner test turn until the real helper retires,
+                    // so its queued worker cannot take the successful payload.
+                    // No executor/production path uses this bounded test barrier.
+                    let deadline = std::time::Instant::now() + Duration::from_secs(5);
+                    while !session.owner.get().opens[0]
+                        .as_ref()
+                        .unwrap()
+                        .cell
+                        .retired_for_test()
+                    {
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "Open helper retirement"
+                        );
+                        std::thread::yield_now();
+                    }
+                }
                 session.fixture_panic_worker();
             }
             let result = poll_fn(|cx| session.poll_stage(0, cx)).await;
@@ -451,7 +581,7 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
             }
             // Retain the semantic Session while its independent custodian holds
             // actual helper/native work, exact descriptor and path obligations.
-            if !helper {
+            if !helper && !stored {
                 assert_eq!(
                     session.owner.get().bindings.borrow()[0]
                         .as_ref()
@@ -467,14 +597,45 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
                 assert_eq!(io.snapshot().sync_active, 1);
             }
             let mut r = following.execute();
-            if !helper {
+            if !helper && !stored {
                 poll_fn(|cx| {
                     assert!(r.poll_owned(cx).is_pending());
                     Poll::Ready(())
                 })
                 .await;
             }
-            if native {
+            if fifo {
+                assert!(
+                    session.owner.get().opens[0]
+                        .as_ref()
+                        .unwrap()
+                        .pending
+                        .borrow()
+                        .is_some()
+                );
+                blocker.release();
+                let leading = leading.take().unwrap();
+                let done = leading.wait().map_err(error)?.await.map_err(error)?;
+                done.result.map_err(|e| error(e.error))?;
+                gate.wait_entered().await;
+                assert!(std::fs::read(path.join(".intent.tmp")).unwrap().is_empty());
+                gate.release();
+            } else if capacity {
+                assert!(
+                    session.owner.get().opens[0]
+                        .as_ref()
+                        .unwrap()
+                        .pending
+                        .borrow()
+                        .is_some()
+                );
+                blocker.release();
+                queued.wait_entered().await;
+                queued.release();
+                gate.wait_entered().await;
+                assert!(std::fs::read(path.join(".intent.tmp")).unwrap().is_empty());
+                gate.release();
+            } else if native {
                 blocker.release();
             } else {
                 gate.release();
@@ -499,6 +660,13 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
         "{:?}",
         report.failure
     );
+    for owner in &report.owners {
+        let helpers = owner.helpers.expect("actual helper join evidence");
+        assert_eq!(helpers.outstanding, 0);
+        assert_eq!(helpers.running, 0);
+        assert_eq!(helpers.queued, 0);
+        assert!(helpers.closed);
+    }
     for pool in Pool::ALL {
         assert_eq!(
             foundation.memory().pool(pool).used(),
@@ -538,19 +706,30 @@ fn panic_qualification(open: bool, native: bool, helper: bool) {
 }
 #[test]
 fn worker_unwind_while_open_helper_held_retains_descriptors_paths_and_fifo() {
-    panic_qualification(true, false, false);
+    panic_qualification(true, false, false, false, false, false);
+}
+#[test]
+fn worker_unwind_after_shared_open_success_stored_adopts_exact_candidate_for_close() {
+    panic_qualification(true, false, false, true, false, false);
+}
+#[test]
+fn worker_unwind_during_shared_open_capacity_wait_keeps_input_until_real_dispatch() {
+    panic_qualification(true, false, false, false, true, false);
+}
+#[test]
+fn worker_unwind_during_shared_open_fifo_wait_keeps_input_until_lane_entry() {
+    panic_qualification(true, false, false, false, false, true);
 }
 #[test]
 fn worker_unwind_while_finish_helper_held_retains_descriptors_paths_and_fifo() {
-    panic_qualification(false, false, false);
+    panic_qualification(false, false, false, false, false, false);
 }
 #[test]
 fn worker_unwind_after_actual_source_opcode_submission_drains_driver_disposal() {
-    panic_qualification(true, true, false);
+    panic_qualification(true, true, false, false, false, false);
 }
 
-#[test]
-fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
+fn closing_qualification(held_open: bool) {
     use crate::{
         config::BrokerConfig,
         runtime::Foundation,
@@ -585,7 +764,22 @@ fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
         async move {
             let (_root, io, dir) = directory(&ctx, &path).await?;
             let old = old_file(&io, &dir).await?;
-            let permit = prepare(&io, &dir, &old);
+            let gate = FixturePublicationGate::new();
+            let permit = if held_open {
+                prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), true)
+            } else {
+                prepare(&io, &dir, &old)
+            };
+            let mut permit = Some(permit);
+            let mut session = if held_open {
+                let mut session = permit.take().unwrap().start();
+                session.request_next(0).map_err(error)?;
+                gate.wait_entered().await;
+                assert!(session.owner.get().opens[0].is_some());
+                Some(session)
+            } else {
+                None
+            };
             let pool = ctx.memory().pool(Pool::Native);
             let used = pool.used();
             let limit = pool.limit();
@@ -599,8 +793,20 @@ fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
             ctx.stop()?.await;
             assert!(ctx.is_closing());
             assert!(ctx.validate(&ctx.token()).is_err());
-            let mut session = permit.start();
-            for index in 0..3 {
+            let mut session = session
+                .take()
+                .unwrap_or_else(|| permit.take().unwrap().start());
+            if held_open {
+                assert_eq!(io.snapshot().sync_active, 1);
+                assert!(session.owner.get().opens[0].is_some());
+                gate.release();
+                poll_fn(|cx| session.poll_stage(0, cx))
+                    .await
+                    .map_err(error)?
+                    .result
+                    .map_err(|e| error(e.error))?;
+            }
+            for index in usize::from(held_open)..3 {
                 stage(&mut session, index)
                     .await?
                     .result
@@ -617,6 +823,13 @@ fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
     done_rx.recv_timeout(Duration::from_secs(10)).unwrap();
     let report = foundation.drain(Duration::from_secs(10)).unwrap();
     assert!(report.failure.is_none(), "{:?}", report.failure);
+    for owner in &report.owners {
+        let helpers = owner.helpers.expect("actual helper join evidence");
+        assert_eq!(helpers.outstanding, 0);
+        assert_eq!(helpers.running, 0);
+        assert_eq!(helpers.queued, 0);
+        assert!(helpers.closed);
+    }
     for pool in Pool::ALL {
         assert_eq!(
             foundation.memory().pool(pool).used(),
@@ -635,6 +848,15 @@ fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
         std::fs::read(fixture.0.join("partition.state")).unwrap(),
         b"final"
     );
+}
+
+#[test]
+fn actual_closing_with_full_native_drains_preaccepted_three_stage_session() {
+    closing_qualification(false);
+}
+#[test]
+fn actual_closing_with_full_native_drains_held_shared_open() {
+    closing_qualification(true);
 }
 
 #[test]
@@ -663,9 +885,9 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
         let predecessors = 2 * 2;
         let candidate_backings = 3 * 5;
         let paths = 3;
-        // PhysicalRoot's allocation + root/native/six helper representation
-        // items remain unchanged; this ticket changes only LeasedArc/SharedBuffer.
-        let physical_custody = 1 + 1 + 1 + 6;
+        // Finish/native allocation + root/native/three helper representations,
+        // plus three independently retained single-slot Open cell backings.
+        let physical_custody = 1 + 1 + 1 + 3 + 3 /* Open cells */;
         let session_items = predecessors + candidate_backings + paths + 1 /* helper allocation */
             + physical_custody + 2 /* worker/custody tasks */ + 1 /* Owner backing */;
         let standalone_items = predecessors + candidate_backings + paths
@@ -676,8 +898,8 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
         assert_eq!(standalone.items-shared.items,2);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
         {
-            assert_eq!(standalone.bytes-before.bytes,794096);
-            assert_eq!(shared.bytes-before.bytes,537664);
+            assert_eq!(standalone.bytes-before.bytes,796352);
+            assert_eq!(shared.bytes-before.bytes,542744);
         }
         drop((session,observer));
         assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
@@ -726,7 +948,7 @@ fn two_partition_preflights_keep_work_counts_independent_and_refund_exactly() {
         assert_eq!(two.items - before.items, 2 * (one.items - before.items));
         assert_eq!(two.items - before.items, 70);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
-        assert_eq!(two.bytes - before.bytes, 1075328);
+        assert_eq!(two.bytes - before.bytes, 1085488);
         eprintln!(
             "TWO_PARTITION_LEDGER {} items/{} bytes",
             two.items - before.items,
@@ -833,9 +1055,9 @@ fn semantic_waker_can_take_stage_and_reentrantly_request_and_poll_next() {
 
 #[test]
 fn actual_open_helper_body_panic_retires_owned_descriptors_paths_and_fifo() {
-    panic_qualification(true, false, true);
+    panic_qualification(true, false, true, false, false, false);
 }
 #[test]
 fn actual_finish_helper_body_panic_retires_owned_descriptors_paths_and_fifo() {
-    panic_qualification(false, false, true);
+    panic_qualification(false, false, true, false, false, false);
 }
