@@ -134,11 +134,27 @@ fn real_roll_preserves_committed_source_and_checkpoint_across_three_segments() {
                     assert_eq!(read.native().unwrap(), exact_first.as_slice());
                     drop(read);
                     // Writer is now header-only generation 3; CP must pin Sealed 1.
-                    let cp = handle
-                        .checkpoint([9; 16])
-                        .map_err(|e| error(("first checkpoint enqueue", e)))?
-                        .await
-                        .map_err(|e| error(("first checkpoint completion", e)))?;
+                    // Roll success may precede release of the maintenance slot.
+                    // Pressure is a checked refusal before checkpoint capture;
+                    // retry the same operation without changing its boundary.
+                    let checkpoint_deadline = Instant::now() + std::time::Duration::from_secs(5);
+                    let cp = loop {
+                        let result = match handle.checkpoint([9; 16]) {
+                            Ok(ticket) => ticket.await,
+                            Err(error) => Err(error),
+                        };
+                        match result {
+                            Ok(done) => break done,
+                            Err(AppendError::Pressure) => {
+                                assert_eq!(handle.frontiers(), boundary);
+                                if Instant::now() >= checkpoint_deadline {
+                                    return Err(error("first checkpoint maintenance deadline"));
+                                }
+                                compio::time::sleep(std::time::Duration::from_millis(1)).await;
+                            }
+                            Err(e) => return Err(error(("first checkpoint", e))),
+                        }
+                    };
                     assert_eq!((cp.generation, cp.state_revision, cp.c), (4, 5, 3));
                     assert_eq!(cp.source, roll.source);
                     assert_eq!(handle.frontiers(), boundary);

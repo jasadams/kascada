@@ -1165,6 +1165,32 @@ impl IoAdapter {
         Ok((preparing, observer))
     }
 }
+// These fixtures retain their root and directory. Quiescence leaves only the
+// root lifetime task; helper bodies and adapter jobs must actually retire before
+// exact global-budget snapshots, including when Native capacity is exhausted.
+#[cfg(test)]
+async fn wait_fixture_retirement(
+    ctx: &crate::runtime::ShardContext,
+    io: &IoAdapter,
+) -> Result<(), WorkerError> {
+    let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+    loop {
+        ctx.reap_bounded()?;
+        let owner = ctx.snapshot();
+        if owner.tasks == 1
+            && owner.helpers.outstanding == 0
+            && io.snapshot().jobs.current.items == 0
+        {
+            return Ok(());
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "inventory fixture work did not retire: {owner:?}"
+        );
+        compio::time::sleep(std::time::Duration::from_millis(1)).await;
+    }
+}
+
 #[cfg(test)]
 #[path = "inventory/retained_tests.rs"]
 mod retained_tests;
@@ -1462,10 +1488,7 @@ mod manifest_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
-                ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
-            }
+            wait_fixture_retirement(&ctx, &io).await?;
             let baseline = ctx.memory().pool(Pool::Native).used();
             let mut builder = Builder::new(&io, &directory, 16, 64).map_err(error)?;
             for index in 0..16 {
@@ -1526,10 +1549,7 @@ mod manifest_tests {
                 16
             );
             drop((pressure, receipt, evidence));
-            for _ in 0..128 {
-                ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
-            }
+            wait_fixture_retirement(&ctx, &io).await?;
             assert_eq!(pool.used(), baseline);
             Ok(())
         });
@@ -1682,10 +1702,7 @@ mod manifest_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
-                ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
-            }
+            wait_fixture_retirement(&ctx, &io).await?;
             let mut small_ledger: Option<Capacity> = None;
             for count in [6, MAX_NAMES] {
                 let baseline = ctx.memory().pool(Pool::Native).used();
@@ -1747,10 +1764,7 @@ mod manifest_tests {
                 drop(operation);
                 drop(observer);
                 drop(preparing);
-                for _ in 0..128 {
-                    ctx.reap_bounded().map_err(error)?;
-                    yield_owner().await;
-                }
+                wait_fixture_retirement(&ctx, &io).await?;
                 assert_eq!(ctx.memory().pool(Pool::Native).used(), baseline);
                 assert_eq!(
                     ctx.counts().budget(Count::FileDescriptors).used(),
@@ -1943,10 +1957,7 @@ mod abandonment_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
-                ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
-            }
+            wait_fixture_retirement(&ctx, &io).await?;
             let baseline = ctx.memory().pool(Pool::Native).used();
             let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
             let names: Vec<String> = (0..645).map(|i| format!("n{i:04}")).collect();
@@ -1984,10 +1995,7 @@ mod abandonment_tests {
                     assert!(matches!(result, Err(IoError::Admission(_))));
                 }
                 drop(future);
-                for _ in 0..128 {
-                    ctx.reap_bounded().map_err(error)?;
-                    yield_owner().await;
-                }
+                wait_fixture_retirement(&ctx, &io).await?;
                 drop(pressure);
                 assert_eq!(
                     ctx.counts().budget(Count::FileDescriptors).used(),

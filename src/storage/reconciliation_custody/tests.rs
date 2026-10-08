@@ -245,9 +245,17 @@ fn accepted_import_cancellation_is_sticky_and_actual_io_retires() {
         assert!(c.failed && !c.accounted());
         assert!(c.import_next().is_err());
         drop(c);
-        for _ in 0..128 {
+        // Dropping interest leaves accepted I/O owned by its adapter task.
+        // Self-waking owner turns do not establish helper-thread completion.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while ctx.counts().budget(Count::FileJobs).used().items != 0 {
             ctx.reap_bounded().map_err(error)?;
-            turn().await;
+            assert!(
+                std::time::Instant::now() < deadline,
+                "cancelled import did not retire: {:?}",
+                ctx.snapshot()
+            );
+            compio::time::sleep(std::time::Duration::from_millis(1)).await;
         }
         assert_eq!(ctx.counts().budget(Count::FileJobs).used().items, 0);
         Ok(())

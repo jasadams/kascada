@@ -529,6 +529,25 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
         let pending_tx = pending_tx.clone();
         async move {
             let (_root, io, dir) = directory(&ctx, &path).await?;
+            // Outstanding==2 must identify the fixture gate and publication,
+            // not a root/directory helper tail left over from setup. Retain only
+            // the root lifetime task before introducing controlled contention.
+            let deadline = std::time::Instant::now() + WAIT;
+            loop {
+                ctx.reap_bounded()?;
+                let owner = ctx.snapshot();
+                if owner.tasks == 1
+                    && owner.helpers.outstanding == 0
+                    && io.snapshot().jobs.current.items == 0
+                {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "publication fixture setup did not retire: {owner:?}"
+                );
+                compio::time::sleep(Duration::from_millis(1)).await;
+            }
             let permit = plan(
                 &io,
                 &dir,
