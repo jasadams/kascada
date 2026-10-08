@@ -1,9 +1,11 @@
 # Kascada MVP plan
 
-Tracking created 2026-10-03; scope clarified 2026-10-05. KAS-1, KAS-2, KAS-3,
+Tracking created 2026-10-03; scope clarified 2026-10-05 and reconciled by
+[KAS-42](https://trakkt.app/issues/KAS-42) against the approved 2026-10-08 audit. KAS-1, KAS-2, KAS-3,
 KAS-4 and KAS-5 have completed, independently reviewed design/evaluation evidence.
 KAS-6 has completed the integrated review and prerequisite-gated implementation plan.
-Broker capabilities below are not yet implemented.
+Design status is not implementation evidence. See each capability evidence map;
+remaining work below is not a claim of supported Kafka behavior.
 
 [Kascada MVP in Trakkt](https://trakkt.app/projects/db617d47-f002-475e-91e9-fae57d3c8ffb)
 uses the [KAS team](https://trakkt.app/teams/kas/issues).
@@ -14,24 +16,13 @@ settings. Tiering, replication and live migration follow after the MVP. Read
 [the MVP contract](mvp.md), [architecture rules](architecture.md) and
 [agent instructions](../AGENTS.md) before working a ticket.
 
-User review gate, updated 2026-10-05: implementation is stopped and
-[KAS-32: full architectural review](https://trakkt.app/issues/KAS-32) is brought
-forward because KAS-18 expanded across several compactions and consumed excessive
-LLM allowance. KAS-18 remains open. The review assesses the current incomplete
-snapshot, including unqualified reconciliation WIP, and does not waive acceptance.
-One focused sub-agent pass must assess scope growth and propose work boundaries
-that fit one session. No further implementation starts before the user's assessment.
-KAS-32 is complete; KAS-18 no longer blocks starting the review.
-Assess the integrated design for eventual full Kafka replacement: protocol and
-semantic extensibility, ownership, durability, recovery and resource bounds,
-distribution readiness, efficiency and complexity. Arcstream is explicitly outside
-this architectural review's criteria; it remains a separate MVP acceptance fixture.
-Inspect milestone-driven shortcuts and application-specific assumptions, including
-foundations for replication, transactions, consumer coordination, retention,
-tiering and sustained streaming across other workloads.
-Record and resolve findings before moving on. The scope reset below reallocates
-restart acceptance without waiving it; read-only prerequisites cannot stand in
-for completed recovery.
+Historical review gate, 2026-10-05: KAS-18 scope growth paused implementation
+pending KAS-32. That review completed and the user authorized the simplifications
+below; the old pause does not block the approved 2026-10-08 execution queue.
+Original review/failure evidence remains in the linked historical artifacts.
+The review covers eventual full Kafka architecture; Arcstream remains the MVP
+acceptance fixture. No milestone-driven shortcut or application special case is
+permitted, and read-only prerequisites cannot establish recovered authority.
 
 The [focused architecture review](reviews/architecture-2026-10-05.md) recommends
 refactoring I/O/resource lifecycles and resetting ticket boundaries before more
@@ -59,19 +50,24 @@ workflow framework, quota inflation or weakened durability is authorized.
 | [KAS-39](https://trakkt.app/issues/KAS-39) | Close/reopen one Sealed file without losing accounting | KAS-36, KAS-38 |
 | [KAS-40](https://trakkt.app/issues/KAS-40) | Bound inventory FDs independently of retained history | KAS-34, KAS-39 |
 | [KAS-41](https://trakkt.app/issues/KAS-41) | Simplify namespace scanning to one bounded helper job | KAS-37 |
-| [KAS-42](https://trakkt.app/issues/KAS-42) | Separate experiment profiles from structural config validation | KAS-34 |
-| [KAS-43](https://trakkt.app/issues/KAS-43) | Requalify the existing live-roll path on simplified source | KAS-37, KAS-40, KAS-41, KAS-42 |
+| [KAS-42](https://trakkt.app/issues/KAS-42) | Reconcile approved MVP support matrix and execution plan (documentation only) | KAS-34 |
+| [KAS-43](https://trakkt.app/issues/KAS-43) | Requalify the existing live-roll path on simplified source | KAS-37, KAS-40, KAS-41 |
 
 KAS-18 now covers live rolling, inventory, triggers and durable transition images,
 and remains open until KAS-43 passes. Exact interrupted Preparing recovery and
 missing Active-file rejection move to KAS-19, retaining their acceptance.
-KAS-19 is a tracking umbrella with approved agent-ready recovery children
-KAS-44–KAS-50. See [the recovery execution plan](planning-backlog-split-proposal.md)
-for their acceptance and dependencies. The earlier 66-ticket proposal is
-superseded. Comprehensive constrained storage qualification stays in KAS-20
-as an acceptance gate to refine after recovery exists; later work packages
-are refined near implementation, with approval before creating new tickets. No restart, Serving or product
-readiness follows from closing the narrower live-roll ticket.
+KAS-44–KAS-50 implement strict recovery. KAS-19 is now a concrete, bounded
+recovery evidence-review worker after those children, retaining the full recovery
+contract. [The execution plan](planning-backlog-split-proposal.md) records their
+acceptance and dependencies. KAS-52 composes the independent receipt-ledger runner;
+KAS-20 alone owns integrated constrained storage qualification. No restart,
+Serving or product readiness follows from closing live-roll work.
+
+The 2026-10-08 approved audit replaces the former coarse implementation packages
+with KAS-53–66 children and bounded final evidence tasks. The earlier uncreated
+66-ticket proposal remains withdrawn. KAS-42 does not block KAS-43; broad config
+whitelist removal is excluded post-MVP in KAS-51. Signed review, pushed PR,
+current-head green CI and In Review handoff remain required for every worker.
 
 ## Milestones
 
@@ -80,7 +76,7 @@ readiness follows from closing the narrower live-roll ticket.
 | 1. MVP contracts and design | Pinned client/API scope, measured operating budgets, evaluated runtime, reviewed storage/metadata contracts and implementation plan |
 | 2. Execution foundation | Two shard workers, explicit partition ownership, bounded routing and real I/O; pressure and shutdown evidence |
 | L2. Arcstream compatibility, in progress | Existing Arcstream pipeline works with Kascada in place of Redpanda, without tiering or application/client-setting changes; all required storage, Kafka/client and end-to-end acceptance gates pass |
-| L2 work package: durable Kafka produce/fetch | Qualified catalog/bootstrap, real-client supported produce/fetch and indexes/retention; acknowledged durable writes recover within the declared failure model |
+| L2 work package: durable Kafka produce/fetch | Qualified catalog/bootstrap, real-client supported produce/fetch and bounded committed readback; acknowledged durable writes recover within the declared failure model |
 | L2 work package: client semantics | Required producer retry/idempotence, groups, durable offsets and actual client integrations work without changing client settings |
 | L2 work package: end-to-end Arcstream acceptance | Isolated complete pipeline, verified backfill, restart/replay, failure/overload checks and measured baseline comparison |
 
@@ -190,8 +186,8 @@ Implementation follows the dependency order below.
 | L2.3 | [KAS-16: Ordered native append, sealed groups and durable commitment](https://trakkt.app/issues/KAS-16) | KAS-14, KAS-15 |
 | L2.4 | [KAS-17: Exact committed checkpoints and replay anchors](https://trakkt.app/issues/KAS-17) | KAS-16 |
 | L2.5 | [KAS-18: Segment inventory and durable live rolling](https://trakkt.app/issues/KAS-18) | KAS-17, KAS-43 |
-| L2.6 | [KAS-19: Strict recovery and restart handoff — tracking umbrella](https://trakkt.app/issues/KAS-19) | KAS-17, KAS-18, KAS-32 |
-| L2.7 | [KAS-20: Integrated storage fault/resource qualification and L3 handoff](https://trakkt.app/issues/KAS-20) | KAS-19 |
+| L2.6 | [KAS-19: Strict recovery evidence and writer handoff](https://trakkt.app/issues/KAS-19) | KAS-17, KAS-18, KAS-32, KAS-44–50 |
+| L2.7 | [KAS-20: Integrated storage fault/resource qualification and L3 handoff](https://trakkt.app/issues/KAS-20) | KAS-19, KAS-52 |
 
 The **storage work package** finishes at independently qualified engine commit
 receipts. L2 finishes only at Arcstream compatibility and the MVP acceptance
@@ -200,7 +196,7 @@ ACKs. Durable preparation and source-bound allocation/publication plans remain
 prerequisites to mutation; no milestone rename weakens those contracts.
 
 Remaining work within L2 includes the existing L3–L5 catalog/bootstrap, Kafka APIs,
-indexes and retention slices; C1–C5 required producer/group/offset/admin semantics
+bounded readback and disk refusal slices; C1–C5 required producer/group/offset semantics
 and pinned integrations; and A2–A4 unchanged Arcstream replacement qualification.
 KAS-13/A1 blocks final recovery/performance acceptance. KAS-20 is a storage handoff
 within this milestone, not L2 completion. KAS-12 alone completed codecs.
@@ -211,37 +207,56 @@ example, L3's dependency on that legacy L2 package is a storage prerequisite;
 it does not require Arcstream acceptance first. Keep those internal references
 and historical evidence stable; use the completion definition above for status.
 
-## Remaining L2 tickets
+## Approved remaining execution map — 2026-10-08
 
-These existing MVP work packages are now tracked within L2. They remain backlog,
-not implemented capabilities. KAS-18 is active; follow qualified prerequisites
-before activating dependent writers or client APIs. KAS-13 may proceed independently.
+Every row is a bounded agent-ready implementation or final evidence task, subject
+to live tracker status and the listed prerequisites. A parent evidence worker
+validates its completed children and cannot absorb missing implementation fixes.
+Completed/cancelled dependencies do not block selection. KAS-13 remains an
+independent reference restart/performance-feasibility investigation. The urgent
+simplification queue retains precedence; recovery children are listed in the
+[recovery execution plan](planning-backlog-split-proposal.md).
 
-| Internal slice | Ticket | Blocking prerequisites |
-| --- | --- | --- |
-| L3 | [KAS-21: Durable catalog, lifecycle authority and broker bootstrap](https://trakkt.app/issues/KAS-21) | KAS-11, KAS-12, KAS-20 |
-| L4 | [KAS-22: Kafka listener and durable produce/fetch vertical path](https://trakkt.app/issues/KAS-22) | KAS-20, KAS-21 |
-| L5 | [KAS-23: Sealed indexes, retention and durable Kafka log qualification](https://trakkt.app/issues/KAS-23) | KAS-22 |
-| C1 | [KAS-24: Durable producer IDs, epochs and idempotent retries](https://trakkt.app/issues/KAS-24) | KAS-23 |
-| C2 | [KAS-25: Durable coordinator commands, snapshots and replay](https://trakkt.app/issues/KAS-25) | KAS-23, KAS-12 |
-| C3 | [KAS-26: Classic consumer groups and durable committed offsets](https://trakkt.app/issues/KAS-26) | KAS-25 |
-| C4 | [KAS-27: Kafka admin/configuration and Fetch interoperability](https://trakkt.app/issues/KAS-27) | KAS-22, KAS-24, KAS-26 |
-| C5 | [KAS-28: Pinned Arcstream client compatibility suite](https://trakkt.app/issues/KAS-28) | KAS-24, KAS-26, KAS-27 |
-| A2 | [KAS-29: Isolated unchanged Arcstream deployment and business output](https://trakkt.app/issues/KAS-29) | KAS-28 |
-| A3 | [KAS-30: Arcstream backfill, restart and replay acceptance](https://trakkt.app/issues/KAS-30) | KAS-13, KAS-29 |
-| A4 | [KAS-31: Arcstream failure, footprint and matched performance acceptance](https://trakkt.app/issues/KAS-31) | KAS-30 |
+| Ticket | Observable outcome | Parent / role | Blocking prerequisites |
+| --- | --- | --- | --- |
+| [KAS-21](https://trakkt.app/issues/KAS-21) | Validate durable catalog and canonical broker bootstrap | Final evidence / integration | KAS-11, KAS-12, KAS-20, KAS-53, KAS-54 |
+| [KAS-22](https://trakkt.app/issues/KAS-22) | Validate the pinned durable Kafka produce/fetch path | Final evidence / integration | KAS-20, KAS-21, KAS-55, KAS-56, KAS-57, KAS-58 |
+| [KAS-23](https://trakkt.app/issues/KAS-23) | Qualify bounded Kafka readback, durability and disk-pressure refusal | Final evidence / integration | KAS-22 |
+| [KAS-24](https://trakkt.app/issues/KAS-24) | Validate unchanged Java producer idempotence across restart | Final evidence / integration | KAS-23, KAS-59, KAS-60, KAS-61 |
+| [KAS-25](https://trakkt.app/issues/KAS-25) | Validate durable coordinator replay and snapshot lifecycle | Final evidence / integration | KAS-12, KAS-23, KAS-62, KAS-63 |
+| [KAS-26](https://trakkt.app/issues/KAS-26) | Validate subscribed groups and durable assigned/managed offsets | Final evidence / integration | KAS-25, KAS-64, KAS-65, KAS-66 |
+| [KAS-27](https://trakkt.app/issues/KAS-27) | Qualify pinned Fetch interoperability and session bounds | Final evidence / integration | KAS-22, KAS-24, KAS-26 |
+| [KAS-28](https://trakkt.app/issues/KAS-28) | Run the pinned Arcstream client compatibility matrix | Final evidence / integration | KAS-24, KAS-26, KAS-27 |
+| [KAS-29](https://trakkt.app/issues/KAS-29) | Run isolated unchanged Arcstream through Kascada end to end | Final evidence / integration | KAS-28 |
+| [KAS-30](https://trakkt.app/issues/KAS-30) | Qualify Arcstream backfill, restart and replay | Final evidence / integration | KAS-13, KAS-29 |
+| [KAS-31](https://trakkt.app/issues/KAS-31) | Qualify Arcstream failure, footprint and matched performance | Final evidence / integration | KAS-30 |
+| [KAS-52](https://trakkt.app/issues/KAS-52) | Compose the storage receipt-ledger and restart qualification runner | KAS-20 | KAS-19 |
+| [KAS-53](https://trakkt.app/issues/KAS-53) | Persist bounded catalog identity and authority transactions | KAS-21 | KAS-20, KAS-42 |
+| [KAS-54](https://trakkt.app/issues/KAS-54) | Bootstrap configured topics through canonical storage into Serving | KAS-21 | KAS-53 |
+| [KAS-55](https://trakkt.app/issues/KAS-55) | Serve bounded Kafka framing, ApiVersions and listener-correct Metadata | KAS-22 | KAS-21 |
+| [KAS-56](https://trakkt.app/issues/KAS-56) | Map Produce7 onto canonical durable partition commitment | KAS-22 | KAS-55 |
+| [KAS-57](https://trakkt.app/issues/KAS-57) | Expose bounded committed reads, ListOffsets and leader-epoch lookup | KAS-22 | KAS-56 |
+| [KAS-58](https://trakkt.app/issues/KAS-58) | Serve Fetch11 with bounded waits, sessions and committed visibility | KAS-22 | KAS-57 |
+| [KAS-59](https://trakkt.app/issues/KAS-59) | Allocate durable producer IDs and serve InitProducerId3 | KAS-24 | KAS-23 |
+| [KAS-60](https://trakkt.app/issues/KAS-60) | Integrate durable producer sequence and lost-reply retry handling | KAS-24 | KAS-59 |
+| [KAS-61](https://trakkt.app/issues/KAS-61) | Recover and expire producer retry state through canonical checkpoints | KAS-24 | KAS-60 |
+| [KAS-62](https://trakkt.app/issues/KAS-62) | Apply and replay coordinator commands through the canonical log | KAS-25 | KAS-12, KAS-23 |
+| [KAS-63](https://trakkt.app/issues/KAS-63) | Snapshot and bound coordinator state with durable replacement anchors | KAS-25 | KAS-62 |
+| [KAS-64](https://trakkt.app/issues/KAS-64) | Route coordinators and persist explicitly assigned consumer offsets | KAS-26 | KAS-25 |
+| [KAS-65](https://trakkt.app/issues/KAS-65) | Implement durable classic JoinGroup and SyncGroup generations | KAS-26 | KAS-64 |
+| [KAS-66](https://trakkt.app/issues/KAS-66) | Complete group liveness, managed commits and durable offset expiration | KAS-26 | KAS-65 |
 
-Exact descriptions and tracker identities are recorded in
-[evidence/l2/remaining-work-plan.json](evidence/l2/remaining-work-plan.json) and
-[evidence/l2/remaining-work-tracker.json](evidence/l2/remaining-work-tracker.json).
+The current machine-readable [remaining-work plan](evidence/l2/remaining-work-plan.json)
+contains full approved issue descriptions and exact blocking relations, including
+recovery and evidence tasks. [remaining-work-tracker.json](evidence/l2/remaining-work-tracker.json)
+records the historical ticket-creation snapshot and is not the current queue.
+Historical F1–F5/L1/L2.1–L2.7/L3–L5/C1–C5/A1–A4 slice names remain traceability
+references; they do not override these approved tasks or redefine L2 completion.
 
 ## Implementation slices
 
-KAS-6 integrates the [entry gate](design/mvp-design-review.md). Slice IDs below
-are stable planning IDs, not advertised capabilities. Tracker mappings are recorded
-when tickets are created. Every implementation ticket inherits AGENTS and all
-reviewed contracts, includes independent review and resolves applicable findings.
-Exact prerequisites are hard gates; acceptance evidence cannot be replaced by mocks.
+The original foundation slices below retain their completed evidence and activation
+contracts. Current remaining work uses the approved execution map above.
 
 ### Milestone 2: execution foundation
 
@@ -258,57 +273,49 @@ Real file fixtures exercise adapters; the runtime probe stays isolated. All brok
 append access later belongs to the partition engine. F3 can test raw frame lifecycle
 without fake successful Kafka handlers or advertising incomplete APIs.
 
-### Milestones 3a/3b: durable partition engine and Kafka produce/fetch
+## Supported scope and completion evidence
 
-| Slice | Concrete outcome | Prerequisites | Acceptance evidence |
-| --- | --- | --- | --- |
-| L1 | Freeze storage/command field registry, golden native/envelope codecs and independent persistence/state oracle | F1, KAS-4/5 | Independent CRC/header/layout/overflow/required-version fixtures; complete coordinator registry before relevant writer, malformed/LZ4 cases |
-| L2 | Canonical partition owner with framed native append/seals, synchronized commitment, inventory/roll/checkpoint/recovery | F5, L1 | Fault boundaries, short writes/sync failures, incomplete-tail vs corruption, ledger prefix, no speculative Fetch authority; producer companions/state codec included |
-| L3 | Qualified bounded SQLite catalog plus identity bootstrap/topic lifecycle, startup-config/CLI provisioning and listener-correct discovery | F5, L1, L2 | Schema/build/PRAGMA qualification; lost SQL outcomes; root lock; empty internal roots/checkpoints; interrupted create/roll/bootstrap; missing Active fails |
-| L4 | Honest limited ApiVersions/Metadata/Produce7/Fetch11/ListOffsets4/OffsetForLeaderEpoch3 vertical path | L2, L3 | Actual Java/librdkafka non-idempotent none/LZ4 produce/read/seek/timestamps/epochs; acks table, listener discovery, limits/waits/errors, full/incremental session/reset/close semantics, both shards |
-| L5 | Sealed-segment indexes/retention/recovery and durable-log milestone qualification | L4 | Independent ACK ledger through kill/fault/retention/roll; checkpoint source lifetime; true isolated ENOSPC; bounded reads/recovery; separate power-loss qualification |
+Use the current [MVP compatibility scope](design/mvp-compatibility.md#approved-mvp-scope-reconciliation--2026-10-08).
+The unchanged pinned Arcstream pipeline must run on one persistent broker; no
+tiering, replication, transactions, security, compaction or general Kafka expansion.
+CreateTopics6/DescribeConfigs4 were capture administration and are excluded from
+mandatory MVP APIs. General startup/local CLI provisioning before Flink remains
+required through durable catalog/creation/storage authority. Stable UUIDs remain;
+topic deletion/recreation and all-bucket deletion acceptance are excluded.
 
-L4 includes full bounded Fetch11 session semantics, not a deferred or ignored request
-field. L3/L4 provision via startup definitions/local CLI through the catalog authority;
-Kafka CreateTopics6 is advertised only after C4. Later producer/admin features must
-be completed before promising their surface. The limited
-non-idempotent test client is an intermediate fixture, never an Arcstream settings
-change. L2 prepares producer-state codecs/recovery with the same log; it does not
-fabricate InitProducerId or claim complete idempotence before C1. Unknown/nonnegative
-producer cases outside the completed scope reject honestly. Empty internal buckets
-are legitimate before coordinator commands exist, with no advertised coordinator API.
+User logs retain local history until configured disk bounds; there is no automatic
+deletion or cleanup.policy=delete/seven-day user retention default. Reject unsupported
+cleanup/retention options, keep log-start truthful and refuse safely at bounded
+disk/reserve exhaustion. Persisted indexes and physical orphan movement are optional
+when bounded readback, nonadoption, charged artifacts and safe restart hold. Durable
+producer activity/expiry and coordinator offset-expiry/internal replacement anchors
+remain required, independently of user-log deletion scope.
 
-L2 append admission must bind native validation to the exact immutable source
-lease and range. The L1 header-plan primitive assumes the same validated input;
-header/CRC agreement is not a publication capability. See the
-[L1 integration review](evidence/kas-12/integration-review.md) for activation gates.
+KAS-19 reviews exact recovery/frontier/custody coverage; KAS-20 alone runs integrated
+storage qualification using KAS-52. KAS-56 composes an independent observed Kafka
+ACK ledger, consumed by KAS-23 for wire durability/pressure qualification. Engine
+receipts alone do not prove Kafka ACK behavior. Retain Native/Polling one-CPU
+768MiB/1GiB profiles, actual ENOSPC, process kills, lost outcomes, two-owner fairness,
+actual drain/joins and explicit injected/physical power-loss evidence distinctions.
 
-### Milestone 4: Arcstream client compatibility
+Append admission binds native validation to the exact immutable source lease and
+range; header/CRC agreement alone is not a publication capability. Retain the
+[L1 integration-review activation gates](evidence/kas-12/integration-review.md).
+Non-idempotent fixtures remain intermediate checks, never changed Arcstream settings.
+Empty internal buckets do not advertise unimplemented coordinator APIs.
 
-| Slice | Concrete outcome | Prerequisites | Acceptance evidence |
-| --- | --- | --- | --- |
-| C1 | Durable producer allocator, InitProducerId3, epoch/sequence admission and five-range retry/expiry | L5 | Java3.4 defaults and librdkafka, five in-flight/lost replies, local epoch bumps, modulo wrap, pending duplicate, retained snapshot and expired/unknown state |
-| C2 | Versioned internal coordinator commands, complete snapshots/receipts and retained state replay | L5, L1 | Atomic eligible offset vectors; issued/terminal generation floors; operation-ID/fence replay; complete checkpoint and bounded internal log retention |
-| C3 | Classic groups/offsets with fixed bucket ownership, lifecycle/rebalance/expiry and topic UUID fencing | C2 | Join5/Sync3/Heartbeat3/Leave1/FindCoordinator2-3/OffsetCommit8/OffsetFetch7 real clients; unmanaged commits, RequireStable, all-bucket delete/recreate and restart |
-| C4 | Qualify Fetch11 session/limit interoperability and complete CreateTopics6/DescribeConfigs4 supported config/error surface | L4, C1, C3 | Negotiated options/errors, cache bounds/oversized-first-batch, validates-only no side effects, real admin/client epochs and supported config sources |
-| C5 | Pinned application client integration suite and compatibility matrix | C1, C3, C4 | Unchanged Rust producer modes, actual Flink1.20.1 connector/Java3.4, FlareDB1.0.49 manual/read-committed resume, query subscriptions/graceful close/rebalances |
+Producer and coordinator children retain five-range retries, epoch/sequence fencing,
+activity/expiry, complete snapshots, atomic offset vectors, generation floors,
+assigned and managed commits, RequireStable, classic rebalances and graceful leave.
+KAS-27 qualifies complete Fetch11 sessions/limits against real pinned clients.
+KAS-28–31 then establish unchanged client integrations, independent pipeline output,
+normal/finite LZ4 backfill, restart/replay, sustained pressure and matched durability
+performance. KAS-13 must resolve reference recovery and gate feasibility through
+reviewed evidence; no weakened synchronization or altered client settings.
 
-C4 qualifies L4's complete Fetch11 path and adds the Kafka provisioning/config route
-used by the unchanged deployment harness. L3/L4's local catalog-authority CLI/startup
-route cannot be described as earlier Kafka admin support. Each advertised version
-implements its declared scope/errors; no silently ignored fields or canned success.
-C2 runs all coordinator mutations through L2; a second SQL/group append path is forbidden.
-
-### Milestone 5: Arcstream replacement
-
-| Slice | Concrete outcome | Prerequisites | Acceptance evidence |
-| --- | --- | --- | --- |
-| A1 | Quiet Redpanda baseline performance feasibility and stable Arcstream recovery diagnosis | KAS-2, KAS-6; independent of broker work | Preserve original failed/unstable runs; exact manifests/exceptions; unchanged app/client settings; stable tasks and independent restart output; reviewed resolution of infeasible gates |
-| A2 | Isolated Kascada deployment/health/provisioning with complete unchanged pipeline | C5 | Fresh broker/application state; only deployment/endpoints/health wiring changes; independent identifiable business output in FlareDB and active query subscriptions |
-| A3 | Normal/LZ4 backfill and broker/consumer/Flink restart/replay acceptance | A1, A2 | External delivery/readback beyond dropped futures/counters; correct stored offsets plus external checkpoints; stable jobs, no missing durable records |
-| A4 | Failure, ten-minute sustained-load, footprint and matched performance qualification | A3 | Disk reserve/ENOSPC/stalls/lost replies/slow readers; bounded queues/RSS/cgroup; three matched durable trials; all KAS-2 gates with failures retained and independent review |
-
-A1's unresolved acceptance questions block A3/A4 completion, not F1 implementation.
-Performance feasibility can change a proposed gate only through explicit evidence
-and review; it cannot weaken synchronization or alter the pinned client settings.
-MVP acceptance remains the unchanged full pipeline, not completion of the plan.
+Keep one current evidence map per capability and reuse valid unchanged-source
+checks. New source/contract changes reopen affected evidence. Required final
+integration gates cannot be replaced by mocks, ticket status or a passing demo.
+If unchanged-client evidence contradicts an exclusion, record and block it; no
+workaround or unapproved scope expansion. This documentation audit performs no
+new broker qualification and does not mark any milestone complete.

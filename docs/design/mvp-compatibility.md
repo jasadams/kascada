@@ -10,6 +10,41 @@ compatibility is a future consideration beyond the MVP, to be expanded and
 validated in later stages. This baseline does not promise support for the wider
 Kafka ecosystem or all Kafka APIs, versions, configurations and semantics.
 
+## Approved MVP scope reconciliation — 2026-10-08
+
+[KAS-42](https://trakkt.app/issues/KAS-42) records the user-approved audit;
+[KAS-51](https://trakkt.app/issues/KAS-51) records exclusions. The finish line is
+unchanged pinned Arcstream on one persistent broker. Replication, tiering,
+transactions, security, compaction and general Kafka expansion remain post-MVP.
+This supersedes broader implementation promises in earlier design snapshots;
+the original capture artifacts and reviews remain historical evidence. In particular,
+[ownership/metadata](ownership-metadata.md) retains the future deletion state machine,
+CreateTopics reply and physical-quarantine wording; these are excluded MVP activation
+requirements under this audit, while UUID/creation/restart authority is unchanged.
+[Log durability](log-durability.md) retains format and internal lifecycle contracts;
+its future user-retention implementation is outside this MVP.
+
+Supported topic creation retains stable UUID identities and exact durable
+creation/restart authority. Topic deletion/recreation and all-bucket deletion
+acceptance are excluded. User logs retain local history up to configured disk
+bounds with no automatic deletion. No cleanup.policy=delete or seven-day user-log
+retention default is promised; reject unsupported cleanup/retention options,
+including retention.ms/retention.bytes, rather than accepting or ignoring them.
+Keep log-start truthful and refuse admission safely when disk/reserve bounds are
+exhausted; never discard history to make capacity pressure pass.
+
+Persisted indexes are optional acceleration when bounded scanning satisfies read
+limits. Physical orphan movement is optional; nonadoption, exact accounting and
+safe repeat-restart are required. Durable producer activity/expiry remains required,
+including its separate seven-day idle policy; coordinator offset expiry and
+internal source lifetime/replacement anchors remain required. These internal
+lifecycles do not authorize automatic user-log deletion.
+
+If actual unchanged client/deployment evidence contradicts an exclusion, record
+and block it for scope resolution. Do not alter Arcstream settings or infer
+additional API support from capture administration. This audit reruns no matrix
+and claims no new broker compatibility.
+
 ## Baseline and provenance
 
 Use [the artifact manifest](../evidence/kas-1/artifact-manifest.json),
@@ -105,8 +140,8 @@ and semantics. Client release schema ranges are broader and are not MVP promises
 | 14 SyncGroup | 3 | Correct generation/member checks and assignment distribution. |
 | 12 Heartbeat | 3 | Membership liveness and rebalance/expired-generation errors. |
 | 22 InitProducerId | 3 | Real producer allocation/epoch lifecycle and fencing consistent with log commitment and recovery. |
-| 19 CreateTopics | 6 | Observed from capture provisioning, not inferred to be an application call. Support a documented provisioning route for fresh deployment. |
-| 32 DescribeConfigs | 4 | Observed from capture inventory; broad admin compatibility is not implied. |
+| 19 CreateTopics | 6 | Capture administration only; excluded from required MVP API support. General startup/local CLI provisioning remains required. |
+| 32 DescribeConfigs | 4 | Capture administration only; excluded from required MVP API support. Do not advertise this unimplemented API. |
 
 LeaveGroup is a lifecycle requirement for classic groups even though abrupt
 container stops do not prove a wire version. The pinned librdkafka 2.12.1
@@ -161,11 +196,12 @@ runtime ownership by KAS-3; log commitment/recovery by KAS-4; identities,
 coordinator authority and metadata lifecycle by KAS-5. This document supplies
 client constraints rather than prematurely deciding those implementations.
 
-Provision named topics before starting Flink sources: producer auto-creation alone
-does not resolve the discovery/startup race. Define the supported CreateTopics and
-DescribeConfigs options and honest errors during implementation planning, including
-validate-only and unsupported replication/configuration requests. Successful admin
-responses must reflect the actual durable state, rather than echoing fixtures.
+Provision configured topics before starting Flink sources: producer auto-creation
+alone does not resolve the discovery/startup race. General startup definitions or
+a local CLI use the canonical catalog/creation/storage authority with durable
+receipts; application names/layouts remain deployment inputs. CreateTopics6 and
+DescribeConfigs4 are capture-admin evidence, not mandatory MVP operations. Reject
+unsupported APIs/configuration honestly; never echo successful admin fixtures.
 
 ## Evidence and limitations
 

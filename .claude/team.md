@@ -8,8 +8,9 @@
 - Trakkt team: `KAS` (`173a962b-9618-482e-b012-852c4457927e`)
 - Issues: https://trakkt.app/teams/kas/issues
 - Project: `db617d47-f002-475e-91e9-fae57d3c8ffb`
-- GitHub repository: not configured; discover from the actual `origin` remote.
-  Do not invent a URL or substitute a sibling repository.
+- GitHub repository: `jasadams/kascada`; actual `origin` observed 2026-10-08 is
+  `git@github.com:jasadams/kascada.git`. Recheck at pickup; do not configure a
+  remote or substitute a sibling repository.
 - Delivery: signed independent review, local gates, pushed PR, current-head CI
   green, then In Review awaiting `/merge-sweeper`; this worker never marks Done.
 - Status flow: Backlog/Todo -> In Progress -> In Review. Discover label/status IDs
@@ -22,9 +23,16 @@
   expanded scope. In backlog-fast route approval blockers to `needs-jason` with
   the proposed scope/reason/dependencies/acceptance criteria, without asking a
   question or silently weakening acceptance.
-- Planning horizon: KAS-19 has approved recovery children KAS-44–50. KAS-20
-  remains an acceptance gate; refine after recovery exists. KAS-13 and KAS-21–31
-  remain coarse packages. The previous 66-ticket proposal is withdrawn.
+- Approved execution map (2026-10-08): KAS-44–50 implement recovery, then KAS-19
+  reviews its evidence; KAS-52 composes the runner, then KAS-20 alone qualifies
+  integrated storage. KAS-53–66 implement catalog, protocol, producer and
+  coordinator slices before final evidence tasks KAS-21–26. KAS-13 and KAS-27–31
+  are bounded investigation/validation tasks. See docs/planning.md and the current
+  remaining-work plan for exact dependencies. The earlier 66-ticket proposal
+  remains withdrawn; these are separately approved children, not its revival.
+- MVP exclusions: KAS-51 records broader administration, deletion/recreation,
+  automatic user-log retention and configuration flexibility. KAS-42 is
+  documentation only and does not block KAS-43; no whitelist-removal work here.
 - Roles: `.claude/agents/feature-implementation-engineer.md` and
   `.claude/agents/code-review-architect.md`; reviewer signing/logging procedure
   comes from `/home/jason/.claude/agents/code-review-architect.md`.
