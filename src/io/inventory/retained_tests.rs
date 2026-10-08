@@ -312,11 +312,11 @@ fn partial_candidate_initializer_drop_and_refusal_retire_paid_buffer() {
         let names: Vec<String> = (0..517).map(|i| format!("n{i:04}")).collect();
         let expected: Vec<&str> = names.iter().map(String::as_str).collect();
         for force_refusal in [false, true] {
-            INITIALIZED_GUARDS.with(|count| count.set(0));
+            COPIED_NAMES.with(|count| count.set(0));
             let mut future = Box::pin(io.discover_retained_checkpoints(&dir, &expected, 1000, 128));
             poll_fn(|cx| {
                 assert!(future.as_mut().poll(cx).is_pending());
-                if INITIALIZED_GUARDS.with(Cell::get) == 64 {
+                if COPIED_NAMES.with(Cell::get) == 64 {
                     Poll::Ready(())
                 } else {
                     cx.waker().wake_by_ref();
@@ -405,11 +405,8 @@ fn held_candidate_custody(mode: u8) {
             )
             .map_err(error)?;
             builder.push("known", 0);
-            for _ in 0..2 {
-                builder.push_slot();
-            }
             let (owner, observer, task) = builder.physical().map_err(error)?;
-            *owner.get().physical.get().fixture.lock().unwrap() = Some(Hook {
+            *owner.get().physical.as_ref().fixture.lock().unwrap() = Some(Hook {
                 index: 0,
                 gate: gate.clone(),
                 after_publish: true,
@@ -417,9 +414,6 @@ fn held_candidate_custody(mode: u8) {
             });
             let preparing = start_preparation(owner, task).map_err(error)?;
             let owner = preparing.owner.as_ref().unwrap();
-            for index in 0..2 {
-                add_guard(owner, index).map_err(error)?;
-            }
             let evidence = owner.try_clone().map_err(error)?;
             let OwnedOperation { completion, output } = io.precharge_owned().map_err(error)?;
             launch(
@@ -432,10 +426,10 @@ fn held_candidate_custody(mode: u8) {
             gate.wait_entered().await;
             let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
             {
-                let state = evidence.get().physical.get().state.lock().unwrap();
+                let state = evidence.get().physical.as_ref().state.lock().unwrap();
                 assert_eq!(state.active, 1);
-                assert!(!state.slots[0].retired);
-                let result = state.slots[0].result.as_ref().unwrap().as_ref().unwrap();
+                assert_eq!((state.issued, state.retired), (1, 0));
+                let result = state.result.as_ref().unwrap().1.as_ref().unwrap();
                 assert!(result.opened.is_some());
                 let candidates = result.cursor.candidates.as_ref().unwrap();
                 assert_eq!(candidates.values, [1]);

@@ -16,18 +16,20 @@ generation format, have a nonzero generation at/below the captured H, and refer
 to a regular singly linked file. Candidate generations must be unique and
 bounded by the accepted retained-artifact ceiling (at most128). The
 candidate mode requires known table length plus candidate allowance at most645,
-so its maximum helper program remains82 distinct slots. The allowance is for
+so its maximum helper program remains82 serial dispatches. The allowance is for
 additional retained candidates; the current exact checkpoint belongs to the
 known table and does not consume it. Every other
 unexplained name fails closed. A candidate name or H never authorizes import,
 deletion, mutation or selection as a checkpoint anchor.
 
-Keep the same independent cursor, fixed scratch, physical guards, private
-custodian and canonical actual-close path. Preclaim candidate backing and all
-helper/control layouts. Each helper processes at most eight directory entries
-and appends each candidate in O(1) work to its fixed paid backing. Preserve unread
-dirent bytes. Reserve distinct monotonic helper slots for the maximum known plus
-candidate names, dots and terminal EOF probe. After EOF, sort and check duplicate
+Keep the same independent cursor, fixed scratch, private custodian and canonical
+actual-close path. Preclaim candidate backing and all helper/control layouts.
+KAS-41's scanner-specific cell uses bounded monotonic generation tokens and one
+terminal, with three precharged Arc-reference slots under its enforced one-worker
+pool; see [namespace inspection](manifest-namespace-inspection.md). Each helper
+processes at most eight directory entries and appends each candidate in O(1) work
+to its fixed paid backing. Preserve unread dirent bytes and the maximum known
+plus candidate names, dots and terminal EOF probe bound. After EOF, sort and check duplicate
 generations with an owner-local persistent insertion cursor, moving at most16
 u64 source/destination pairs per owner turn, also charging completed comparisons
 and outer advances when no shift is needed. No unbounded sort is hidden in the
