@@ -1,0 +1,128 @@
+#!/usr/bin/env bash
+# Adapted for Kascada on 2026-10-08 from Kyomi; AGPL-3.0.
+# Source/provenance and modifications: scripts/README.md.
+# Require a signed approval of the exact staged diff before committing.
+set -euo pipefail
+
+REVIEW_PUBLIC_KEY="-----BEGIN PUBLIC KEY-----
+MCowBQYDK2VwAyEApRtsZODQxaUNP383HB/iqLHSlrf92Fe3UB43Bc2TaG0=
+-----END PUBLIC KEY-----"
+
+# Verifies .review-approval's Ed25519 signature against REVIEW_PUBLIC_KEY.
+# This is the ONLY place in this hook that calls `openssl pkeyutl -verify`
+# on a review approval — Check 3 and review_approval_allow_unstaged_reason()
+# both call this instead of reimplementing the check, so the two call sites
+# cannot drift apart (docs/standards/code-organization/propagate-predicate-
+# changes-to-every-copy.md).
+#
+# When .review-approval has no line 3, the signature must cover line 1 (the
+# diff hash) alone — exactly the pre-KYO-712-Part-C format, which is what
+# keeps this compatible with approval files written by an older copy of
+# scripts/sign-review.sh. When line 3 (`ALLOW-UNSTAGED:<reason>`) is
+# present, the signature must instead cover "<line 1>\n<line 3>" — the same
+# combined value scripts/sign-review.sh signs when --allow-unstaged is
+# used. A line 3 that was hand-appended to an otherwise validly-signed
+# approval (no line 3 at signing time) therefore fails this verification:
+# the recorded signature was only ever produced over line 1 alone.
+#
+# Does NOT check whether line 1 matches the current staged diff — callers
+# that need that (both call sites do) check it themselves, since "is this
+# signature authentic" and "is it for the diff in front of us right now"
+# are different questions with different failure messages.
+#
+# Returns 0 if .review-approval exists and its signature verifies, 1
+# otherwise.
+review_approval_signature_valid() {
+    [ -f .review-approval ] || return 1
+
+    local hash sig line3 signed_value
+    hash="$(sed -n '1p' .review-approval)"
+    sig="$(sed -n '2p' .review-approval)"
+    line3="$(sed -n '3p' .review-approval)"
+
+    if [ -n "$line3" ]; then
+        signed_value="$(printf '%s\n%s' "$hash" "$line3")"
+    else
+        signed_value="$hash"
+    fi
+
+    local pub_file sig_file val_file verified
+    pub_file="$(mktemp)"
+    sig_file="$(mktemp)"
+    val_file="$(mktemp)"
+    verified=1
+
+    echo "$REVIEW_PUBLIC_KEY" > "$pub_file"
+    printf '%s' "$signed_value" > "$val_file"
+
+    # -rawin is REQUIRED: `pkeyutl -verify` for an Ed25519 key fails outright
+    # on OpenSSL 3.0.x (Ubuntu 24.04 — what ubuntu-latest is at the time of
+    # writing) without it, and only starts working flagless on OpenSSL 3.2+.
+    # scripts/sign-review.sh signs with -rawin for the same reason; the two
+    # must match. Signatures are byte-identical with or without the flag, so
+    # this changes no verification outcome on hosts where the flagless form
+    # already works — see scripts/sign-review.sh's own comment on this line
+    # for the measured version matrix. Do not drop this as "redundant".
+    if echo "$sig" | base64 -d > "$sig_file" 2>/dev/null \
+        && openssl pkeyutl -verify -rawin -pubin -inkey "$pub_file" -in "$val_file" -sigfile "$sig_file" >/dev/null 2>&1; then
+        verified=0
+    fi
+
+    rm -f "$pub_file" "$sig_file" "$val_file"
+    return "$verified"
+}
+
+
+# Reject extra or malformed acknowledgement lines before verification.
+if [[ -f .review-approval ]]; then
+  lines=$(wc -l < .review-approval)
+  if [[ "$lines" != 2 && "$lines" != 3 ]]; then
+    echo 'ERROR: malformed review approval.' >&2
+    exit 1
+  fi
+  if [[ "$lines" == 3 ]] && ! sed -n '3p' .review-approval | grep -Eq '^ALLOW-UNSTAGED:.+'; then
+    echo 'ERROR: malformed unstaged acknowledgement.' >&2
+    exit 1
+  fi
+fi
+# --- Check 3: Verify code review signature ---
+echo "🔍 Verifying code review approval..."
+
+DIFF_HASH=$(git diff --cached | sha256sum | awk '{print $1}')
+
+if [ ! -f .review-approval ]; then
+    echo ""
+    echo "❌ No code review approval found — commit blocked."
+    echo "   Run the code-review-architect agent to review and sign off on changes."
+    exit 1
+fi
+
+APPROVED_HASH=$(sed -n '1p' .review-approval)
+
+if [ "$DIFF_HASH" != "$APPROVED_HASH" ]; then
+    echo ""
+    echo "❌ Code review approval is stale — staged diff has changed since review."
+    echo "   Expected: $APPROVED_HASH"
+    echo "   Got:      $DIFF_HASH"
+    echo "   Re-run the code-review-architect agent to review current changes."
+    exit 1
+fi
+
+if ! review_approval_signature_valid; then
+    echo ""
+    echo "❌ Code review signature is INVALID — commit blocked."
+    echo "   The approval file may have been tampered with."
+    echo "   Only the code-review-architect agent can produce valid signatures."
+    exit 1
+fi
+
+echo "✅ Code review signature verified."
+
+# Preserve the signer's narrowed-index guard at commit time too. An unsigned
+# third line cannot bypass this because signature verification ran above.
+unstaged=$(git diff --name-only)
+untracked=$(git ls-files --others --exclude-standard)
+if [[ -n "$unstaged$untracked" && -z "$(sed -n '3s/^ALLOW-UNSTAGED://p' .review-approval)" ]]; then
+  echo 'ERROR: unstaged or untracked changes appeared after signing; obtain a fresh review.' >&2
+  exit 1
+fi

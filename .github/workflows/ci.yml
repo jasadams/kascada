@@ -1,0 +1,44 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  workflow-tooling:
+    name: Workflow tooling
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Test workflow scripts
+        run: bash scripts/test-workflow.sh
+
+  rust:
+    name: Rust checks and polling tests
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      KASCADA_TEST_DRIVER: polling
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install pinned toolchain
+        run: rustup show active-toolchain
+      - name: Formatting
+        run: scripts/dev-build cargo fmt --all -- --check
+      - name: Check all targets
+        run: scripts/dev-build cargo check --locked --all-targets
+      - name: Clippy
+        run: scripts/preflight-clippy.sh
+      - name: Tests (polling backend)
+        run: scripts/dev-build cargo test --locked --all-targets

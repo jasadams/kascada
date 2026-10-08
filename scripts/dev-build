@@ -1,4 +1,5 @@
 #!/usr/bin/env bash
+# Queue compilation when the host provides rust-build; preserve argv and status.
 set -euo pipefail
 if [[ $# -eq 0 ]]; then
   echo 'Usage: scripts/dev-build COMMAND [ARGS...]' >&2
@@ -6,5 +7,8 @@ if [[ $# -eq 0 ]]; then
 fi
 if command -v rust-build >/dev/null 2>&1; then
   exec rust-build "$@"
+fi
+if [[ -n "${HOME:-}" && -x "$HOME/.local/bin/rust-build" ]]; then
+  exec "$HOME/.local/bin/rust-build" "$@"
 fi
 exec "$@"

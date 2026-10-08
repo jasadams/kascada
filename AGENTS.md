@@ -14,27 +14,45 @@ work is requested. Link relevant issue IDs in design notes and changes. Record
 architectural prerequisites and acceptance evidence in the work breakdown;
 ticket completion never overrides the project contracts below.
 
-## Local backlog delivery
+## Canonical backlog delivery
 
-The user explicitly selected local Git commits as sufficient delivery. When
-using `backlog-fast`, follow the project configuration in `.claude/team.md` and
-`.claude/build-test.md`. This overrides the skill's GitHub/PR delivery steps:
-no remote, push, pull request, hosted CI, review signatures, worktree lifecycle or
-merge-sweeper is required. Do not apply Kyomi-specific scripts or team identifiers.
+Use `/home/jason/repos/kyomi-private/skills/backlog-fast/SKILL.md` in full for
+`backlog-fast`; read its current contents before running the workflow. The user's
+canonical-workflow correction supersedes the former local-commit-only override.
+Apply Kascada's team, paths, build commands and broker contracts through
+`.claude/team.md`, `.claude/build-test.md` and `docs/backlog-fast.md`. Do not use
+Kyomi ticket IDs, crates or repository URLs for Kascada work.
 
 Select the highest-priority unblocked `agent-ready` KAS ticket, breaking ties by
 creation time. Completed or cancelled prerequisites do not block selection.
 The urgent simplification tickets KAS-33 through KAS-43 take precedence over
-the remaining milestone work; honor their dependency order. KAS-33 is first.
-Do not pick tracking umbrellas as implementation tickets.
+remaining milestone work; honor dependency order. KAS-33 is first. Do not pick
+tracking umbrellas as implementation tickets.
 
-Use one implementation worker at a time in this checkout and inspect existing
-changes before starting. Obtain independent review of consequential changes,
-resolve findings, and run the checks appropriate to the ticket. Commit only the
-ticket's reviewed changes locally, including its issue ID in the commit message.
-Then record the commit, review outcome and validation evidence in Trakkt and mark
-the ticket Done. Incomplete work remains incomplete even if committed. A baseline
-snapshot is not evidence that existing code or any milestone is finished.
+Use one implementation worker per ticket worktree and inspect existing changes
+before starting. Fetch `origin/main`, run the shared in-flight guard before
+claiming, and create the worktree from `origin/main`. Dispatch the implementation
+and independent review roles, inspect actual changes after every return, and run
+the guard again before review with `--self "$BRANCH"`. Resolve findings, obtain a
+signature covering the final staged diff, commit with the KAS ID, re-fetch/rebase
+before pushing, open the PR and block within the same turn until current-head CI
+passes. Preserve review logs and retire the worktree through the shared helper.
+
+Record PR, head SHA, review, checks and deferrals in Trakkt; leave the ticket
+**In Review**, PR open awaiting `/merge-sweeper`. This worker never merges or
+marks Done. Missing remote/CI/signing infrastructure is a blocker, not permission
+to substitute local delivery or claim successful handoff. A baseline snapshot is
+not evidence that existing code or any milestone is finished.
+
+In unattended backlog-fast, never ask questions: route genuine product/approval
+blockers to `needs-jason`, preserve other labels, explain options and recommendation,
+return a claimed ticket to Backlog and select the next eligible ticket. The scope
+approval rule below still applies: do not create or implement unapproved scope
+expansions. Record the proposed scope, reason, dependencies and acceptance criteria
+in the existing ticket for approval instead. Routine in-scope implementation
+choices remain autonomous. Real deferrals within approved scope follow the
+canonical skill's tracked-ticket rule; unverified behavior is reported as evidence
+missing, not disguised as a completed acceptance criterion.
 
 ## Architectural integrity takes precedence
 

@@ -1,9 +1,12 @@
-# Kascada agent instructions
+# Kascada agent entry point
 
-Read and follow [AGENTS.md](AGENTS.md). It contains the project direction,
-architectural constraints, prohibited shortcuts and completion requirements.
+Read [AGENTS.md](AGENTS.md) first. For backlog-fast, read the complete canonical
+skill at `/home/jason/repos/kyomi-private/skills/backlog-fast/SKILL.md`, then
+[.claude/team.md](.claude/team.md), [.claude/build-test.md](.claude/build-test.md),
+[docs/backlog-fast.md](docs/backlog-fast.md) and the project role definitions in
+`.claude/agents/`. The project configuration supplies KAS identifiers, paths and
+build commands; it does not replace canonical delivery gates.
 
-Read [project goals](docs/goals.md), [architecture rules](docs/architecture.md)
-and [the Arcstream MVP contract](docs/mvp.md) before planning or implementing
-broker work. Prefer slower, correct progress through the intended architecture
-over shortcuts that make only the MVP demonstration pass.
+Read [docs/CODING_STANDARDS.md](docs/CODING_STANDARDS.md) and relevant goals,
+architecture and MVP contracts before broker changes. These describe requirements,
+not evidence that the capabilities exist.
