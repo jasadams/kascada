@@ -138,7 +138,9 @@ fn configure(
     panic_body: Option<bool>,
 ) {
     let mut helper = permit.control.get().helper.borrow_mut();
-    let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input;
+    let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input else {
+        unreachable!("reconciliation fixture input")
+    };
     body.gate = Some(gate);
     body.panic_body = panic_body;
 }

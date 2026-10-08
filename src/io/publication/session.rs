@@ -85,6 +85,7 @@ struct Execution {
 struct Owner {
     io: Rc<IoAdapter>,
     physical: PhysicalRoot,
+    opens: [Option<OpenCustody>; 3],
     shape: Shape,
     bindings: RefCell<[Option<PublicationBindings>; 3]>,
     work: RefCell<[Option<PublicationWork>; 3]>,
@@ -194,15 +195,6 @@ async fn run_worker(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
                 .queued_high_water
                 .set(lanes.queued_high_water.get().max(queue.len()));
         }
-        let entered = lane(lanes, slot).await;
-        // All guards already live in independently retained custody before the
-        // first helper/native await. Worker unwind only releases RefMut borrows.
-        {
-            let mut execution = control.execution.borrow_mut();
-            let execution = execution.as_mut().expect("physical custody");
-            execution.lane = Some(entered);
-            execution.sync = Some(SyncLane::acquire(control.io.clone()));
-        }
         let work = control.work.borrow_mut()[index]
             .take()
             .expect("next immutable stage");
@@ -210,12 +202,26 @@ async fn run_worker(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
         let done = {
             let mut bindings = control.bindings.borrow_mut();
             let mut execution = control.execution.borrow_mut();
+            let Execution {
+                resources,
+                lane,
+                sync,
+                ..
+            } = execution.as_mut().expect("physical custody");
             execute_file_work(
                 work,
                 bindings[index].as_mut().expect("stage bindings"),
                 control.io.ctx.file_helpers(),
-                &mut execution.as_mut().expect("physical custody").resources,
+                resources,
                 Some(&control.physical),
+                Some(&control.opens),
+                Some(OpenAdmission {
+                    io: control.io.clone(),
+                    lanes,
+                    slot,
+                    lane,
+                    sync,
+                }),
             )
             .await
         };
@@ -244,30 +250,49 @@ async fn run_worker(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
 async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
     let control = owner.get();
     poll_fn(|cx| control.physical.poll_retired(cx)).await;
+    let mut execution = control.execution.borrow_mut().take();
     // A worker can unwind after Open physically succeeds but before receiving
     // its descriptors. Attach them to the EXACT already-funded cores, so close
     // is tracked and FD/root credits survive actual last-descriptor retirement.
-    for (slot, result) in control.physical.take_results().into_iter().enumerate() {
-        if let Some(HelperResult::Open(Ok(opened))) = result {
-            let mut bindings = control.bindings.borrow_mut();
-            let bindings = bindings[slot / 2]
-                .as_mut()
-                .expect("unconsumed open bindings");
-            for (handle, descriptor) in bindings.directories.iter().zip(opened.directories) {
-                if let Some(descriptor) = descriptor {
-                    *handle
-                        .as_ref()
-                        .expect("preclaimed directory")
-                        .core
-                        .get()
-                        .fd
-                        .borrow_mut() = Some(SharedFd::new(descriptor));
+    for index in 0..control.shape.count() {
+        {
+            let opens = &control.opens;
+            if let Some(open) = opens[index].as_ref().filter(|open| !open.consumed.get()) {
+                let execution = execution.as_mut().expect("Open execution custody");
+                if open.pending.borrow().is_some() && execution.lane.is_none() {
+                    execution.lane =
+                        Some(lane(execution.job.adapter.lanes.clone(), execution.job.slot).await);
+                    execution.sync = Some(SyncLane::acquire(control.io.clone()));
                 }
+                dispatch_helper(
+                    control.io.ctx.file_helpers(),
+                    &open.pending,
+                    &mut execution.resources.waiter,
+                )
+                .await;
             }
-            *bindings.file.core.get().fd.borrow_mut() = Some(SharedFd::new(opened.file));
+        }
+        let terminal = poll_fn(|cx| {
+            match control.opens[index]
+                .as_ref()
+                .filter(|open| !open.consumed.get())
+            {
+                Some(open) => open.cell.poll_terminal(cx).map(Some),
+                None => Poll::Ready(None),
+            }
+        })
+        .await;
+        if let Some(open) = &control.opens[index] {
+            open.consumed.set(true);
+        }
+        if let Some(HelperTerminal::Returned(HelperPayload::RootedOpen(Ok(opened)))) = terminal {
+            let mut bindings = control.bindings.borrow_mut();
+            let bindings = bindings[index].as_mut().expect("unconsumed open bindings");
+            drop(bindings.adopt_opened(opened));
         }
     }
-    if let Some(mut execution) = control.execution.borrow_mut().take() {
+    drop(control.physical.take_results());
+    if let Some(mut execution) = execution {
         drop(execution.sync.take());
         drop(execution.lane.take());
         drop(execution);
@@ -575,9 +600,9 @@ impl IoAdapter {
             let (physical, guards) = PhysicalRoot::prepare(&self.ctx)?;
             let mut guards = guards.map(Some);
             // Absent stages have no helper body. Retire their guards before
-            // acquiring candidate file controls; the initial six-guard peak
+            // acquiring candidate file controls; the initial three-guard peak
             // remains fully funded by PhysicalRoot::prepare.
-            for guard in guards.iter_mut().skip(2 * count) {
+            for guard in guards.iter_mut().skip(count) {
                 drop(guard.take());
             }
             for index in 0..count {
@@ -592,11 +617,7 @@ impl IoAdapter {
                 };
                 match self.publication_file_outputs(
                     request,
-                    Some((
-                        index,
-                        guards[2 * index].take().expect("open guard"),
-                        guards[2 * index + 1].take().expect("finish guard"),
-                    )),
+                    Some((index, guards[index].take().expect("finish guard"))),
                 ) {
                     Ok(plan) => plans[index] = Some(plan),
                     Err((buffer, error)) => {
@@ -621,17 +642,29 @@ impl IoAdapter {
                 .predecessor = predecessor.take();
             let mut bindings = std::array::from_fn(|_| None);
             let mut work = std::array::from_fn(|_| None);
+            let mut opens = std::array::from_fn(|_| None);
             for (index, plan) in plans.iter_mut().enumerate().take(count) {
                 let PublicationPlan {
                     bindings: physical_bindings,
-                    work: immutable_work,
+                    work: mut immutable_work,
                 } = plan.take().expect("prepared stage");
+                let initial =
+                    std::mem::replace(&mut immutable_work.initial, OpenWait::Session(index));
+                let OpenWait::Standalone(cell) = initial else {
+                    unreachable!("new Open cell")
+                };
+                opens[index] = Some(OpenCustody {
+                    cell,
+                    pending: RefCell::new(None),
+                    consumed: Cell::new(false),
+                });
                 bindings[index] = Some(physical_bindings);
                 work[index] = Some(immutable_work);
             }
             let value = Owner {
                 io: self.clone(),
                 physical,
+                opens,
                 shape,
                 bindings: RefCell::new(bindings),
                 work: RefCell::new(work),

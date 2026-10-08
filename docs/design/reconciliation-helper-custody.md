@@ -293,3 +293,52 @@ qualification, not an increased quota or concurrency-fit claim. A justified
 inline-result enum lint allowance and private future type alias preserve these
 layouts and avoid an additional result box after dispatch. Final fmt/check/clippy
 exit evidence is retained in the local ticket report.
+
+## KAS-37 rooted Open implementation and focused evidence
+
+KAS-37 migrates only rooted Open onto the shared typed helper dispatch, body
+unwind and one-slot terminal/token. `OpenPublicationJob`, `OpenOutput`, its private
+receipt and duplicate unbox/catch/resume boundary are removed. Session physical
+control loses its three Open slots/guards; three Finish slots and its native loan
+retain their existing behavior. `open_body` remains authoritative and unchanged:
+root/no-follow checks, ancestor barriers, exclusive creation and returned
+StageFailure evidence stay intact. Normal delivery and unobserved retirement now
+use one exact-core descriptor-adoption function. No partition/distributed authority
+or alternate append path is introduced.
+
+Session Owner retains Open cells and pending inputs with the original bindings,
+root/raw-FD pins, Job/Lane/Sync, waiter and funded close obligations. Input enters
+owner custody before FIFO waiting; shared dispatch restores it before any capacity
+await. On worker unwind the existing custodian resumes the original lane/input,
+waits actual token retirement, adopts unconsumed returned descriptors exactly once
+and only then releases execution. A consumed bit prevents a second physical take;
+there is no second result store or new task. Moving the whole session/native/Finish
+program into reconciliation's single-operation task was rejected as wider scope.
+
+The two closed input/payload enums deliberately retain inline ownership with
+narrow `large_enum_variant` allowances, matching the terminal's existing rationale.
+On this x86_64 GNU compiler the input enum is 712 production/720 test bytes
+(largest body 704/720, Open body 216/224); payload is 368 bytes in both builds
+(reconciliation 368, Open result 72). Actual compiler layouts, header/alignment,
+cell/token references, pending-owner storage and task frames are funded before
+mutation. Boxing does not remove the owned payload's funding and adds a backing
+item; boxing a returned result without preclaim would allocate after dispatch.
+No quota increase or useful-concurrency claim follows. Debug-test preclaim ledgers:
+standalone three plans 37 items/796352 bytes; session 35/542744; two sessions
+70/1085488. Item counts and dedicated operation/FD/cache/job meanings are unchanged.
+
+Final qualification: fmt check and all-target package check exit 0; publication
+selection passes 62 library tests plus one matching integration test on each GNU
+polling/strict native backend; reconciliation selection passes 26 on each. Real
+held Open interest loss, worker/body panic, success stored before worker loss,
+FIFO/capacity-pending loss and Closing under exhausted Native headroom verify
+original terminal behavior, exact descriptor adoption/close, helper outstanding/
+running/queued zero after join and all pool/count refunds. An early test-only
+assertion incorrectly registered a requester waker in the private cell and timed
+out (own harness terminated); its replacement reads retirement without registering
+a waker. The first complete behavioral run passed 60/62, with only the two old
+byte-ledger expectations failing; measured layout updates restored both. Initial
+Clippy rejected the two deliberate enum layouts; final fmt check and package
+preflight Clippy both exit 0 with the explained narrow allowances. Independent
+review still assesses that layout choice. No deferrals. This does
+not qualify Serving, real-client compatibility, restart or power-loss durability.

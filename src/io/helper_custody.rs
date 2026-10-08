@@ -1,13 +1,19 @@
 //! IO-owned one-slot helper terminal custody. Only the adapter task registers a
 //! waker here; requester failure/interest never touches this physical result.
-use super::publication::{DirectoryHandle, MAX_PUBLICATION_DEPTH};
+use super::publication::{
+    DirectoryHandle, MAX_PUBLICATION_DEPTH, OpenBody, OpenedPublication, StageFailure, open_body,
+};
 use super::reconciliation::{
     ReconciliationBody, ReconciliationPermit, failed_reconciliation, reconciliation_body,
 };
 use super::*;
 use std::{mem::align_of, sync::Arc};
+// Keep the typed result inline in the preclaimed terminal backing. A result box
+// would need a separate preclaimed allocation or allocate after dispatch.
+#[allow(clippy::large_enum_variant)]
 pub(super) enum HelperPayload {
     Reconciliation(ReconciliationCompletion),
+    RootedOpen(Result<OpenedPublication, StageFailure>),
 }
 // The one preclaimed cell contains its bounded result inline; boxing this
 // variant would introduce a new backing allocation after helper dispatch.
@@ -63,6 +69,14 @@ impl HelperCell {
             },
         ))
     }
+    #[cfg(test)]
+    pub(super) fn retired_for_test(&self) -> bool {
+        self.backing
+            .state
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .retired
+    }
     pub(super) fn poll_terminal(&self, cx: &mut Context<'_>) -> Poll<HelperTerminal> {
         let mut state = self.backing.state.lock().unwrap_or_else(|e| e.into_inner());
         if state.retired {
@@ -106,8 +120,12 @@ impl Drop for HelperToken {
     }
 }
 
+// The closed operation input is already funded by its actual inline layout.
+// Boxing adds another backing/item; the owned body still needs byte funding.
+#[allow(clippy::large_enum_variant)]
 pub(super) enum HelperInput {
     Reconciliation(ReconciliationBody),
+    RootedOpen(OpenBody),
 }
 pub(super) struct HelperJob {
     pub(super) input: HelperInput,
@@ -205,20 +223,22 @@ impl Future for CustodyTask {
     }
 }
 
-fn unbox_reconciliation(job: Box<HelperJob>) -> (ReconciliationBody, HelperToken) {
+fn unbox_helper(job: Box<HelperJob>) -> (HelperInput, HelperToken) {
     let HelperJob { input, token } = *job;
-    let HelperInput::Reconciliation(body) = input;
-    (body, token)
+    (input, token)
 }
 impl Dispatchable for HelperJob {
     fn run(self: Box<Self>) {
-        let (body, token) = unbox_reconciliation(self);
-        let result =
-            std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| reconciliation_body(body)));
+        // Free the dispatch box before retiring the owned body and token.
+        let (input, token) = unbox_helper(self);
+        let result = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| match input {
+            HelperInput::Reconciliation(body) => {
+                HelperPayload::Reconciliation(reconciliation_body(body))
+            }
+            HelperInput::RootedOpen(body) => HelperPayload::RootedOpen(open_body(body)),
+        }));
         match result {
-            Ok(result) => token.complete(HelperTerminal::Returned(HelperPayload::Reconciliation(
-                result,
-            ))),
+            Ok(result) => token.complete(HelperTerminal::Returned(result)),
             Err(panic) => {
                 token.complete(HelperTerminal::FailedUnknown);
                 drop(token);
@@ -226,6 +246,35 @@ impl Dispatchable for HelperJob {
             }
         }
         drop(token);
+    }
+}
+/// Capacity refusal retains the exact admitted input. Closure disposes the unused
+/// body before terminal retirement; only the adapter task polls the physical cell.
+pub(super) async fn dispatch_helper(
+    helpers: &compio::driver::AsyncifyPool,
+    pending: &RefCell<Option<HelperJob>>,
+    waiter: &mut CapacityWaiter,
+) {
+    loop {
+        let Some(helper) = pending.borrow_mut().take() else {
+            return;
+        };
+        waiter.reset();
+        match helpers.dispatch(helper) {
+            Ok(()) => return,
+            Err(compio::driver::DispatchError(returned)) => {
+                // Restore accepted custody BEFORE any cancellable capacity wait.
+                *pending.borrow_mut() = Some(returned);
+                if helpers.is_closed() || waiter.wait().await.is_err() {
+                    let HelperJob { input, token } =
+                        pending.borrow_mut().take().expect("pending helper");
+                    drop(input);
+                    token.complete(HelperTerminal::NotDispatched);
+                    drop(token);
+                    return;
+                }
+            }
+        }
     }
 }
 
@@ -245,7 +294,6 @@ async fn run_reconciliation_body(
         custody.lane = Some(entered);
         custody.sync = Some(SyncLane::acquire(owner.io.clone()));
     }
-    let mut helper = owner.helper.borrow_mut().take().expect("one helper");
     let mut waiter = owner.waiter.borrow_mut();
     // Qualification can select a real preclosed dispatch pool without closing
     // the canonical runtime pool that still owns preaccepted descriptor closes.
@@ -257,26 +305,12 @@ async fn run_reconciliation_body(
         .unwrap_or_else(|| owner.io.ctx.file_helpers());
     #[cfg(not(test))]
     let helpers = owner.io.ctx.file_helpers();
-    loop {
-        waiter.reset();
-        match helpers.dispatch(helper) {
-            Ok(()) => break,
-            Err(compio::driver::DispatchError(returned)) => {
-                helper = returned;
-                if helpers.is_closed() || waiter.wait().await.is_err() {
-                    let HelperJob { input, token } = helper;
-                    drop(input);
-                    token.complete(HelperTerminal::NotDispatched);
-                    drop(token);
-                    let terminal = poll_fn(|cx| owner.physical.poll_terminal(cx)).await;
-                    assert!(matches!(terminal, HelperTerminal::NotDispatched));
-                    return Ok(failed_reconciliation());
-                }
-            }
-        }
-    }
+    dispatch_helper(helpers, &owner.helper, &mut waiter).await;
     match poll_fn(|cx| owner.physical.poll_terminal(cx)).await {
         HelperTerminal::Returned(HelperPayload::Reconciliation(result)) => Ok(result),
+        HelperTerminal::Returned(HelperPayload::RootedOpen(_)) => {
+            unreachable!("reconciliation result type")
+        }
         HelperTerminal::FailedUnknown => Err(IoError::TaskFailed),
         HelperTerminal::NotDispatched => Ok(failed_reconciliation()),
     }
