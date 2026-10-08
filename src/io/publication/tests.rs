@@ -457,22 +457,71 @@ fn invalid_policy_components_and_depth_refuse_without_reserving_stage_capacity()
     assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), 0);
 }
 
+/// The observer must release accepted helper work even if an assertion unwinds.
+/// A helper deadline is a second safeguard if the observer never gets scheduled.
+#[derive(Clone)]
+struct HelperBarrier(Arc<(std::sync::Mutex<bool>, std::sync::Condvar)>);
+impl HelperBarrier {
+    fn new() -> Self {
+        Self(Arc::new((
+            std::sync::Mutex::new(false),
+            std::sync::Condvar::new(),
+        )))
+    }
+    fn release(&self) {
+        let (mutex, condition) = &*self.0;
+        *mutex.lock().unwrap_or_else(|e| e.into_inner()) = true;
+        condition.notify_all();
+    }
+    fn wait(&self) {
+        let (mutex, condition) = &*self.0;
+        let ready = mutex.lock().unwrap();
+        let (ready, _) = condition
+            .wait_timeout_while(ready, WAIT, |ready| !*ready)
+            .unwrap();
+        let released = *ready;
+        drop(ready);
+        assert!(
+            released,
+            "test helper barrier was not released before its deadline"
+        );
+    }
+}
+struct ReleaseHelperBarrier(HelperBarrier);
+impl Drop for ReleaseHelperBarrier {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+
+#[test]
+fn helper_barrier_observer_failure_releases_accepted_work() {
+    let gate = HelperBarrier::new();
+    let helper_gate = gate.clone();
+    let helper = std::thread::spawn(move || helper_gate.wait());
+    let result = std::panic::catch_unwind(move || {
+        let _release = ReleaseHelperBarrier(gate);
+        panic!("injected observer failure before explicit release");
+    });
+    assert!(result.is_err());
+    helper
+        .join()
+        .expect("observer failure stranded accepted helper work");
+}
+
 #[test]
 fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_work() {
-    use std::sync::{Condvar, Mutex};
     let fixture = Fixture::new();
-    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let gate = HelperBarrier::new();
     let (started_tx, started_rx) = mpsc::sync_channel(1);
     let (pending_tx, pending_rx) = mpsc::sync_channel(1);
     let host_gate = gate.clone();
     let host_path = fixture.0.clone();
     let observer = std::thread::spawn(move || {
+        let _release = ReleaseHelperBarrier(host_gate);
         started_rx.recv_timeout(WAIT).unwrap();
         pending_rx.recv_timeout(WAIT).unwrap();
         assert!(!host_path.join("delayed").exists());
-        let (mutex, condition) = &*host_gate;
-        *mutex.lock().unwrap() = true;
-        condition.notify_all();
     });
     fixture.run(move |ctx, path| {
         let gate = gate.clone();
@@ -490,16 +539,24 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
                 b"accepted behind helper barrier",
             );
             // Qualification-only helper contention, not a claimed kernel stall.
-            ctx.file_helpers()
-                .dispatch(move || {
-                    started_tx.try_send(()).unwrap();
-                    let (mutex, condition) = &*gate;
-                    let mut ready = mutex.lock().unwrap();
-                    while !*ready {
-                        ready = condition.wait(ready).unwrap();
+            let mut helper = move || {
+                started_tx.try_send(()).unwrap();
+                gate.wait();
+            };
+            let deadline = std::time::Instant::now() + WAIT;
+            loop {
+                match ctx.file_helpers().dispatch(helper) {
+                    Ok(()) => break,
+                    Err(compio::driver::DispatchError(returned)) => {
+                        helper = returned;
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "test helper admission deadline"
+                        );
+                        compio::time::sleep(Duration::from_millis(1)).await;
                     }
-                })
-                .map_err(|_| error("test helper gate refused"))?;
+                }
+            }
             let receipt = permit.execute();
             let deadline = std::time::Instant::now() + WAIT;
             while ctx.file_helpers().snapshot().outstanding != 2 {
