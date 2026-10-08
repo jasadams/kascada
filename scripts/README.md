@@ -35,6 +35,20 @@ issue themselves.
   reviewer role; do not put it in shell history, logs or repository files.
   Canonical `--committed-range <base-ref>` and
   `--verify-committed-range <base-ref>` support renewed review after a rebase.
+- `sign-verification.sh <pr> <private-key-pem> [--repo OWNER/REPO]
+  [--verified-head <sha>]` signs the exact SHA of an open PR. It infers the
+  repository from the GitHub `origin` URL and rejects an explicit repository
+  mismatch; every lookup includes `--repo`. The verifier records the tested
+  head and supplies `--verified-head` to prevent signing a different head.
+  It rechecks the head before atomically publishing a mode-0600 approval in
+  Git's common directory at `verification-approvals/pr-<pr>`, preserving the
+  existing merge wrapper's three-line PR/SHA/base64-signature format. Failed
+  lookup, signing, or final head checks publish no new approval and preserve
+  an existing approval. The wrapper rechecks the live head again at merge.
+  Keep the verifier key in the existing verifier role; never commit it or
+  paste it into logs. The canonical two-positional-argument call remains
+  supported. Only the verifier should call this after recording actual
+  verification evidence. Usage errors exit 2; operational refusals exit 1.
 - `setup-hooks.sh` validates executable hooks and sets relative
   `core.hooksPath=.githooks` in this clone. Pre-commit verifies the exact signed
   staged diff and rejects unacknowledged unstaged/untracked work; pre-push
@@ -91,3 +105,14 @@ single-package preflight and queue wrappers extend Kascada's existing scripts;
 Trakkt's `scripts/cargo-dev` was studied for the executable home queue fallback
 (root AGPL license reviewed). No Trakkt source was copied. Sibling checkouts
 were not changed.
+
+Verification-helper repair (2026-10-08): `sign-verification.sh` follows the
+Kyomi and Trakkt helpers' interface and approval format (both root AGPL licenses
+reviewed), adding exact repository/head validation, OpenSSL 3 `-rawin`, secure
+cleanup and atomic publication. The existing host `~/.local/bin/gh` wrapper was
+studied read-only; its private test copy replaces the real GitHub executable and
+public key with fixtures, so compatibility tests cannot merge a live PR.
+That integration test runs only where the wrapper exists; portable tests always
+verify the exact signed SHA with an ephemeral public key. The host wrapper's
+flagless Ed25519 verification requires a sufficiently recent OpenSSL (the
+current host passes); the helper itself supports OpenSSL 3.0 via `-rawin`.

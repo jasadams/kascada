@@ -133,6 +133,25 @@ head SHA, review/check evidence, deferrals and batch QA limitations. Never merge
 or mark Done: `/merge-sweeper` owns both. Fast mode omits full binary builds and
 browser QA; required broker failure/compatibility acceptance remains explicit.
 
+## Merge verification prerequisite
+
+The machine's `gh` wrapper requires a separate test-verification approval before
+`gh pr merge`. This is a merge prerequisite, not an added backlog-fast worker
+stage. Missing approval is a hold; do not call `/usr/bin/gh` to evade it or edit
+the global wrapper. The portable merge-sweeper does not inherit Kyomi's scheduled
+wrapper exception.
+
+Dispatch the independent project `test-verification-architect` role when merge
+verification is requested. It verifies the actual PR head and original KAS
+acceptance criteria, then uses the existing global role's signing command with
+the project `scripts/sign-verification.sh`. Pass `--repo jasadams/kascada` and
+`--verified-head <checked-SHA>` to bind the approval to the head actually checked.
+The helper writes the wrapper-compatible approval in the shared Git common
+directory, so it is visible from canonical and linked worktrees. A changed head
+requires fresh verification. The helper only signs; it neither verifies behavior
+nor grants permission to merge. The merge-sweeper must still inspect all its
+current-head CI, reviews, human holds and deployment gates before merging.
+
 ## Worktree Cleanup
 
 Rescue review logs before retirement. Inspect canonical and worktree

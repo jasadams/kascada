@@ -17,6 +17,7 @@ install cron, or prove that the unfinished broker meets a milestone.
 | Reclaim stranded claims | Canonical Step 0.5 thresholds/evidence; `mark-worktree-stranded.sh`, then `mark-branch-stranded.sh`, verify guard exit 0 |
 | Implement and review | Mandatory project implementation/reviewer sub-agents; inspect stall/scope/leftovers/staging after every return |
 | Signed final review | Existing global reviewer procedure; project `sign-review.sh`; staged changes require re-review and re-sign |
+| Machine merge verification gate | Separate independent verifier and `sign-verification.sh` supply the local `gh` wrapper's approval; this remains outside backlog-fast |
 | Concurrent review logs | `append-review-log.sh` resolves canonical root and locks daily append; rescue worktree logs before retirement |
 | Local quality gates | Worktree `dev-build`, check, formatting, `preflight-clippy.sh`, focused contract checks; scripts test suite |
 | PR and current-head CI | Fetch/rebase before push; KAS PR with evidence/deferrals; foreground check watch; fail closed on empty/pending/unknown checks |
@@ -103,3 +104,18 @@ its worktrees. The initial `check-ticket-in-flight.sh KAS-33` smoke check return
 for then-missing remote/PR access, correctly refusing pickup. Formatting, all-target
 check, Clippy and all-target tests passed locally; these do not qualify native
 I/O, Kafka client compatibility or hosted CI.
+
+Subsequent setup created private `jasadams/kascada`, configured `origin` and
+published `main`; fetch and the KAS-33 duplicate guard then passed. The earlier
+missing-origin observations above are historical, not a current refusal rule.
+Hosted workflow scripts passed. Initial hosted broker tests exposed two failures;
+later green PR checks are evidence for their checked heads, not proof of every
+broker acceptance contract.
+
+A portable merge-sweeper run then exposed a separate missing prerequisite:
+`~/.local/bin/gh` requires a test-verification signature, and Kascada lacked its
+signing helper. The project now provides that helper and a verifier role using
+the existing global verifier key and acceptance process. No global tool or merge
+gate is disabled, and no Kyomi-specific wrapper exception is inferred. Canonical
+backlog-fast still hands off a green PR in In Review. Independent verification
+and the merge-sweeper's remaining gates are required before an actual merge.

@@ -36,6 +36,9 @@
 - Roles: `.claude/agents/feature-implementation-engineer.md` and
   `.claude/agents/code-review-architect.md`; reviewer signing/logging procedure
   comes from `/home/jason/.claude/agents/code-review-architect.md`.
+- Merge verification role: `.claude/agents/test-verification-architect.md`;
+  the local `gh pr merge` wrapper requires its separate exact-head approval.
+  Backlog-fast still stops at a green PR awaiting merge-sweeper.
 
 The complete canonical skill governs orchestration, stranded claims, duplicate
 checks, review, signatures, PR creation, CI waiting and cleanup. Kascada's broker
