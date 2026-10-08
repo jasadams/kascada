@@ -79,3 +79,15 @@ partial move (corrected) and two premature zero-FileJobs assertions after a fixe
 completion with a ten-second deadline. Queue delay from unrelated builds is not
 Kascada build cost. This evidence proves the one-file prerequisite, not descriptor
 eviction, arbitrary later-generation lineage, complete recovery or Serving.
+
+PR CI exposed two exact-layout baselines and one premature inventory-retirement
+assertion. The existing in-place CloseControl gains exactly eight bytes for the
+AtomicU64 observation (independently checked against the original field layout):
+three candidate controls add 24 bytes per publication preflight and 48 across two
+partitions. Item/work counts and exact refunds stay unchanged. The inventory test
+now waits up to ten seconds for actual helper retirement and the original exact
+pool baseline instead of assuming 128 executor turns retire another thread; its
+pressure and alias-bank assertions are unchanged. The CI repair foreground batch
+exited 0: full polling `cargo test --locked --all-targets` (347 library tests plus
+all other targets), native publication-session tests (19/19), native inventory
+retirement regression (1/1), formatting, locked all-target check and clippy.

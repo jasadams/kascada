@@ -1526,7 +1526,15 @@ mod manifest_tests {
                 16
             );
             drop((pressure, receipt, evidence));
-            for _ in 0..128 {
+            // Publishing the receipt precedes the helper's destructor tail.
+            // Observe its actual retirement rather than assuming 128 executor
+            // turns give the helper thread enough wall time to release credit.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while ctx.file_helpers().snapshot().outstanding != 0 || pool.used() != baseline {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "inventory credit did not retire"
+                );
                 ctx.reap_bounded().map_err(error)?;
                 yield_owner().await;
             }
