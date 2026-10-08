@@ -1,6 +1,7 @@
 //! Bounded read-only namespace hints. A presence bit is never storage authority.
 use super::publication::{DirectoryHandle, valid_component, verify_root};
 use super::*;
+use std::{mem::align_of, sync::Arc};
 const MAX_NAMES: usize = 645;
 const MAX_RETAINED: usize = 128;
 const MASK_BYTES: usize = MAX_NAMES.div_ceil(8);
@@ -91,15 +92,12 @@ struct Turn {
     opened: Option<std::fs::File>,
     done: bool,
 }
-struct Slot {
-    started: bool,
-    retired: bool,
-    failed: bool,
-    result: Option<Result<Turn, IoError>>,
-}
 struct PhysicalState {
     active: usize,
-    slots: Vec<Slot>,
+    issued: usize,
+    retired: usize,
+    failed: Option<usize>,
+    result: Option<(usize, Result<Turn, IoError>)>,
     worker: Option<Waker>,
     custodian: Option<Waker>,
 }
@@ -107,11 +105,16 @@ struct Physical {
     names: Names,
     root: RootLease,
     state: Mutex<PhysicalState>,
-    _slots: Lease,
     candidates: Option<CandidatePolicy>,
     turns: usize,
+    // One owner pin and at most two helper aliases: a retiring helper's
+    // destructor tail may overlap construction/queueing of its successor.
+    _references: Lease,
+    _allocation: Lease,
     #[cfg(test)]
     fixture: Mutex<Option<Hook>>,
+    #[cfg(test)]
+    retirement_gate: Mutex<Option<(usize, super::publication::FixturePublicationGate)>>,
 }
 #[cfg(test)]
 struct Hook {
@@ -121,9 +124,24 @@ struct Hook {
     panic: bool,
 }
 struct Guard {
-    physical: LeasedArc<Physical>,
+    physical: Arc<Physical>,
     index: usize,
     submitted: bool,
+}
+fn issue(physical: &Arc<Physical>, index: usize) -> Guard {
+    assert!(index < physical.turns, "bounded inventory generation");
+    let mut state = physical.state.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(state.issued, index);
+    assert_eq!(state.retired, index);
+    assert!(state.result.is_none() && state.active == 0);
+    assert!(Arc::strong_count(physical) <= 2, "single-helper alias bank");
+    state.issued = index + 1;
+    state.active = 1;
+    Guard {
+        physical: Arc::clone(physical),
+        index,
+        submitted: false,
+    }
 }
 fn wake(waker: Option<Waker>) {
     if let Some(w) = waker {
@@ -132,13 +150,18 @@ fn wake(waker: Option<Waker>) {
 }
 impl Guard {
     fn complete(&self, result: Result<Turn, IoError>) {
-        self.physical
-            .get()
+        let mut state = self
+            .physical
             .state
             .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .slots[self.index]
-            .result = Some(result);
+            .unwrap_or_else(|e| e.into_inner());
+        assert_eq!(
+            state.issued,
+            self.index + 1,
+            "matching inventory generation"
+        );
+        assert!(state.result.is_none() && state.retired < state.issued);
+        state.result = Some((self.index + 1, result));
     }
 }
 impl Drop for Guard {
@@ -146,14 +169,14 @@ impl Drop for Guard {
         let (worker, custodian) = {
             let mut state = self
                 .physical
-                .get()
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            let slot = &mut state.slots[self.index];
-            let started = slot.started;
-            slot.retired = true;
-            if started {
+            if state.issued == self.index + 1 && state.retired < state.issued {
+                if state.result.is_none() {
+                    state.failed = Some(self.index + 1);
+                }
+                state.retired = self.index + 1;
                 state.active = state
                     .active
                     .checked_sub(1)
@@ -167,6 +190,20 @@ impl Drop for Guard {
         };
         wake(worker);
         wake(custodian);
+        #[cfg(test)]
+        {
+            let gate = self
+                .physical
+                .retirement_gate
+                .lock()
+                .unwrap()
+                .as_ref()
+                .filter(|(index, _)| *index == self.index)
+                .map(|(_, gate)| gate.clone());
+            if let Some(gate) = gate {
+                gate.helper_wait().unwrap();
+            }
+        }
     }
 }
 fn bad(errno: i32) -> IoError {
@@ -364,7 +401,7 @@ impl Dispatchable for InventoryJob {
     fn run(self: Box<Self>) {
         let (body, guard) = Self::unbox(self);
         let caught = std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
-            let result = turn(body, guard.physical.get());
+            let result = turn(body, guard.physical.as_ref());
             #[cfg(test)]
             hook(&guard, false);
             guard.complete(result);
@@ -374,12 +411,10 @@ impl Dispatchable for InventoryJob {
         if caught.is_err() {
             guard
                 .physical
-                .get()
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
-                .slots[guard.index]
-                .failed = true;
+                .failed = Some(guard.index + 1);
         }
         drop(guard);
         if let Err(panic) = caught {
@@ -391,7 +426,7 @@ impl Dispatchable for InventoryJob {
 fn hook(guard: &Guard, after_publish: bool) {
     let fixture = guard
         .physical
-        .get()
+        .as_ref()
         .fixture
         .lock()
         .unwrap()
@@ -417,10 +452,6 @@ struct Custody {
     verification: Option<Lease>,
     candidates: Option<PaidCandidates>,
 }
-struct PaidGuards {
-    values: Vec<Option<Guard>>,
-    _credit: Lease,
-}
 struct Preparing {
     owner: Option<LeasedArc<Owner>>,
 }
@@ -431,7 +462,6 @@ impl Drop for Preparing {
             let w = owner
                 .get()
                 .physical
-                .get()
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -443,9 +473,8 @@ impl Drop for Preparing {
 }
 struct Owner {
     io: Rc<IoAdapter>,
-    physical: LeasedArc<Physical>,
+    physical: Arc<Physical>,
     custody: RefCell<Option<Custody>>,
-    guards: RefCell<PaidGuards>,
     waiter: RefCell<CapacityWaiter>,
     finished: Cell<bool>,
     release: Cell<bool>,
@@ -514,7 +543,7 @@ impl Drop for Worker {
             .owner
             .get()
             .physical
-            .get()
+            .as_ref()
             .state
             .lock()
             .unwrap_or_else(|e| e.into_inner())
@@ -553,7 +582,7 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
     }
     let entered = lane(lanes, slot).await;
     control.custody.borrow_mut().as_mut().expect("custody").lane = Some(entered);
-    let count = control.physical.get().names.table.len();
+    let count = control.physical.as_ref().names.table.len();
     let mut cursor = Cursor {
         scratch: [0; SCRATCH],
         at: 0,
@@ -572,7 +601,7 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
             .candidates
             .take(),
     };
-    let turns = control.physical.get().state.lock().unwrap().slots.len();
+    let turns = control.physical.turns;
     for index in 0..turns {
         control
             .io
@@ -588,9 +617,7 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
                 custody.cursor.as_ref().expect("cursor").fd()?.as_raw_fd()
             }
         };
-        let guard = control.guards.borrow_mut().values[index]
-            .take()
-            .expect("one turn guard");
+        let guard = issue(&control.physical, index);
         let mut job = InventoryJob {
             body: Body {
                 cursor,
@@ -602,18 +629,6 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
         loop {
             control.waiter.borrow_mut().reset();
             job.guard.submitted = true;
-            {
-                let mut state = control
-                    .physical
-                    .get()
-                    .state
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                if !state.slots[index].started {
-                    state.slots[index].started = true;
-                    state.active += 1;
-                }
-            }
             match control.io.ctx.file_helpers().dispatch(job) {
                 Ok(()) => break,
                 Err(compio::driver::DispatchError(mut returned)) => {
@@ -634,15 +649,29 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
         let result = poll_fn(|cx| {
             let mut state = control
                 .physical
-                .get()
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner());
-            if state.slots[index].retired {
-                if state.slots[index].failed {
+            if state.retired == index + 1 {
+                if state.failed == Some(index + 1) {
                     return Poll::Ready(Err(IoError::TaskFailed));
                 }
-                Poll::Ready(state.slots[index].result.take().ok_or(IoError::TaskFailed))
+                if state
+                    .result
+                    .as_ref()
+                    .is_some_and(|(generation, _)| *generation != index + 1)
+                {
+                    // An invalid terminal cannot satisfy this generation. Keep
+                    // its physical obligations for the independent custodian.
+                    return Poll::Ready(Err(IoError::TaskFailed));
+                }
+                Poll::Ready(
+                    state
+                        .result
+                        .take()
+                        .map(|(_, result)| result)
+                        .ok_or(IoError::TaskFailed),
+                )
             } else {
                 state.worker = Some(cx.waker().clone());
                 Poll::Pending
@@ -667,7 +696,6 @@ async fn run(owner: LeasedArc<Owner>, observer: CloseObservation) -> Result<Scan
             control.release.set(true);
             let w = control
                 .physical
-                .get()
                 .state
                 .lock()
                 .unwrap_or_else(|e| e.into_inner())
@@ -729,7 +757,7 @@ async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
     poll_fn(|cx| {
         let mut state = control
             .physical
-            .get()
+            .as_ref()
             .state
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -741,36 +769,19 @@ async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
         }
     })
     .await;
-    // Any first-open result left by worker unwind is installed before tracked close.
-    let count = control
+    // One matching terminal remains funded through worker unwind and retirement.
+    let result = control
         .physical
-        .get()
         .state
         .lock()
         .unwrap_or_else(|e| e.into_inner())
-        .slots
-        .len();
-    for start in (0..count).step_by(8) {
-        for index in start..(start + 8).min(count) {
-            let result = {
-                let mut state = control
-                    .physical
-                    .get()
-                    .state
-                    .lock()
-                    .unwrap_or_else(|e| e.into_inner());
-                state.slots[index].result.take()
-            };
-            // Paid candidate backing and any result fields dispose outside the
-            // physical mutex, including when initializer/worker interest ended.
-            if let Some(Ok(mut result)) = result {
-                if let Some(file) = result.opened.take() {
-                    install(control, file);
-                }
-                drop(result);
-            }
+        .result
+        .take();
+    if let Some((_, Ok(mut result))) = result {
+        if let Some(file) = result.opened.take() {
+            install(control, file);
         }
-        yield_owner().await;
+        drop(result);
     }
     drop(
         control
@@ -792,7 +803,7 @@ async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
     poll_fn(|cx| {
         let mut state = control
             .physical
-            .get()
+            .as_ref()
             .state
             .lock()
             .unwrap_or_else(|e| e.into_inner());
@@ -804,47 +815,6 @@ async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
         }
     })
     .await;
-    let guard_count = control.guards.borrow().values.len();
-    for start in (0..guard_count).step_by(8) {
-        for guard in &mut control.guards.borrow_mut().values[start..(start + 8).min(guard_count)] {
-            drop(guard.take());
-        }
-        yield_owner().await;
-    }
-    loop {
-        let left = control.guards.borrow().values.len();
-        if left == 0 {
-            break;
-        }
-        control
-            .guards
-            .borrow_mut()
-            .values
-            .truncate(left.saturating_sub(8));
-        yield_owner().await;
-    }
-    loop {
-        let left = control
-            .physical
-            .get()
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .slots
-            .len();
-        if left == 0 {
-            break;
-        }
-        control
-            .physical
-            .get()
-            .state
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .slots
-            .truncate(left.saturating_sub(8));
-        yield_owner().await;
-    }
     drop(control.custody.borrow_mut().take());
     Ok(())
 }
@@ -881,11 +851,8 @@ struct Builder {
     job: Job,
     task: TaskPermit,
     names: Names,
-    slots: Vec<Slot>,
-    slots_credit: Lease,
     box_credit: Lease,
     verification: Lease,
-    guards_credit: Lease,
     candidates: Option<PaidCandidates>,
     candidate_policy: Option<CandidatePolicy>,
     turns: usize,
@@ -907,6 +874,9 @@ impl Builder {
         policy: Option<CandidatePolicy>,
     ) -> Result<Self, IoError> {
         directory.validate(io)?;
+        if io.ctx.file_helpers().snapshot().workers != 1 {
+            return Err(IoError::Invalid);
+        }
         let additional = policy.map_or(0, |p| p.limit);
         if count == 0
             || count > MAX_NAMES
@@ -930,18 +900,11 @@ impl Builder {
         let path_credit = pool.try_reserve(Capacity::new(bytes as u64, 1))?;
         let table_credit =
             pool.try_reserve(Capacity::new((count * size_of::<Name>()) as u64, 1))?;
-        let slots_credit =
-            pool.try_reserve(Capacity::new((turns * size_of::<Slot>()) as u64, 1))?;
-        let guards_credit = pool.try_reserve(Capacity::new(
-            (turns * size_of::<Option<Guard>>()) as u64,
-            1,
-        ))?;
         let box_credit = pool.try_reserve(Capacity::new(size_of::<InventoryJob>() as u64, 1))?;
         let job = io.reserve_exact(
             (bytes
                 + additional * size_of::<u64>()
                 + count * size_of::<Name>()
-                + turns * size_of::<Slot>()
                 + size_of::<InventoryJob>()) as u64,
             false,
             worker_size(),
@@ -966,7 +929,6 @@ impl Builder {
             _bytes: path_credit,
             _table: table_credit,
         };
-        let slots = Vec::with_capacity(turns);
         Ok(Self {
             io: io.clone(),
             directory,
@@ -975,23 +937,12 @@ impl Builder {
             job,
             task,
             names,
-            slots,
-            slots_credit,
             box_credit,
             verification,
-            guards_credit,
             candidates,
             candidate_policy: policy,
             turns,
         })
-    }
-    fn push_slot(&mut self) {
-        self.slots.push(Slot {
-            started: false,
-            retired: false,
-            failed: false,
-            result: None,
-        });
     }
     fn push(&mut self, name: &str, original: usize) {
         let start = self.names.bytes.len();
@@ -1003,6 +954,8 @@ impl Builder {
             end,
             original,
         });
+        #[cfg(test)]
+        COPIED_NAMES.with(|count| count.set(self.names.table.len()));
     }
     fn physical(self) -> Result<(LeasedArc<Owner>, CloseObservation, TaskPermit), IoError> {
         let Self {
@@ -1013,35 +966,40 @@ impl Builder {
             job,
             task,
             names,
-            slots,
-            slots_credit,
             box_credit,
             verification,
-            guards_credit,
             candidates,
             candidate_policy,
             turns,
         } = self;
-        let physical = LeasedArc::try_new(
-            io.ctx.memory().pool(Pool::Native),
-            Physical {
-                names,
-                root: directory.root().try_clone()?,
-                state: Mutex::new(PhysicalState {
-                    active: 0,
-                    slots,
-                    worker: None,
-                    custodian: None,
-                }),
-                _slots: slots_credit,
-                candidates: candidate_policy,
-                turns,
-                #[cfg(test)]
-                fixture: Mutex::new(None),
-            },
-        )
-        .map_err(|(_, e)| e)?;
-        let count = physical.get().turns;
+        let pool = io.ctx.memory().pool(Pool::Native);
+        let allocation = pool.try_reserve(Capacity::new(
+            (size_of::<Physical>() + 2 * size_of::<usize>() + align_of::<Physical>()) as u64,
+            1,
+        ))?;
+        let references =
+            pool.try_reserve(Capacity::new((3 * size_of::<Arc<Physical>>()) as u64, 0))?;
+        let physical = Arc::new(Physical {
+            names,
+            root: directory.root().try_clone()?,
+            state: Mutex::new(PhysicalState {
+                active: 0,
+                issued: 0,
+                retired: 0,
+                failed: None,
+                result: None,
+                worker: None,
+                custodian: None,
+            }),
+            candidates: candidate_policy,
+            turns,
+            _references: references,
+            _allocation: allocation,
+            #[cfg(test)]
+            fixture: Mutex::new(None),
+            #[cfg(test)]
+            retirement_gate: Mutex::new(None),
+        });
         let owner = LeasedArc::try_new(
             io.ctx.memory().pool(Pool::Native),
             Owner {
@@ -1056,10 +1014,6 @@ impl Builder {
                     verification: Some(verification),
                     candidates,
                 })),
-                guards: RefCell::new(PaidGuards {
-                    values: Vec::with_capacity(count),
-                    _credit: guards_credit,
-                }),
                 waiter: RefCell::new(io.ctx.file_helpers().capacity_waiter()?),
                 finished: Cell::new(false),
                 release: Cell::new(false),
@@ -1072,18 +1026,7 @@ impl Builder {
     }
 }
 #[cfg(test)]
-thread_local! {static INITIALIZED_GUARDS: Cell<usize> = const {Cell::new(0)};}
-fn add_guard(owner: &LeasedArc<Owner>, index: usize) -> Result<(), IoError> {
-    let physical = owner.get().physical.try_clone()?;
-    owner.get().guards.borrow_mut().values.push(Some(Guard {
-        physical,
-        index,
-        submitted: false,
-    }));
-    #[cfg(test)]
-    INITIALIZED_GUARDS.with(|count| count.set(index + 1));
-    Ok(())
-}
+thread_local! {static COPIED_NAMES: Cell<usize> = const {Cell::new(0)};}
 fn start_preparation(owner: LeasedArc<Owner>, task: TaskPermit) -> Result<Preparing, IoError> {
     let custodian = owner.try_clone()?;
     if task.launch(retire(custodian)).is_err() {
@@ -1139,16 +1082,8 @@ impl IoAdapter {
         for index in order {
             builder.push(expected[index], index);
         }
-        for _ in 0..(6usize + 2).div_ceil(8) + 1 {
-            builder.push_slot();
-        }
         let (owner, observer, task) = builder.physical()?;
         let preparing = start_preparation(owner, task)?;
-        let owner = preparing.owner.as_ref().expect("preparation");
-        let count = owner.get().physical.get().state.lock().unwrap().slots.len();
-        for index in 0..count {
-            add_guard(owner, index)?;
-        }
         let OwnedOperation { completion, output } = self.precharge_owned()?;
         launch(
             preparing,
@@ -1227,33 +1162,6 @@ impl IoAdapter {
         }
         let (owner, observer, task) = builder.physical()?;
         let preparing = start_preparation(owner, task)?;
-        let owner = preparing.owner.as_ref().expect("preparation");
-        let count = owner.get().physical.get().turns;
-        for index in 0..count {
-            owner
-                .get()
-                .physical
-                .get()
-                .state
-                .lock()
-                .unwrap_or_else(|e| e.into_inner())
-                .slots
-                .push(Slot {
-                    started: false,
-                    retired: false,
-                    failed: false,
-                    result: None,
-                });
-            if index % 8 == 7 {
-                yield_owner().await;
-            }
-        }
-        for index in 0..count {
-            add_guard(owner, index)?;
-            if index % 8 == 7 {
-                yield_owner().await;
-            }
-        }
         Ok((preparing, observer))
     }
 }
@@ -1470,6 +1378,299 @@ mod manifest_tests {
         });
     }
     #[test]
+    fn generation_cell_rejects_stale_token_and_duplicate_completion() {
+        let fixture = Fixture::new();
+        check(&fixture.0, 1, 7, 1, |_, io, root, _, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let directory = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let mut builder = Builder::new(&io, &directory, 6, 12).map_err(error)?;
+            for (index, name) in ["a", "b", "c", "d", "e", "f"].iter().enumerate() {
+                builder.push(name, index);
+            }
+            let (owner, observer, task) = builder.physical().map_err(error)?;
+            let preparing = start_preparation(owner, task).map_err(error)?;
+            let owner = preparing.owner.as_ref().unwrap();
+            let physical = &owner.get().physical;
+            let first = issue(physical, 0);
+            first.complete(Err(IoError::Closed));
+            drop(first);
+            assert_eq!(physical.state.lock().unwrap().result.take().unwrap().0, 1);
+            let second = issue(physical, 1);
+            let stale = Guard {
+                physical: Arc::clone(physical),
+                index: 0,
+                submitted: false,
+            };
+            assert!(
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    stale.complete(Err(IoError::Closed));
+                }))
+                .is_err()
+            );
+            drop(stale);
+            {
+                let state = physical.state.lock().unwrap_or_else(|e| e.into_inner());
+                assert_eq!((state.issued, state.retired, state.active), (2, 1, 1));
+                assert!(state.result.is_none());
+            }
+            second.complete(Err(IoError::Closed));
+            assert!(
+                std::panic::catch_unwind(std::panic::AssertUnwindSafe(|| {
+                    second.complete(Err(IoError::TaskFailed));
+                }))
+                .is_err()
+            );
+            drop(second);
+            {
+                let mut state = physical.state.lock().unwrap_or_else(|e| e.into_inner());
+                assert_eq!((state.issued, state.retired, state.active), (2, 2, 0));
+                assert!(matches!(
+                    state.result.take(),
+                    Some((2, Err(IoError::Closed)))
+                ));
+            }
+            drop(observer);
+            drop(preparing);
+            Ok(())
+        });
+    }
+    #[test]
+    fn retiring_guard_tail_and_next_queued_turn_fit_fixed_alias_bank_under_pressure() {
+        use super::super::publication::FixturePublicationGate;
+        struct ReleaseOnDrop(FixturePublicationGate);
+        impl Drop for ReleaseOnDrop {
+            fn drop(&mut self) {
+                self.0.release();
+            }
+        }
+        let fixture = Fixture::new();
+        for index in 0..16 {
+            std::fs::write(fixture.0.join(format!("n{index:02}")), b"literal").unwrap();
+        }
+        check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let directory = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            for _ in 0..64 {
+                ctx.reap_bounded().map_err(error)?;
+                yield_owner().await;
+            }
+            let baseline = ctx.memory().pool(Pool::Native).used();
+            let mut builder = Builder::new(&io, &directory, 16, 64).map_err(error)?;
+            for index in 0..16 {
+                builder.push(&format!("n{index:02}"), index);
+            }
+            let (owner, observer, task) = builder.physical().map_err(error)?;
+            let gate = FixturePublicationGate::new();
+            let _release_on_unwind = ReleaseOnDrop(gate.clone());
+            *owner.get().physical.retirement_gate.lock().unwrap() = Some((0, gate.clone()));
+            let preparing = start_preparation(owner, task).map_err(error)?;
+            let evidence = preparing
+                .owner
+                .as_ref()
+                .unwrap()
+                .try_clone()
+                .map_err(error)?;
+            let OwnedOperation { completion, output } = io.precharge_owned().map_err(error)?;
+            launch(
+                preparing,
+                observer,
+                Output::Manifest(TerminalGuard { output }),
+            )
+            .map_err(error)?;
+            let receipt = Receipt { completion };
+            compio::time::timeout(std::time::Duration::from_secs(10), async {
+                gate.wait_entered().await;
+                while evidence.get().physical.state.lock().unwrap().issued != 2 {
+                    yield_owner().await;
+                }
+            })
+            .await
+            .map_err(error)?;
+            assert_eq!(Arc::strong_count(&evidence.get().physical), 3);
+            let held = ctx.file_helpers().snapshot();
+            assert_eq!((held.running, held.queued, held.outstanding), (1, 1, 2));
+            assert_eq!(
+                evidence.get().physical._references.charge(),
+                Capacity::new((3 * size_of::<Arc<Physical>>()) as u64, 0)
+            );
+            let pool = ctx.memory().pool(Pool::Native);
+            let used = pool.used();
+            let limit = pool.limit();
+            let pressure = pool
+                .try_reserve(Capacity::new(
+                    limit.bytes - used.bytes,
+                    limit.items - used.items,
+                ))
+                .unwrap();
+            gate.release();
+            assert_eq!(
+                receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?
+                    .count(),
+                16
+            );
+            drop((pressure, receipt, evidence));
+            for _ in 0..128 {
+                ctx.reap_bounded().map_err(error)?;
+                yield_owner().await;
+            }
+            assert_eq!(pool.used(), baseline);
+            Ok(())
+        });
+    }
+    // Qualification only: run the canonical eight-entry body either once or
+    // serially inside one actual helper dispatch. This candidate is deliberately
+    // excluded from the production scanner until its fairness contract is met.
+    #[test]
+    fn queued_helper_exposes_single_job_namespace_fairness_violation() {
+        use super::super::publication::FixturePublicationGate;
+        use std::sync::{Arc, atomic::AtomicUsize};
+
+        struct ReleaseOnDrop(FixturePublicationGate);
+        impl Drop for ReleaseOnDrop {
+            fn drop(&mut self) {
+                self.0.release();
+            }
+        }
+
+        let fixture = Fixture::new();
+        for index in 0..MAX_NAMES {
+            std::fs::write(fixture.0.join(format!("n{index:04}")), b"literal").unwrap();
+        }
+        check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let directory = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            for single_job in [false, true] {
+                let mut builder =
+                    Builder::new(&io, &directory, MAX_NAMES, MAX_NAMES * 6).map_err(error)?;
+                for index in 0..MAX_NAMES {
+                    builder.push(&format!("n{index:04}"), index);
+                    if index % 16 == 15 {
+                        yield_owner().await;
+                    }
+                }
+                let (owner, observer, task) = builder.physical().map_err(error)?;
+                let preparing = start_preparation(owner, task).map_err(error)?;
+                let owner = preparing.owner.as_ref().unwrap();
+                let mut guard = issue(&owner.get().physical, 0);
+                guard.submitted = true;
+                let body = Body {
+                    cursor: Cursor {
+                        scratch: [0; SCRATCH],
+                        at: 0,
+                        end: 0,
+                        entries: 0,
+                        dots: 0,
+                        mask: ManifestInventoryMask {
+                            bits: [0; MASK_BYTES],
+                            len: MAX_NAMES,
+                        },
+                        candidates: None,
+                    },
+                    fd: directory.file.fd().map_err(error)?.as_raw_fd(),
+                    first: true,
+                };
+                let gate = FixturePublicationGate::new();
+                let _release_on_unwind = ReleaseOnDrop(gate.clone());
+                let helper_gate = gate.clone();
+                let progress = Arc::new(AtomicUsize::new(0));
+                let helper_progress = progress.clone();
+                assert!(
+                    ctx.file_helpers()
+                        .dispatch(move || {
+                            let mut result = turn(body, guard.physical.as_ref()).unwrap();
+                            helper_progress.store(result.cursor.entries, Ordering::Release);
+                            helper_gate.helper_wait().unwrap();
+                            if single_job {
+                                // Preserve the one private descriptor within the proposed
+                                // single serial job; no second filesystem scan program.
+                                let opened = result.opened.take().unwrap();
+                                for _ in 1..(MAX_NAMES + 2).div_ceil(8) + 1 {
+                                    if result.done {
+                                        break;
+                                    }
+                                    result = turn(
+                                        Body {
+                                            cursor: result.cursor,
+                                            fd: opened.as_raw_fd(),
+                                            first: false,
+                                        },
+                                        guard.physical.as_ref(),
+                                    )
+                                    .unwrap();
+                                    helper_progress.store(result.cursor.entries, Ordering::Release);
+                                }
+                                assert!(result.done);
+                                result.opened = Some(opened);
+                            }
+                            guard.complete(Ok(result));
+                            drop(guard);
+                        })
+                        .is_ok()
+                );
+                compio::time::timeout(std::time::Duration::from_secs(10), gate.wait_entered())
+                    .await
+                    .map_err(error)?;
+                let observed = Arc::new(AtomicUsize::new(0));
+                let queued_observed = observed.clone();
+                assert!(
+                    ctx.file_helpers()
+                        .dispatch(move || {
+                            queued_observed
+                                .store(progress.load(Ordering::Acquire), Ordering::Release);
+                        })
+                        .is_ok()
+                );
+                let held = ctx.file_helpers().snapshot();
+                assert_eq!((held.running, held.queued, held.outstanding), (1, 1, 2));
+                gate.release();
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                while observed.load(Ordering::Acquire) == 0
+                    || ctx.file_helpers().snapshot().outstanding != 0
+                {
+                    assert!(std::time::Instant::now() < deadline);
+                    yield_owner().await;
+                }
+                let entries = observed.load(Ordering::Acquire);
+                assert_eq!(entries, if single_job { MAX_NAMES + 2 } else { 8 });
+                eprintln!(
+                    "namespace queued-helper qualification single_job={single_job} entries_before_queued_job={entries} running={} queued={} outstanding={}",
+                    held.running, held.queued, held.outstanding
+                );
+                drop(observer);
+                drop(preparing);
+                for _ in 0..128 {
+                    ctx.reap_bounded().map_err(error)?;
+                    yield_owner().await;
+                }
+            }
+            Ok(())
+        });
+        assert_eq!(std::fs::read_dir(&fixture.0).unwrap().count(), MAX_NAMES);
+    }
+    #[test]
     fn concrete_manifest_preflight_ledger_retires_without_opening() {
         let fixture = Fixture::new();
         check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
@@ -1485,6 +1686,7 @@ mod manifest_tests {
                 ctx.reap_bounded().map_err(error)?;
                 yield_owner().await;
             }
+            let mut small_ledger: Option<Capacity> = None;
             for count in [6, MAX_NAMES] {
                 let baseline = ctx.memory().pool(Pool::Native).used();
                 let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
@@ -1499,40 +1701,20 @@ mod manifest_tests {
                 let preparing = start_preparation(owner, task).map_err(error)?;
                 let owner = preparing.owner.as_ref().unwrap();
                 let turns = (count + 2).div_ceil(8) + 1;
-                for index in 0..turns {
-                    owner
-                        .get()
-                        .physical
-                        .get()
-                        .state
-                        .lock()
-                        .unwrap()
-                        .slots
-                        .push(Slot {
-                            started: false,
-                            retired: false,
-                            failed: false,
-                            result: None,
-                        });
-                    add_guard(owner, index).map_err(error)?;
-                    if index % 8 == 7 {
-                        yield_owner().await;
-                    }
-                }
                 let operation = io
                     .precharge_owned::<Result<ManifestInventoryMask, IoError>>()
                     .map_err(error)?;
                 let inner_owner = owner.try_clone().map_err(error)?;
                 let used = ctx.memory().pool(Pool::Native).used();
                 eprintln!(
-                    "manifest ledger count={count} turns={turns} Native_bytes={} Native_items={} FD_items={} packed={} table={} slots={} guard_backing={} helper_box={} worker_frames={} custodian_frame={} Physical={} Owner={} mask={}",
+                    "manifest ledger count={count} turns={turns} Native_bytes={} Native_items={} FD_items={} packed={} table={} terminal={} helper_alias_bytes={} helper_box={} worker_frames={} custodian_frame={} Physical={} Owner={} mask={}",
                     used.bytes - baseline.bytes,
                     used.items - baseline.items,
                     ctx.counts().budget(Count::FileDescriptors).used().items - descriptors.items,
                     count * 6,
                     count * size_of::<Name>(),
-                    turns * size_of::<Slot>(),
-                    turns * size_of::<Option<Guard>>(),
+                    size_of::<PhysicalState>(),
+                    3 * size_of::<Arc<Physical>>(),
                     size_of::<InventoryJob>(),
                     worker_size(),
                     retire_size(),
@@ -1544,8 +1726,23 @@ mod manifest_tests {
                     ctx.counts().budget(Count::FileDescriptors).used().items - descriptors.items,
                     2
                 );
+                let ledger =
+                    Capacity::new(used.bytes - baseline.bytes, used.items - baseline.items);
+                assert_eq!(ledger.items, 13, "fixed admitted allocation count");
+                if let Some(small) = small_ledger {
+                    // Only packed name bytes and Name rows grow with the plan;
+                    // helper/cursor/result/token control must remain constant.
+                    assert_eq!(ledger.items, small.items);
+                    assert_eq!(
+                        ledger.bytes - small.bytes,
+                        ((MAX_NAMES - 6) * (6 + size_of::<Name>())) as u64
+                    );
+                } else {
+                    small_ledger = Some(ledger);
+                }
                 assert_eq!(turns, if count == 6 { 2 } else { 82 });
-                assert_eq!(owner.get().guards.borrow().values.len(), turns);
+                assert_eq!(owner.get().physical.state.lock().unwrap().issued, 0);
+                assert_eq!(Arc::strong_count(&owner.get().physical), 1);
                 drop(inner_owner);
                 drop(operation);
                 drop(observer);
@@ -1580,11 +1777,9 @@ mod manifest_tests {
             let mut builder = Builder::new(&io, &directory, 2, 4).map_err(error)?;
             builder.push("a", 0);
             builder.push("b", 1);
-            builder.push_slot();
             let (owner, observer, task) = builder.physical().map_err(error)?;
             let preparing = start_preparation(owner, task).map_err(error)?;
             let owner = preparing.owner.as_ref().unwrap();
-            add_guard(owner, 0).map_err(error)?;
             let mut cursor = Cursor {
                 scratch: [0; SCRATCH],
                 at: 0,
@@ -1612,13 +1807,8 @@ mod manifest_tests {
                 .as_ref()
                 .unwrap()
                 .as_raw_fd();
-            let mut guard = owner.get().guards.borrow_mut().values[0].take().unwrap();
+            let mut guard = issue(&owner.get().physical, 0);
             guard.submitted = true;
-            {
-                let mut state = owner.get().physical.get().state.lock().unwrap();
-                state.slots[0].started = true;
-                state.active = 1;
-            }
             let job = InventoryJob {
                 body: Body {
                     cursor,
@@ -1629,9 +1819,9 @@ mod manifest_tests {
             };
             assert!(io.ctx.file_helpers().dispatch(job).is_ok());
             let result = poll_fn(|cx| {
-                let mut state = owner.get().physical.get().state.lock().unwrap();
-                if state.slots[0].retired {
-                    Poll::Ready(state.slots[0].result.take().unwrap())
+                let mut state = owner.get().physical.as_ref().state.lock().unwrap();
+                if state.retired == 1 {
+                    Poll::Ready(state.result.take().unwrap().1)
                 } else {
                     state.worker = Some(cx.waker().clone());
                     Poll::Pending
@@ -1762,15 +1952,15 @@ mod abandonment_tests {
             let names: Vec<String> = (0..645).map(|i| format!("n{i:04}")).collect();
             let expected: Vec<&str> = names.iter().map(String::as_str).collect();
             for pressure_failure in [false, true] {
-                INITIALIZED_GUARDS.with(|count| count.set(0));
+                COPIED_NAMES.with(|count| count.set(0));
                 let mut future = Box::pin(io.inventory_manifest_directory(&directory, &expected));
                 poll_fn(|cx| {
                     {
                         assert!(
                             future.as_mut().poll(cx).is_pending(),
-                            "initializer completed before partial-ref boundary"
+                            "initializer completed before partial-name boundary"
                         );
-                        if INITIALIZED_GUARDS.with(Cell::get) >= 64 {
+                        if COPIED_NAMES.with(Cell::get) >= 64 {
                             return Poll::Ready(());
                         }
                         // One future poll per owner turn, even when its waker is ready.
@@ -1779,7 +1969,7 @@ mod abandonment_tests {
                     }
                 })
                 .await;
-                assert_eq!(INITIALIZED_GUARDS.with(Cell::get), 64);
+                assert_eq!(COPIED_NAMES.with(Cell::get), 64);
                 let pool = ctx.memory().pool(Pool::Native);
                 let used = pool.used();
                 let limit = pool.limit();
@@ -1839,17 +2029,10 @@ mod custody_tests {
         for (i, name) in NAMES.iter().enumerate() {
             builder.push(name, i);
         }
-        for _ in 0..(16usize + 2).div_ceil(8) + 1 {
-            builder.push_slot();
-        }
         let (owner, observer, task) = builder.physical()?;
-        *owner.get().physical.get().fixture.lock().unwrap() = Some(hook);
+        *owner.get().physical.as_ref().fixture.lock().unwrap() = Some(hook);
         let preparing = start_preparation(owner, task)?;
         let owner = preparing.owner.as_ref().unwrap();
-        let count = owner.get().physical.get().state.lock().unwrap().slots.len();
-        for i in 0..count {
-            add_guard(owner, i)?;
-        }
         let evidence = owner.try_clone()?;
         let OwnedOperation { completion, output } = io.precharge_owned()?;
         launch(
@@ -1907,7 +2090,7 @@ mod custody_tests {
                 .map_err(error)?;
                 gate.wait_entered().await;
                 let before = ctx.counts().budget(Count::FileDescriptors).used();
-                let paths = owner.get().physical.get().names._bytes.charge();
+                let paths = owner.get().physical.as_ref().names._bytes.charge();
                 assert!(paths.bytes > 0);
                 poll_fn(|cx| {
                     assert!(receipt.poll_owned(cx).is_pending());
@@ -1919,7 +2102,7 @@ mod custody_tests {
                     let w = owner
                         .get()
                         .physical
-                        .get()
+                        .as_ref()
                         .state
                         .lock()
                         .unwrap()
@@ -1930,11 +2113,17 @@ mod custody_tests {
                     assert!(matches!(failed, Err(IoError::TaskFailed)));
                     // Unconsumed opened File remains funded until helper retirement.
                     assert!(
-                        owner.get().physical.get().state.lock().unwrap().slots[0]
+                        owner
+                            .get()
+                            .physical
+                            .as_ref()
+                            .state
+                            .lock()
+                            .unwrap()
                             .result
                             .is_some()
                     );
-                    assert_eq!(owner.get().physical.get().names._bytes.charge(), paths);
+                    assert_eq!(owner.get().physical.as_ref().names._bytes.charge(), paths);
                     assert_eq!(ctx.counts().budget(Count::FileDescriptors).used(), before);
                     gate.release();
                 } else if mode == 1 {
