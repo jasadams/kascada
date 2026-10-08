@@ -91,3 +91,18 @@ pressure and alias-bank assertions are unchanged. The CI repair foreground batch
 exited 0: full polling `cargo test --locked --all-targets` (347 library tests plus
 all other targets), native publication-session tests (19/19), native inventory
 retirement regression (1/1), formatting, locked all-target check and clippy.
+
+A second CI timeout exposed a contaminated initial inventory-test baseline, not
+failure to refund the final inventory. Local diagnostic reproduction measured
+349921 bytes/34 items after actual retirement against an initial 623801 bytes/46
+items; helpers and FileJobs were both zero. Completed supervisor task frames had
+not been joined when the baseline was captured. Startup now reaps until helpers
+and FileJobs are zero and exactly the one prelaunched RootLifetime task remains
+pending while the root is live. Both startup and final waits retain their original
+ten-second bound; final pool equality remains exact, with owner/accounting states
+included in timeout diagnostics. The final foreground batch passed three complete
+polling all-target matrices, the native inventory regression, formatting, locked
+all-target check and clippy. An earlier diagnostic matrix also exposed one
+unrelated replay-workspace saturation assertion (67107656 bytes/250 items versus
+67108864/256); no unrelated implementation was changed, and it did not recur in
+the final three matrices.

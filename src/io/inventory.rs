@@ -1462,7 +1462,28 @@ mod manifest_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
+            // Root-directory completion publishes before its helper box drops.
+            // Capture the baseline only after the actual helper and owner job
+            // have retired; executor turn counts do not establish this boundary.
+            // Exactly one RootLifetime watcher remains while this root is live.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while ctx.snapshot().tasks != 1
+                || ctx.file_helpers().snapshot().outstanding != 0
+                || ctx
+                    .counts()
+                    .budget(crate::resources::Count::FileJobs)
+                    .used()
+                    .items
+                    != 0
+            {
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "root-directory startup did not retire: owner={:?} file_jobs={:?}",
+                    ctx.snapshot(),
+                    ctx.counts()
+                        .budget(crate::resources::Count::FileJobs)
+                        .used()
+                );
                 ctx.reap_bounded().map_err(error)?;
                 yield_owner().await;
             }
@@ -1533,7 +1554,13 @@ mod manifest_tests {
             while ctx.file_helpers().snapshot().outstanding != 0 || pool.used() != baseline {
                 assert!(
                     std::time::Instant::now() < deadline,
-                    "inventory credit did not retire"
+                    "inventory credit did not retire: current={:?} baseline={:?} owner={:?} file_jobs={:?}",
+                    pool.used(),
+                    baseline,
+                    ctx.snapshot(),
+                    ctx.counts()
+                        .budget(crate::resources::Count::FileJobs)
+                        .used()
                 );
                 ctx.reap_bounded().map_err(error)?;
                 yield_owner().await;
