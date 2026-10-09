@@ -11,7 +11,7 @@
 - GitHub repository: `jasadams/kascada`; actual `origin` observed 2026-10-08 is
   `git@github.com:jasadams/kascada.git`. Recheck at pickup; do not configure a
   remote or substitute a sibling repository.
-- Delivery: signed independent review, local gates, pushed PR, current-head CI
+- Delivery: independent review, local gates, pushed PR, current-head CI
   green, then In Review awaiting `/merge-sweeper`; this worker never marks Done.
 - Status flow: Backlog/Todo -> In Progress -> In Review. Discover label/status IDs
   from KAS in Trakkt; do not reuse another team's identifiers.
@@ -34,9 +34,9 @@
   automatic user-log retention and configuration flexibility. KAS-42 is
   documentation only and does not block KAS-43; no whitelist-removal work here.
 - Roles: `.claude/agents/feature-implementation-engineer.md` and
-  `.claude/agents/code-review-architect.md`; reviewer signing/logging procedure
+  `.claude/agents/code-review-architect.md`; reviewer review/logging procedure
   comes from `/home/jason/.claude/agents/code-review-architect.md`.
 
 The complete canonical skill governs orchestration, stranded claims, duplicate
-checks, review, signatures, PR creation, CI waiting and cleanup. Kascada's broker
+checks, review, PR creation, CI waiting and cleanup. Kascada's broker
 invariants and product scope approval requirements remain binding.

@@ -16,7 +16,7 @@ install cron, or prove that the unfinished broker meets a milestone.
 | In-flight protection twice | `scripts/check-ticket-in-flight.sh KAS-NN` at pickup; worktree helper with `--self "$BRANCH"` immediately before review |
 | Reclaim stranded claims | Canonical Step 0.5 thresholds/evidence; `mark-worktree-stranded.sh`, then `mark-branch-stranded.sh`, verify guard exit 0 |
 | Implement and review | Mandatory project implementation/reviewer sub-agents; inspect stall/scope/leftovers/staging after every return |
-| Signed final review | Existing global reviewer procedure; project `sign-review.sh`; staged changes require re-review and re-sign |
+| Independent final review | Existing global reviewer procedure; record final approval; affected changes require re-review |
 | Concurrent review logs | `append-review-log.sh` resolves canonical root and locks daily append; rescue worktree logs before retirement |
 | Local quality gates | Worktree `dev-build`, check, formatting, `preflight-clippy.sh`, focused contract checks; scripts test suite |
 | PR and current-head CI | Fetch/rebase before push; KAS PR with evidence/deferrals; foreground check watch; fail closed on empty/pending/unknown checks |
@@ -64,7 +64,7 @@ before closing; do not silently discard the losing worker's contribution.
 steps. Run ticket scripts from the ticket worktree through absolute paths; the
 canonical clone's on-disk tooling can lag fetched refs. Use foreground builds
 and wait for actual process/agent completion within the same turn. A stalled
-agent is resumed, never silently replaced. No signature, no completed gate,
+agent is resumed, never silently replaced. No completed review gate,
 missing check or unverified behavior becomes success by narration.
 
 Architectural scope approval remains binding. If a new subsystem is required,

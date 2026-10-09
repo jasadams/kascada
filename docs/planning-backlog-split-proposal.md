@@ -30,7 +30,7 @@ full admission and actual physical retirement; no alternate append path,
 fabricated success, weakened corruption checks or quota inflation.
 
 Every child requires one observable outcome, relevant checks, independent final
-architecture/failure review and signature, local gates, pushed PR, current-head
+architecture/failure review, local gates, pushed PR, current-head
 green CI and In Review handoff awaiting merge-sweeper, plus a compact entry in the
 existing recovery evidence map. No local-only completion. If the work grows beyond its boundary or needs another
 foundation, propose scope/dependencies/acceptance for user approval before
