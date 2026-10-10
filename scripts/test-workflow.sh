@@ -8,7 +8,6 @@ for suite in \
   scripts/mark-worktree-stranded-test.sh \
   scripts/mark-branch-stranded-test.sh \
   scripts/retire-worktree-test.sh \
-  scripts/sign-review-test.sh \
   scripts/append-review-log-test.sh \
   scripts/lib/stale-tooling-guard-test.sh; do
   echo "Running $suite"

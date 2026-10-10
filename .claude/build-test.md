@@ -85,7 +85,7 @@ A canonical pre-existing-main exception requires reproduction on clean fetched
 main, focused green evidence, and explicit fixing-PR dependency in PR/ticket;
 never silently waive a failure or admin-merge past red checks.
 
-## Independent review and signatures
+## Independent review
 
 Dispatch the project implementation role, then the independent reviewer role;
 include canonical build, completion and scope rules in every dispatch. After
@@ -100,10 +100,9 @@ mandatory duplicate check:
 ```
 
 Only exit 0 permits review. The reviewer reads the existing global role at
-`/home/jason/.claude/agents/code-review-architect.md` for its exact signing
-command and review-log format. Run that command from the worktree; do not create
-new keys or substitute written approval for its signature. Any staged change
-invalidates the approval; re-review and re-sign. Reviewer appends through
+`/home/jason/.claude/agents/code-review-architect.md` for its review process and
+review-log format. Record a clear approval of the final diff and re-review
+affected changes after modifications. Reviewer appends through
 `"$WORKSPACE/scripts/append-review-log.sh"`, preserving a failed entry separately
 for retry. Never overwrite the shared daily log. Do not mine standards on each
 ticket; periodic maintenance is separate and is not scheduled by this setup.
@@ -111,7 +110,7 @@ ticket; periodic maintenance is separate and is not scheduled by this setup.
 Commit only the reviewed ticket diff with its KAS ID after checking
 `git diff --cached --check`. Before pushing fetch `origin main` again and inspect
 `HEAD...origin/main`; if main advanced, rebase, resolve conflicts, inspect the
-diff and rerun affected review/signature/local checks. Push the ticket branch,
+diff and rerun affected review/local checks. Push the ticket branch,
 create a PR with `Closes KAS-NN`, concrete behavior, evidence, limitations and
 tracked deferral IDs (or affirmatively `No deferrals`). Use `--body-file` for a
 multiline PR body. Never push directly to main.

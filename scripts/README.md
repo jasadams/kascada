@@ -26,20 +26,9 @@ issue themselves.
 - `append-review-log.sh` appends standard input to the canonical clone's daily
   review log under `docs/review-logs/`, including from a linked worktree. The
   shared resolver lives in `lib/canonical-root.sh`.
-- `sign-review.sh <private-key-pem> [--reviewed-hash <sha256>]
-  [--allow-unstaged <reason>]` writes `.review-approval` for the staged diff.
-  The reviewer captures the hash before reviewing and passes it with
-  `--reviewed-hash`; a changed index then fails rather than receiving a new
-  signature. The historical one-key interface remains accepted. A deliberate
-  narrowed scope requires a signed reason. Keep key material in the existing
-  reviewer role; do not put it in shell history, logs or repository files.
-  Canonical `--committed-range <base-ref>` and
-  `--verify-committed-range <base-ref>` support renewed review after a rebase.
 - `setup-hooks.sh` validates executable hooks and sets relative
-  `core.hooksPath=.githooks` in this clone. Pre-commit verifies the exact signed
-  staged diff and rejects unacknowledged unstaged/untracked work; pre-push
-  protects the remote `main` ref. The public verification key matches the
-  existing canonical reviewer role; no new private key is supplied here.
+  `core.hooksPath=.githooks` in this clone. Pre-commit checks staged whitespace errors; pre-push protects the remote
+  `main` ref. Independent review is recorded through the workflow.
 - `dev-build COMMAND [ARGS...]` uses `rust-build` from PATH, then executable
   `$HOME/.local/bin/rust-build`, otherwise directly runs the command. Queue
   errors propagate; arguments, working directory and exit status are preserved.
@@ -67,27 +56,29 @@ bash scripts/test-workflow.sh
 ```
 
 The tests use isolated temporary repositories, local throwaway bare remotes,
-stub GitHub responses and ephemeral signing keys. They never mutate the actual
-repository's remote, use the real reviewer private key or prove broker
-compatibility. Dependencies: Bash, Git >=2.31, Python 3, OpenSSL with Ed25519
-`pkeyutl -rawin`, GNU-compatible core utilities, util-linux `flock` and Linux `/proc`. Production
+stub GitHub responses. They never mutate the actual
+repository's remote or prove broker
+compatibility. Dependencies: Bash, Git >=2.31, Python 3, GNU-compatible core utilities, util-linux `flock` and Linux `/proc`. Production
 remote checks also need authenticated `gh`. Host build queuing remains optional.
 
 ## Template provenance and license
 
-The in-flight, tombstone, retirement, signing, review-log and stale-tooling
+The in-flight, tombstone, retirement, review-log and stale-tooling
 helpers, their shell suites, and hook setup were adapted from
 `/home/jason/repos/kyomi/scripts` at commit
-`0bcf71053925c380240503ca23903109983dbfd2`. The signature verifier and pre-push
+`0bcf71053925c380240503ca23903109983dbfd2`. The pre-push
 hook were adapted from that checkout's `.githooks/`. Kyomi's root license was
 reviewed and is preserved in [licenses/kyomi-AGPL-3.0.txt](licenses/kyomi-AGPL-3.0.txt).
 The reused files remain under AGPL-3.0; original historical comments are retained.
 
 Modifications on 2026-10-08: KAS ticket matching, Kascada strict-mode environment
-name, no KAS numbering-restart suppression, staged reviewer hash binding,
-minimal signature-only commit hook without Kyomi product lint systems, hook
+name, no KAS numbering-restart suppression,
+minimal commit hook without Kyomi product lint systems, hook
 validation before configuration, and repository-specific tests/runner. The
 single-package preflight and queue wrappers extend Kascada's existing scripts;
 Trakkt's `scripts/cargo-dev` was studied for the executable home queue fallback
 (root AGPL license reviewed). No Trakkt source was copied. Sibling checkouts
 were not changed.
+
+On 2026-10-10, agent signing scripts and approval enforcement were removed.
+Independent review, review logs and remote-main protection remain required.

@@ -37,13 +37,13 @@ before starting. Fetch `origin/main`, run the shared in-flight guard before
 claiming, and create the worktree from `origin/main`. Dispatch the implementation
 and independent review roles, inspect actual changes after every return, and run
 the guard again before review with `--self "$BRANCH"`. Resolve findings, obtain a
-signature covering the final staged diff, commit with the KAS ID, re-fetch/rebase
+approval of the final staged diff, commit with the KAS ID, re-fetch/rebase
 before pushing, open the PR and block within the same turn until current-head CI
 passes. Preserve review logs and retire the worktree through the shared helper.
 
 Record PR, head SHA, review, checks and deferrals in Trakkt; leave the ticket
 **In Review**, PR open awaiting `/merge-sweeper`. This worker never merges or
-marks Done. Missing remote/CI/signing infrastructure is a blocker, not permission
+marks Done. Missing remote/CI infrastructure is a blocker, not permission
 to substitute local delivery or claim successful handoff. A baseline snapshot is
 not evidence that existing code or any milestone is finished.
 
