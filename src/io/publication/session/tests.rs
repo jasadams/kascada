@@ -400,13 +400,24 @@ fn panic_qualification(
             let gate = FixturePublicationGate::new();
             let blocker = FixturePublicationGate::new();
             let queued = FixturePublicationGate::new();
+            let _release_gate = gate.release_on_drop();
+            let _release_blocker = blocker.release_on_drop();
+            let _release_queued = queued.release_on_drop();
             struct Block(FixturePublicationGate);
             impl Dispatchable for Block {
                 fn run(self: Box<Self>) {
                     self.0.helper_wait().unwrap();
                 }
             }
-            let permit = prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), open);
+            let permit = if native {
+                let mut permit = prepare(&io, &dir, &old);
+                permit
+                    .fixture_pause_after(0, FixturePublicationBoundary::Write, gate.clone())
+                    .map_err(error)?;
+                permit
+            } else {
+                prepare(&io, &dir, &old).fixture_pause(0, gate.clone(), open)
+            };
             let paths = permit.owner.get().bindings.borrow()[0]
                 .as_ref()
                 .unwrap()
@@ -486,6 +497,7 @@ fn panic_qualification(
                 gate.wait_entered().await;
             }
             if native {
+                assert_eq!(std::fs::read(path.join(".intent.tmp")).unwrap(), b"intent");
                 ctx.file_helpers()
                     .dispatch(Block(blocker.clone()))
                     .map_err(|_| error("fixture helper queue full"))?;
@@ -493,9 +505,9 @@ fn panic_qualification(
                 blocker.wait_entered().await;
                 let deadline = std::time::Instant::now() + Duration::from_secs(5);
                 loop {
-                    // This records a real submitted Source opcode (WriteAt or
-                    // Sync), without asserting a particular kernel CQE or
-                    // blocking-fallback path.
+                    // Write has completed at the fixture boundary. This records
+                    // the following real Source Sync opcode before worker unwind,
+                    // without asserting a kernel CQE or fallback path.
                     let active = session.owner.get().physical.backing_native_for_test();
                     if active {
                         break;

@@ -245,9 +245,14 @@ fn accepted_import_cancellation_is_sticky_and_actual_io_retires() {
         assert!(c.failed && !c.accounted());
         assert!(c.import_next().is_err());
         drop(c);
-        for _ in 0..128 {
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while ctx.counts().budget(Count::FileJobs).used().items != 0 {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "accepted IO did not retire"
+            );
             ctx.reap_bounded().map_err(error)?;
-            turn().await;
+            compio::time::sleep(std::time::Duration::from_millis(1)).await;
         }
         assert_eq!(ctx.counts().budget(Count::FileJobs).used().items, 0);
         Ok(())
