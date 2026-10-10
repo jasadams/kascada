@@ -1682,9 +1682,22 @@ mod manifest_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
+            // The retained root owns one live RootLifetime task. All opening
+            // children and helper tails must retire before the ledger baseline.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            loop {
                 ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
+                if ctx.snapshot().tasks == 1
+                    && ctx.file_helpers().snapshot().outstanding == 0
+                    && ctx.counts().budget(Count::FileJobs).used().items == 0
+                {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "startup IO did not retire"
+                );
+                compio::time::sleep(std::time::Duration::from_millis(1)).await;
             }
             let mut small_ledger: Option<Capacity> = None;
             for count in [6, MAX_NAMES] {
@@ -1747,9 +1760,20 @@ mod manifest_tests {
                 drop(operation);
                 drop(observer);
                 drop(preparing);
-                for _ in 0..128 {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                loop {
                     ctx.reap_bounded().map_err(error)?;
-                    yield_owner().await;
+                    if ctx.snapshot().tasks == 1
+                        && ctx.memory().pool(Pool::Native).used() == baseline
+                        && ctx.counts().budget(Count::FileDescriptors).used() == descriptors
+                    {
+                        break;
+                    }
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "admitted ledger did not retire"
+                    );
+                    compio::time::sleep(std::time::Duration::from_millis(1)).await;
                 }
                 assert_eq!(ctx.memory().pool(Pool::Native).used(), baseline);
                 assert_eq!(
