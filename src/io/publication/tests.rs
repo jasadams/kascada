@@ -458,27 +458,45 @@ fn invalid_policy_components_and_depth_refuse_without_reserving_stage_capacity()
 }
 
 #[test]
+fn helper_barrier_controller_unwind_releases_waiting_helper() {
+    let gate = FixturePublicationGate::new();
+    let _release_on_failure = gate.release_on_drop();
+    let helper_gate = gate.clone();
+    let helper = std::thread::spawn(move || helper_gate.helper_wait());
+    let deadline = std::time::Instant::now() + WAIT;
+    while !gate.entered() {
+        assert!(std::time::Instant::now() < deadline);
+        std::thread::yield_now();
+    }
+    let unwind = std::panic::catch_unwind(|| {
+        let _release = gate.release_on_drop();
+        panic!("injected barrier controller failure");
+    });
+    assert!(unwind.is_err());
+    helper.join().unwrap().unwrap();
+}
+
+#[test]
 fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_work() {
-    use std::sync::{Condvar, Mutex};
     let fixture = Fixture::new();
-    let gate = Arc::new((Mutex::new(false), Condvar::new()));
+    let gate = FixturePublicationGate::new();
     let (started_tx, started_rx) = mpsc::sync_channel(1);
     let (pending_tx, pending_rx) = mpsc::sync_channel(1);
     let host_gate = gate.clone();
     let host_path = fixture.0.clone();
     let observer = std::thread::spawn(move || {
+        let _release = host_gate.release_on_drop();
         started_rx.recv_timeout(WAIT).unwrap();
         pending_rx.recv_timeout(WAIT).unwrap();
         assert!(!host_path.join("delayed").exists());
-        let (mutex, condition) = &*host_gate;
-        *mutex.lock().unwrap() = true;
-        condition.notify_all();
+        host_gate.release();
     });
     fixture.run(move |ctx, path| {
         let gate = gate.clone();
         let started_tx = started_tx.clone();
         let pending_tx = pending_tx.clone();
         async move {
+            let mut release_on_failure = gate.release_on_drop();
             let (_root, io, dir) = directory(&ctx, &path).await?;
             let permit = plan(
                 &io,
@@ -493,16 +511,12 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
             ctx.file_helpers()
                 .dispatch(move || {
                     started_tx.try_send(()).unwrap();
-                    let (mutex, condition) = &*gate;
-                    let mut ready = mutex.lock().unwrap();
-                    while !*ready {
-                        ready = condition.wait(ready).unwrap();
-                    }
+                    gate.helper_wait().unwrap();
                 })
                 .map_err(|_| error("test helper gate refused"))?;
             let receipt = permit.execute();
             let deadline = std::time::Instant::now() + WAIT;
-            while ctx.file_helpers().snapshot().outstanding != 2 {
+            while ctx.file_helpers().snapshot().outstanding != 2 || io.snapshot().sync_active != 1 {
                 assert!(std::time::Instant::now() < deadline);
                 compio::time::sleep(Duration::from_millis(1)).await;
             }
@@ -517,6 +531,7 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
             assert_eq!(io.snapshot().sync_capacity, 2);
             assert_eq!(io.snapshot().sync_active, 1);
             pending_tx.try_send(()).map_err(error)?;
+            release_on_failure.disarm();
             Ok(())
         }
     });

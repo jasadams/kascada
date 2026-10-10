@@ -48,8 +48,28 @@ struct FixtureGateState {
 pub(crate) struct FixturePublicationGate(
     std::sync::Arc<(Mutex<FixtureGateState>, std::sync::Condvar)>,
 );
+/// Releases a qualification barrier even when its controller unwinds.
+#[cfg(test)]
+struct FixtureGateRelease(Option<FixturePublicationGate>);
+#[cfg(test)]
+impl FixtureGateRelease {
+    fn disarm(&mut self) {
+        self.0 = None;
+    }
+}
+#[cfg(test)]
+impl Drop for FixtureGateRelease {
+    fn drop(&mut self) {
+        if let Some(gate) = &self.0 {
+            gate.release();
+        }
+    }
+}
 #[cfg(test)]
 impl FixturePublicationGate {
+    fn release_on_drop(&self) -> FixtureGateRelease {
+        FixtureGateRelease(Some(self.clone()))
+    }
     pub(crate) fn new() -> Self {
         Self(std::sync::Arc::new((
             Mutex::new(FixtureGateState {
