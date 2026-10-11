@@ -718,9 +718,13 @@ fn sealed_preaccepted_read_and_detached_actual_io_block_acceptance() {
             };
             let charges = ctx.disk().ordinary_used();
             let mut accepted = None;
-            for _ in 0..128 {
+            // Owner turns do not establish completion of detached actual I/O.
+            // Retry the exact transfer until its canonical pin retires, with a
+            // wall-time bound that still fails if retirement never happens.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while std::time::Instant::now() < deadline {
                 ctx.reap_bounded().map_err(error)?;
-                turn().await;
+                compio::time::sleep(std::time::Duration::from_millis(1)).await;
                 match refused.custody.prepare_sealed(refused.snapshot, key) {
                     Ok(q) => {
                         accepted = Some(q);
