@@ -292,6 +292,16 @@ impl ReconciliationCustody {
             .take()
             .ok_or(ImportError::Invalid)
     }
+    /// Transfer the exact imported file/physical pair; never reopen or reaccount.
+    pub(super) fn take_imported(&mut self, key: ImportedKey) -> Result<StoredFile, ImportError> {
+        if key.custody != self.nonce {
+            return Err(ImportError::Invalid);
+        }
+        self.entries_mut()
+            .get_mut(key.index)
+            .and_then(|e| e.stored.take())
+            .ok_or(ImportError::Invalid)
+    }
     pub(crate) fn metadata(&self, key: ImportedKey) -> Option<FileMetadata> {
         if key.custody != self.nonce {
             return None;
