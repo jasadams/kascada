@@ -1,6 +1,6 @@
 //! Bounded no-create reconciliation beneath immutable root-bound directories.
 use super::publication::{
-    DirectoryHandle, MAX_PUBLICATION_DEPTH, helper_sync, rooted_open, valid_component, verify_root,
+    DirectoryHandle, MAX_PUBLICATION_DEPTH, helper_sync, valid_component, verify_root,
 };
 use super::*;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -54,6 +54,7 @@ struct OpenChildrenJob {
     names: [Option<CString>; MAX_PUBLICATION_DEPTH],
     depth: usize,
     regular: bool,
+    read_only: bool,
     sync_path: bool,
     output: LeasedArc<Completion<std::io::Result<OpenChildren>>>,
     _box: Lease,
@@ -69,11 +70,12 @@ impl Dispatchable for OpenChildrenJob {
                 helper_sync(parent)?;
             }
             for (index, slot) in files.iter_mut().enumerate().take(self.depth) {
-                let file = rooted_open(
+                let file = super::publication::rooted_open_mode(
                     parent,
                     self.names[index].as_ref().expect("prevalidated name"),
                     !self.regular,
                     false,
+                    self.read_only,
                 )?;
                 if self.sync_path {
                     helper_sync(file.as_raw_fd())?;
@@ -275,8 +277,25 @@ impl IoAdapter {
         directory: &DirectoryHandle,
         name: &str,
     ) -> Result<Receipt<Result<FileHandle, IoError>>, IoError> {
-        let (prepared, parent, mut handles, helper, receipt, waiter, verification) =
+        self.open_directory_file_mode(directory, name, false)
+    }
+    /// Immutable retained files never acquire write access on reopen.
+    pub(crate) fn open_directory_file_read_only(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        name: &str,
+    ) -> Result<Receipt<Result<FileHandle, IoError>>, IoError> {
+        self.open_directory_file_mode(directory, name, true)
+    }
+    fn open_directory_file_mode(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        name: &str,
+        read_only: bool,
+    ) -> Result<Receipt<Result<FileHandle, IoError>>, IoError> {
+        let (prepared, parent, mut handles, mut helper, receipt, waiter, verification) =
             self.prepare_children(directory, &[name], true, false)?;
+        helper.read_only = read_only;
         let helpers = self.ctx.file_helpers().clone();
         Ok(self.start(prepared, async move {
             let _verification = verification;
@@ -343,6 +362,7 @@ impl IoAdapter {
             names,
             depth: components.len(),
             regular,
+            read_only: false,
             sync_path,
             output,
             _box: box_credit,

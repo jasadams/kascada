@@ -1125,3 +1125,500 @@ fn sealed_finish_after_owner_fence_refuses_and_retains_original_qualification() 
     assert_eq!(std::fs::read(f.0.join(SEALED_NAME)).unwrap(), SEALED_BYTES);
     assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), STATE);
 }
+
+async fn retained_inputs(
+    ctx: &ShardContext,
+    io: &Rc<IoAdapter>,
+    root: &RootLease,
+    owner: PartitionOwner,
+) -> Result<SealedCustody, WorkerError> {
+    let (c, snapshot, key) = sealed_inputs(ctx, io, root, owner).await?;
+    let mut q = c
+        .prepare_sealed(snapshot, key)
+        .map_err(|r| error(r.error))?;
+    let mut workspace = empty_workspace(ctx).await?;
+    q.qualify(&mut workspace)
+        .map_err(error)?
+        .await
+        .map_err(error)?;
+    q.finish().map_err(|_| error("qualified finish"))
+}
+#[test]
+fn retained_same_inode_reopens_reads_and_keeps_one_physical_ledger() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+        let charges = ctx.disk().ordinary_used();
+        let log = ctx.disk().category_used(DiskClass::Log);
+        let objects = ctx.disk().ordinary_used().items;
+        let initial_fds = ctx.counts().budget(Count::FileDescriptors).used();
+        let metadata = sealed.metadata();
+        let old = sealed
+            .qualification
+            .custody
+            .file(sealed.qualification.key)
+            .unwrap()
+            .file()
+            .identity()
+            .map_err(error)?;
+        for _ in 0..3 {
+            sealed.begin_close().map_err(error)?;
+            assert!(sealed.try_pin().is_err());
+            assert!(sealed.reopen().is_err());
+            sealed
+                .complete_close()
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+            wait_actual_file_jobs(&ctx).await?;
+            assert_eq!(
+                ctx.counts().budget(Count::FileDescriptors).used().items,
+                initial_fds.items - 1
+            );
+            assert_eq!(ctx.disk().ordinary_used(), charges);
+            assert_eq!(ctx.disk().ordinary_used().items, objects);
+            sealed.reopen().map_err(error)?.await.map_err(error)?;
+            assert_eq!(sealed.metadata(), metadata);
+            let q = &sealed.qualification;
+            assert!(!q.custody.file(q.key).unwrap().file().matches_identity(&old));
+            assert!(
+                q.custody.file(q.key).unwrap().file().matches_identity(
+                    q.custody
+                        .file(q.key)
+                        .unwrap()
+                        .disk()
+                        .file_identity()
+                        .unwrap()
+                )
+            );
+            let pin = sealed.try_pin().map_err(error)?;
+            let buffer = crate::buffer::OwnedBuffer::try_zeroed(
+                ctx.memory().pool(Pool::Checkpoint),
+                SEALED_BYTES.len(),
+            )
+            .map_err(error)?;
+            let receipt = pin.read_at(buffer, 0).map_err(|(_, e)| error(e))?.execute();
+            let result = receipt.wait().map_err(error)?.await.map_err(error)?;
+            result.result.as_ref().map_err(error)?;
+            assert_eq!(result.bytes_completed, SEALED_BYTES.len());
+            assert_eq!(result.buffer.as_slice(), SEALED_BYTES);
+            drop((receipt, result, pin));
+            wait_actual_file_jobs(&ctx).await?;
+            assert_eq!(ctx.disk().ordinary_used(), charges);
+            assert_eq!(ctx.disk().category_used(DiskClass::Log), log);
+            assert_eq!(ctx.disk().ordinary_used().items, objects);
+        }
+        drop((sealed, old));
+        wait_actual_file_jobs(&ctx).await?;
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        Ok(())
+    });
+    assert_eq!(std::fs::read(f.0.join(SEALED_NAME)).unwrap(), SEALED_BYTES);
+}
+#[test]
+fn retained_reopen_refuses_missing_replacement_links_and_qualified_byte_damage() {
+    for mode in 0..7 {
+        let f = sealed_fixture();
+        let path = f.0.clone();
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| {
+            let path = path.clone();
+            async move {
+                let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+                let charges = ctx.disk().ordinary_used();
+                sealed.begin_close().map_err(error)?;
+                sealed
+                    .complete_close()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let name = path.join(SEALED_NAME);
+                // Deliberate host tampering violates the cooperating-owner
+                // exclusion contract; exact rooted qualification must refuse.
+                match mode {
+                    0 => {
+                        std::fs::remove_file(&name).unwrap();
+                    }
+                    1 => {
+                        std::fs::rename(&name, path.join("old")).unwrap();
+                        std::fs::write(&name, SEALED_BYTES).unwrap();
+                    }
+                    2 => {
+                        std::fs::hard_link(&name, path.join("alias")).unwrap();
+                    }
+                    3 => {
+                        let mut b = SEALED_BYTES.to_vec();
+                        b[0] ^= 1;
+                        std::fs::write(&name, b).unwrap();
+                    }
+                    4 => {
+                        let mut b = SEALED_BYTES.to_vec();
+                        let n = b.len();
+                        b[n - 1] ^= 1;
+                        std::fs::write(&name, b).unwrap();
+                    }
+                    5 => {
+                        std::fs::write(&name, &SEALED_BYTES[..SEALED_BYTES.len() - 1]).unwrap();
+                    }
+                    _ => {
+                        std::fs::rename(&name, path.join("old")).unwrap();
+                        std::os::unix::fs::symlink("old", &name).unwrap();
+                    }
+                }
+                assert!(sealed.reopen().map_err(error)?.await.is_err());
+                assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+                assert!(sealed.try_pin().is_err());
+                assert!(sealed.reopen().is_err());
+                assert!(sealed.begin_close().is_err());
+                assert_eq!(ctx.disk().ordinary_used(), charges);
+                let entry = &sealed.qualification.custody.entries()[sealed.qualification.key.index];
+                assert_eq!(
+                    entry.retained_disk.as_ref().unwrap().charge(),
+                    Capacity::new(SEALED_BYTES.len() as u64, 1)
+                );
+                drop(sealed);
+                wait_actual_file_jobs(&ctx).await?;
+                assert_eq!(ctx.disk().ordinary_used(), charges);
+                Ok(())
+            }
+        });
+    }
+}
+#[test]
+fn retained_read_admission_and_detached_interest_block_close_until_actual_retirement() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+        let pin = sealed.try_pin().map_err(error)?;
+        let buffer =
+            crate::buffer::OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Checkpoint), 32)
+                .map_err(error)?;
+        let permit = pin.read_at(buffer, 0).map_err(|(_, e)| error(e))?;
+        drop(pin);
+        assert!(sealed.begin_close().is_err());
+        let receipt = permit.fixture_execute_unknown_read();
+        drop(receipt);
+        assert!(sealed.begin_close().is_err());
+        wait_actual_file_jobs(&ctx).await?;
+        sealed.begin_close().map_err(error)?;
+        sealed
+            .complete_close()
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+        sealed.reopen().map_err(error)?.await.map_err(error)?;
+        drop(sealed);
+        Ok(())
+    });
+}
+#[test]
+fn retained_transition_pressure_unpolled_drop_and_owner_fence_preserve_custody() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+        let charges = ctx.disk().ordinary_used();
+        let checkpoint = ctx.memory().pool(Pool::Checkpoint);
+        let held = checkpoint
+            .try_reserve(Capacity::new(
+                checkpoint.limit().bytes - checkpoint.used().bytes,
+                0,
+            ))
+            .map_err(error)?;
+        assert!(sealed.try_pin().is_err());
+        drop(held);
+        let native = ctx.memory().pool(Pool::Native);
+        let held = native
+            .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
+            .map_err(error)?;
+        assert!(sealed.begin_close().is_err());
+        assert!(matches!(sealed.descriptor, DescriptorState::Open));
+        drop(held);
+        sealed.begin_close().map_err(error)?;
+        let close = sealed.complete_close().map_err(error)?;
+        drop(close);
+        assert!(matches!(sealed.descriptor, DescriptorState::Closing(_)));
+        sealed
+            .complete_close()
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+        let reopen = sealed.reopen().map_err(error)?;
+        drop(reopen);
+        assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+        let held = native
+            .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
+            .map_err(error)?;
+        assert!(sealed.reopen().map_err(error)?.await.is_err());
+        assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+        drop(held);
+        sealed.reopen().map_err(error)?.await.map_err(error)?;
+        sealed.qualification.custody.owner.as_mut().unwrap().fence();
+        assert!(sealed.try_pin().is_err());
+        assert!(sealed.begin_close().is_err());
+        assert!(sealed.reopen().is_err());
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        drop(sealed);
+        Ok(())
+    });
+}
+#[test]
+fn retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+        let gate = crate::io::publication::FixturePublicationGate::new();
+        let q = &sealed.qualification;
+        q.custody
+            .file(q.key)
+            .unwrap()
+            .file()
+            .fixture_hold_close(gate.clone());
+        let charges = ctx.disk().ordinary_used();
+        let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+        sealed.begin_close().map_err(error)?;
+        gate.wait_entered().await;
+        {
+            let mut close = std::pin::pin!(sealed.complete_close().map_err(error)?);
+            poll_fn(|cx| {
+                assert!(close.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            })
+            .await;
+        }
+        assert!(matches!(sealed.descriptor, DescriptorState::Closing(_)));
+        assert!(sealed.try_pin().is_err());
+        assert!(sealed.reopen().is_err());
+        let native = ctx.memory().pool(Pool::Native);
+        let held = native
+            .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
+            .map_err(error)?;
+        assert_eq!(
+            ctx.counts().budget(Count::FileDescriptors).used(),
+            descriptors
+        );
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        drop(sealed); // original retirement retains disk and disposes state/root.
+        for _ in 0..32 {
+            ctx.reap_bounded().map_err(error)?;
+            turn().await;
+        }
+        assert!(!gate.entered() || ctx.counts().budget(Count::FileDescriptors).used().items > 0);
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        gate.release();
+        drop(held);
+        wait_actual_file_jobs(&ctx).await?;
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while ctx.counts().budget(Count::FileDescriptors).used().items >= descriptors.items {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "actual close descriptor retirement"
+            );
+            ctx.reap_bounded().map_err(error)?;
+            compio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        Ok(())
+    });
+}
+
+#[test]
+fn retained_entered_reopen_cancellation_quarantines_and_retires_candidate() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+        let charges = ctx.disk().ordinary_used();
+        sealed.begin_close().map_err(error)?;
+        sealed
+            .complete_close()
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+        let closed_fds = ctx.counts().budget(Count::FileDescriptors).used();
+        {
+            let mut opener = std::pin::pin!(sealed.reopen().map_err(error)?);
+            poll_fn(|cx| {
+                assert!(opener.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            })
+            .await;
+        }
+        assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+        assert!(sealed.reopen().is_err());
+        assert!(sealed.try_pin().is_err());
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        // Accepted adapter operation owns its candidate after caller loss.
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        while ctx.counts().budget(Count::FileDescriptors).used() != closed_fds {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "canceled candidate actual retirement"
+            );
+            ctx.reap_bounded().map_err(error)?;
+            compio::time::sleep(std::time::Duration::from_millis(1)).await;
+        }
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        drop(sealed);
+        Ok(())
+    });
+}
+
+#[test]
+fn retained_close_observation_drains_during_actual_runtime_closing() {
+    retained_closing_case(false);
+}
+#[test]
+fn retained_failed_close_quarantines_without_refund_or_reopen() {
+    retained_closing_case(true);
+}
+fn retained_closing_case(failed: bool) {
+    use crate::{
+        config::BrokerConfig,
+        identity::{AssignmentGeneration, LeaderEpoch},
+        routing::{Binding, Partitions},
+        runtime::Foundation,
+        storage::{AuthorityInput, AuthorityLifecycle, TopicLimits, creation::tests::definition},
+        worker_config::{CpuEnvironment, CpuPolicy, DriverMode, StartupPolicy, WorkerOptions},
+    };
+    use std::{sync::mpsc, time::Duration};
+    let f = sealed_fixture();
+    let path = f.0.clone();
+    let gate = crate::io::publication::FixturePublicationGate::new();
+    let worker_gate = gate.clone();
+    let (tx, rx) = mpsc::sync_channel(1);
+    let config = BrokerConfig {
+        shards: 1,
+        ..Default::default()
+    }
+    .validate()
+    .unwrap();
+    let options = WorkerOptions {
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
+        startup_policy: StartupPolicy::Fail,
+        affinity: None,
+        cpu_policy: CpuPolicy::AllowSharing,
+    }
+    .validate(&config, CpuEnvironment::discover().unwrap())
+    .unwrap();
+    let mut foundation = Foundation::start(options, move |ctx| {
+        let (path, gate, tx) = (path.clone(), worker_gate.clone(), tx.clone());
+        async move {
+            let io = IoAdapter::new(&ctx).map_err(error)?;
+            let r = RootLease::acquire(&ctx, &io, &path).map_err(error)?;
+            let root = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let intent = definition();
+            let binding = Binding {
+                partition: intent.identity.partition,
+                owner: ctx.token(),
+                assignment: AssignmentGeneration::new(1).unwrap(),
+                config: intent.config_revision,
+                epoch: LeaderEpoch::new(7).unwrap(),
+            };
+            let mut routes = Partitions::<1>::new(&ctx).map_err(error)?;
+            routes.insert(&ctx, binding.clone()).map_err(error)?;
+            let authority = AuthorityInput::new(
+                root.identity(),
+                intent.identity,
+                binding.assignment,
+                binding.config,
+                binding.epoch,
+                intent.catalog_revision,
+                1,
+                intent.operation,
+                AuthorityLifecycle::Preparing,
+            )
+            .map_err(error)?;
+            let owner = PartitionOwner::bind(
+                &ctx,
+                root.try_clone().map_err(error)?,
+                routes
+                    .claim_storage(&ctx, binding.partition)
+                    .map_err(error)?,
+                authority,
+                TopicLimits {
+                    native_bytes: 1048576,
+                    expanded_bytes: 16777216,
+                    records: 65536,
+                },
+            )
+            .map_err(error)?;
+            let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
+            let q = &sealed.qualification;
+            q.custody
+                .file(q.key)
+                .unwrap()
+                .file()
+                .fixture_close_error(gate.clone(), failed.then_some(libc::EIO));
+            let charges = ctx.disk().ordinary_used();
+            let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+            sealed.begin_close().map_err(error)?;
+            gate.wait_entered().await;
+            let pool = ctx.memory().pool(Pool::Native);
+            let held = pool
+                .try_reserve(Capacity::new(pool.limit().bytes - pool.used().bytes, 0))
+                .map_err(error)?;
+            // Fund the observer future before admission actually closes.
+            let close = sealed.complete_close().map_err(error)?;
+            tx.try_send(()).map_err(error)?;
+            ctx.stop()?.await;
+            assert!(ctx.is_closing());
+            assert!(ctx.validate(&ctx.token()).is_err());
+            let result = close.await;
+            if failed {
+                assert!(result.is_err());
+                assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+            } else {
+                result.map_err(error)?;
+                assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+            }
+            assert_eq!(
+                ctx.counts().budget(Count::FileDescriptors).used().items,
+                descriptors.items - 1
+            );
+            assert_eq!(ctx.disk().ordinary_used(), charges);
+            assert!(sealed.reopen().is_err());
+            assert!(sealed.try_pin().is_err());
+            drop((held, sealed, io, root));
+            Ok(())
+        }
+    })
+    .unwrap();
+    rx.recv_timeout(Duration::from_secs(10)).unwrap();
+    foundation.close();
+    gate.release();
+    let report = foundation.drain(Duration::from_secs(10)).unwrap();
+    if failed {
+        assert!(
+            report
+                .failure
+                .as_ref()
+                .is_some_and(|e| e.0.contains("descriptor close failed")),
+            "{:?}",
+            report.failure
+        );
+    } else {
+        assert!(report.failure.is_none(), "{:?}", report.failure);
+    }
+    for pool in Pool::ALL {
+        assert_eq!(
+            foundation.memory().pool(pool).used(),
+            Capacity::ZERO,
+            "{pool:?}"
+        );
+    }
+    for count in Count::ALL {
+        assert_eq!(
+            foundation.counts().budget(count).used(),
+            Capacity::ZERO,
+            "{count:?}"
+        );
+    }
+}
