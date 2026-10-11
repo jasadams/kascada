@@ -35,6 +35,9 @@ pub(crate) mod replay_checkpoint;
 #[allow(dead_code)]
 pub(crate) mod source_replay;
 
+// Qualified retained descriptor lifecycle; caller integration stays private.
+pub(crate) mod retained_object;
+
 // Fresh-process accounting only; no resume/write authority.
 #[allow(dead_code)]
 pub(crate) mod reconciliation_custody;
