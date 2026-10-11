@@ -33,6 +33,7 @@ struct Plan {
     original_len: usize,
     hashes: [[u8; 32]; 3],
     original_hash: [u8; 32],
+    resume_intent: Option<[u8; 32]>,
     image: ImageKernel,
     stage: usize,
     index: usize,
@@ -138,6 +139,7 @@ impl RollStaging {
                 original_len: 0,
                 hashes: [[0; 32]; 3],
                 original_hash: [0; 32],
+                resume_intent: None,
                 image: ImageKernel::default(),
                 stage: 0,
                 index: 0,
@@ -152,6 +154,23 @@ impl RollStaging {
             }),
             credit,
         })
+    }
+    /// Storage must independently qualify and resynchronize the named intent.
+    /// The CPU accepts only an exact reconstruction of that intent; it grants
+    /// no physical resume authority and never allocates another generation.
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn into_resume_input(
+        mut self,
+        ctx: &ShardContext,
+        metadata: RollMetadata,
+        scope: AdmissionScope,
+        intent_sha256: [u8; 32],
+    ) -> Result<RollInput, (Self, AdmissionScope, CpuFailure)> {
+        if intent_sha256 == [0; 32] {
+            return Err((self, scope, CpuFailure::InvalidInput));
+        }
+        self.plan.resume_intent = Some(intent_sha256);
+        self.into_input(ctx, metadata, scope)
     }
     pub fn inventory_mut(&mut self) -> &mut CaptureRows<InventoryEntry> {
         &mut self.plan.original
@@ -203,8 +222,9 @@ impl RollInput {
             || s.state_revision.checked_add(2).is_none()
             || s.inventory.structural_version.checked_add(1).is_none()
             || s.generation_high_water.checked_add(1) != Some(pending.new_generation)
-            || m.previous_state_sha256 == [0; 32]
-            || s.inventory.expected_encoded_sha256 == [0; 32]
+            || (p.resume_intent.is_none()
+                && (m.previous_state_sha256 == [0; 32]
+                    || s.inventory.expected_encoded_sha256 == [0; 32]))
             || m.old_header.identity != scope.identity()
             || m.old_header.validate().is_err()
             || m.old_header.generation != s.active_generation
@@ -217,7 +237,11 @@ impl RollInput {
             || m.terminal.generation != s.active_generation
             || m.terminal.group_sequence == 0
             || m.terminal.byte_position <= 160
-            || m.terminal_epoch != scope.epoch()
+            || (if p.resume_intent.is_some() {
+                m.terminal_epoch > scope.epoch()
+            } else {
+                m.terminal_epoch != scope.epoch()
+            })
             || m.old_header.leader_epoch > m.terminal_epoch
             || m.terminal_c < s.l
             || m.terminal_c < m.old_header.base_offset
@@ -319,6 +343,17 @@ impl RollInput {
         {
             p.validation_peaks.0 = p.validation_peaks.0.max(report.peaks.0);
             p.validation_peaks.1 = p.validation_peaks.1.max(report.peaks.1);
+        }
+        if report.result.is_ok()
+            && p.stage == 12
+            && p.resume_intent.is_some_and(|hash| hash != p.hashes[0])
+        {
+            return (
+                report.bytes,
+                report.cells,
+                report.yields,
+                Err(CpuFailure::InvalidInput),
+            );
         }
         if report.result.is_ok() {
             p.advance();
@@ -527,8 +562,9 @@ impl Plan {
             if end == rows.len() {
                 let hash: [u8; 32] = self.sha.clone().finalize().into();
                 if old {
-                    if hash != m.state.inventory.expected_encoded_sha256
-                        || self.original_hash != m.previous_state_sha256
+                    if (self.resume_intent.is_none()
+                        && (hash != m.state.inventory.expected_encoded_sha256
+                            || self.original_hash != m.previous_state_sha256))
                         || !self.source_found
                     {
                         return Err(CpuFailure::InvalidInput);

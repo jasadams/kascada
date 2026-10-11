@@ -284,6 +284,14 @@ impl ReconciliationCustody {
             index,
         })
     }
+    /// Caller owns qualified namespace displacement and actual-close observation.
+    /// Taking the old state never grants resume authority or releases its disk lease.
+    pub(super) fn take_state_for_retirement(&mut self) -> Result<StoredFile, ImportError> {
+        self.entries_mut()[0]
+            .stored
+            .take()
+            .ok_or(ImportError::Invalid)
+    }
     pub(crate) fn metadata(&self, key: ImportedKey) -> Option<FileMetadata> {
         if key.custody != self.nonce {
             return None;
