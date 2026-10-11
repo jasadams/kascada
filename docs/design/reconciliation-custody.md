@@ -32,6 +32,12 @@ close tasks retain real descriptor/root/close obligations until actual close.
 Disk ledgers for existing files forfeit conservatively on custody disposal; close
 alone never mints removal or refunds bytes.
 
+KAS-39 consumes the KAS-67 opaque qualification for one immutable Sealed source
+only. Its existing cell can then retain the same sole PhysicalDisk independently
+of a descriptor, with a read-only exact rooted reopen and private bounded OpenPin.
+The owner, backing and original retirement remain unchanged; all other cells keep
+the StoredFile pairing above. See [the one-file seam](retained-sealed-reopen.md).
+
 Import visits the selected table sequentially. Each name is opened exactly once
 with the existing rooted no-create regular-file API; the returned handle is put
 in its cell before metadata admission. Actual helper FileMetadata supplies length,

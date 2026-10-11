@@ -499,6 +499,29 @@ impl PhysicalDisk {
         drop(self.leases.take());
         Ok(())
     }
+    /// Replace a retired descriptor binding without touching physical admission.
+    /// The private retained owner supplies the independently verified candidate.
+    pub(crate) fn rebind_closed(
+        &mut self,
+        close: crate::io::PhysicalCloseWitness,
+        identity: crate::io::FileIdentity,
+    ) -> Result<(), (crate::io::PhysicalCloseWitness, crate::io::FileIdentity)> {
+        let Some(old) = self.leases.identity.as_ref() else {
+            return Err((close, identity));
+        };
+        if !close.matches(old)
+            || old.matches(&identity)
+            || old.root() != identity.root()
+            || old.has_growth_obligations()
+            || self.class() != Some(DiskClass::Log)
+            || self.pending_destination().is_some()
+        {
+            return Err((close, identity));
+        }
+        self.leases.identity = Some(identity);
+        drop(close); // old terminal cannot authorize removal of this incarnation.
+        Ok(())
+    }
     pub fn file_identity(&self) -> Option<&crate::io::FileIdentity> {
         self.leases.identity.as_ref()
     }

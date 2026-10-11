@@ -416,3 +416,21 @@ fn accepted_rooted_close_drains_during_actual_closing_with_full_native_pressure(
         );
     }
 }
+
+impl FileHandle {
+    pub(crate) fn fixture_hold_close(&self, gate: FixturePublicationGate) {
+        self.fixture_close_error(gate, None);
+    }
+    pub(crate) fn fixture_close_error(
+        &self,
+        gate: FixturePublicationGate,
+        errno_after: Option<i32>,
+    ) {
+        *self.core.get().close_fixture.borrow_mut() = Some(Fixture {
+            gate: Some(gate),
+            panic_before: false,
+            panic_after: false,
+            errno_after,
+        });
+    }
+}

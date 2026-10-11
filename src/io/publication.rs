@@ -563,6 +563,15 @@ pub(super) fn rooted_open(
     directory: bool,
     exclusive: bool,
 ) -> std::io::Result<std::fs::File> {
+    rooted_open_mode(parent, name, directory, exclusive, false)
+}
+pub(super) fn rooted_open_mode(
+    parent: i32,
+    name: &CString,
+    directory: bool,
+    exclusive: bool,
+    read_only: bool,
+) -> std::io::Result<std::fs::File> {
     let how = OpenHow {
         flags: (libc::O_CLOEXEC
             | libc::O_NOFOLLOW
@@ -570,12 +579,15 @@ pub(super) fn rooted_open(
             | if directory {
                 libc::O_RDONLY | libc::O_DIRECTORY
             } else {
-                libc::O_RDWR
-                    | if exclusive {
-                        libc::O_CREAT | libc::O_EXCL
-                    } else {
-                        0
-                    }
+                (if read_only {
+                    libc::O_RDONLY
+                } else {
+                    libc::O_RDWR
+                }) | if exclusive {
+                    libc::O_CREAT | libc::O_EXCL
+                } else {
+                    0
+                }
             }) as u64,
         mode: if exclusive { 0o600 } else { 0 },
         resolve: 0x02 | 0x04 | 0x08,
