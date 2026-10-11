@@ -515,6 +515,8 @@ fn pool_capacity_wait_keeps_accepted_job_and_pins_until_actual_dispatch() {
             assert!(std::time::Instant::now() < deadline);
             compio::time::sleep(Duration::from_millis(1)).await;
         }
+        let held = ctx.file_helpers().snapshot();
+        assert_eq!((held.running, held.queued, held.outstanding), (1, 1, 2));
         assert_eq!(io.snapshot().sync_active, 1);
         assert_eq!(io.snapshot().jobs.current.items, 1);
         pending_close(&mut close).await;
@@ -526,7 +528,12 @@ fn pool_capacity_wait_keeps_accepted_job_and_pins_until_actual_dispatch() {
         assert!(!path.join("orphan").exists());
         let helpers = ctx.file_helpers().snapshot();
         assert!(helpers.outstanding_high_water <= 2);
-        assert!(helpers.queued_high_water <= 1);
+        assert!(helpers.running_high_water <= 1);
+        assert!(helpers.queued_high_water <= helpers.outstanding_high_water);
+        // Queued includes receiver handoffs, not just the physical channel.
+        // A handoff can free its channel slot before becoming running, so its
+        // lifetime high-water may reach two. The held snapshot above verifies
+        // the exact one-running/one-queued capacity-refusal boundary instead.
         drop((root_lease, dir, io));
         Ok(())
     });

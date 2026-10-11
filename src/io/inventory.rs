@@ -2002,9 +2002,21 @@ mod abandonment_tests {
                 .map_err(error)?
                 .map_err(error)?;
             drop(r);
-            for _ in 0..64 {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            loop {
                 ctx.reap_bounded().map_err(error)?;
-                yield_owner().await;
+                let owner = ctx.snapshot();
+                if owner.tasks == 1
+                    && owner.helpers.outstanding == 0
+                    && io.snapshot().jobs.current.items == 0
+                {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "abandonment fixture work did not retire: {owner:?}"
+                );
+                compio::time::sleep(std::time::Duration::from_millis(1)).await;
             }
             let baseline = ctx.memory().pool(Pool::Native).used();
             let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
@@ -2043,9 +2055,21 @@ mod abandonment_tests {
                     assert!(matches!(result, Err(IoError::Admission(_))));
                 }
                 drop(future);
-                for _ in 0..128 {
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                loop {
                     ctx.reap_bounded().map_err(error)?;
-                    yield_owner().await;
+                    let owner = ctx.snapshot();
+                    if owner.tasks == 1
+                        && owner.helpers.outstanding == 0
+                        && io.snapshot().jobs.current.items == 0
+                    {
+                        break;
+                    }
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "abandonment fixture work did not retire: {owner:?}"
+                    );
+                    compio::time::sleep(std::time::Duration::from_millis(1)).await;
                 }
                 drop(pressure);
                 assert_eq!(

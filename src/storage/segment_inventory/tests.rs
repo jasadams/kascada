@@ -127,6 +127,26 @@ fn capacity_and_pressure_refusal_return_original_without_physical_or_memory_chan
         1,
         |ctx, io, root, owner, intent| async move {
             let mut p = prepared(&ctx, &io, &root, owner, intent).await?;
+            // Preparation publishes its result before every helper/control lease
+            // has retired. Exact global-budget comparisons below require actual
+            // joins, not a fixed number of owner turns. Only the root lifetime
+            // task remains live while this fixture retains its root pins.
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            loop {
+                ctx.reap_bounded()?;
+                let owner = ctx.snapshot();
+                if owner.tasks == 1
+                    && owner.helpers.outstanding == 0
+                    && io.snapshot().jobs.current.items == 0
+                {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "preparation did not retire: {owner:?}"
+                );
+                compio::time::sleep(std::time::Duration::from_millis(1)).await;
+            }
             let identity = p.files[0].identity().map_err(error)?;
             let original = *p.evidence();
             for capacity in [0, 513, usize::MAX] {

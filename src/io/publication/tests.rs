@@ -498,6 +498,24 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
         async move {
             let mut release_on_failure = gate.release_on_drop();
             let (_root, io, dir) = directory(&ctx, &path).await?;
+            // Retire setup work so the two outstanding helpers below identify
+            // the controlled gate and publication, rather than opening tails.
+            let deadline = std::time::Instant::now() + WAIT;
+            loop {
+                ctx.reap_bounded()?;
+                let owner = ctx.snapshot();
+                if owner.tasks == 1
+                    && owner.helpers.outstanding == 0
+                    && io.snapshot().jobs.current.items == 0
+                {
+                    break;
+                }
+                assert!(
+                    std::time::Instant::now() < deadline,
+                    "publication fixture setup did not retire: {owner:?}"
+                );
+                compio::time::sleep(Duration::from_millis(1)).await;
+            }
             let permit = plan(
                 &io,
                 &dir,
@@ -508,12 +526,24 @@ fn helper_barrier_exposes_no_early_completion_and_cancellation_keeps_accepted_wo
                 b"accepted behind helper barrier",
             );
             // Qualification-only helper contention, not a claimed kernel stall.
-            ctx.file_helpers()
-                .dispatch(move || {
-                    started_tx.try_send(()).unwrap();
-                    gate.helper_wait().unwrap();
-                })
-                .map_err(|_| error("test helper gate refused"))?;
+            let mut helper = move || {
+                started_tx.try_send(()).unwrap();
+                gate.helper_wait().unwrap();
+            };
+            let deadline = std::time::Instant::now() + WAIT;
+            loop {
+                match ctx.file_helpers().dispatch(helper) {
+                    Ok(()) => break,
+                    Err(compio::driver::DispatchError(returned)) => {
+                        helper = returned;
+                        assert!(
+                            std::time::Instant::now() < deadline,
+                            "test helper admission deadline"
+                        );
+                        compio::time::sleep(Duration::from_millis(1)).await;
+                    }
+                }
+            }
             let receipt = permit.execute();
             let deadline = std::time::Instant::now() + WAIT;
             while ctx.file_helpers().snapshot().outstanding != 2 || io.snapshot().sync_active != 1 {
