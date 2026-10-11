@@ -54,7 +54,10 @@ workflow framework, quota inflation or weakened durability is authorized.
 | [KAS-43](https://trakkt.app/issues/KAS-43) | Requalify the existing live-roll path on simplified source | KAS-37, KAS-40, KAS-41 |
 
 KAS-18 now covers live rolling, inventory, triggers and durable transition images,
-and remains open until KAS-43 passes. Exact interrupted Preparing recovery and
+and its final coverage review reuses completed KAS-43 evidence.
+The [current KAS-18 map](evidence/kas-18/README.md) reconciles merged PR #14
+and unchanged executable source; KAS-18 still requires its own reviewed PR/CI
+handoff. Exact interrupted Preparing recovery and
 missing Active-file rejection move to KAS-19, retaining their acceptance.
 KAS-44–KAS-50 implement strict recovery. KAS-19 is now a concrete, bounded
 recovery evidence-review worker after those children, retaining the full recovery
@@ -66,7 +69,8 @@ Serving or product readiness follows from closing live-roll work.
 The 2026-10-08 approved audit replaces the former coarse implementation packages
 with KAS-53–66 children and bounded final evidence tasks. The earlier uncreated
 66-ticket proposal remains withdrawn. KAS-42 does not block KAS-43; broad config
-whitelist removal is excluded post-MVP in KAS-51. Signed review, pushed PR,
+whitelist removal is excluded post-MVP in KAS-51. Independent written review,
+pushed PR,
 current-head green CI and In Review handoff remain required for every worker.
 
 ## Milestones
@@ -175,7 +179,9 @@ source-bound admission pass the constrained matrix and direct identity-boundary
 checks. [Evidence](evidence/kas-14/README.md). KAS-15 preparation/publication is qualified;
 KAS-16 ordered append is qualified. [Evidence](evidence/kas-16/README.md).
 KAS-17 exact committed checkpoints are qualified. [Evidence](evidence/kas-17/README.md).
-KAS-18 live inventory/rolling is in progress; KAS-19 recovery and KAS-20 integrated
+KAS-43 live-writer qualification is complete (merged PR #14); KAS-18 is the
+bounded final [coverage review](evidence/kas-18/README.md), still awaiting its own
+reviewed PR/CI handoff. KAS-19 recovery and KAS-20 integrated
 qualification remain dependent.
 Implementation follows the dependency order below.
 
