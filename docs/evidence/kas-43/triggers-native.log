@@ -1,0 +1,9 @@
+
+running 5 tests
+test storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_parks_then_external_work_resumes ... ok
+test storage::append::roll_trigger_tests::actual_roll_age_committed_content_then_idle_successor ... ok
+test storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_age ... ok
+test storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_size ... ok
+test storage::append::roll_trigger_tests::actual_roll_size_committed_content_then_idle_successor ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 354 filtered out; finished in 2.46s
