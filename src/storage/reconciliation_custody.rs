@@ -56,6 +56,7 @@ struct Entry {
     unresolved: Option<FileHandle>,
     stored: Option<StoredFile>,
     retained: Option<RetainedObject>,
+    replay_proof: Option<super::source_replay::SealedSource>,
 }
 impl Entry {
     fn new(name: &str, class: DiskClass) -> Self {
@@ -69,6 +70,7 @@ impl Entry {
             unresolved: None,
             stored: None,
             retained: None,
+            replay_proof: None,
         }
     }
     fn name(&self) -> &str {
@@ -273,9 +275,145 @@ impl ReconciliationCustody {
         }
         self.entries().get(key.index)?.stored.as_ref()
     }
+    pub(super) fn key_at(&self, index: usize) -> Option<ImportedKey> {
+        if !self.accounted() || index >= self.entries().len() {
+            return None;
+        }
+        Some(ImportedKey {
+            custody: self.nonce,
+            index,
+        })
+    }
     pub(crate) fn metadata(&self, key: ImportedKey) -> Option<FileMetadata> {
-        self.file(key)?;
-        self.entries()[key.index].metadata
+        if key.custody != self.nonce {
+            return None;
+        }
+        self.entries().get(key.index)?.metadata
+    }
+    /// Adopt the already verified source into the canonical retained lifecycle.
+    /// The entry keeps its ledger throughout close, cancellation and refusal.
+    pub(super) async fn retain_replayed(
+        &mut self,
+        key: ImportedKey,
+        proof: super::source_replay::SealedSource,
+    ) -> Result<(), ImportError> {
+        if key.custody != self.nonce {
+            return Err(ImportError::Invalid);
+        }
+        let owner = self.owner.as_ref().ok_or(ImportError::Failed)?;
+        let directory = self.directory.as_ref().ok_or(ImportError::Failed)?;
+        let entry = self
+            .backing
+            .as_mut()
+            .ok_or(ImportError::Failed)?
+            .entries
+            .get_mut(key.index)
+            .ok_or(ImportError::Invalid)?;
+        entry.replay_proof = Some(proof);
+        let qualification = ReplayQualification {
+            owner,
+            io: &self.io,
+            directory,
+            key,
+            name: &entry.name[..entry.len as usize],
+            proof: entry.replay_proof.as_ref().ok_or(ImportError::Invalid)?,
+        };
+        entry.retained = Some(
+            RetainedObject::adopt(&qualification, &mut entry.stored)
+                .map_err(|_| ImportError::Invalid)?,
+        );
+        entry
+            .retained
+            .as_mut()
+            .ok_or(ImportError::Invalid)?
+            .close(&qualification)
+            .map_err(|_| ImportError::Invalid)?
+            .await
+            .map_err(|_| ImportError::Invalid)
+    }
+    pub(super) async fn read_source(
+        &mut self,
+        key: ImportedKey,
+        offset: u64,
+        length: usize,
+    ) -> Result<crate::buffer::OwnedBuffer, ImportError> {
+        if key.custody != self.nonce {
+            return Err(ImportError::Invalid);
+        }
+        let metadata = self.metadata(key).ok_or(ImportError::Invalid)?;
+        if offset
+            .checked_add(length as u64)
+            .is_none_or(|end| end > metadata.length)
+        {
+            return Err(ImportError::Invalid);
+        }
+        if self.file(key).is_some() {
+            return read_exact(
+                self,
+                self.file(key).ok_or(ImportError::Invalid)?.file(),
+                offset,
+                length,
+            )
+            .await;
+        }
+        let owner = self.owner.as_ref().ok_or(ImportError::Failed)?;
+        let directory = self.directory.as_ref().ok_or(ImportError::Failed)?;
+        let entry = self
+            .backing
+            .as_mut()
+            .ok_or(ImportError::Failed)?
+            .entries
+            .get_mut(key.index)
+            .ok_or(ImportError::Invalid)?;
+        let qualification = ReplayQualification {
+            owner,
+            io: &self.io,
+            directory,
+            key,
+            name: &entry.name[..entry.len as usize],
+            proof: entry.replay_proof.as_ref().ok_or(ImportError::Invalid)?,
+        };
+        let retained = entry.retained.as_mut().ok_or(ImportError::Invalid)?;
+        retained
+            .reopen(&qualification)
+            .map_err(ImportError::from)?
+            .await
+            .map_err(ImportError::from)?;
+        let result = async {
+            let buffer = crate::buffer::OwnedBuffer::try_zeroed(
+                owner.context().memory().pool(Pool::Checkpoint),
+                length,
+            )
+            .map_err(|_| ImportError::Pressure)?;
+            let pin = retained
+                .try_pin(&qualification)
+                .map_err(ImportError::from)?;
+            let receipt = pin
+                .read_at(buffer, offset)
+                .map_err(|(_, e)| ImportError::Io(e))?
+                .execute();
+            let done = receipt
+                .wait()
+                .map_err(ImportError::Io)?
+                .await
+                .map_err(ImportError::Io)?;
+            receipt
+                .validate_owner(owner.context())
+                .map_err(ImportError::Io)?;
+            done.result
+                .map_err(|e| ImportError::Io(IoError::System(e)))?;
+            if done.bytes_completed != length {
+                return Err(ImportError::Invalid);
+            }
+            Ok(done.buffer)
+        }
+        .await;
+        retained
+            .close(&qualification)
+            .map_err(ImportError::from)?
+            .await
+            .map_err(ImportError::from)?;
+        result
     }
     pub(crate) fn accounted(&self) -> bool {
         !self.failed && self.sealed && self.next == self.entries().len()
@@ -846,7 +984,7 @@ async fn read_exact(
     }
     Ok(result.buffer)
 }
-async fn named_metadata(
+pub(super) async fn named_metadata(
     custody: &ReconciliationCustody,
     key: ImportedKey,
 ) -> Result<FileMetadata, ImportError> {
@@ -873,3 +1011,34 @@ async fn named_metadata(
 
 #[cfg(test)]
 mod tests;
+
+/// Borrowed opaque replay qualification; no writable handle or custody escapes.
+pub(super) struct ReplayQualification<'a> {
+    owner: &'a PartitionOwner,
+    io: &'a Rc<IoAdapter>,
+    directory: &'a DirectoryHandle,
+    key: ImportedKey,
+    name: &'a [u8],
+    proof: &'a super::source_replay::SealedSource,
+}
+impl QualifiedSource for ReplayQualification<'_> {
+    fn retained_binding(&self) -> Result<QualifiedBinding<'_>, RetainedError> {
+        Ok(QualifiedBinding::new(
+            self.owner,
+            self.io,
+            self.directory,
+            QualifiedFacts {
+                key: [
+                    self.key.custody,
+                    self.key.index as u64,
+                    self.proof.expected.generation,
+                ],
+                name: std::str::from_utf8(self.name).map_err(|_| RetainedError::Invalid)?,
+                metadata: self.proof.metadata,
+                incarnation: &self.proof.identity,
+                header: &self.proof.header,
+                terminal: &self.proof.terminal_bytes,
+            },
+        ))
+    }
+}

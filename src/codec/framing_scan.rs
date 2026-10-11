@@ -24,6 +24,7 @@ pub struct FramingScan {
     count: u32,
     rolling: u32,
     failed: bool,
+    provisional_sequence: bool,
 }
 pub struct FrameScan<'s, 'p> {
     scan: &'s mut FramingScan,
@@ -72,6 +73,36 @@ impl FramingScan {
             count: 0,
             rolling: 0,
             failed: false,
+            provisional_sequence: false,
+        })
+    }
+    /// Structural retained-prefix entry. The first sequence is provisional;
+    /// caller must match downstream inventory and required checkpoint anchors
+    /// before using any result. This never fabricates a predecessor capability.
+    pub(crate) fn retained(bytes: &[u8], identity: StorageIdentity) -> Result<Self> {
+        let header = SegmentHeader::decode_for(bytes, identity)?;
+        if header.generation <= 1 || header.predecessor_generation == 0 {
+            return Err(E::Semantics);
+        }
+        Ok(Self {
+            header,
+            boundary: FramingEnd {
+                anchor: FramingAnchor {
+                    generation: header.generation,
+                    c: header.base_offset,
+                    group_sequence: 0,
+                    leader_epoch: header.leader_epoch,
+                },
+                last_seal_end: SEGMENT_LEN as u64,
+                unsealed_frames: 0,
+            },
+            position: SEGMENT_LEN as u64,
+            ordinal: 0,
+            first_ordinal: 0,
+            count: 0,
+            rolling: 0,
+            failed: false,
+            provisional_sequence: true,
         })
     }
     /// Fixed header work; immutable payload remains borrowed until acceptance.
@@ -191,7 +222,8 @@ impl FrameScan<'_, '_> {
                 || seal.first_frame_ordinal != self.scan.first_ordinal
                 || seal.data_frame_count != self.scan.count
                 || seal.previous_c != old.anchor.c
-                || old.anchor.group_sequence.checked_add(1) != Some(seal.group_sequence)
+                || (!self.scan.provisional_sequence
+                    && old.anchor.group_sequence.checked_add(1) != Some(seal.group_sequence))
                 || seal.seal_end != end
                 || seal.rolling_group_crc != self.scan.rolling
                 || seal.leader_epoch < old.anchor.leader_epoch
@@ -208,6 +240,7 @@ impl FrameScan<'_, '_> {
                 last_seal_end: end,
                 unsealed_frames: 0,
             };
+            self.scan.provisional_sequence = false;
             self.scan.count = 0;
             self.scan.first_ordinal = ordinal;
             self.scan.rolling = 0;

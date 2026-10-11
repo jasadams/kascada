@@ -45,3 +45,7 @@ pub(crate) mod reconciliation_custody;
 // Borrowed qualified State fields only; no named-state/recovery authority.
 #[allow(dead_code)]
 pub(crate) mod reconciliation_state;
+
+// Stable replay composition only; no recovered actor or Serving activation.
+#[allow(dead_code)]
+pub(crate) mod recovery;
