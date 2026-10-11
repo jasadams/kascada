@@ -1,0 +1,1 @@
+629775176	/var/lib/redpanda/data

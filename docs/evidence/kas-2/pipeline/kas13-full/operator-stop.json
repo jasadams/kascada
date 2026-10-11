@@ -1,0 +1,6 @@
+{
+  "time_unix_ns": 1791455471748468873,
+  "action": "SIGTERM to exact owned harness; normal signal handler/finally cleanup",
+  "pid": 1884570,
+  "reason": "Coordinator stopped costly pre-restart timer wait: historical root cause/product decision unresolved; no post-restart Sessionization closure. Incomplete run, no acceptance claim."
+}

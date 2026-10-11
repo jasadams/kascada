@@ -1,0 +1,4471 @@
+{
+  "status": "diagnostic_passed",
+  "manifest_sha256": "ee34190baea191193bcc5acb12ef348e3b418fbda5c4add4f11538bfbb5eb4e7",
+  "arguments": {
+    "arcstream_root": "/home/jason/repos/arcstream",
+    "output": "docs/evidence/kas-2/pipeline/kas13-observed",
+    "prefix": "kascada-kas2-pipeline-kas13-observed",
+    "recovery_only": true,
+    "taskmanager_slots": 4,
+    "recovery_observation_seconds": 180,
+    "normal_seconds": 60,
+    "max_wall_seconds": 720,
+    "backfill_daily_events": 10000,
+    "session_wait_seconds": 0
+  },
+  "host_at_start": {
+    "loadavg": [
+      1.49658203125,
+      1.591796875,
+      2.39453125
+    ],
+    "logical_cpus": 8
+  },
+  "run_token": "86a3be4880604156a6a6d3c90413692d",
+  "images": {
+    "redpanda": "075dbe36397d3a1c0a8e52764f1b835f7d0a1c71767bb917d3bbb5f25ec7ab54",
+    "flink": "cbb65caa37ba6b2107812d32802c87e1bc66029c277812e88bdc7b0b62300fac",
+    "flaredb": "8831f953f487226244c1312f9c87dfd4c7ac3e74e390b287159cb3eee4f5a333",
+    "event-producer": "6003a68875ccf316f3bcfde8ba42bdceebcab3a3957a93fe82a8669593af8910",
+    "query-api": "5e255922d1bb5859e8561742e61452ba2526b99e22a3ead46d9bc27abedbb695"
+  },
+  "checks": {
+    "fresh_post_restart_business": true,
+    "nonempty_backfill_and_normal": true,
+    "backfill_report_matches_independent_raw_count": true,
+    "all_raw_ids_in_unified_and_database": true,
+    "raw_keys_timestamps_tenants": true,
+    "profile_keys": true,
+    "sessions_closed_and_counted": false,
+    "graphql_business_event_count": true,
+    "database_sessions_profiles_lineage": false,
+    "websocket_events_and_profiles": true,
+    "restart_records_and_jobs": true,
+    "sustained_recovery_through_final_observation": true
+  },
+  "phases": {
+    "backfill": {
+      "producer_wall_seconds": 2.185289675995591,
+      "delivery_verification_wall_seconds": 3.0784238730120705,
+      "raw_records": 14523,
+      "raw_unique_ids": 14523,
+      "raw_payload_bytes": 6362699,
+      "payload_bytes_min": 408,
+      "payload_bytes_max": 455,
+      "raw_id_sha256": "529fd6241c16d62d97f0c767cd3cd810cba940ea2a34d8bf3dd13c72c3648ed9",
+      "verified_unified_ids": 14523,
+      "verified_database_ids": 14523,
+      "missing_unified_ids": [],
+      "missing_database_ids": [],
+      "raw_highwatermarks": {
+        "0": 5943,
+        "1": 3082,
+        "2": 5498
+      },
+      "unified_highwatermarks": {
+        "0": 5367,
+        "1": 4524,
+        "2": 4632
+      },
+      "same_event_time_and_tenant": true,
+      "raw_keys_match_tenant": true,
+      "groups": {
+        "flink-identity-resolution": {
+          "describe_text": "GROUP        flink-identity-resolution\nCOORDINATOR  0\nSTATE        Dead\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    0\n",
+          "commits_text": ""
+        },
+        "flink-profile-updater": {
+          "describe_text": "GROUP        flink-profile-updater\nCOORDINATOR  0\nSTATE        Dead\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    0\n",
+          "commits_text": ""
+        },
+        "flink-sessionization": {
+          "describe_text": "GROUP        flink-sessionization\nCOORDINATOR  0\nSTATE        Dead\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    0\n",
+          "commits_text": ""
+        },
+        "query-api-events": {
+          "describe_text": "GROUP        query-api-events\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    0\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5367            0                 5367            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  1          4524            0                 4524            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  2          4632            0                 4632            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5367            0                 5367            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  1          4524            0                 4524            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  2          4632            0                 4632            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\n"
+        },
+        "query-api-subscriptions": {
+          "describe_text": "GROUP        query-api-subscriptions\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    0\n\nTOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          215             0                 215             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  1          188             0                 188             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  2          237             0                 237             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\n",
+          "commits_text": "TOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          215             0                 215             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  1          188             0                 188             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  2          237             0                 237             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\n"
+        }
+      }
+    },
+    "normal": {
+      "producer_wall_seconds": 76.05405965600221,
+      "delivery_verification_wall_seconds": 4.486186313995859,
+      "raw_records": 174,
+      "raw_unique_ids": 174,
+      "raw_payload_bytes": 74232,
+      "payload_bytes_min": 416,
+      "payload_bytes_max": 434,
+      "raw_id_sha256": "136cee3ce616aa5eb13f2b3fc81237151e2e929ceb8c88b1194113bf445dc192",
+      "verified_unified_ids": 174,
+      "verified_database_ids": 174,
+      "missing_unified_ids": [],
+      "missing_database_ids": [],
+      "raw_highwatermarks": {
+        "0": 6027,
+        "1": 3112,
+        "2": 5558
+      },
+      "unified_highwatermarks": {
+        "0": 5418,
+        "1": 4616,
+        "2": 4663
+      },
+      "same_event_time_and_tenant": true,
+      "raw_keys_match_tenant": true,
+      "groups": {
+        "flink-identity-resolution": {
+          "describe_text": "GROUP        flink-identity-resolution\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    139\n\nTOPIC       PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nraw-events  0          5959            0                 6027            68                          \nraw-events  1          3088            0                 3112            24                          \nraw-events  2          5511            0                 5558            47                          \n",
+          "commits_text": "TOPIC       PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nraw-events  0          5959            0                 6027            68                          \nraw-events  1          3088            0                 3112            24                          \nraw-events  2          5511            0                 5558            47                          \n"
+        },
+        "flink-profile-updater": {
+          "describe_text": "GROUP        flink-profile-updater\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    147\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5387            0                 5418            31                          \nunified-events  1          4531            0                 4616            85                          \nunified-events  2          4632            0                 4663            31                          \n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5387            0                 5418            31                          \nunified-events  1          4531            0                 4616            85                          \nunified-events  2          4632            0                 4663            31                          \n"
+        },
+        "flink-sessionization": {
+          "describe_text": "GROUP        flink-sessionization\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    103\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5408            0                 5418            10                          \nunified-events  1          4554            0                 4616            62                          \nunified-events  2          4632            0                 4663            31                          \n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5408            0                 5418            10                          \nunified-events  1          4554            0                 4616            62                          \nunified-events  2          4632            0                 4663            31                          \n"
+        },
+        "query-api-events": {
+          "describe_text": "GROUP        query-api-events\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    0\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5418            0                 5418            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  1          4616            0                 4616            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  2          4663            0                 4663            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5418            0                 5418            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  1          4616            0                 4616            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\nunified-events  2          4663            0                 4663            0     rdkafka-e484ed09-26a6-4406-8d73-13de5d178ca7  rdkafka    10.89.15.6\n"
+        },
+        "query-api-subscriptions": {
+          "describe_text": "GROUP        query-api-subscriptions\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    0\n\nTOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          352             0                 352             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  1          320             0                 320             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  2          399             0                 399             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\n",
+          "commits_text": "TOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          352             0                 352             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  1          320             0                 320             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\nprofile-updates  2          399             0                 399             0     rdkafka-638bf94d-b958-4983-967b-c03d130bb66c  rdkafka    10.89.15.6\n"
+        }
+      }
+    },
+    "post_restart": {
+      "producer_wall_seconds": 70.54865439499554,
+      "delivery_verification_wall_seconds": 2.526828736998141,
+      "raw_records": 252,
+      "raw_unique_ids": 252,
+      "raw_payload_bytes": 107619,
+      "payload_bytes_min": 411,
+      "payload_bytes_max": 445,
+      "raw_id_sha256": "9057c67cbf2ee6fa2770093a844cd7f66f6d7d06919503eb45224af9c005dc26",
+      "verified_unified_ids": 252,
+      "verified_database_ids": 252,
+      "missing_unified_ids": [],
+      "missing_database_ids": [],
+      "raw_highwatermarks": {
+        "0": 6143,
+        "1": 3161,
+        "2": 5645
+      },
+      "unified_highwatermarks": {
+        "0": 5538,
+        "1": 4718,
+        "2": 4693
+      },
+      "same_event_time_and_tenant": true,
+      "raw_keys_match_tenant": true,
+      "groups": {
+        "flink-identity-resolution": {
+          "describe_text": "GROUP        flink-identity-resolution\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    119\n\nTOPIC       PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nraw-events  0          6090            0                 6143            53                          \nraw-events  1          3135            0                 3161            26                          \nraw-events  2          5605            0                 5645            40                          \n",
+          "commits_text": "TOPIC       PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nraw-events  0          6090            0                 6143            53                          \nraw-events  1          3135            0                 3161            26                          \nraw-events  2          5605            0                 5645            40                          \n"
+        },
+        "flink-profile-updater": {
+          "describe_text": "GROUP        flink-profile-updater\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    204\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5418            0                 5538            120                         \nunified-events  1          4664            0                 4718            54                          \nunified-events  2          4663            0                 4693            30                          \n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5418            0                 5538            120                         \nunified-events  1          4664            0                 4718            54                          \nunified-events  2          4663            0                 4693            30                          \n"
+        },
+        "flink-sessionization": {
+          "describe_text": "GROUP        flink-sessionization\nCOORDINATOR  0\nSTATE        Empty\nBALANCER     \nMEMBERS      0\nTOTAL-LAG    174\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5436            0                 5538            102                         \nunified-events  1          4676            0                 4718            42                          \nunified-events  2          4663            0                 4693            30                          \n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID  CLIENT-ID  HOST\nunified-events  0          5436            0                 5538            102                         \nunified-events  1          4676            0                 4718            42                          \nunified-events  2          4663            0                 4693            30                          \n"
+        },
+        "query-api-events": {
+          "describe_text": "GROUP        query-api-events\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    252\n\nTOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5418            0                 5538            120   rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\nunified-events  1          4616            0                 4718            102   rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\nunified-events  2          4663            0                 4693            30    rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\n",
+          "commits_text": "TOPIC           PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nunified-events  0          5418            0                 5538            120   rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\nunified-events  1          4616            0                 4718            102   rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\nunified-events  2          4663            0                 4693            30    rdkafka-9e5ac3d4-dbbe-426a-92de-b56168139201  rdkafka    10.89.15.11\n"
+        },
+        "query-api-subscriptions": {
+          "describe_text": "GROUP        query-api-subscriptions\nCOORDINATOR  0\nSTATE        Stable\nBALANCER     range\nMEMBERS      1\nTOTAL-LAG    245\n\nTOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          352             0                 426             74    rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\nprofile-updates  1          321             0                 380             59    rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\nprofile-updates  2          399             0                 511             112   rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\n",
+          "commits_text": "TOPIC            PARTITION  CURRENT-OFFSET  LOG-START-OFFSET  LOG-END-OFFSET  LAG   MEMBER-ID                                     CLIENT-ID  HOST\nprofile-updates  0          352             0                 426             74    rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\nprofile-updates  1          321             0                 380             59    rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\nprofile-updates  2          399             0                 511             112   rdkafka-fda01727-16c7-4e9b-ab1a-237c8f9ce0ae  rdkafka    10.89.15.11\n"
+        }
+      }
+    }
+  },
+  "scope": "recovery-only diagnostic; no session-window/full-pipeline claim",
+  "harness_sha256": "cc86db370286eb29dfc1727e752f75d03cad67bfa1f8ec7d85059152f7ca81a4",
+  "session_timer": {
+    "observed_image_bytecode": "currentProcessingTime + 1800000 ms, registerProcessingTimeTimer",
+    "source_runtime_mismatch": "Current checkout uses event-time timers; pinned KAS-1 image uses processing-time. No watermark fixtures are injected."
+  },
+  "durability": {
+    "broker": "Redpanda v24.3.7 dev-container single replica",
+    "acks": "existing defaults; all",
+    "stable_storage_barrier": "not established; write caching enabled and dev-container unsafe-bypass-fsync=true"
+  },
+  "limitations": [
+    "Not Kascada acceptance; synthetic single-node baseline.",
+    "No proxy and no application code or Kafka client settings changed.",
+    "Host CPU is shared, without resource guarantees; wall time includes harness scheduling; no saturation or throughput equivalence claim."
+  ],
+  "startup_wall_seconds": 24.636973194996244,
+  "backfill_reported_count": 14523,
+  "graphql_business_query": {
+    "data": {
+      "tenants": [
+        {
+          "id": "globex-inc",
+          "totalEvents": 3967,
+          "uniqueUsers": 61
+        },
+        {
+          "id": "umbrella-co",
+          "totalEvents": 3112,
+          "uniqueUsers": 56
+        },
+        {
+          "id": "stark-ind",
+          "totalEvents": 3031,
+          "uniqueUsers": 54
+        },
+        {
+          "id": "acme-corp",
+          "totalEvents": 2527,
+          "uniqueUsers": 38
+        },
+        {
+          "id": "initech",
+          "totalEvents": 2060,
+          "uniqueUsers": 62
+        }
+      ]
+    },
+    "extensions": {
+      "queryStats": [
+        {
+          "backend": "flaredb",
+          "elapsed_ms": 4,
+          "path": "FULL_SCAN",
+          "rows_scanned": 15,
+          "segments_indexed": 0,
+          "segments_total": 3,
+          "sql": "SELECT tenant_id, COUNT(*) as total_events FROM events GROUP BY tenant_id ORDER BY total_events DESC"
+        },
+        {
+          "backend": "flaredb",
+          "elapsed_ms": null,
+          "path": null,
+          "rows_scanned": null,
+          "segments_indexed": null,
+          "segments_total": null,
+          "sql": "SELECT tenant_id, COUNT(*) as unique_users FROM profiles GROUP BY tenant_id"
+        }
+      ]
+    }
+  },
+  "session_idle_wall_seconds": 6.380700506269932e-05,
+  "business_outputs": {
+    "profile_records": 1071,
+    "profile_highwatermarks": {
+      "0": 352,
+      "1": 320,
+      "2": 399
+    },
+    "profile_keys_match_canonical_id": true,
+    "session_records": 0,
+    "session_highwatermarks": {
+      "0": 0,
+      "1": 0,
+      "2": 0
+    },
+    "session_ids_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "session_event_counts_match_raw": true,
+    "database_profiles": 271,
+    "database_sessions": 0,
+    "database_session_ids_match": false,
+    "database_profile_identities_match": true,
+    "diagnostic_watermark_fixture": null,
+    "per_phase_sessions": {
+      "backfill": {
+        "raw_unique_sessions": 256,
+        "closed_unique_sessions": 0,
+        "unclosed_session_ids": [
+          "001abf1b-f2c8-45c1-bfd5-808baee7f4cd",
+          "003d3f2a-6de4-418a-8dc7-647018cb739b",
+          "007c2680-920b-4a67-b805-0a6b622432bc",
+          "01f53574-7b5d-4617-9668-699c444e6f37",
+          "042e8089-2777-4d7e-b40f-f0bcab35856c",
+          "04d11221-e292-4d05-9791-489dce482721",
+          "05498f94-d2bf-4f48-8519-2e639236e77f",
+          "0762d386-4dd4-4124-acfa-30b6bdd062f1",
+          "07a23e53-c715-4ee4-bbcb-c3f0792e7d16",
+          "07a50674-a482-4bc4-bdb6-d53da0c7c265",
+          "0894b8cf-085a-4b0c-a0f8-27f15f49fb14",
+          "0a643b95-653b-4f72-95d2-09511c7c2d45",
+          "0af1821a-f221-4bb9-8e02-fdc60c0b1021",
+          "0b53e40c-53aa-49e9-9a8c-ca7943f75c35",
+          "0c911a57-f164-4d92-bc84-7ffec3b0b5a0",
+          "0f1a6a99-2ce1-44c1-a606-5a436217e479",
+          "10ac34ad-b956-4b03-b8da-e5f694519259",
+          "132dbb74-a5e8-40bd-8a87-309e17c8b3a1",
+          "14718486-2e17-4740-986b-5f7cf0a7cf4f",
+          "161ef648-7d77-4467-97c1-efb58c3f034c",
+          "1830c664-2453-4233-af16-01b59bb700b7",
+          "192c3c50-6fee-4a0c-8022-58d4325aa9fe",
+          "19b8c813-9487-4d57-aa5b-f74a5f2de6ee",
+          "19d98d52-2a01-4929-86fb-45f89e9e795d",
+          "1a5ec1e2-c029-48ac-b61a-d33adcd4778b",
+          "1ac0cc96-9f3a-4d30-b34d-e171d5aef33b",
+          "1dd69a71-8c2a-41b1-971f-6a6bf7343246",
+          "1fc827d1-b935-48b1-9221-0f62bc59f5a9",
+          "201311ea-cc3d-4fd2-adba-21d4224c89c7",
+          "217c172c-7d41-4397-b0e1-f400f8c70b86",
+          "229f66ec-2e60-4792-a829-6accc75645b5",
+          "24e135db-b3c1-4fac-b6bd-afa6b10ee677",
+          "25e6adba-861c-43f3-a897-12fa40f42b96",
+          "26cd03ac-79c2-4b91-959d-7bfb073e4700",
+          "2798a5ad-09c6-446f-a375-4866d4ecf762",
+          "27e5adb5-94f7-42a8-a6e8-9facfeb30f91",
+          "2849b675-a3e6-47af-912e-88373399d125",
+          "292eaf08-ed99-4b05-ab5a-1ad68af8f10f",
+          "2c84e887-46ca-45a3-9238-d69b57a0cd29",
+          "2dc626aa-d009-42d8-b2af-54a8204382c5",
+          "2ddbc21c-6272-4105-8ef3-282d6c2684ea",
+          "2f5b3df5-1807-49dd-ae14-06b32ac5e3e7",
+          "2fa660df-18f9-4b0b-80c0-61793423f1da",
+          "3152744c-467b-4c2d-a3e2-76635947cb7d",
+          "33552bb9-d1ee-4abc-9508-42ae5b6ec904",
+          "335ed5d7-abce-4fa3-bd77-2bec9ade2dc6",
+          "33d5c88e-31c9-4a58-9b43-d1a091980b44",
+          "33eede0c-5d2c-4c49-a497-68e43b2cfcd4",
+          "3411adf9-b07a-4be3-83b7-f170827a9283",
+          "34171907-9887-4919-9be6-41c19cd70c72",
+          "3694bf5e-4c8a-407f-b020-1dc987b2d1d1",
+          "37206838-6100-4b75-a8b2-5a4cb38f2801",
+          "37531ea1-d173-4e71-8d0b-a266f6380995",
+          "378b9701-72a4-4331-bb18-fc8cee4893b4",
+          "381b68cd-8256-456d-9efd-8d5e34f2ddc6",
+          "38345c4d-c2e8-48df-891d-cc5c6fef10d2",
+          "388f5736-1354-4e9e-b4f2-89dec29de711",
+          "38dd1043-eeb3-4beb-9936-df25c0e77e9e",
+          "38e1299e-f494-4497-9e73-026b30661f96",
+          "38feb74c-2069-49aa-8f1b-8db0dcca7c1a",
+          "395d9923-003c-4728-b465-65eb830aa9f4",
+          "3b0c1189-66f1-4989-9b21-1ef8b03c8b0d",
+          "3c9b588b-35cb-4198-97c7-480e34e27aa3",
+          "3cddbe42-5fc0-499f-ad55-fc621e2a71af",
+          "3d59bdbd-4714-4922-a6a8-f050c73b0a3d",
+          "3ebe2ea9-480c-4c09-87e6-fc85be23d9cc",
+          "3eec3fd1-a3bd-4501-b59a-24ca03d6b032",
+          "3f477a14-dfb2-4b82-8b43-93e8b02d4673",
+          "41b874f7-b6c5-47f3-a9c4-0721e344fa7b",
+          "42e92651-89c2-44d5-9287-983ab80dea84",
+          "4380ae39-27ae-4327-8b17-2829dce1dccd",
+          "43ce72f3-81e9-4038-b729-820ea2b8bc8e",
+          "44a6c766-3e9c-42ad-9756-8fa40aff72c3",
+          "452704d8-79eb-4194-8d80-e8710b348f60",
+          "484d2dce-5820-430a-9f19-6c3e1df96769",
+          "49702281-bc74-493d-bda0-19554def7e29",
+          "49acb452-9a4c-4738-920d-3e8aae2e9a6f",
+          "4a310c29-dfb4-4135-9e42-4b4fc5a5e559",
+          "4d1a13de-7e70-4b7f-b9a1-8b0ac20fa138",
+          "4f19e6f3-28f4-4912-8734-a86135f09a74",
+          "50234c52-175e-473a-8676-1d21b0acf35e",
+          "504b7f2f-0f66-4da6-952d-1cb291ce5d2d",
+          "5278dd6b-fc6d-4590-a39c-c61ef6d1d807",
+          "532041fe-e841-442f-83ab-21488f385a66",
+          "53f43386-80fa-4143-aba8-b957288c73fa",
+          "53feba86-9f55-47b9-b786-8bc4f6cdd524",
+          "55697650-2004-4742-9c6a-25364c194e2f",
+          "566d410c-7a32-4c42-a607-4e9324d92de3",
+          "5d3bc9c7-3812-425b-92bc-52fc4429bbd2",
+          "5d40813a-6a1f-4caa-aa71-612d44108554",
+          "5de2c2f0-141b-4fa1-8a3c-d18729055253",
+          "5dfcb080-0043-462d-ac63-650548f935fe",
+          "5e3bafb1-c667-453e-9359-70972efc3b82",
+          "5f778099-0338-4b2d-bb00-dda41ab89147",
+          "5fc465fb-0724-40e8-a4ea-9d2479a0edde",
+          "5ffdc32a-6a4d-4a4a-98b0-12739dbcc1b4",
+          "6055b17e-8f12-48bc-8314-0e37442236ef",
+          "61ab984c-d221-4cd6-8255-c59b7f2ad2f8",
+          "61c0d007-8dae-4042-930e-9bc3e37983ed",
+          "61f63561-d1e3-4a73-8e44-a1369d1ad427",
+          "61fc0138-ec52-489e-8627-c704489a78d9",
+          "62c9ed5d-c79b-45d3-98a6-a0b3f6038625",
+          "63ccd235-66c5-4b14-b0f9-dd743982a703",
+          "6688e3c4-ed0c-439b-854b-b365455b34af",
+          "670cdc37-6145-4dde-9d09-d4a4cdbc689f",
+          "6ae77444-df48-4425-9df3-25640d76e3d3",
+          "6b01ca11-2515-4851-9d44-fdada1f3423a",
+          "6b4d7bb4-ddf5-4e46-b1cd-4255afcb16f6",
+          "6b9d5724-253b-480e-ba59-f94b4111d009",
+          "6dc3e718-8a2d-4733-bc9d-2f44f4fbde47",
+          "6e878e70-e087-4e21-8c12-b90cff95fa13",
+          "70c037e6-40b0-4555-a38a-73ef063f94f4",
+          "70ec68f2-327a-456b-96f1-5cdd1ae2735c",
+          "73264adc-4e7d-4f8e-a32e-e9b53dbef956",
+          "738ef081-6296-48a0-a9cb-bc2612685a1c",
+          "74b1f54d-3bfa-4fa0-b0db-2052ca2fd58c",
+          "75ae965f-f909-4627-a443-2777518a61fe",
+          "7757dbdf-514c-4a2c-9400-7be0e4898653",
+          "78fcf215-285c-4920-ad68-f2f274596ded",
+          "79faaadb-9382-484f-b1cc-c47219b9c7bf",
+          "7a17bd66-3dca-42a1-b2b0-77e46423f443",
+          "7ae1b048-9b39-4473-9a86-0c93ab080911",
+          "7c1a9d0d-8753-42bc-a3f9-45a4674d9fee",
+          "7dbd4f11-4f3e-44d5-964c-139b9e4cdb74",
+          "7df83eba-b05c-441c-a00b-f981facc7885",
+          "7e0308d8-72b6-4ad2-b75f-6626b4d6440e",
+          "7e915802-eea4-4761-9880-8401f7c313bc",
+          "7ec67ba7-2474-4614-9b4b-a1cf3191b22e",
+          "80b526a3-9d02-4d94-a5eb-690d2560f581",
+          "80c2f68a-9a8a-48e5-900d-503fafb69342",
+          "80e59c74-591c-4bfa-979d-7be7c0c877c8",
+          "8147ac77-a60d-4058-ab8d-6f41797ff98d",
+          "82376707-f0bf-420b-8f72-67bb435c7a7a",
+          "834e7c44-b0b4-4a77-9812-ae38572f9cb3",
+          "868a4f66-5d6f-4547-bb05-096884bb35ac",
+          "876d9b08-f9b1-40f4-b640-4670b6bcd166",
+          "883524a2-5713-4e80-9e9e-eaa16e08255b",
+          "8877cfb9-f7f6-4e27-ac9b-79d59edad2a3",
+          "88ca90bc-49dc-4d7a-887e-b7178c958579",
+          "88f66ddd-ca52-4434-aa2f-cf3f23c2befd",
+          "8954cd80-a7fc-4f76-b5f7-cfa94cf7eb5c",
+          "89c41bf3-6726-4225-9805-8e464adb8291",
+          "89c77d2b-ffaa-48c0-97ca-07ae3744f971",
+          "8d72920b-054f-4b60-92a1-d543d57c68b1",
+          "8d899add-42bb-40c4-972e-6ae2bd9f2f79",
+          "8e2b298b-27d1-4635-9b77-6d96558b08af",
+          "8e6eb3e7-8b2c-452a-b77b-ebd13ca98909",
+          "8f52bcaf-34d3-4943-bc5f-4095e7013971",
+          "95e76db7-5485-4d70-9f9e-1f0f7812aa17",
+          "9671b2ef-70a6-40d1-a11c-0b3eb1688db7",
+          "9b4d746a-8db6-44cf-9281-813154886f9c",
+          "9b607eb1-386b-4cb8-91a0-9303df6476c1",
+          "9ba76a3e-65a5-4ae9-87bb-0b8f24b172a3",
+          "9c9bf6ee-08f3-4591-b778-7d014ac53e73",
+          "9d1444f8-ddaa-451a-9d8d-c1cae1df13e2",
+          "9d4f227c-81cd-4339-a5a2-db6af0849ef3",
+          "9dee43a2-e654-4f61-a60e-f760e41eda3b",
+          "9e49adec-4135-47fc-b618-e9339dc856da",
+          "9e50431c-91d3-409e-85bd-a68290473646",
+          "9eb0a51e-f344-431a-a973-a567dc7f9d92",
+          "9ee23038-3060-4b28-9bec-b33d39c7fb1d",
+          "9ef5f918-c51d-4313-81f3-3fbd0cc88da9",
+          "9f1187b6-7357-436a-812b-30cccf2b7ce3",
+          "a0cf96fd-7297-4c58-a16d-3d84179f8cd6",
+          "a19f4263-f489-4c92-94f7-333985bc05c8",
+          "a270abc9-a102-4af4-9da6-90993485c055",
+          "a2eb43f7-675d-4f39-af2c-054593f5d0d5",
+          "a37b85d9-79d6-47b8-aff8-3739db9df42f",
+          "a4f433bd-6622-48ad-a1e2-a2afc52b0609",
+          "a7296757-ca9f-4cea-9023-083387f5796c",
+          "a7513117-8860-434b-a6a0-c4daf9371c8d",
+          "a905c2b2-eef6-4afa-af83-8160c1afcd25",
+          "aa740a57-d1d3-44fc-915c-5c643735ea04",
+          "abc94ef7-9819-478d-85e2-c93f42763f2b",
+          "ac472e53-fc0f-4da0-8887-58f053e80630",
+          "ad6009ac-d719-49b8-bdbc-1bea93b9033b",
+          "af864f33-4850-4c41-958e-86773d837652",
+          "afb76c23-4a6e-415b-a9ac-d51920ea43de",
+          "afcc897f-c5fd-4a7c-9daa-16d1b17a9952",
+          "b00941cc-3150-47b2-81b3-f6c6a6ae0adb",
+          "b0fc37dc-57e0-419d-b633-c996df88eceb",
+          "b24de06b-c010-41b9-be36-e49316389350",
+          "b4903456-85c7-4c7f-b116-1df4781e9af5",
+          "b5506283-cf7d-4171-9c40-fbed0169f4c5",
+          "b667c745-6e67-4eed-87c9-7fee9b99446b",
+          "b931bdd5-15ed-4e0b-80bf-751fae1302eb",
+          "b9dc5646-f742-4a8f-819d-8dd2a31edfa6",
+          "bdaf219b-d065-4ad5-9406-f39f5de2abc0",
+          "bdccca89-68e8-429d-b9c4-067843287f16",
+          "bf7e6625-c255-45b1-b4f0-4d5826ccef0f",
+          "bfaff811-1c72-4c69-8de4-745d120e308c",
+          "c529eb53-3383-460c-8a98-6c44975de1a6",
+          "c597348e-f9cb-4302-b66a-937a7448f6e9",
+          "c5cec8b3-fec8-443f-bb9f-2c6290d5ec22",
+          "c690d876-8f7e-439e-a658-e9021506d679",
+          "c6ca2c4e-be31-4fec-bfd9-18c326487900",
+          "c736eeab-9c94-49b1-8289-5b2496bd3f13",
+          "c821e9a3-fa32-4ed6-acff-a819fc03749f",
+          "c878df1a-2a49-42e1-abf9-c1780c9b6e69",
+          "c8e2127d-8ed4-430d-9e41-5fd742f85b50",
+          "cb0370db-4a70-4e05-9ba4-3dc6d5891065",
+          "cb03aa05-e7c1-4575-9619-a6df09e0e180",
+          "ccb5d956-5593-4ed5-9680-b6a3a2f7cf23",
+          "cce628e5-bbd6-4431-b36d-eaf85f7519fe",
+          "cd09d854-297b-40b7-91c9-5a55eeeb0528",
+          "cf57eb53-4f7f-432a-b34b-1ae1a73546cd",
+          "cf625623-4706-4111-b67e-4b97fb6b50fc",
+          "d0b7247b-aa39-4d0c-8355-bfe9ad5f6735",
+          "d18e7af3-be44-40f4-8bd5-33b0f21e63df",
+          "d30b704e-bcf3-4fa2-9a9d-cb400a5c6eca",
+          "d47d3de7-e23d-46ce-8b3f-25dbdf1f63cf",
+          "d4f3ff41-83e2-4a18-a0bc-833b12f5e557",
+          "d6239071-42bf-4c91-bc59-a94887d2efd2",
+          "d6f01767-1b26-4a4c-b0d0-6c3ec7cfdafe",
+          "d86807aa-cc16-430e-85fc-e7a386acf346",
+          "dadbbe85-e32d-4bbb-b205-dbd091554b95",
+          "daf9468d-62ea-4f5c-8821-b21b99d553b1",
+          "db69c505-cb0f-47c3-b26a-e43cc0fd3f6c",
+          "de226ac5-3191-422c-8ee8-9eaa26e054d6",
+          "def1c56b-47da-43b8-8c65-d5936a9a111b",
+          "e2013f86-f799-42fa-ab11-571ddd3a1f34",
+          "e203a192-b7f7-48ab-8190-01a527991faa",
+          "e2165a24-c5c8-40d2-a07d-488b0be38c85",
+          "e2bc0479-ec91-4637-bcd7-795f90da035e",
+          "e3b9b920-d216-4479-9ea8-acbbc83e9653",
+          "e452e29c-aef9-4758-b5c0-78b8351a1b2d",
+          "e459ada6-9586-4654-a1e8-ffc20826d6e8",
+          "e45e3a07-897b-441e-be38-de1b97350c1e",
+          "e57ce3ac-3773-48fc-8bcd-5b64da2a80dc",
+          "e950189c-325a-4ad1-8bec-b04a0b102776",
+          "e9dc459d-9e11-42c5-a7fe-8227770b66bb",
+          "ea7f33c3-4e4b-44ad-8f66-b252736456f8",
+          "ea8e7796-0af0-4cbb-9aae-79f58aa47cd4",
+          "eae5e6d1-0d12-4109-b5f0-954d560f3f87",
+          "ebd6f142-90c0-4c6c-b7ba-5e05ba657a29",
+          "ec580212-7c9d-4eb4-b3c2-6abb3aa9fd08",
+          "ede1c8de-6a2b-49b5-bc55-75fe5d883e2a",
+          "ee0926c7-3209-4c8c-be44-6be7a694f9b8",
+          "ee8d1727-72f4-49d9-9fa5-3ae2b586c813",
+          "f0953b4f-a65e-43b2-9d99-dd427d7a282b",
+          "f0b92de1-9816-4094-a5f4-de90caa5214b",
+          "f1678bd4-41e3-4695-a25f-ff180d0d5e81",
+          "f24298d3-4e24-4554-90a2-a6e9a472fa16",
+          "f2c93415-3ec0-491a-b95a-e629a3d4eafc",
+          "f4d63135-4816-408e-98cd-37fdd412ce85",
+          "f4e5a2b8-bf67-44b9-aac8-e48c798436e4",
+          "f6089905-ad25-40fb-af92-405993331017",
+          "f70528bb-7e59-4b51-95d7-4117ec6963b9",
+          "f79f9d83-6657-46c6-bb76-8235bdc12077",
+          "f8331eaf-a45d-4b1b-8bee-8325f989b431",
+          "f91de8e0-701e-4f25-90ec-d5707bfe4f00",
+          "fc3acd40-7098-4890-9c44-4d56bed7ead6",
+          "fc42d146-6e02-42ae-9c06-9d3da4c9fd02",
+          "fe329d0f-c066-43a5-aa68-6e1ee603043c",
+          "ff31ade1-5516-47c7-8876-37d7310d138d",
+          "ffca0c15-65ca-41c8-b24f-9a36cbb5f0ff"
+        ]
+      },
+      "normal": {
+        "raw_unique_sessions": 95,
+        "closed_unique_sessions": 0,
+        "unclosed_session_ids": [
+          "036331df-22e4-415b-85d1-552139bd25d9",
+          "0427ba6e-a0c6-4d07-ab25-7569c33b36fc",
+          "0442314b-37aa-4856-857c-9c9447603f94",
+          "050e85fe-f280-4675-a21e-172959c7616e",
+          "05251558-f82b-4ddc-ac8c-e84cd4d6a674",
+          "11354916-722a-4efd-86ff-6cd1da349499",
+          "128cfb18-f458-4d64-b0c8-02b1f22042e4",
+          "14071a8e-72fc-4a27-9bee-57c63c38aa89",
+          "1e291d89-9a56-4379-b241-07eef08d47bb",
+          "20fe9c4a-8113-4ab9-afa8-f0e6dde0851f",
+          "21082741-f079-453a-aacd-163d5cb7b61d",
+          "242a6052-8e5e-41e1-8838-3e18384c249d",
+          "271e49a5-7625-4f72-a55d-7fb0d412d8c4",
+          "2a8323b1-4f8b-4ca2-a4ee-5574ce723a18",
+          "301025c4-4494-4d5e-9b8b-0f9239608670",
+          "30f12a78-30c0-4233-9153-587bab797cd9",
+          "33559bfc-ce83-4678-b7cc-0eecaf597a3f",
+          "3c6480a3-285f-4e41-ae9b-15f6155623c6",
+          "3d39e22b-365f-49ef-a995-b6cfb85f7d04",
+          "3f994775-5cb9-4737-b424-dccf060b5efc",
+          "416baa7e-7547-41c3-b48e-ffdd5e05f5bc",
+          "43ee40c9-a1ce-49df-822f-0f9c03cd04e0",
+          "47b0a30a-55a3-42d9-a0cf-0e2b6c947c65",
+          "4893b690-cfcc-42bf-9b3c-d65878b15aac",
+          "492f1167-87e2-482b-8df6-6fbb3c656159",
+          "4d468c19-3bb8-4f77-b3a0-27e1919e12c4",
+          "4d866b2b-6d77-43bc-a839-c1d4519121cd",
+          "556dddbe-ce5f-4ed6-9704-456ff478fbbb",
+          "59038cb0-a0ec-48b9-98aa-16954bd4b762",
+          "5b752f5d-c713-4592-848b-110c416169cd",
+          "5c0e0b05-7aa7-467a-ac50-35112d788f66",
+          "5cf41553-5eb8-4087-91cc-dcde459b851b",
+          "6039081e-3db8-406b-b56b-fb9d27f90bda",
+          "6287cd95-8ef1-4837-bedb-77b459a54340",
+          "63b97dec-80e7-40e8-b2c0-4ba2d7c0e4e5",
+          "6a8b0a16-b9ed-40e5-90bc-15e88753c70f",
+          "7207d830-35a5-420d-9604-202f062929e8",
+          "72a31fba-9e95-4588-aaa3-202aa12f3dfe",
+          "7354a068-2bda-4538-8fc4-ea786a36062a",
+          "7517570a-ab90-4a73-ba6f-f7270bd77d4a",
+          "76e7794c-6dc7-4ae1-b1c3-b541bacdad66",
+          "7ad45fc2-b552-4036-a59f-58da0df3c01a",
+          "7ca7ce25-f0a8-43b6-a11d-2eff5b69e4df",
+          "7e6e6792-1491-4a0e-ab4d-6481bd124fc9",
+          "7ecce4e4-5687-4293-986e-d48082d95aa4",
+          "857f5338-b285-4c83-a4f9-c18f17bde523",
+          "86fa58de-aa27-4777-a127-6fcc6891b8ef",
+          "88f23e60-13b8-4709-9325-4a31a1de24f9",
+          "9046fda6-94be-417e-a5ca-e11afa94f96c",
+          "95479161-4017-4f60-8b44-725bf615f009",
+          "962709ba-375f-4040-9654-34c66f9c106d",
+          "98cd6510-4f86-466c-9521-31de38ec9740",
+          "a02dab83-6588-48c4-9b7c-940b996b7c22",
+          "a18904da-c10c-4ae8-8df7-fa0d52e4fded",
+          "a54f9b7a-754b-4c80-a769-c9d9bbaa8acd",
+          "a88c8d66-614f-473e-bb62-34c630ea47ba",
+          "aa0ccaed-f419-4bc9-af49-8aaa6399cd37",
+          "ac6de18d-3cf0-401a-9dc1-34eb81dd1e62",
+          "acd9f03d-380d-427d-9bce-de06b33eff91",
+          "ad17e20a-775c-4c24-8b28-f6c2a528dd7c",
+          "adf90747-c684-4f95-a587-5c08c1494e2e",
+          "afb7d475-0e44-4ac9-b0cc-97764b8dd65f",
+          "b3192f05-5a8c-4843-87df-5b974cc48615",
+          "b34ef635-03cd-47fe-8c85-107dd788235c",
+          "b763c290-f0d6-4b69-be8a-07a8e3f93f16",
+          "bac38423-2d95-48db-a72f-24d62172d746",
+          "bb30c72a-bdfc-40cb-9367-e9dbd85ad35f",
+          "bd930aa7-5595-4a75-9d7f-30855ee3c87c",
+          "bf7cae33-5b50-4ba3-8fd2-27d9d75a2dae",
+          "c31d3132-bde6-44c1-994d-ac8c286b6ea7",
+          "c42bdede-b51a-4b68-9cb4-d98c24f7e58d",
+          "c6929755-7f2c-4474-b031-1576b0958866",
+          "c75c6f46-7804-4c6c-8e7f-eab835f550ee",
+          "c7a61af1-1db2-4a22-b050-4db736dec816",
+          "d2513788-2f1f-496b-b5ef-9689f86e092e",
+          "d2a30e46-49d8-4e2a-9718-c4e3a7cf44a1",
+          "d5c73966-3a2f-4455-9cc9-1d428eed10ea",
+          "dd33965c-05d0-4b4e-ac31-2329fad4ae8c",
+          "dddf95d7-cc57-4a6e-a4d6-c566ffae00a6",
+          "df960a69-1a44-4b71-89bd-4d29cee8bd79",
+          "e277f3e7-a040-488b-b73a-e1f96ad070f2",
+          "e2c96c41-ad17-4462-a981-f02774fdeb45",
+          "e3aa85b2-9f91-48f0-bbf2-e69545c5a217",
+          "e5ad7765-9262-4a32-843a-a9d597b5f658",
+          "e6918646-b144-44b2-a32f-8adec713e2e8",
+          "e945f793-a0a5-42ed-83ff-1056457ddfae",
+          "ebd52792-199f-47d5-948b-ad64923930a8",
+          "ec87b77b-b44e-4ef2-bdf5-697c7bfb470a",
+          "ecb0da63-949b-40f9-9045-a3831503a985",
+          "ee25a6a6-1d48-48af-873c-dc168a7dd8ea",
+          "f174f87a-a25b-48ac-b9dd-6a4a8cf88f11",
+          "f374abe1-4255-4db6-878d-233a560ed83c",
+          "f59dc8e4-92c1-4174-8749-2ff1639739cf",
+          "f9057b7c-d14e-441c-8eb2-1101302db547",
+          "fbb45665-2b8a-4736-956a-7599a33e7a2b"
+        ]
+      }
+    }
+  },
+  "flink_jobs": {
+    "jobs": [
+      {
+        "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+        "name": "Identity Resolution",
+        "start-time": 1791454503976,
+        "end-time": -1,
+        "duration": 105288,
+        "state": "RUNNING",
+        "last-modification": 1791454505474,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      },
+      {
+        "jid": "76347d4e4c610b65677b71e0583a42e5",
+        "name": "Profile Updater",
+        "start-time": 1791454507656,
+        "end-time": -1,
+        "duration": 101606,
+        "state": "RUNNING",
+        "last-modification": 1791454508082,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      },
+      {
+        "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+        "name": "Sessionization",
+        "start-time": 1791454510570,
+        "end-time": -1,
+        "duration": 98696,
+        "state": "RUNNING",
+        "last-modification": 1791454510891,
+        "tasks": {
+          "running": 2,
+          "canceling": 0,
+          "canceled": 0,
+          "total": 2,
+          "created": 0,
+          "scheduled": 0,
+          "deploying": 0,
+          "reconciling": 0,
+          "finished": 0,
+          "initializing": 0,
+          "failed": 0
+        }
+      }
+    ]
+  },
+  "recovery_stability": {
+    "fully_running_for_20_seconds": true,
+    "observation_seconds": 181.16965318200528,
+    "observations": [
+      {
+        "time_unix_ns": 1791454629536750923,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 118925,
+              "state": "RESTARTING",
+              "last-modification": 1791454628941,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 1,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 1
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 125519,
+              "state": "RESTARTING",
+              "last-modification": 1791454628942,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 1,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 1
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 121840,
+              "state": "RESTARTING",
+              "last-modification": 1791454628941,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 1,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 1
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 0,
+          "slots-total": 0,
+          "slots-available": 0,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          3.39013671875,
+          2.4248046875,
+          2.59814453125
+        ],
+        "exceptions": {
+          "Sessionization": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628919,
+            "all-exceptions": [
+              {
+                "exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                "task": "Source: unified-events-source (1/1)",
+                "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                "timestamp": 1791454628897,
+                "taskManagerId": "10.89.15.4:42529-ba9d7c"
+              }
+            ],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628919,
+                  "failureLabels": {},
+                  "taskName": "Source: unified-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "Identity Resolution": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628921,
+            "all-exceptions": [],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628921,
+                  "failureLabels": {},
+                  "taskName": "Source: raw-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "Profile Updater": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628919,
+            "all-exceptions": [],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628919,
+                  "failureLabels": {},
+                  "taskName": "Source: unified-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          }
+        }
+      },
+      {
+        "time_unix_ns": 1791454635357487436,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 124750,
+              "state": "RUNNING",
+              "last-modification": 1791454629964,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 2,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 131344,
+              "state": "RUNNING",
+              "last-modification": 1791454629963,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 2,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 127664,
+              "state": "RUNNING",
+              "last-modification": 1791454629990,
+              "tasks": {
+                "running": 0,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 2,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 0,
+          "slots-total": 0,
+          "slots-available": 0,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          3.51953125,
+          2.4677734375,
+          2.611328125
+        ],
+        "exceptions": {
+          "Sessionization": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628919,
+            "all-exceptions": [],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628919,
+                  "failureLabels": {},
+                  "taskName": "Source: unified-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "Identity Resolution": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628921,
+            "all-exceptions": [],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628921,
+                  "failureLabels": {},
+                  "taskName": "Source: raw-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          },
+          "Profile Updater": {
+            "root-exception": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+            "timestamp": 1791454628919,
+            "all-exceptions": [],
+            "truncated": false,
+            "exceptionHistory": {
+              "entries": [
+                {
+                  "exceptionName": "org.apache.flink.util.FlinkExpectedException",
+                  "stacktrace": "org.apache.flink.util.FlinkExpectedException: The TaskExecutor is shutting down.\n\tat org.apache.flink.runtime.taskexecutor.TaskExecutor.onStop(TaskExecutor.java:524)\n\tat org.apache.flink.runtime.rpc.RpcEndpoint.internalCallOnStop(RpcEndpoint.java:255)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.lambda$terminate$0(PekkoRpcActor.java:583)\n\tat org.apache.flink.runtime.concurrent.ClassLoadingUtils.runWithContextClassLoader(ClassLoadingUtils.java:83)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor$StartedState.terminate(PekkoRpcActor.java:582)\n\tat org.apache.flink.runtime.rpc.pekko.PekkoRpcActor.handleControlMessage(PekkoRpcActor.java:203)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:33)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.apply(CaseStatements.scala:29)\n\tat scala.PartialFunction.applyOrElse(PartialFunction.scala:127)\n\tat scala.PartialFunction.applyOrElse$(PartialFunction.scala:126)\n\tat org.apache.pekko.japi.pf.UnitCaseStatement.applyOrElse(CaseStatements.scala:29)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:175)\n\tat scala.PartialFunction$OrElse.applyOrElse(PartialFunction.scala:176)\n\tat org.apache.pekko.actor.Actor.aroundReceive(Actor.scala:547)\n\tat org.apache.pekko.actor.Actor.aroundReceive$(Actor.scala:545)\n\tat org.apache.pekko.actor.AbstractActor.aroundReceive(AbstractActor.scala:229)\n\tat org.apache.pekko.actor.ActorCell.receiveMessage(ActorCell.scala:590)\n\tat org.apache.pekko.actor.ActorCell.invoke(ActorCell.scala:557)\n\tat org.apache.pekko.dispatch.Mailbox.processMailbox(Mailbox.scala:272)\n\tat org.apache.pekko.dispatch.Mailbox.run(Mailbox.scala:233)\n\tat org.apache.pekko.dispatch.Mailbox.exec(Mailbox.scala:245)\n\tat java.base/java.util.concurrent.ForkJoinTask.doExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool$WorkQueue.topLevelExec(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.scan(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinPool.runWorker(Unknown Source)\n\tat java.base/java.util.concurrent.ForkJoinWorkerThread.run(Unknown Source)\n",
+                  "timestamp": 1791454628919,
+                  "failureLabels": {},
+                  "taskName": "Source: unified-events-source (1/1) - execution #0",
+                  "location": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "endpoint": "kascada-kas2-pipeline-kas13-observed-tm:44505",
+                  "taskManagerId": "10.89.15.4:42529-ba9d7c",
+                  "concurrentExceptions": []
+                }
+              ],
+              "truncated": false
+            }
+          }
+        }
+      },
+      {
+        "time_unix_ns": 1791454641163689853,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 137151,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 133471,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 130557,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          3.3173828125,
+          2.443359375,
+          2.6025390625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454646469786728,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 135865,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 138779,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 142459,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          3.05126953125,
+          2.40234375,
+          2.58837890625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454651774056998,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 141157,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 147751,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 144071,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.806640625,
+          2.3623046875,
+          2.57421875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454657175598617,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 153160,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 146566,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 149480,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.58154296875,
+          2.32275390625,
+          2.56005859375
+        ]
+      },
+      {
+        "time_unix_ns": 1791454662461567709,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 151857,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 154771,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 158451,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.37451171875,
+          2.2841796875,
+          2.5458984375
+        ]
+      },
+      {
+        "time_unix_ns": 1791454667746989307,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 163739,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 157145,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 160059,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.18408203125,
+          2.24609375,
+          2.53173828125
+        ]
+      },
+      {
+        "time_unix_ns": 1791454673035173786,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 165343,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 162429,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 169023,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.1689453125,
+          2.24169921875,
+          2.52880859375
+        ]
+      },
+      {
+        "time_unix_ns": 1791454678356822228,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 167753,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 174347,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 170667,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.142578125,
+          2.23291015625,
+          2.52294921875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454683632141088,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 179620,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 173026,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 175940,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.130859375,
+          2.22900390625,
+          2.52001953125
+        ]
+      },
+      {
+        "time_unix_ns": 1791454688923354562,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 181235,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 184915,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 178321,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.9599609375,
+          2.19189453125,
+          2.50634765625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454694195042726,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 186505,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 190185,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 183591,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.8828125,
+          2.171875,
+          2.498046875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454699498293842,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 195486,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 191806,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 188892,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.892578125,
+          2.1689453125,
+          2.4951171875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454704813910605,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 200797,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 194203,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 197117,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.74072265625,
+          2.1328125,
+          2.4814453125
+        ]
+      },
+      {
+        "time_unix_ns": 1791454710093125803,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 199486,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 206080,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 202400,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.2421875,
+          2.23046875,
+          2.51123046875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454715392494671,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 211378,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 204784,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 207698,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.30322265625,
+          2.24365234375,
+          2.51416015625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454720676183470,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 216668,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 212988,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 210074,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          2.11865234375,
+          2.2060546875,
+          2.50048828125
+        ]
+      },
+      {
+        "time_unix_ns": 1791454725978710368,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 215369,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 221963,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 218283,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.94873046875,
+          2.1689453125,
+          2.48681640625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454731285455753,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 223585,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 220671,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 227265,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.79248046875,
+          2.1328125,
+          2.47314453125
+        ]
+      },
+      {
+        "time_unix_ns": 1791454736577054845,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 225964,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 228878,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 232558,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.72900390625,
+          2.11376953125,
+          2.46484375
+        ]
+      },
+      {
+        "time_unix_ns": 1791454741898570517,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 237884,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 231290,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 234204,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.59033203125,
+          2.07861328125,
+          2.451171875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454747161101914,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 243150,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 236556,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 239470,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.54296875,
+          2.060546875,
+          2.443359375
+        ]
+      },
+      {
+        "time_unix_ns": 1791454752443866417,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 241841,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 248435,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 244755,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.57958984375,
+          2.05908203125,
+          2.44091796875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454757736059220,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 253720,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 247126,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 250040,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.53271484375,
+          2.041015625,
+          2.43310546875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454763029833063,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 252422,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 259016,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 255336,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.5703125,
+          2.0400390625,
+          2.4306640625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454768343071948,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 264334,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 257740,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 260654,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.4443359375,
+          2.005859375,
+          2.41748046875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454773649142469,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 265955,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 263041,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 269635,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.5302734375,
+          2.0048828125,
+          2.41259765625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454778978088047,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 274966,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 268372,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 271286,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.40771484375,
+          1.97119140625,
+          2.3994140625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454784263765043,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 273657,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 276571,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 280251,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.294921875,
+          1.93798828125,
+          2.38623046875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454789514876709,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 281824,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 285504,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 278910,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.27099609375,
+          1.92236328125,
+          2.37841796875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454794828567503,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 290815,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 284221,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 287135,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.32958984375,
+          1.923828125,
+          2.3759765625
+        ]
+      },
+      {
+        "time_unix_ns": 1791454800113146366,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 289508,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 292422,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 296102,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.22265625,
+          1.8916015625,
+          2.36279296875
+        ]
+      },
+      {
+        "time_unix_ns": 1791454805418776289,
+        "jobs": {
+          "jobs": [
+            {
+              "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+              "name": "Identity Resolution",
+              "start-time": 1791454503976,
+              "end-time": -1,
+              "duration": 301405,
+              "state": "RUNNING",
+              "last-modification": 1791454637556,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "76347d4e4c610b65677b71e0583a42e5",
+              "name": "Profile Updater",
+              "start-time": 1791454507656,
+              "end-time": -1,
+              "duration": 297725,
+              "state": "RUNNING",
+              "last-modification": 1791454637592,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            },
+            {
+              "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+              "name": "Sessionization",
+              "start-time": 1791454510570,
+              "end-time": -1,
+              "duration": 294811,
+              "state": "RUNNING",
+              "last-modification": 1791454637601,
+              "tasks": {
+                "running": 2,
+                "canceling": 0,
+                "canceled": 0,
+                "total": 2,
+                "created": 0,
+                "scheduled": 0,
+                "deploying": 0,
+                "reconciling": 0,
+                "finished": 0,
+                "initializing": 0,
+                "failed": 0
+              }
+            }
+          ]
+        },
+        "cluster": {
+          "taskmanagers": 1,
+          "slots-total": 4,
+          "slots-available": 1,
+          "jobs-running": 3,
+          "jobs-finished": 0,
+          "jobs-cancelled": 0,
+          "jobs-failed": 0,
+          "flink-version": "1.20.1",
+          "flink-commit": "cb1e7b5"
+        },
+        "host_loadavg": [
+          1.12451171875,
+          1.85986328125,
+          2.35009765625
+        ]
+      }
+    ]
+  },
+  "restart": {
+    "broker_ready_seconds": 1.604941684010555,
+    "before_highwatermarks": {
+      "raw-events": {
+        "0": 6027,
+        "1": 3112,
+        "2": 5558
+      },
+      "unified-events": {
+        "0": 5418,
+        "1": 4616,
+        "2": 4663
+      },
+      "identity-merges": {
+        "0": 0,
+        "1": 3,
+        "2": 0
+      },
+      "session-events": {
+        "0": 0,
+        "1": 0,
+        "2": 0
+      },
+      "profile-updates": {
+        "0": 352,
+        "1": 321,
+        "2": 399
+      }
+    },
+    "after_highwatermarks": {
+      "raw-events": {
+        "0": 6027,
+        "1": 3112,
+        "2": 5558
+      },
+      "unified-events": {
+        "0": 5418,
+        "1": 4616,
+        "2": 4663
+      },
+      "identity-merges": {
+        "0": 0,
+        "1": 3,
+        "2": 0
+      },
+      "session-events": {
+        "0": 0,
+        "1": 0,
+        "2": 0
+      },
+      "profile-updates": {
+        "0": 352,
+        "1": 321,
+        "2": 399
+      }
+    },
+    "raw_records_retained": true,
+    "database_ids_retained": true,
+    "after_jobs": {
+      "jobs": [
+        {
+          "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+          "name": "Identity Resolution",
+          "start-time": 1791454503976,
+          "end-time": -1,
+          "duration": 301405,
+          "state": "RUNNING",
+          "last-modification": 1791454637556,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        },
+        {
+          "jid": "76347d4e4c610b65677b71e0583a42e5",
+          "name": "Profile Updater",
+          "start-time": 1791454507656,
+          "end-time": -1,
+          "duration": 297725,
+          "state": "RUNNING",
+          "last-modification": 1791454637592,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        },
+        {
+          "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+          "name": "Sessionization",
+          "start-time": 1791454510570,
+          "end-time": -1,
+          "duration": 294811,
+          "state": "RUNNING",
+          "last-modification": 1791454637601,
+          "tasks": {
+            "running": 2,
+            "canceling": 0,
+            "canceled": 0,
+            "total": 2,
+            "created": 0,
+            "scheduled": 0,
+            "deploying": 0,
+            "reconciling": 0,
+            "finished": 0,
+            "initializing": 0,
+            "failed": 0
+          }
+        }
+      ]
+    },
+    "post_restart_checkpoint_counts": {
+      "Identity Resolution": {
+        "restored": 1,
+        "total": 5,
+        "in_progress": 0,
+        "completed": 5,
+        "failed": 0
+      },
+      "Profile Updater": {
+        "restored": 1,
+        "total": 5,
+        "in_progress": 0,
+        "completed": 5,
+        "failed": 0
+      },
+      "Sessionization": {
+        "restored": 1,
+        "total": 5,
+        "in_progress": 0,
+        "completed": 5,
+        "failed": 0
+      }
+    },
+    "scope": "same broker/FlareDB volumes, query restart, TaskManager checkpoint recovery; successful WS phase ends before deliberate Query restart; no power-loss proof",
+    "final_job_observation": {
+      "time_unix_ns": 1791454890575233879,
+      "jobs": {
+        "jobs": [
+          {
+            "jid": "adf6a98ff1fd3de8692fa0ff4a8834bc",
+            "name": "Identity Resolution",
+            "start-time": 1791454503976,
+            "end-time": -1,
+            "duration": 386564,
+            "state": "RUNNING",
+            "last-modification": 1791454637556,
+            "tasks": {
+              "running": 2,
+              "canceling": 0,
+              "canceled": 0,
+              "total": 2,
+              "created": 0,
+              "scheduled": 0,
+              "deploying": 0,
+              "reconciling": 0,
+              "finished": 0,
+              "initializing": 0,
+              "failed": 0
+            }
+          },
+          {
+            "jid": "16ee63c6d7eb9468c35857d6f6ba03f7",
+            "name": "Sessionization",
+            "start-time": 1791454510570,
+            "end-time": -1,
+            "duration": 379970,
+            "state": "RUNNING",
+            "last-modification": 1791454637601,
+            "tasks": {
+              "running": 2,
+              "canceling": 0,
+              "canceled": 0,
+              "total": 2,
+              "created": 0,
+              "scheduled": 0,
+              "deploying": 0,
+              "reconciling": 0,
+              "finished": 0,
+              "initializing": 0,
+              "failed": 0
+            }
+          },
+          {
+            "jid": "76347d4e4c610b65677b71e0583a42e5",
+            "name": "Profile Updater",
+            "start-time": 1791454507656,
+            "end-time": -1,
+            "duration": 382884,
+            "state": "RUNNING",
+            "last-modification": 1791454637592,
+            "tasks": {
+              "running": 2,
+              "canceling": 0,
+              "canceled": 0,
+              "total": 2,
+              "created": 0,
+              "scheduled": 0,
+              "deploying": 0,
+              "reconciling": 0,
+              "finished": 0,
+              "initializing": 0,
+              "failed": 0
+            }
+          }
+        ]
+      }
+    }
+  },
+  "post_restart_business": {
+    "new_raw_ids": 252,
+    "expected_profile_identities": 114,
+    "profile_identities_present": true,
+    "scope": "fresh unchanged producer through raw/unified/FlareDB events and profile output; session timer not shortened; no post-restart session closure claim"
+  },
+  "websocket": {
+    "event": "subscription_stop",
+    "time_unix_ns": 1791454625488995004,
+    "reason": "signal",
+    "connection_acks": 1,
+    "profiles_data_messages": 999,
+    "events_data_messages": 209,
+    "graphql_errors": 0,
+    "connection_errors": 0
+  },
+  "diagnostic_checks": {
+    "nonempty_backfill_and_normal": true,
+    "backfill_report_matches_independent_raw_count": true,
+    "all_raw_ids_in_unified_and_database": true,
+    "raw_keys_timestamps_tenants": true,
+    "profile_keys": true,
+    "fresh_post_restart_business": true,
+    "graphql_business_event_count": true,
+    "websocket_events_and_profiles": true,
+    "restart_records_and_jobs": true,
+    "sustained_recovery_through_final_observation": true
+  },
+  "cleanup_errors": [],
+  "resource_rollup": {
+    "startup": {
+      "broker": {
+        "samples": 2,
+        "max_cgroup_memory_bytes": 136200000,
+        "max_summed_process_rss_kib": 232740,
+        "max_reported_cpu_percent": 7.08,
+        "last_reported_block_io": "98.3kB / 507.9kB",
+        "last_reported_network_io": "14.01kB / 14kB"
+      },
+      "jm": {
+        "samples": 2,
+        "max_cgroup_memory_bytes": 627100000,
+        "max_summed_process_rss_kib": 663384,
+        "max_reported_cpu_percent": 205.12,
+        "last_reported_block_io": "23.95MB / 28.49MB",
+        "last_reported_network_io": "70.32kB / 4.999MB"
+      },
+      "tm": {
+        "samples": 2,
+        "max_cgroup_memory_bytes": 642400000,
+        "max_summed_process_rss_kib": 652144,
+        "max_reported_cpu_percent": 180.7,
+        "last_reported_block_io": "2.056MB / 23.74MB",
+        "last_reported_network_io": "5.006MB / 72.98kB"
+      }
+    },
+    "backfill": {
+      "broker": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 173300000,
+        "max_summed_process_rss_kib": 268972,
+        "max_reported_cpu_percent": 9.62,
+        "last_reported_block_io": "3.047MB / 13.48MB",
+        "last_reported_network_io": "11.68MB / 32.28MB"
+      },
+      "jm": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 505600000,
+        "max_summed_process_rss_kib": 510928,
+        "max_reported_cpu_percent": 144.94,
+        "last_reported_block_io": "23.95MB / 39.09MB",
+        "last_reported_network_io": "116.3kB / 7.482MB"
+      },
+      "tm": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 1048000000,
+        "max_summed_process_rss_kib": 1047064,
+        "max_reported_cpu_percent": 136.37,
+        "last_reported_block_io": "9.056MB / 36.81MB",
+        "last_reported_network_io": "24.95MB / 8.104MB"
+      },
+      "flaredb": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 22150000,
+        "max_summed_process_rss_kib": 73600,
+        "max_reported_cpu_percent": 9.81,
+        "last_reported_block_io": "0B / 16.38kB",
+        "last_reported_network_io": "8.006MB / 209.3kB"
+      },
+      "query": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 4452000,
+        "max_summed_process_rss_kib": 11452,
+        "max_reported_cpu_percent": 7.56,
+        "last_reported_block_io": "20.48kB / 0B",
+        "last_reported_network_io": "6.804MB / 2.311MB"
+      },
+      "backfill": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      }
+    },
+    "normal": {
+      "broker": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 171700000,
+        "max_summed_process_rss_kib": 270616,
+        "max_reported_cpu_percent": 9.51,
+        "last_reported_block_io": "8.122MB / 18.39MB",
+        "last_reported_network_io": "13.28MB / 34.65MB"
+      },
+      "jm": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 534600000,
+        "max_summed_process_rss_kib": 539048,
+        "max_reported_cpu_percent": 104.73,
+        "last_reported_block_io": "23.95MB / 39.29MB",
+        "last_reported_network_io": "404.2kB / 7.547MB"
+      },
+      "tm": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 1034000000,
+        "max_summed_process_rss_kib": 1033064,
+        "max_reported_cpu_percent": 100.94,
+        "last_reported_block_io": "9.15MB / 38.99MB",
+        "last_reported_network_io": "25.53MB / 9.249MB"
+      },
+      "flaredb": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 23030000,
+        "max_summed_process_rss_kib": 73708,
+        "max_reported_cpu_percent": 4.88,
+        "last_reported_block_io": "0B / 16.38kB",
+        "last_reported_network_io": "9.004MB / 521.2kB"
+      },
+      "query": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 5546000,
+        "max_summed_process_rss_kib": 11228,
+        "max_reported_cpu_percent": 3.29,
+        "last_reported_block_io": "20.48kB / 0B",
+        "last_reported_network_io": "7.644MB / 2.611MB"
+      },
+      "backfill": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      },
+      "normal": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 5890000,
+        "max_summed_process_rss_kib": 6656,
+        "max_reported_cpu_percent": 0.42,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      }
+    },
+    "processing_time_session_idle": {
+      "broker": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 182700000,
+        "max_summed_process_rss_kib": 270400,
+        "max_reported_cpu_percent": 6.67,
+        "last_reported_block_io": "8.974MB / 18.52MB",
+        "last_reported_network_io": "13.38MB / 34.78MB"
+      },
+      "jm": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 529100000,
+        "max_summed_process_rss_kib": 546404,
+        "max_reported_cpu_percent": 36.69,
+        "last_reported_block_io": "23.96MB / 39.42MB",
+        "last_reported_network_io": "502.3kB / 7.563MB"
+      },
+      "tm": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 1020999999,
+        "max_summed_process_rss_kib": 1020872,
+        "max_reported_cpu_percent": 39.42,
+        "last_reported_block_io": "9.15MB / 40.22MB",
+        "last_reported_network_io": "25.56MB / 9.375MB"
+      },
+      "flaredb": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 26060000,
+        "max_summed_process_rss_kib": 83676,
+        "max_reported_cpu_percent": 1.74,
+        "last_reported_block_io": "0B / 16.38kB",
+        "last_reported_network_io": "9.079MB / 570.9kB"
+      },
+      "query": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 9015000,
+        "max_summed_process_rss_kib": 11768,
+        "max_reported_cpu_percent": 0.99,
+        "last_reported_block_io": "3.793MB / 0B",
+        "last_reported_network_io": "7.68MB / 2.633MB"
+      },
+      "backfill": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      },
+      "normal": {
+        "samples": 1,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      }
+    },
+    "restart": {
+      "broker": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 149800000,
+        "max_summed_process_rss_kib": 248100,
+        "max_reported_cpu_percent": 8.42,
+        "last_reported_block_io": "22.49MB / 475.1kB",
+        "last_reported_network_io": "806.3kB / 9.379MB"
+      },
+      "jm": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 555000000,
+        "max_summed_process_rss_kib": 558976,
+        "max_reported_cpu_percent": 34.13,
+        "last_reported_block_io": "24.95MB / 40.52MB",
+        "last_reported_network_io": "1.811MB / 15.44MB"
+      },
+      "tm": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 1018000000,
+        "max_summed_process_rss_kib": 1018064,
+        "max_reported_cpu_percent": 183.88,
+        "last_reported_block_io": "34.48MB / 38.53MB",
+        "last_reported_network_io": "7.95MB / 1.118MB"
+      },
+      "flaredb": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 29420000,
+        "max_summed_process_rss_kib": 79064,
+        "max_reported_cpu_percent": 9.36,
+        "last_reported_block_io": "4.096kB / 0B",
+        "last_reported_network_io": "9.199MB / 601.4kB"
+      },
+      "query": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 8454000,
+        "max_summed_process_rss_kib": 11748,
+        "max_reported_cpu_percent": 0.99,
+        "last_reported_block_io": "737.3kB / 0B",
+        "last_reported_network_io": "18.88kB / 30.66kB"
+      },
+      "backfill": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      },
+      "normal": {
+        "samples": 19,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      }
+    },
+    "post_restart_input": {
+      "broker": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 151000000,
+        "max_summed_process_rss_kib": 271288,
+        "max_reported_cpu_percent": 1.78,
+        "last_reported_block_io": "22.5MB / 3.084MB",
+        "last_reported_network_io": "1.875MB / 10.77MB"
+      },
+      "jm": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 541000000,
+        "max_summed_process_rss_kib": 545220,
+        "max_reported_cpu_percent": 15.25,
+        "last_reported_block_io": "24.95MB / 40.79MB",
+        "last_reported_network_io": "2.163MB / 15.51MB"
+      },
+      "tm": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 729700000,
+        "max_summed_process_rss_kib": 736284,
+        "max_reported_cpu_percent": 16.64,
+        "last_reported_block_io": "35.48MB / 40.76MB",
+        "last_reported_network_io": "8.674MB / 2.069MB"
+      },
+      "flaredb": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 29690000,
+        "max_summed_process_rss_kib": 79168,
+        "max_reported_cpu_percent": 0.94,
+        "last_reported_block_io": "4.096kB / 0B",
+        "last_reported_network_io": "9.894MB / 880.1kB"
+      },
+      "query": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 6652000,
+        "max_summed_process_rss_kib": 9120,
+        "max_reported_cpu_percent": 0.05,
+        "last_reported_block_io": "737.3kB / 0B",
+        "last_reported_network_io": "24.03kB / 42.19kB"
+      },
+      "backfill": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      },
+      "normal": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 0,
+        "max_summed_process_rss_kib": 0,
+        "max_reported_cpu_percent": 0,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      },
+      "resumed": {
+        "samples": 7,
+        "max_cgroup_memory_bytes": 2290000,
+        "max_summed_process_rss_kib": 6488,
+        "max_reported_cpu_percent": 0.21,
+        "last_reported_block_io": "0B / 0B",
+        "last_reported_network_io": "0B / 0B"
+      }
+    }
+  }
+}
