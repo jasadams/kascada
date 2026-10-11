@@ -1,4 +1,5 @@
 use super::*;
+use crate::storage::retained_object::DescriptorState;
 use crate::{
     codec::envelope::SnapshotKind,
     resources::Count,
@@ -586,8 +587,11 @@ fn sealed_owning_qualification_preserves_exact_identity_bytes_and_charges() {
         );
         assert!(q.proof.as_ref().unwrap().identity.matches(&identity));
         assert!(
-            q.custody
-                .file(key)
+            sealed
+                .retained
+                .as_ref()
+                .unwrap()
+                .stored()
                 .unwrap()
                 .file()
                 .matches_identity(&identity)
@@ -1154,9 +1158,10 @@ fn retained_same_inode_reopens_reads_and_keeps_one_physical_ledger() {
         let initial_fds = ctx.counts().budget(Count::FileDescriptors).used();
         let metadata = sealed.metadata();
         let old = sealed
-            .qualification
-            .custody
-            .file(sealed.qualification.key)
+            .retained
+            .as_ref()
+            .unwrap()
+            .stored()
             .unwrap()
             .file()
             .identity()
@@ -1179,17 +1184,35 @@ fn retained_same_inode_reopens_reads_and_keeps_one_physical_ledger() {
             assert_eq!(ctx.disk().ordinary_used().items, objects);
             sealed.reopen().map_err(error)?.await.map_err(error)?;
             assert_eq!(sealed.metadata(), metadata);
-            let q = &sealed.qualification;
-            assert!(!q.custody.file(q.key).unwrap().file().matches_identity(&old));
             assert!(
-                q.custody.file(q.key).unwrap().file().matches_identity(
-                    q.custody
-                        .file(q.key)
-                        .unwrap()
-                        .disk()
-                        .file_identity()
-                        .unwrap()
-                )
+                !sealed
+                    .retained
+                    .as_ref()
+                    .unwrap()
+                    .stored()
+                    .unwrap()
+                    .file()
+                    .matches_identity(&old)
+            );
+            assert!(
+                sealed
+                    .retained
+                    .as_ref()
+                    .unwrap()
+                    .stored()
+                    .unwrap()
+                    .file()
+                    .matches_identity(
+                        sealed
+                            .retained
+                            .as_ref()
+                            .unwrap()
+                            .stored()
+                            .unwrap()
+                            .disk()
+                            .file_identity()
+                            .unwrap()
+                    )
             );
             let pin = sealed.try_pin().map_err(error)?;
             let buffer = crate::buffer::OwnedBuffer::try_zeroed(
@@ -1265,14 +1288,16 @@ fn retained_reopen_refuses_missing_replacement_links_and_qualified_byte_damage()
                     }
                 }
                 assert!(sealed.reopen().map_err(error)?.await.is_err());
-                assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+                assert!(matches!(
+                    *sealed.retained.as_ref().unwrap().descriptor(),
+                    DescriptorState::Quarantined
+                ));
                 assert!(sealed.try_pin().is_err());
                 assert!(sealed.reopen().is_err());
                 assert!(sealed.begin_close().is_err());
                 assert_eq!(ctx.disk().ordinary_used(), charges);
-                let entry = &sealed.qualification.custody.entries()[sealed.qualification.key.index];
                 assert_eq!(
-                    entry.retained_disk.as_ref().unwrap().charge(),
+                    sealed.retained.as_ref().unwrap().disk().charge(),
                     Capacity::new(SEALED_BYTES.len() as u64, 1)
                 );
                 drop(sealed);
@@ -1330,12 +1355,18 @@ fn retained_transition_pressure_unpolled_drop_and_owner_fence_preserve_custody()
             .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
             .map_err(error)?;
         assert!(sealed.begin_close().is_err());
-        assert!(matches!(sealed.descriptor, DescriptorState::Open));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Open
+        ));
         drop(held);
         sealed.begin_close().map_err(error)?;
         let close = sealed.complete_close().map_err(error)?;
         drop(close);
-        assert!(matches!(sealed.descriptor, DescriptorState::Closing(_)));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Closing(_)
+        ));
         sealed
             .complete_close()
             .map_err(error)?
@@ -1343,12 +1374,18 @@ fn retained_transition_pressure_unpolled_drop_and_owner_fence_preserve_custody()
             .map_err(error)?;
         let reopen = sealed.reopen().map_err(error)?;
         drop(reopen);
-        assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Closed(_)
+        ));
         let held = native
             .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
             .map_err(error)?;
         assert!(sealed.reopen().map_err(error)?.await.is_err());
-        assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Closed(_)
+        ));
         drop(held);
         sealed.reopen().map_err(error)?.await.map_err(error)?;
         sealed.qualification.custody.owner.as_mut().unwrap().fence();
@@ -1366,9 +1403,11 @@ fn retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_char
     check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
         let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
         let gate = crate::io::publication::FixturePublicationGate::new();
-        let q = &sealed.qualification;
-        q.custody
-            .file(q.key)
+        sealed
+            .retained
+            .as_ref()
+            .unwrap()
+            .stored()
             .unwrap()
             .file()
             .fixture_hold_close(gate.clone());
@@ -1384,7 +1423,10 @@ fn retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_char
             })
             .await;
         }
-        assert!(matches!(sealed.descriptor, DescriptorState::Closing(_)));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Closing(_)
+        ));
         assert!(sealed.try_pin().is_err());
         assert!(sealed.reopen().is_err());
         let native = ctx.memory().pool(Pool::Native);
@@ -1441,7 +1483,10 @@ fn retained_entered_reopen_cancellation_quarantines_and_retires_candidate() {
             })
             .await;
         }
-        assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+        assert!(matches!(
+            *sealed.retained.as_ref().unwrap().descriptor(),
+            DescriptorState::Quarantined
+        ));
         assert!(sealed.reopen().is_err());
         assert!(sealed.try_pin().is_err());
         assert_eq!(ctx.disk().ordinary_used(), charges);
@@ -1551,9 +1596,11 @@ fn retained_closing_case(failed: bool) {
             )
             .map_err(error)?;
             let mut sealed = retained_inputs(&ctx, &io, &root, owner).await?;
-            let q = &sealed.qualification;
-            q.custody
-                .file(q.key)
+            sealed
+                .retained
+                .as_ref()
+                .unwrap()
+                .stored()
                 .unwrap()
                 .file()
                 .fixture_close_error(gate.clone(), failed.then_some(libc::EIO));
@@ -1574,10 +1621,16 @@ fn retained_closing_case(failed: bool) {
             let result = close.await;
             if failed {
                 assert!(result.is_err());
-                assert!(matches!(sealed.descriptor, DescriptorState::Quarantined));
+                assert!(matches!(
+                    *sealed.retained.as_ref().unwrap().descriptor(),
+                    DescriptorState::Quarantined
+                ));
             } else {
                 result.map_err(error)?;
-                assert!(matches!(sealed.descriptor, DescriptorState::Closed(_)));
+                assert!(matches!(
+                    *sealed.retained.as_ref().unwrap().descriptor(),
+                    DescriptorState::Closed(_)
+                ));
             }
             assert_eq!(
                 ctx.counts().budget(Count::FileDescriptors).used().items,
@@ -1621,4 +1674,114 @@ fn retained_closing_case(failed: bool) {
             "{count:?}"
         );
     }
+}
+
+#[test]
+fn retained_primitive_uses_private_qualification_without_owner_bundle_or_wrapper() {
+    let f = sealed_fixture();
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        let (custody, snapshot, key) = sealed_inputs(&ctx, &io, &root, owner).await?;
+        let mut qualification = custody
+            .prepare_sealed(snapshot, key)
+            .map_err(|r| error(r.error))?;
+        let mut unqualified = qualification.custody.entries_mut()[key.index].stored.take();
+        let original = unqualified
+            .as_ref()
+            .unwrap()
+            .file()
+            .identity()
+            .map_err(error)?;
+        assert!(RetainedObject::adopt(&qualification, &mut unqualified).is_err());
+        assert!(
+            unqualified
+                .as_ref()
+                .unwrap()
+                .file()
+                .matches_identity(&original)
+        );
+        qualification.custody.entries_mut()[key.index].stored = unqualified;
+        drop(original);
+        let mut workspace = empty_workspace(&ctx).await?;
+        qualification
+            .qualify(&mut workspace)
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+        // Intentionally bypass SealedCustody: the same primitive needs only a
+        // private qualified borrow and the exact original file/ledger pair.
+        let mut stored = qualification.custody.entries_mut()[key.index].stored.take();
+        let old = stored.as_ref().unwrap().file().identity().map_err(error)?;
+        let alias = stored.as_ref().unwrap().file().try_clone().map_err(error)?;
+        assert!(RetainedObject::adopt(&qualification, &mut stored).is_err());
+        assert!(stored.as_ref().unwrap().file().matches_identity(&old));
+        drop(alias);
+        let mut object = RetainedObject::adopt(&qualification, &mut stored).map_err(error)?;
+        assert!(stored.is_none());
+        let charges = ctx.disk().ordinary_used();
+        let log = ctx.disk().category_used(DiskClass::Log);
+        let logical_key = qualification.key;
+        let header = qualification.proof.as_ref().unwrap().header;
+        let work = async {
+            let native = ctx.memory().pool(Pool::Native);
+            let held = native
+                .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
+                .map_err(error)?;
+            assert!(object.begin_close(&qualification).is_err());
+            assert!(matches!(object.descriptor(), DescriptorState::Open));
+            drop(held);
+            for _ in 0..3 {
+                // Another caller key cannot borrow or mutate this object even
+                // when its generation and immutable source bytes agree.
+                qualification.key.custody += 1;
+                assert!(object.try_pin(&qualification).is_err());
+                assert!(object.begin_close(&qualification).is_err());
+                qualification.key = logical_key;
+                object.begin_close(&qualification).map_err(error)?;
+                object
+                    .complete_close(&qualification)
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!(
+                    object.disk().charge(),
+                    Capacity::new(SEALED_BYTES.len() as u64, 1)
+                );
+                assert_eq!(ctx.disk().ordinary_used(), charges);
+                object
+                    .reopen(&qualification)
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert!(!object.stored().unwrap().file().matches_identity(&old));
+                let pin = object.try_pin(&qualification).map_err(error)?;
+                let buffer = crate::buffer::OwnedBuffer::try_zeroed(
+                    ctx.memory().pool(Pool::Checkpoint),
+                    SEALED_BYTES.len(),
+                )
+                .map_err(error)?;
+                let receipt = pin.read_at(buffer, 0).map_err(|(_, e)| error(e))?.execute();
+                let result = receipt.wait().map_err(error)?.await.map_err(error)?;
+                result.result.as_ref().map_err(error)?;
+                assert_eq!(result.bytes_completed, SEALED_BYTES.len());
+                assert_eq!(result.buffer.as_slice(), SEALED_BYTES);
+                drop((receipt, result, pin));
+                wait_actual_file_jobs(&ctx).await?;
+                assert_eq!(qualification.key, logical_key);
+                assert_eq!(
+                    qualification.proof.as_ref().unwrap().header.as_slice(),
+                    header.as_slice()
+                );
+                assert_eq!(ctx.disk().ordinary_used(), charges);
+                assert_eq!(ctx.disk().category_used(DiskClass::Log), log);
+            }
+            Ok::<_, WorkerError>(())
+        }
+        .await;
+        qualification.custody.entries_mut()[key.index].retained = Some(object);
+        work?;
+        drop((old, workspace, qualification));
+        wait_actual_file_jobs(&ctx).await?;
+        assert_eq!(ctx.disk().ordinary_used(), charges);
+        Ok(())
+    });
 }

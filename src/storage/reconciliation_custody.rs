@@ -1,11 +1,15 @@
 //! Fresh-process accounting custody only, never source/resume/write authority.
 use super::{
-    AdmissionScope, PartitionOwner, StorageError, segment_inventory::StoredFile,
+    AdmissionScope, PartitionOwner, StorageError,
+    retained_object::{
+        OpenPin, QualifiedBinding, QualifiedFacts, QualifiedSource, RetainedError, RetainedObject,
+    },
+    segment_inventory::StoredFile,
     snapshot_inspection::QualifiedSnapshot,
 };
 use crate::{
     buffer::try_fixed_slots,
-    disk::{DiskClass, PhysicalDisk},
+    disk::DiskClass,
     io::{FileHandle, FileMetadata, IoAdapter, IoError, publication::DirectoryHandle},
     resources::{Capacity, Lease, Pool},
     runtime::WorkerError,
@@ -51,7 +55,7 @@ struct Entry {
     metadata: Option<FileMetadata>,
     unresolved: Option<FileHandle>,
     stored: Option<StoredFile>,
-    retained_disk: Option<PhysicalDisk>,
+    retained: Option<RetainedObject>,
 }
 impl Entry {
     fn new(name: &str, class: DiskClass) -> Self {
@@ -64,7 +68,7 @@ impl Entry {
             metadata: None,
             unresolved: None,
             stored: None,
-            retained_disk: None,
+            retained: None,
         }
     }
     fn name(&self) -> &str {
@@ -481,7 +485,7 @@ pub(crate) struct SealedQualification {
 }
 pub(crate) struct SealedCustody {
     qualification: SealedQualification,
-    descriptor: DescriptorState,
+    retained: Option<RetainedObject>,
 }
 pub(crate) struct SealedRefusal {
     pub(crate) custody: ReconciliationCustody,
@@ -684,9 +688,20 @@ impl SealedQualification {
         {
             return Err(self);
         }
+        let mut qualification = self;
+        let mut stored = qualification.custody.entries_mut()[qualification.key.index]
+            .stored
+            .take();
+        let retained = match RetainedObject::adopt(&qualification, &mut stored) {
+            Ok(object) => object,
+            Err(_) => {
+                qualification.custody.entries_mut()[qualification.key.index].stored = stored;
+                return Err(qualification);
+            }
+        };
         Ok(SealedCustody {
-            qualification: self,
-            descriptor: DescriptorState::Open,
+            qualification,
+            retained: Some(retained),
         })
     }
 }
@@ -711,18 +726,72 @@ impl SealedCustody {
     }
 }
 
-/// One descriptor incarnation, serialized by the exclusive mutable owner borrow.
-enum DescriptorState {
-    Open,
-    Closing(crate::io::CloseWait),
-    Closed(crate::io::PhysicalCloseWitness),
-    Quarantined,
+impl From<RetainedError> for ImportError {
+    fn from(error: RetainedError) -> Self {
+        match error {
+            RetainedError::Owner(e) => Self::Owner(e),
+            RetainedError::Io(e) => Self::Io(e),
+            RetainedError::Pressure => Self::Pressure,
+            RetainedError::Invalid => Self::Invalid,
+        }
+    }
 }
-/// A semantic read pin. Its private canonical handle also funds actual IO pins.
-pub(crate) struct OpenPin<'a> {
-    custody: &'a SealedCustody,
-    file: FileHandle,
-    _credit: Lease,
+impl QualifiedSource for SealedQualification {
+    fn retained_binding(&self) -> Result<QualifiedBinding<'_>, RetainedError> {
+        if self.failed {
+            return Err(RetainedError::Invalid);
+        }
+        let proof = self.proof.as_ref().ok_or(RetainedError::Invalid)?;
+        Ok(QualifiedBinding::new(
+            self.custody.owner(),
+            &self.custody.io,
+            self.custody.directory(),
+            QualifiedFacts {
+                key: [
+                    self.key.custody,
+                    self.key.index as u64,
+                    proof.expected.generation,
+                ],
+                name: self.custody.entries()[self.key.index].name(),
+                metadata: proof.metadata,
+                incarnation: &proof.identity,
+                header: &proof.header,
+                terminal: &self.terminal_bytes,
+            },
+        ))
+    }
+}
+impl SealedCustody {
+    pub(crate) fn begin_close(&mut self) -> Result<(), ImportError> {
+        self.retained
+            .as_mut()
+            .expect("live retained object")
+            .begin_close(&self.qualification)
+            .map_err(ImportError::from)
+    }
+    pub(crate) fn complete_close(
+        &mut self,
+    ) -> Result<impl Future<Output = Result<(), RetainedError>> + '_, RetainedError> {
+        self.retained
+            .as_mut()
+            .expect("live retained object")
+            .complete_close(&self.qualification)
+    }
+    pub(crate) fn try_pin(&self) -> Result<OpenPin<'_>, ImportError> {
+        self.retained
+            .as_ref()
+            .expect("live retained object")
+            .try_pin(&self.qualification)
+            .map_err(ImportError::from)
+    }
+    pub(crate) fn reopen(
+        &mut self,
+    ) -> Result<impl Future<Output = Result<(), RetainedError>> + '_, RetainedError> {
+        self.retained
+            .as_mut()
+            .expect("live retained object")
+            .reopen(&self.qualification)
+    }
 }
 impl OpenPin<'_> {
     #[allow(clippy::result_large_err)]
@@ -730,223 +799,19 @@ impl OpenPin<'_> {
         &self,
         buffer: crate::buffer::OwnedBuffer,
         offset: u64,
-    ) -> Result<crate::io::read_parts::ReadPermit, (crate::buffer::OwnedBuffer, IoError)> {
-        if self
-            .custody
-            .qualification
-            .custody
-            .owner()
-            .verify_storage()
-            .is_err()
-            || offset
-                .checked_add(buffer.capacity() as u64)
-                .is_none_or(|end| end > self.custody.metadata().length)
-        {
-            return Err((buffer, IoError::Invalid));
-        }
-        self.custody
-            .qualification
-            .custody
-            .io
-            .prepare_read_at(&self.file, buffer, offset)
+    ) -> Result<crate::io::read_parts::ReadPermit, (crate::buffer::OwnedBuffer, crate::io::IoError)>
+    {
+        let mut slot = Some(buffer);
+        self.prepare_read(&mut slot, offset)
+            .map_err(|error| (slot.expect("refused input buffer"), error))
     }
 }
-impl SealedCustody {
-    /// All funding and alias checks precede dropping the canonical descriptor.
-    pub(crate) fn begin_close(&mut self) -> Result<(), ImportError> {
-        let q = &mut self.qualification;
-        q.custody
-            .owner()
-            .verify_storage()
-            .map_err(ImportError::Owner)?;
-        if !matches!(self.descriptor, DescriptorState::Open) {
-            return Err(ImportError::Invalid);
-        }
-        let stored = q.custody.file(q.key).ok_or(ImportError::Invalid)?;
-        if !stored.file().is_exclusively_held() {
-            return Err(ImportError::Invalid);
-        }
-        let wait = stored
-            .file()
-            .observe_close()
-            .map_err(ImportError::Io)?
-            .wait();
-        let entry = &mut q.custody.entries_mut()[q.key.index];
-        let (file, disk) = entry
-            .stored
-            .take()
-            .expect("open qualified file")
-            .into_parts();
-        entry.retained_disk = Some(disk);
-        self.descriptor = DescriptorState::Closing(wait);
-        drop(file); // existing tracked close owns final descriptor disposal.
-        Ok(())
-    }
-    pub(crate) fn complete_close(
-        &mut self,
-    ) -> Result<impl Future<Output = Result<(), ImportError>> + '_, ImportError> {
-        if !matches!(self.descriptor, DescriptorState::Closing(_)) {
-            return Err(ImportError::Invalid);
-        }
-        let pool = self
-            .qualification
-            .custody
-            .owner()
-            .context()
-            .memory()
-            .pool(Pool::Checkpoint)
-            .clone();
-        paid(&pool, self.finish_close())
-    }
-    async fn finish_close(&mut self) -> Result<(), ImportError> {
-        let result = poll_fn(|cx| {
-            let DescriptorState::Closing(wait) = &mut self.descriptor else {
-                unreachable!()
-            };
-            Pin::new(wait).poll(cx)
-        })
-        .await;
-        match result {
-            Ok(close) => {
-                self.descriptor = DescriptorState::Closed(close);
-                Ok(())
-            }
-            Err(error) => {
-                self.descriptor = DescriptorState::Quarantined;
-                Err(ImportError::Io(error))
-            }
-        }
-    }
-    pub(crate) fn try_pin(&self) -> Result<OpenPin<'_>, ImportError> {
-        self.qualification
-            .custody
-            .owner()
-            .verify_storage()
-            .map_err(ImportError::Owner)?;
-        if !matches!(self.descriptor, DescriptorState::Open) {
-            return Err(ImportError::Invalid);
-        }
-        let credit = self
-            .qualification
-            .custody
-            .owner()
-            .context()
-            .memory()
-            .pool(Pool::Checkpoint)
-            .try_reserve(Capacity::new(size_of::<OpenPin<'_>>() as u64, 1))
-            .map_err(|_| ImportError::Pressure)?;
-        let file = self
-            .qualification
-            .custody
-            .file(self.qualification.key)
-            .ok_or(ImportError::Invalid)?
-            .file()
-            .try_clone()
-            .map_err(ImportError::Io)?;
-        Ok(OpenPin {
-            custody: self,
-            file,
-            _credit: credit,
-        })
-    }
-    /// Unpolled/refused work is reversible; entered cancellation is sticky.
-    pub(crate) fn reopen(
-        &mut self,
-    ) -> Result<impl Future<Output = Result<(), ImportError>> + '_, ImportError> {
-        self.qualification
-            .custody
-            .owner()
-            .verify_storage()
-            .map_err(ImportError::Owner)?;
-        if !matches!(self.descriptor, DescriptorState::Closed(_)) {
-            return Err(ImportError::Invalid);
-        }
-        let pool = self
-            .qualification
-            .custody
-            .owner()
-            .context()
-            .memory()
-            .pool(Pool::Checkpoint)
-            .clone();
-        paid(&pool, self.open_verified())
-    }
-    async fn open_verified(&mut self) -> Result<(), ImportError> {
-        // Keep the only terminal in this funded future. Entered cancellation
-        // drops it and quarantines the object; no second opener is permitted.
-        let DescriptorState::Closed(close) =
-            std::mem::replace(&mut self.descriptor, DescriptorState::Quarantined)
-        else {
-            return Err(ImportError::Invalid);
-        };
-        let q = &mut self.qualification;
-        q.custody
-            .owner()
-            .verify_storage()
-            .map_err(ImportError::Owner)?;
-        let receipt = match q.custody.io.open_directory_file_read_only(
-            q.custody.directory(),
-            q.custody.entries()[q.key.index].name(),
-        ) {
-            Ok(receipt) => receipt,
-            Err(error) => {
-                self.descriptor = DescriptorState::Closed(close);
-                return Err(ImportError::Io(error));
-            }
-        };
-        let file = receipt
-            .wait()
-            .map_err(ImportError::Io)?
-            .await
-            .map_err(ImportError::Io)?
-            .map_err(ImportError::Io)?;
-        receipt
-            .validate_owner(q.custody.owner().context())
-            .map_err(ImportError::Io)?;
-        drop(receipt);
-        // From now on every failure retains the candidate in original backing;
-        // its disposal remains the original custody's tracked retirement path.
-        q.custody.entries_mut()[q.key.index].unresolved = Some(file);
-        let file = q.custody.entries()[q.key.index]
-            .unresolved
-            .as_ref()
-            .expect("candidate");
-        let metadata = named_candidate_metadata(&q.custody, q.key, file).await?;
-        let proof = q.proof.as_ref().expect("qualified");
-        if metadata != proof.metadata || metadata.links != 1 {
-            return Err(ImportError::Invalid);
-        }
-        let header = read_exact(&q.custody, file, 0, 160).await?;
-        if header.as_slice() != proof.header {
-            return Err(ImportError::Invalid);
-        }
-        let terminal = read_exact(&q.custody, file, metadata.length - 104, 104).await?;
-        if terminal.as_slice() != q.terminal_bytes {
-            return Err(ImportError::Invalid);
-        }
-        if named_candidate_metadata(&q.custody, q.key, file).await? != metadata {
-            return Err(ImportError::Invalid);
-        }
-        q.custody
-            .owner()
-            .verify_storage()
-            .map_err(ImportError::Owner)?;
-        let identity = file.identity().map_err(ImportError::Io)?;
-        identity
-            .validate_owner(q.custody.owner().context())
-            .map_err(ImportError::Io)?;
-        close
-            .validate_owner(q.custody.owner().context())
-            .map_err(ImportError::Io)?;
-        let entry = &mut q.custody.entries_mut()[q.key.index];
-        let disk = entry.retained_disk.as_mut().expect("sole retained ledger");
-        disk.rebind_closed(close, identity)
-            .map_err(|_| ImportError::Invalid)?;
-        let file = entry.unresolved.take().expect("verified candidate");
-        let disk = entry.retained_disk.take().expect("same ledger");
-        entry.stored = Some(StoredFile::bound(file, disk));
-        self.descriptor = DescriptorState::Open;
-        Ok(())
+
+impl Drop for SealedCustody {
+    fn drop(&mut self) {
+        // Reuse the original preaccepted backing retirement: no extra parked task.
+        self.qualification.custody.entries_mut()[self.qualification.key.index].retained =
+            self.retained.take();
     }
 }
 async fn read_exact(
@@ -981,31 +846,6 @@ async fn read_exact(
     }
     Ok(result.buffer)
 }
-async fn named_candidate_metadata(
-    custody: &ReconciliationCustody,
-    key: ImportedKey,
-    file: &FileHandle,
-) -> Result<FileMetadata, ImportError> {
-    let receipt = custody
-        .io
-        .named_file_metadata(
-            custody.directory(),
-            file,
-            custody.entries()[key.index].name(),
-        )
-        .map_err(ImportError::Io)?;
-    let metadata = receipt
-        .wait()
-        .map_err(ImportError::Io)?
-        .await
-        .map_err(ImportError::Io)?
-        .map_err(ImportError::Io)?;
-    receipt
-        .validate_owner(custody.owner().context())
-        .map_err(ImportError::Io)?;
-    Ok(metadata)
-}
-
 async fn named_metadata(
     custody: &ReconciliationCustody,
     key: ImportedKey,

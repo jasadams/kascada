@@ -81,3 +81,14 @@ external mutation that preserves all observed binding bytes is outside the
 cooperating-owner exclusion contract. The complete original source replay and
 qualification establish immutable source semantics; reopen compares the exact
 qualified header/terminal bytes rather than introducing another replay engine.
+
+## Reusable lifecycle extraction — KAS-68
+
+The authoritative descriptor/ledger lifecycle now lives in
+[retained-object-lifecycle.md](retained-object-lifecycle.md)'s retained-object
+primitive. KAS-39 keeps its private original qualification and delegates to that
+primitive. The same original preaccepted Entry/backing retirement receives the
+retained object on caller drop; other imported cells remain unmigrated. Qualified
+source authority, generation-1 Nonserving scope and the behavioral assertions
+above are unchanged. KAS-68's current check results are recorded in that note;
+the historical KAS-39 logs above are not evidence for the extracted source.
