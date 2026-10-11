@@ -251,7 +251,7 @@ pub(super) struct CaptureContext {
     pub(super) reservation: Option<Reservation>,
     pub(super) boundary: CaptureBoundary,
     source_key: SegmentKey,
-    _source: FileHandle,
+    _source: super::super::segment_inventory::SegmentPin,
     _snapshot: Lease,
     _credit: Lease,
 }
@@ -261,18 +261,17 @@ pub(super) struct CaptureContext {
 /// already accepted groups finish; selection only moves one of these owned pins.
 pub(super) struct SourcePin {
     pub(super) key: SegmentKey,
-    pub(super) file: FileHandle,
+    pub(super) file: super::super::segment_inventory::SegmentPin,
 }
 impl SourcePin {
     pub(super) fn prepare(core: &Core, key: SegmentKey) -> Result<Self, AppendError> {
-        let stored = core
+        let row = core
             .partition
             .inventory
             .row(key)
-            .ok_or(AppendError::Invalid)?
-            .stored();
-        let file = stored.file().try_clone()?;
-        if !file.matches_identity(stored.disk().file_identity().ok_or(AppendError::Invalid)?) {
+            .ok_or(AppendError::Invalid)?;
+        let file = core.partition.pin(&core.io, key)?;
+        if !file.matches_identity(row.disk().file_identity().ok_or(AppendError::Invalid)?) {
             return Err(AppendError::Invalid);
         }
         Ok(Self { key, file })
@@ -286,7 +285,7 @@ impl CaptureContext {
             .row(self.source_key)
             .ok_or(AppendError::Invalid)?;
         let metadata = row.metadata();
-        let stored = row.stored();
+        let disk = row.disk();
         let source = self.boundary.source;
         let extent_valid = match metadata.status {
             2 => {
@@ -305,14 +304,11 @@ impl CaptureContext {
         };
         if !extent_valid
             || self.boundary.c < metadata.base
-            || source.byte_position > stored.disk().charge().bytes
+            || source.byte_position > disk.charge().bytes
             || self.source_key.generation() != self.boundary.source.generation
-            || !stored
-                .file()
-                .matches_identity(stored.disk().file_identity().ok_or(AppendError::Invalid)?)
             || !self
                 ._source
-                .matches_identity(stored.disk().file_identity().ok_or(AppendError::Invalid)?)
+                .matches_identity(disk.file_identity().ok_or(AppendError::Invalid)?)
         {
             return Err(AppendError::Invalid);
         }

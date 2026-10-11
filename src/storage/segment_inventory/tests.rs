@@ -95,6 +95,8 @@ fn initial_restore_preserves_all_actual_files_ledgers_evidence_and_digest() {
                     .row(initial.active)
                     .unwrap()
                     .stored
+                    .as_ref()
+                    .expect("pinned initial")
                     .file
                     .matches_identity(&ids[0])
             );

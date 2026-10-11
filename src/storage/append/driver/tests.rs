@@ -34,6 +34,7 @@ fn mailbox(budget: &Budget) -> LeasedArc<Mailbox> {
             ready_waiting: false,
             frontiers: frontier(),
             panic_requested: false,
+            source_pause: None,
             slots: std::array::from_fn(|_| Slot {
                 kind: ReplyKind::Flush,
                 generation: 0,

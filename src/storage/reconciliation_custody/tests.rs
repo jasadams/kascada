@@ -1729,6 +1729,20 @@ fn retained_primitive_uses_private_qualification_without_owner_bundle_or_wrapper
             assert!(object.begin_close(&qualification).is_err());
             assert!(matches!(object.descriptor(), DescriptorState::Open));
             drop(held);
+            let checkpoint = ctx.memory().pool(Pool::Checkpoint);
+            let held = checkpoint
+                .try_reserve(Capacity::new(
+                    checkpoint.limit().bytes - checkpoint.used().bytes,
+                    0,
+                ))
+                .map_err(error)?;
+            assert!(object.close(&qualification).is_err());
+            assert!(matches!(object.descriptor(), DescriptorState::Open));
+            assert_eq!(ctx.disk().ordinary_used(), charges);
+            drop(held);
+            // An admitted but unpolled actor close future has no mutation.
+            drop(object.close(&qualification).map_err(error)?);
+            assert!(matches!(object.descriptor(), DescriptorState::Open));
             for _ in 0..3 {
                 // Another caller key cannot borrow or mutate this object even
                 // when its generation and immutable source bytes agree.

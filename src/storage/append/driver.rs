@@ -73,6 +73,12 @@ struct Slot {
     state: SlotState,
     waiter: Option<Waker>,
 }
+#[cfg(test)]
+#[derive(Clone, Copy, PartialEq, Eq)]
+pub(super) enum SourceBoundary {
+    Retiring,
+    AutomaticOpen,
+}
 struct MailboxState {
     gate: Gate,
     next_order: u64,
@@ -83,6 +89,11 @@ struct MailboxState {
     frontiers: AppendFrontiers,
     #[cfg(test)]
     panic_requested: bool,
+    #[cfg(test)]
+    source_pause: Option<(
+        SourceBoundary,
+        crate::io::publication::FixturePublicationGate,
+    )>,
 }
 struct Mailbox(Mutex<MailboxState>);
 
@@ -208,6 +219,8 @@ impl AppendHandle {
                     frontiers: core.frontiers,
                     #[cfg(test)]
                     panic_requested: false,
+                    #[cfg(test)]
+                    source_pause: None,
                 })),
             )
             .map_err(|(_, _)| AppendError::Pressure)?;
@@ -416,6 +429,14 @@ impl AppendHandle {
             state.actor.take()
         };
         wake_terminal(wake);
+    }
+    #[cfg(test)]
+    pub(super) fn pause_source(
+        &self,
+        boundary: SourceBoundary,
+        gate: crate::io::publication::FixturePublicationGate,
+    ) {
+        self.mailbox.get().0.lock().unwrap().source_pause = Some((boundary, gate));
     }
     /// Validation reserves its own source-scoped CPU work; this handle's scope
     /// has no operation credit and cannot be used to forge an admitted append.
@@ -1030,6 +1051,10 @@ struct Driver {
     following_context: Option<FrameGroupContext>,
     admission: Option<AdmissionWork>,
     read_flight: Option<(usize, Receipt<Result<CommittedReadback, AppendError>>)>,
+    read_source: Option<SegmentKey>,
+    rolled_source: Option<SegmentKey>,
+    maintenance_source: Option<SegmentKey>,
+    source_retirement_wait: bool,
     maintenance: Option<MaintenanceWork>,
     failed_maintenance: Option<FailedMaintenance>,
     #[cfg(test)]
@@ -1086,6 +1111,10 @@ impl InitialDriver {
             following_context: None,
             admission: None,
             read_flight: None,
+            read_source: None,
+            rolled_source: None,
+            maintenance_source: None,
+            source_retirement_wait: false,
             maintenance: None,
             failed_maintenance: None,
             #[cfg(test)]
@@ -1444,6 +1473,7 @@ impl Driver {
                 self.roll_due = false;
                 self.roll_admission_wait = false;
                 self.refresh_timer();
+                self.rolled_source = Some(self.core.partition.committed.source);
                 self.reply_roll(index, Ok(committed));
                 self.maintenance = Some(MaintenanceWork::RollRetiring { retirement });
             }
@@ -1683,8 +1713,10 @@ impl Driver {
         }
         if self.roll_due
             && !self.roll_admission_wait
+            && !self.has_pending_sources()
             && self.maintenance.is_none()
             && self.admission.is_none()
+            && self.read_flight.is_none()
             && !self.closing
             && !self.initial
         {
@@ -1711,6 +1743,16 @@ impl Driver {
                 .enumerate()
                 .filter(|(_, s)| {
                     matches!(s.state, SlotState::Queued(_))
+                        && !(self.maintenance.as_ref().is_some_and(|work| {
+                            matches!(
+                                work,
+                                MaintenanceWork::RollDraining { .. }
+                                    | MaintenanceWork::RollCapturing { .. }
+                                    | MaintenanceWork::RollCpu { .. }
+                                    | MaintenanceWork::RollIo { .. }
+                                    | MaintenanceWork::RollRetiring { .. }
+                            )
+                        }) && matches!(s.state, SlotState::Queued(Request::Readback(_))))
                         && !(self
                             .maintenance
                             .as_ref()
@@ -1731,10 +1773,20 @@ impl Driver {
         drop(state);
         Poll::Pending
     }
-    fn request(&mut self, index: usize, request: Request) -> Result<(), AppendError> {
+    async fn request(&mut self, index: usize, request: Request) -> Result<(), AppendError> {
+        // Budget release has no generic wake channel. External work is the only
+        // retry trigger for parked reversible source retirement.
+        self.source_retirement_wait = false;
+        self.roll_admission_wait = false;
+        self.retire_sources().await?;
         match request {
             Request::Checkpoint(operation) => {
-                if self.closing || self.maintenance.is_some() {
+                if self.closing
+                    || self.maintenance.is_some()
+                    || self.read_flight.is_some()
+                    || self.admission.is_some()
+                    || self.source_retirement_wait
+                {
                     self.reply(
                         index,
                         Reply::Checkpoint(Err(if self.closing {
@@ -1744,6 +1796,22 @@ impl Driver {
                         })),
                     );
                 } else {
+                    if let Err(error) = self
+                        .core
+                        .partition
+                        .open_source(&self.core.io, self.core.partition.committed.source)
+                        .await
+                    {
+                        let error = AppendError::from(error);
+                        let fatal = !checkpoint_preflight_refusal(&error);
+                        self.reply(index, Reply::Checkpoint(Err(error)));
+                        return if fatal {
+                            Err(AppendError::Offline)
+                        } else {
+                            Ok(())
+                        };
+                    }
+                    self.maintenance_source = Some(self.core.partition.committed.source);
                     match self.core.prepare_checkpoint_capture(operation) {
                         Ok(preparation) => {
                             if self
@@ -1771,7 +1839,12 @@ impl Driver {
             }
             Request::Roll(operation) => {
                 self.roll_admission_wait = false;
-                if self.closing || self.maintenance.is_some() {
+                if self.closing
+                    || self.maintenance.is_some()
+                    || self.read_flight.is_some()
+                    || self.admission.is_some()
+                    || self.source_retirement_wait
+                {
                     self.reply(
                         index,
                         Reply::Roll(Err(if self.closing {
@@ -1781,6 +1854,22 @@ impl Driver {
                         })),
                     );
                 } else {
+                    if let Err(error) = self
+                        .core
+                        .partition
+                        .open_source(&self.core.io, self.core.partition.checkpoint_source)
+                        .await
+                    {
+                        let error = AppendError::from(error);
+                        let fatal = !checkpoint_preflight_refusal(&error);
+                        self.reply(index, Reply::Roll(Err(error)));
+                        return if fatal {
+                            Err(AppendError::Offline)
+                        } else {
+                            Ok(())
+                        };
+                    }
+                    self.maintenance_source = Some(self.core.partition.checkpoint_source);
                     match self.core.prepare_roll_capture(operation) {
                         Ok(preparation) => {
                             if self
@@ -1886,7 +1975,10 @@ impl Driver {
             Request::Readback(offset) => {
                 if self.closing {
                     self.reply(index, Reply::Readback(Err(AppendError::Closed)));
-                } else if self.read_flight.is_some() {
+                } else if self.read_flight.is_some()
+                    || self.read_source.is_some()
+                    || self.source_retirement_wait
+                {
                     self.reply(index, Reply::Readback(Err(AppendError::Pressure)));
                 } else {
                     match self.core.begin_readback(offset) {
@@ -1928,7 +2020,7 @@ impl Driver {
             .slots[index]
             .interested
     }
-    fn step_member(&mut self) -> Result<(), AppendError> {
+    async fn step_member(&mut self) -> Result<(), AppendError> {
         match self
             .admission
             .take()
@@ -1959,6 +2051,20 @@ impl Driver {
                 if !self.interested(index) {
                     self.reply(index, Reply::Readback(Err(AppendError::Closed)));
                     return Ok(());
+                }
+                if let Some(source) = selected.source() {
+                    if let Err(error) = self.core.partition.open_source(&self.core.io, source).await
+                    {
+                        let error = AppendError::from(error);
+                        let fatal = !checkpoint_preflight_refusal(&error);
+                        self.reply(index, Reply::Readback(Err(error)));
+                        return if fatal {
+                            Err(AppendError::Offline)
+                        } else {
+                            Ok(())
+                        };
+                    }
+                    self.read_source = Some(source);
                 }
                 match self.core.plan_readback(selected) {
                     Ok(plan) => {
@@ -2215,6 +2321,82 @@ impl Driver {
         self.refresh_timer();
         Ok(())
     }
+    #[cfg(test)]
+    async fn pause_source(&self, boundary: SourceBoundary) -> Result<(), AppendError> {
+        let gate = {
+            let mut state = self.retirement.mailbox.get().0.lock().unwrap();
+            if state
+                .source_pause
+                .as_ref()
+                .is_some_and(|(at, _)| *at == boundary)
+            {
+                state.source_pause.take().map(|(_, gate)| gate)
+            } else {
+                None
+            }
+        };
+        if let Some(gate) = gate {
+            gate.owner_wait().await.map_err(|_| AppendError::Invalid)?;
+        }
+        Ok(())
+    }
+    fn has_pending_sources(&self) -> bool {
+        self.read_source.is_some()
+            || self.maintenance_source.is_some()
+            || self.rolled_source.is_some()
+    }
+    async fn retire_sources(&mut self) -> Result<(), AppendError> {
+        if self.source_retirement_wait || self.read_flight.is_some() || self.maintenance.is_some() {
+            return Ok(());
+        }
+        // Three scalar responsibilities, never a historical collection. Neither
+        // a reversible refusal nor a later selection can overwrite an idle key.
+        for slot in 0..3 {
+            let source = match slot {
+                0 => self.read_source,
+                1 => self.maintenance_source,
+                _ => self.rolled_source,
+            };
+            if let Some(source) = source {
+                #[cfg(test)]
+                self.pause_source(SourceBoundary::Retiring).await?;
+                match self.close_source(source).await {
+                    Ok(()) => match slot {
+                        0 => self.read_source = None,
+                        1 => self.maintenance_source = None,
+                        _ => self.rolled_source = None,
+                    },
+                    Err(error) if checkpoint_preflight_refusal(&error) => {
+                        self.source_retirement_wait = true;
+                        return Ok(());
+                    }
+                    Err(error) => return Err(error),
+                }
+            }
+        }
+        Ok(())
+    }
+    async fn close_source(&mut self, source: SegmentKey) -> Result<(), AppendError> {
+        if self
+            .core
+            .partition
+            .inventory
+            .row(source)
+            .ok_or(AppendError::Invalid)?
+            .metadata()
+            .status
+            != 3
+        {
+            return Ok(());
+        }
+        // An actual outstanding read owns its alias until read_done consumes the
+        // terminal. Maintenance final retirement retries its two source keys.
+        self.core
+            .partition
+            .retain_source(&self.core.io, source)
+            .await
+            .map_err(AppendError::from)
+    }
     async fn run(mut self) -> Result<(), WorkerError> {
         #[cfg(test)]
         if self.panic_point == Some(ActorPanicPoint::BeforeInitialDispatch) {
@@ -2240,6 +2422,9 @@ impl Driver {
                 break;
             }
             yield_turn().await;
+            if self.retire_sources().await.is_err() {
+                break;
+            }
             if self.flight.is_none() {
                 let ready = self.collecting.as_ref().is_some_and(|g| {
                     g.cpu.frame_count() != 0
@@ -2294,29 +2479,62 @@ impl Driver {
                     self.refresh_timer();
                     Ok(())
                 }
-                Event::Request(index, request) => self.request(index, request),
-                Event::Admission => self.step_member(),
+                Event::Request(index, request) => self.request(index, request).await,
+                Event::Admission => self.step_member().await,
                 Event::ReadDone(completed) => self.read_done(completed),
                 Event::Cpu(completed) => self.cpu_done(completed),
                 Event::Io(completed) => self.io_done(completed),
                 Event::CheckpointStep => self.step_checkpoint(),
                 Event::CheckpointCpu(completed) => self.checkpoint_cpu_done(completed),
                 Event::CheckpointIo(completed) => self.checkpoint_io_done(completed),
-                Event::RollDue => self.start_automatic_roll(),
+                Event::RollDue => {
+                    #[cfg(test)]
+                    if self
+                        .pause_source(SourceBoundary::AutomaticOpen)
+                        .await
+                        .is_err()
+                    {
+                        break;
+                    }
+                    match self
+                        .core
+                        .partition
+                        .open_source(&self.core.io, self.core.partition.checkpoint_source)
+                        .await
+                    {
+                        Ok(()) => {
+                            self.maintenance_source = Some(self.core.partition.checkpoint_source);
+                            self.start_automatic_roll()
+                        }
+                        Err(error) => {
+                            let error = AppendError::from(error);
+                            if checkpoint_preflight_refusal(&error) {
+                                self.roll_admission_wait = true;
+                                Ok(())
+                            } else {
+                                Err(error)
+                            }
+                        }
+                    }
+                }
                 Event::RollStep => self.step_roll(),
                 Event::RollCpu(completed) => self.roll_cpu_done(completed),
                 Event::RollIo(completed) => self.roll_io_done(completed),
                 Event::RollRetired(result) => {
                     if result.is_ok() {
                         self.maintenance = None;
+                        Ok(())
+                    } else {
+                        result
                     }
-                    result
                 }
                 Event::CheckpointRetired(result) => {
                     if result.is_ok() {
                         self.maintenance = None;
+                        Ok(())
+                    } else {
+                        result
                     }
-                    result
                 }
             };
             if result.is_err() {
