@@ -132,6 +132,113 @@ impl ReplayWorkspace {
             }),
         })
     }
+    /// Load only a fully validated, owner-bound required checkpoint. The caller
+    /// must independently match its source to an inspected complete boundary.
+    pub(crate) async fn load_checkpoint(
+        &mut self,
+        owner: &super::PartitionOwner,
+        snapshot: &super::snapshot_inspection::QualifiedSnapshot,
+    ) -> Result<crate::codec::state::SourcePosition> {
+        use crate::codec::state::{ArrayItem, RecordKind, RecordRef, ValueRef};
+        self.ready()?;
+        if self.producer_len != 0 || self.epoch_len != 0 || self.anchor.c != 0 {
+            return Err(ReducerError::Invalid);
+        }
+        snapshot.validate(owner).map_err(|_| ReducerError::Owner)?;
+        if snapshot.header().kind != crate::codec::envelope::SnapshotKind::Checkpoint {
+            return Err(ReducerError::Invalid);
+        }
+        let _credit = owner
+            .context()
+            .memory()
+            .pool(Pool::Checkpoint)
+            .try_reserve(Capacity::new(
+                super::replay_checkpoint::CheckpointComparison::operand_bytes() as u64,
+                1,
+            ))
+            .map_err(|_| ReducerError::Pressure)?;
+        self.phase = Phase::Failed; // Cancellation never publishes partial state.
+        let record = RecordRef::payload(RecordKind::Checkpoint, &snapshot.bytes()[112..]);
+        let limits = Limits {
+            bytes: snapshot.bytes().len() - 112,
+            ..Limits::default()
+        };
+        let mut values = [None; 7];
+        for field in record.fields() {
+            let field = field.map_err(|_| ReducerError::Invalid)?;
+            if let Some(spec) = field.spec {
+                let index = usize::from(field.id)
+                    .checked_sub(1)
+                    .ok_or(ReducerError::Invalid)?;
+                if index >= values.len() || values[index].is_some() {
+                    return Err(ReducerError::Invalid);
+                }
+                values[index] = Some(
+                    crate::codec::state::decode_value(spec.kind, field.bytes, limits)
+                        .map_err(|_| ReducerError::Invalid)?,
+                );
+            }
+            super::source_replay::turn().await;
+        }
+        let ValueRef::I64(l) = values[0].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::I64(c) = values[1].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::SourcePosition(source) = values[2].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::Array(epochs) = values[3].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::Array(producers) = values[4].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::CoordinatorSnapshot([]) = values[5].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        let ValueRef::I64(broker_time) = values[6].ok_or(ReducerError::Invalid)? else {
+            return Err(ReducerError::Invalid);
+        };
+        if epochs.count as usize > self.epochs.cells.len()
+            || producers.count as usize > self.producers.cells.len()
+        {
+            return Err(ReducerError::Pressure);
+        }
+        let mut last_epoch = None;
+        for item in epochs.iter() {
+            let ArrayItem::Epoch(row) = item.map_err(|_| ReducerError::Invalid)? else {
+                return Err(ReducerError::Invalid);
+            };
+            let point = EpochPoint {
+                epoch: row.epoch,
+                start: row.start,
+            };
+            self.epochs.cells[self.epoch_len] = Some(point);
+            self.epoch_len += 1;
+            last_epoch = Some(point);
+            super::source_replay::turn().await;
+        }
+        for item in producers.iter() {
+            let ArrayItem::Producer(row) = item.map_err(|_| ReducerError::Invalid)? else {
+                return Err(ReducerError::Invalid);
+            };
+            self.producers.cells[self.producer_len] = Some(ProducerState::from_checkpoint(row)?);
+            self.producer_len += 1;
+            super::source_replay::turn().await;
+        }
+        snapshot.validate(owner).map_err(|_| ReducerError::Owner)?;
+        self.anchor = ReplayAnchor {
+            l,
+            c,
+            broker_time,
+            last_epoch,
+            leader_epoch: last_epoch.map_or(self.anchor.leader_epoch, |p| p.epoch),
+        };
+        self.phase = Phase::Ready;
+        Ok(source)
+    }
     pub(crate) fn operand_bytes() -> usize {
         // Fixed simultaneous operands, including finish result during transfer.
         size_of::<Self>()

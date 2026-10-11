@@ -28,6 +28,7 @@ pub(crate) enum RetainedError {
 mod private {
     pub trait Qualified {}
     impl Qualified for super::super::reconciliation_custody::SealedQualification {}
+    impl Qualified for super::super::reconciliation_custody::ReplayQualification<'_> {}
     impl Qualified for super::super::segment_inventory::LiveSealedSource<'_> {}
 }
 pub(super) trait QualifiedSource: private::Qualified {

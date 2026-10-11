@@ -276,7 +276,7 @@ fn original_owned_files_replay_both_codecs_and_compare_real_retained_checkpoint(
 
 // Test-only re-encoding repairs every envelope CRC/rolling link, leaving the
 // chosen semantic inconsistency intact so a checksum failure cannot hide it.
-fn repair(image: &mut [u8]) {
+pub(crate) fn repair(image: &mut [u8]) {
     use crate::codec::envelope::CommitSeal;
     let mut at = SEGMENT_LEN;
     let mut rolling = 0;

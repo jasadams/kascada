@@ -249,6 +249,22 @@ outcomes, torn tails, CRC-valid malformed structures, required versions and
 identity corruption. C never loses a receipted prefix; speculative tails do not
 leak; restart performs no healthy empty fallback. Prerequisites: L2.4, L2.5.
 
+Current bounded recovery evidence map (KAS-44):
+
+| Contract | Implementation / focused evidence | Remaining boundary |
+| --- | --- | --- |
+| Stable state, required CP and inventory reopen under root/authority | `storage::recovery`: original qualified state/CP, one canonical fresh custody import per named file, exact CP hash/source/C/L binding; required/missing/damaged source refusals | Production catalog and lifecycle barriers remain L3 |
+| Exact checkpoint projection; retained history does not restore expired producer state | Existing fixed `ReplayWorkspace` loads qualified CP producer retries/epochs/L/time; original none/LZ4 and cropped none fixtures, CP oldest/later retained source, deleted prefix L3/L6 and expired producers | No automatic retention or new checkpoint publication |
+| Required retained bytes and provisional oldest sequence | Sole `FramingScan` and structural `GroupReplay`; every Sealed terminal plus exact downstream CP qualifies retained continuity; CRC-valid required/native/command/ordinal damage and terminal/CP sequence disagreement refuse | No forward search, historical PID reconstruction or empty fallback |
+| Complete post-CP Active group and unknown prior reply | Same reducer application after CP; repeated reopen adopts C12/producer seq10/revision4/retry4 and exact native readback | KAS-45 must resynchronize; this is no recovered D/C or durability claim |
+| Resource/cancellation custody | Entry/result/backing precharged and fallibly allocated, Copy-only names; incremental KAS-68 retained-slot adoption and observed physical close bound six-source replay to five cache slots (two root descriptors + State/CP/one source); owned readback exposes no write aliases; pressure, partial allocation refusal, late refusal and cancellation wait for actual import/helper/FileJobs retirement | No recovered actor (KAS-50) |
+| Other recovery contracts | KAS-46/47 exact roll-intent resume, KAS-48 qualified Active tail truncation, KAS-49 bounded orphan accounting remain unfinished; strict replay currently refuses pending rolls and incomplete/unsealed tails | KAS-19 final evidence review waits for KAS-44–50; KAS-20 owns integrated qualification after KAS-52 |
+
+Focused executable commands and final pass counts are recorded in the KAS-44
+handoff and its PR. This map describes NONSERVING facts/custody only, never Kafka
+compatibility, physical power-loss evidence, production Serving or completion of
+KAS-19/KAS-20. See [the strict replay design](strict-nonserving-replay.md).
+
 ### L2.7 — Integrated storage fault/resource qualification and L3 handoff
 
 KAS-52 composes the runner after KAS-19; KAS-20 alone performs this integrated

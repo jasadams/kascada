@@ -60,8 +60,9 @@ fn paid<F: Future>(pool: &crate::resources::Budget, work: F) -> Result<PaidRun<F
     })
 }
 
-struct Source<'f> {
-    stored: &'f StoredFile,
+struct Source {
+    file: crate::io::FileHandle,
+    terminal_bytes: [u8; 104],
     identity: FileIdentity,
     expected: InventoryEntry,
     metadata: Option<FileMetadata>,
@@ -80,23 +81,28 @@ pub(super) struct SealedSource {
     pub(super) metadata: FileMetadata,
     pub(super) header: [u8; SEGMENT_LEN],
     pub(super) terminal: FramingEnd,
+    pub(super) terminal_bytes: [u8; 104],
     _credit: Lease,
 }
 /// Keeps one projection lineage across all source files. The caller must retain
 /// canonical custody and exclusion for the complete chain; no inode is reopened.
-pub(crate) struct SourceReplay<'w, 'f> {
+pub(crate) struct SourceReplay<'w> {
     ctx: ShardContext,
     io: Rc<IoAdapter>,
     scope: AdmissionScope,
     workspace: &'w mut ReplayWorkspace,
-    source: Option<Source<'f>>,
+    source: Option<Source>,
     previous: Option<FramingEnd>,
     sealed: Option<SealedSource>,
     failed: bool,
     terminal: bool,
+    checkpoint: Option<SourcePosition>,
+    historical_anchor: Option<super::replay_group::ReplayAnchor>,
+    cropped: bool,
+    historical_group: Option<super::replay_group::GroupReplay>,
     _representation: Lease,
 }
-impl<'w, 'f> SourceReplay<'w, 'f> {
+impl<'w> SourceReplay<'w> {
     pub(crate) fn prepare(
         owner: &PartitionOwner,
         io: Rc<IoAdapter>,
@@ -133,13 +139,99 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             sealed: None,
             failed: false,
             terminal: false,
+            checkpoint: None,
+            historical_anchor: None,
+            cropped: false,
+            historical_group: None,
             _representation: representation,
         })
+    }
+    /// Same canonical reader, with historical structural validation before the
+    /// independently qualified required checkpoint. No historical PID state.
+    pub(crate) fn prepare_checkpoint(
+        owner: &PartitionOwner,
+        io: Rc<IoAdapter>,
+        workspace: &'w mut ReplayWorkspace,
+        checkpoint: SourcePosition,
+        origin_epoch: i32,
+        origin_broker_time: i64,
+    ) -> Result<Self> {
+        owner.verify_storage().map_err(ReplayError::Ownership)?;
+        workspace.anchor().map_err(ReplayError::Reducer)?;
+        let ctx = owner.context().clone();
+        if origin_epoch < 0
+            || origin_broker_time < 0
+            || ctx.config().raw().limits.cooperative_bytes < 65_536
+            || ctx.config().raw().limits.cooperative_records < 128
+        {
+            return Err(ReplayError::Damage);
+        }
+        let representation = ctx
+            .memory()
+            .pool(Pool::Checkpoint)
+            .try_reserve(Capacity::new(
+                (size_of::<Self>() + super::replay_workspace::ReplayWorkspace::operand_bytes())
+                    as u64,
+                1,
+            ))
+            .map_err(ReplayError::Pressure)?;
+        Ok(Self {
+            scope: owner.admit_storage(0).map_err(ReplayError::Ownership)?,
+            ctx,
+            io,
+            workspace,
+            source: None,
+            previous: None,
+            sealed: None,
+            failed: false,
+            terminal: false,
+            checkpoint: Some(checkpoint),
+            historical_anchor: Some(super::replay_group::ReplayAnchor {
+                l: 0,
+                c: 0,
+                leader_epoch: origin_epoch,
+                broker_time: origin_broker_time,
+                last_epoch: None,
+            }),
+            cropped: false,
+            historical_group: None,
+            _representation: representation,
+        })
+    }
+    fn anchor(&self) -> Result<super::replay_group::ReplayAnchor> {
+        if let Some(anchor) = self.historical_anchor {
+            Ok(anchor)
+        } else {
+            self.workspace.anchor().map_err(ReplayError::Reducer)
+        }
+    }
+    fn inspect_checkpoint_boundary(&mut self, position: SourcePosition) -> Result<()> {
+        if let Some(expected) = self.checkpoint {
+            if expected == position {
+                let historical = self.historical_anchor.ok_or(ReplayError::Damage)?;
+                let restored = self.workspace.anchor().map_err(ReplayError::Reducer)?;
+                if historical.c != restored.c
+                    || historical.leader_epoch != restored.leader_epoch
+                    || historical.broker_time > restored.broker_time
+                    || (!self.cropped && historical.broker_time != restored.broker_time)
+                {
+                    return Err(ReplayError::Damage);
+                }
+                self.checkpoint = None;
+                self.historical_anchor = None;
+            } else if position.generation > expected.generation
+                || (position.generation == expected.generation
+                    && position.byte_position > expected.byte_position)
+            {
+                return Err(ReplayError::Damage);
+            }
+        }
+        Ok(())
     }
     /// Declared inventory is a comparison operand, not trusted source authority.
     pub(crate) fn begin_source(
         &mut self,
-        stored: &'f StoredFile,
+        stored: &StoredFile,
         expected: InventoryEntry,
     ) -> Result<()> {
         if self.failed || self.terminal || self.source.is_some() {
@@ -175,8 +267,21 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             {
                 return Err(ReplayError::Damage);
             }
-            let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
-            if expected.base != anchor.c || (self.previous.is_none() && expected.generation != 1) {
+            if self.previous.is_none() && self.checkpoint.is_some() && expected.generation != 1 {
+                self.cropped = true;
+                self.historical_anchor
+                    .as_mut()
+                    .ok_or(ReplayError::Damage)?
+                    .c = expected.base;
+                self.historical_anchor
+                    .as_mut()
+                    .ok_or(ReplayError::Damage)?
+                    .broker_time = 0;
+            }
+            let anchor = self.anchor()?;
+            if expected.base != anchor.c
+                || (self.previous.is_none() && expected.generation != 1 && !self.cropped)
+            {
                 return Err(ReplayError::Damage);
             }
             let proof_credit = if expected.status == 3 {
@@ -191,7 +296,8 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
                 None
             };
             self.source = Some(Source {
-                stored,
+                file: stored.file().try_clone().map_err(ReplayError::Io)?,
+                terminal_bytes: [0; 104],
                 identity,
                 expected,
                 metadata: None,
@@ -216,7 +322,10 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
         self.sealed.take()
     }
     pub(crate) fn workspace(&self) -> Result<&ReplayWorkspace> {
-        if self.failed || self.source.as_ref().is_some_and(|s| s.collecting) {
+        if self.failed
+            || self.checkpoint.is_some()
+            || self.source.as_ref().is_some_and(|s| s.collecting)
+        {
             return Err(ReplayError::Damage);
         }
         self.workspace.anchor().map_err(ReplayError::Reducer)?;
@@ -249,11 +358,12 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
         self.scope
             .validate_accepted(&self.ctx)
             .map_err(ReplayError::Cpu)?;
+        let current_anchor = self.anchor()?;
         let source = self.source.as_mut().ok_or(ReplayError::Damage)?;
         if source.framing.is_none() {
             let metadata = self
                 .io
-                .file_metadata(source.stored.file())
+                .file_metadata(&source.file)
                 .map_err(ReplayError::Io)?;
             let observed = metadata
                 .wait()
@@ -277,14 +387,24 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             self.scope
                 .validate_accepted(&self.ctx)
                 .map_err(ReplayError::Cpu)?;
-            let framing = FramingScan::new(
-                bytes.as_slice(),
-                self.scope.identity(),
-                self.previous.map(|p| p.anchor),
-            )
+            let framing = if self.cropped && self.previous.is_none() {
+                FramingScan::retained(bytes.as_slice(), self.scope.identity())
+            } else {
+                FramingScan::new(
+                    bytes.as_slice(),
+                    self.scope.identity(),
+                    self.previous.map(|p| p.anchor),
+                )
+            }
             .map_err(ReplayError::Codec)?;
             let header = framing.header();
-            let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
+            let anchor = if self.cropped && self.previous.is_none() {
+                let historical = self.historical_anchor.as_mut().ok_or(ReplayError::Damage)?;
+                historical.leader_epoch = header.leader_epoch;
+                *historical
+            } else {
+                current_anchor
+            };
             if header.generation != source.expected.generation
                 || header.base_offset != source.expected.base
                 || header.leader_epoch != anchor.leader_epoch
@@ -300,17 +420,19 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             source.metadata = Some(observed);
             source.framing = Some(framing);
             source.length = Some(observed.length);
-            return Ok(Some(SourcePosition {
+            let position = SourcePosition {
                 generation: header.generation,
                 group_sequence: self.previous.map_or(0, |p| p.anchor.group_sequence),
                 byte_position: SEGMENT_LEN as u64,
-            }));
+            };
+            self.inspect_checkpoint_boundary(position)?;
+            return Ok(Some(position));
         }
         let length = source.length.ok_or(ReplayError::Damage)?;
         if source.position == length {
             let receipt = self
                 .io
-                .file_metadata(source.stored.file())
+                .file_metadata(&source.file)
                 .map_err(ReplayError::Io)?;
             let actual = receipt
                 .wait()
@@ -332,7 +454,7 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
                 .ok_or(ReplayError::Damage)?
                 .end_at(length)
                 .map_err(ReplayError::Codec)?;
-            let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
+            let anchor = current_anchor;
             if source.collecting
                 || end.unsealed_frames != 0
                 || end.anchor.c != anchor.c
@@ -353,6 +475,7 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
                     metadata: actual,
                     header: source.header.ok_or(ReplayError::Damage)?,
                     terminal: end,
+                    terminal_bytes: source.terminal_bytes,
                     _credit: source.proof_credit.ok_or(ReplayError::Damage)?,
                 });
                 self.previous = Some(end);
@@ -365,9 +488,16 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
             return Ok(None);
         }
         if !source.collecting {
-            self.workspace
-                .begin_group(32)
-                .map_err(ReplayError::Reducer)?;
+            if let Some(anchor) = self.historical_anchor {
+                self.historical_group = Some(
+                    super::replay_group::GroupReplay::structural(anchor, 32)
+                        .map_err(ReplayError::Reducer)?,
+                );
+            } else {
+                self.workspace
+                    .begin_group(32)
+                    .map_err(ReplayError::Reducer)?;
+            }
             source.collecting = true;
         }
         loop {
@@ -457,46 +587,66 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
                     proof
                         .check_stored(&self.ctx, &self.scope, &payload)
                         .map_err(ReplayError::Cpu)?;
-                    self.workspace
-                        .native(proof.summary())
-                        .map_err(ReplayError::Reducer)?;
+                    if let Some(group) = self.historical_group.as_mut() {
+                        group
+                            .native(proof.summary())
+                            .map_err(ReplayError::Reducer)?;
+                    } else {
+                        self.workspace
+                            .native(proof.summary())
+                            .map_err(ReplayError::Reducer)?;
+                    }
                 }
-                FrameKind::PartitionCommand => self
-                    .workspace
-                    .command(
-                        PartitionCommand::decode(payload.as_slice()).map_err(ReplayError::Codec)?,
-                    )
-                    .map_err(ReplayError::Reducer)?,
+                FrameKind::PartitionCommand => {
+                    let command =
+                        PartitionCommand::decode(payload.as_slice()).map_err(ReplayError::Codec)?;
+                    if let Some(group) = self.historical_group.as_mut() {
+                        group.command(command, None).map_err(ReplayError::Reducer)?;
+                    } else {
+                        self.workspace
+                            .command(command)
+                            .map_err(ReplayError::Reducer)?;
+                    }
+                }
                 FrameKind::CommitSeal => {
+                    source.terminal_bytes[..FRAME_LEN].copy_from_slice(&encoded);
+                    source.terminal_bytes[FRAME_LEN..].copy_from_slice(payload.as_slice());
                     let seal = seal.ok_or(ReplayError::Damage)?;
-                    self.workspace
-                        .finish_group(seal)
-                        .map_err(ReplayError::Reducer)?;
-                    turn().await;
-                    loop {
-                        let done = self
-                            .workspace
-                            .step_apply(128)
+                    if let Some(group) = self.historical_group.take() {
+                        let projection = group.finish(seal).map_err(ReplayError::Reducer)?;
+                        self.historical_anchor = Some(projection.anchor());
+                    } else {
+                        self.workspace
+                            .finish_group(seal)
                             .map_err(ReplayError::Reducer)?;
                         turn().await;
-                        self.scope
-                            .validate_accepted(&self.ctx)
-                            .map_err(ReplayError::Cpu)?;
-                        if done {
-                            break;
+                        loop {
+                            let done = self
+                                .workspace
+                                .step_apply(128)
+                                .map_err(ReplayError::Reducer)?;
+                            turn().await;
+                            self.scope
+                                .validate_accepted(&self.ctx)
+                                .map_err(ReplayError::Cpu)?;
+                            if done {
+                                break;
+                            }
                         }
-                    }
-                    let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
-                    if anchor.c != seal.next_c || anchor.leader_epoch != seal.leader_epoch {
-                        return Err(ReplayError::Damage);
+                        let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
+                        if anchor.c != seal.next_c || anchor.leader_epoch != seal.leader_epoch {
+                            return Err(ReplayError::Damage);
+                        }
                     }
                     source.position = end;
                     source.collecting = false;
-                    return Ok(Some(SourcePosition {
+                    let position = SourcePosition {
                         generation: source.expected.generation,
                         group_sequence: seal.group_sequence,
                         byte_position: end,
-                    }));
+                    };
+                    self.inspect_checkpoint_boundary(position)?;
+                    return Ok(Some(position));
                 }
             }
             source.position = end;
@@ -507,7 +657,7 @@ impl<'w, 'f> SourceReplay<'w, 'f> {
         }
     }
 }
-impl Drop for SourceReplay<'_, '_> {
+impl Drop for SourceReplay<'_> {
     fn drop(&mut self) {
         if self.source.as_ref().is_some_and(|s| s.collecting) {
             self.workspace.abandon_group();
@@ -517,14 +667,14 @@ impl Drop for SourceReplay<'_, '_> {
 async fn read(
     ctx: &ShardContext,
     io: &Rc<IoAdapter>,
-    source: &Source<'_>,
+    source: &Source,
     offset: u64,
     length: usize,
 ) -> Result<OwnedBuffer> {
     let buffer = OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Checkpoint), length)
         .map_err(ReplayError::Buffer)?;
     let permit = io
-        .prepare_read_at(source.stored.file(), buffer, offset)
+        .prepare_read_at(&source.file, buffer, offset)
         .map_err(|(_, e)| ReplayError::Io(e))?;
     if !permit.identity().matches(&source.identity) {
         return Err(ReplayError::Damage);
@@ -542,13 +692,13 @@ async fn read(
         .map_err(|e| ReplayError::Io(IoError::System(e)))?;
     if completed.bytes_completed != length
         || completed.buffer.as_slice().len() != length
-        || !source.stored.file().matches_identity(&source.identity)
+        || !&source.file.matches_identity(&source.identity)
     {
         return Err(ReplayError::Damage);
     }
     Ok(completed.buffer)
 }
-async fn turn() {
+pub(super) async fn turn() {
     let mut yielded = false;
     std::future::poll_fn(|cx| {
         if yielded {
@@ -565,4 +715,4 @@ async fn turn() {
 #[cfg(test)]
 mod failure_tests;
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

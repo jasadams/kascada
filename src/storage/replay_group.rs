@@ -60,6 +60,7 @@ pub struct GroupReplay {
     frames: usize,
     limit: usize,
     failed: bool,
+    structural: bool,
 }
 impl GroupReplay {
     pub fn new(anchor: ReplayAnchor, frame_limit: usize) -> Result<Self> {
@@ -85,7 +86,14 @@ impl GroupReplay {
             frames: 0,
             limit: frame_limit,
             failed: false,
+            structural: false,
         })
+    }
+    /// Validate retained groups without resurrecting pre-checkpoint producers.
+    pub(crate) fn structural(anchor: ReplayAnchor, frame_limit: usize) -> Result<Self> {
+        let mut group = Self::new(anchor, frame_limit)?;
+        group.structural = true;
+        Ok(group)
     }
     fn begin(&mut self) -> Result<()> {
         if self.failed {
@@ -105,7 +113,7 @@ impl GroupReplay {
     pub fn native(&mut self, summary: &NativeSummary) -> Result<()> {
         self.begin()?;
         if self.pending.is_some()
-            || self.staged.last_epoch.is_none()
+            || (!self.structural && self.staged.last_epoch.is_none())
             || summary.stored_position() != Some((self.staged.c, self.staged.leader_epoch))
         {
             return Err(ReducerError::Invalid);
@@ -155,6 +163,29 @@ impl GroupReplay {
             }
             let pid = native.producer_id();
             let (offset, _) = native.stored_position().ok_or(ReducerError::Invalid)?;
+            if self.structural {
+                let PartitionCommand::ProducerActivity {
+                    producer_id,
+                    epoch,
+                    batch_base_offset,
+                    batch_last_offset,
+                    ..
+                } = command
+                else {
+                    return Err(ReducerError::Invalid);
+                };
+                if producer_id != pid
+                    || epoch != native.producer_epoch()
+                    || batch_base_offset != offset
+                    || batch_last_offset != self.staged.c - 1
+                {
+                    return Err(ReducerError::Invalid);
+                }
+                self.staged.broker_time = assigned_broker_time_ms;
+                self.pending = None;
+                self.accept();
+                return Ok(());
+            }
             let state = replay_batch(
                 pid,
                 self.state(pid, base)?,
@@ -206,6 +237,11 @@ impl GroupReplay {
                 } => {
                     if expiration_broker_time_ms < self.staged.broker_time {
                         return Err(ReducerError::Invalid);
+                    }
+                    if self.structural {
+                        self.staged.broker_time = expiration_broker_time_ms;
+                        self.accept();
+                        return Ok(());
                     }
                     let state = self.state(producer_id, base)?.ok_or(ReducerError::Stale)?;
                     replay_expiry(producer_id, state, command)?;
