@@ -76,3 +76,23 @@ revision before repair; none failed. A self-review correction funded the result'
 extra durable scalar and the complete selected matrix passed again afterward.
 Independent architecture/failure review, PR and current-head CI remain separate
 delivery gates; these local results do not claim them.
+
+PR #17's first full polling CI inventory found two existing exact publication
+ledger failures (375 passed, two failed). The inline test fixture had enlarged
+the shared helper variant by 64 bytes: three standalone plans added 192 bytes,
+one session added 320 and two sessions added 640. The repair shares the barrier
+fixture and entry gate through the original single optional alias slot; fixture
+backing is allocated by qualification setup, not broker preflight. All independent
+byte/count/refund assertions remain unchanged. The repaired full polling library
+inventory (`cargo test --locked --no-fail-fast -p kascada --lib --
+--test-threads=1`, through dev-build) passed 377/377, exit 0. Production layouts
+and synchronization semantics are unchanged by this test-only repair.
+
+After repair, focused native recovery passed 17/17 and reconciliation 10/10,
+each exit 0. An additional native publication-session inventory passed 18/19
+(exit 101): the unchanged source-opcode unwind fixture timed out waiting to
+observe a submitted opcode (`session/tests.rs:515`), then its controller
+disconnected (`:664`). A focused native repetition failed identically. Its exact
+publication ledger tests passed unchanged. No baseline attribution is established,
+and this additional native timing failure remains reported rather than repaired
+outside KAS-45's scope; full native publication-session qualification is unverified.

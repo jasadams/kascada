@@ -907,7 +907,7 @@ impl Drop for SyncFixtureReset {
     }
 }
 fn install_sync_fixture(fixture: crate::io::FixtureReconciliation) -> SyncFixtureReset {
-    crate::io::RECONCILIATION_FIXTURE.with(|f| *f.borrow_mut() = Some(fixture));
+    crate::io::RECONCILIATION_FIXTURE.with(|f| *f.borrow_mut() = Some(fixture.into_shared()));
     SyncFixtureReset
 }
 

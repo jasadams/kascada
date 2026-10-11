@@ -141,7 +141,10 @@ fn configure(
     let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input else {
         unreachable!("reconciliation fixture input")
     };
-    body.gate = Some(gate);
+    body.fixture = Some(Arc::new(FixtureReconciliationPlan {
+        entry: Some(gate),
+        barriers: None,
+    }));
     body.panic_body = panic_body;
 }
 async fn pending_close(wait: &mut Pin<Box<CloseWait>>) {
@@ -643,13 +646,16 @@ fn read_only_resync_body_panics_at_file_or_name_barrier_never_deliver_witnesses(
                 let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input else {
                     unreachable!()
                 };
-                body.fixture = Some(FixtureReconciliation {
-                    target: Some(("orphan".to_owned(), barrier)),
-                    gate: Some(gate.clone()),
-                    fail: false,
-                    panic: true,
-                    trace: Default::default(),
-                });
+                body.fixture = Some(
+                    FixtureReconciliation {
+                        target: Some(("orphan".to_owned(), barrier)),
+                        gate: Some(gate.clone()),
+                        fail: false,
+                        panic: true,
+                        trace: Default::default(),
+                    }
+                    .into_shared(),
+                );
             }
             let receipt = permit.execute().map_err(|(_, e)| error(e))?;
             gate.wait_entered().await;

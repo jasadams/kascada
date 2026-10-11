@@ -178,8 +178,6 @@ impl IoAdapter {
                 _box: credit,
                 _paths: paths,
                 #[cfg(test)]
-                gate: None,
-                #[cfg(test)]
                 panic_body: None,
                 #[cfg(test)]
                 fixture: FIXTURE.with(|f| f.borrow().clone()),
@@ -247,8 +245,6 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
         _box,
         _paths,
         #[cfg(test)]
-        gate,
-        #[cfg(test)]
         panic_body,
         #[cfg(test)]
         fixture,
@@ -262,7 +258,7 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
     let mut namespace_may_have_changed = false;
     let work = (|| {
         #[cfg(test)]
-        if let Some(gate) = &gate {
+        if let Some(gate) = fixture.as_ref().and_then(|f| f.entry.as_ref()) {
             gate.helper_wait()?;
         }
         #[cfg(test)]
@@ -367,11 +363,9 @@ pub(super) struct ReconciliationBody {
     _box: Lease,
     _paths: Lease,
     #[cfg(test)]
-    gate: Option<publication::FixturePublicationGate>,
-    #[cfg(test)]
     panic_body: Option<bool>,
     #[cfg(test)]
-    fixture: Option<FixtureReconciliation>,
+    fixture: Option<std::sync::Arc<FixtureReconciliationPlan>>,
 }
 #[cfg(test)]
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -392,17 +386,33 @@ pub(crate) struct FixtureReconciliation {
     /// Records arrival immediately before the real syscall (never success).
     pub(crate) trace: std::sync::Arc<std::sync::Mutex<Vec<(String, FixtureBarrier)>>>,
 }
+/// Qualification setup owns all instrumentation backing. The helper retains
+/// one alias in the former entry-gate slot, preserving the physical job layout.
+#[cfg(test)]
+pub(crate) struct FixtureReconciliationPlan {
+    entry: Option<publication::FixturePublicationGate>,
+    barriers: Option<FixtureReconciliation>,
+}
+#[cfg(test)]
+impl FixtureReconciliation {
+    pub(crate) fn into_shared(self) -> std::sync::Arc<FixtureReconciliationPlan> {
+        std::sync::Arc::new(FixtureReconciliationPlan {
+            entry: None,
+            barriers: Some(self),
+        })
+    }
+}
 #[cfg(test)]
 thread_local! {
-    pub(crate) static FIXTURE: RefCell<Option<FixtureReconciliation>> = const { RefCell::new(None) };
+    pub(crate) static FIXTURE: RefCell<Option<std::sync::Arc<FixtureReconciliationPlan>>> = const { RefCell::new(None) };
 }
 #[cfg(test)]
 fn fixture_barrier(
-    fixture: &Option<FixtureReconciliation>,
+    fixture: &Option<std::sync::Arc<FixtureReconciliationPlan>>,
     name: &str,
     barrier: FixtureBarrier,
 ) -> std::io::Result<()> {
-    if let Some(f) = fixture {
+    if let Some(f) = fixture.as_ref().and_then(|f| f.barriers.as_ref()) {
         f.trace.lock().unwrap().push((name.to_owned(), barrier));
         if f.target
             .as_ref()
