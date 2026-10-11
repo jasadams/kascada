@@ -167,6 +167,9 @@ pub struct DirectoryHandle {
     pub(super) file: FileHandle,
 }
 impl DirectoryHandle {
+    pub(crate) fn is_exclusively_held(&self) -> bool {
+        self.file.is_exclusively_held()
+    }
     pub fn root_identity(&self) -> RootInode {
         self.root().identity()
     }

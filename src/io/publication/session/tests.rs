@@ -910,8 +910,18 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
         assert_eq!(standalone.items-shared.items,2);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
         {
-            assert_eq!(standalone.bytes-before.bytes,796352);
-            assert_eq!(shared.bytes-before.bytes,542744);
+            struct BeforeGrowthObservation {
+                _state: std::sync::Mutex<crate::io::CloseState>,
+                _claimed: std::sync::atomic::AtomicBool,
+                _owner: crate::runtime::OwnerToken,
+                _root: Option<crate::storage::root::RootInode>,
+            }
+            assert_eq!(size_of::<crate::io::CloseControl>(), size_of::<BeforeGrowthObservation>() + 8);
+            // Three candidates each retain one CloseControl. Its in-place
+            // AtomicU64 growth-obligation observation adds eight funded bytes
+            // per candidate; task, helper and descriptor counts are unchanged.
+            assert_eq!(standalone.bytes-before.bytes,796376);
+            assert_eq!(shared.bytes-before.bytes,542768);
         }
         drop((session,observer));
         assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
@@ -960,7 +970,7 @@ fn two_partition_preflights_keep_work_counts_independent_and_refund_exactly() {
         assert_eq!(two.items - before.items, 2 * (one.items - before.items));
         assert_eq!(two.items - before.items, 70);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
-        assert_eq!(two.bytes - before.bytes, 1085488);
+        assert_eq!(two.bytes - before.bytes, 1085536);
         eprintln!(
             "TWO_PARTITION_LEDGER {} items/{} bytes",
             two.items - before.items,

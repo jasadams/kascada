@@ -665,7 +665,7 @@ struct GrowthAnchor {
 pub(crate) struct OwnedGrowthClaim {
     anchor: GrowthAnchor,
     claim_id: u64,
-    identity: crate::io::FileIdentity,
+    identity: crate::io::GrowthIdentity,
     category: Option<crate::resources::Lease>,
     total: crate::resources::Lease,
     _owner_local: std::marker::PhantomData<std::rc::Rc<()>>,
@@ -702,7 +702,9 @@ impl OwnedGrowthClaim {
         {
             return Err(ReserveError::Impossible);
         }
-        let identity = identity.try_clone().map_err(|_| ReserveError::Exhausted)?;
+        let identity = identity
+            .claim_growth()
+            .map_err(|_| ReserveError::Exhausted)?;
         let claim_id = budgets.nonce()?;
         let category = category_budget
             .map(|b| b.try_reserve(Capacity::new(bytes, 0)))
@@ -844,6 +846,7 @@ impl OwnedGrowthClaim {
             category,
             total,
             claim_id,
+            identity,
             ..
         } = self;
         if let Some(category) = category {
@@ -862,6 +865,7 @@ impl OwnedGrowthClaim {
             .expect("same total and checked bounded aggregate");
         owner.leases.growth_version += 1; // checked before either merge
         owner.leases.last_growth_claim = claim_id;
+        drop(identity); // Only after the exact extent/version is installed.
         Ok(())
     }
 }
@@ -1073,6 +1077,55 @@ mod owned_growth_tests {
                 7,
             ))
             .unwrap()
+    }
+    #[test]
+    fn growth_observation_follows_reserve_failure_refusal_merge_and_drop() {
+        let fixture = Fixture::new();
+        check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
+            let _slots = funded_slots(&ctx);
+            let disk = fixture_disk(100);
+            let (_, _, mut ledger) = object(
+                &ctx,
+                &io,
+                &root,
+                &disk,
+                "growth-observation",
+                "growth-observation.tmp",
+            )
+            .await?;
+            let (_, _, mut foreign) = object(
+                &ctx,
+                &io,
+                &root,
+                &disk,
+                "growth-foreign",
+                "growth-foreign.tmp",
+            )
+            .await?;
+            assert!(!ledger.file_identity().unwrap().has_growth_obligations());
+            assert!(ledger.preclaim_owned_growth(&disk, 1000).is_err());
+            assert!(
+                !ledger.file_identity().unwrap().has_growth_obligations(),
+                "reservation rollback retires guard"
+            );
+            let first = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let following = first.preclaim_following(&disk, 11).map_err(error)?;
+            assert!(ledger.file_identity().unwrap().has_growth_obligations());
+            let (first, _) = first.merge(&mut foreign).expect_err("foreign merge");
+            assert!(ledger.file_identity().unwrap().has_growth_obligations());
+            first.merge(&mut ledger).map_err(|(_, e)| error(e))?;
+            assert!(
+                ledger.file_identity().unwrap().has_growth_obligations(),
+                "following remains live"
+            );
+            following.merge(&mut ledger).map_err(|(_, e)| error(e))?;
+            assert!(!ledger.file_identity().unwrap().has_growth_obligations());
+            let claim = ledger.preclaim_owned_growth(&disk, 5).map_err(error)?;
+            drop(claim);
+            assert!(!ledger.file_identity().unwrap().has_growth_obligations());
+            assert_eq!(ledger.charge(), Capacity::new(28, 1));
+            Ok(())
+        });
     }
     #[test]
     fn owned_following_claim_merges_without_new_admission_and_uncertainty_retains_capacity() {

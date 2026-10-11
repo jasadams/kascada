@@ -14,6 +14,8 @@ struct FileMetadataJob {
     root: Option<RootLease>,
     fd: i32,
     output: LeasedArc<Completion<std::io::Result<FileMetadata>>>,
+    named: Option<(i32, CString)>,
+    _name_credit: Lease,
     _box: Lease,
 }
 impl Dispatchable for FileMetadataJob {
@@ -21,6 +23,9 @@ impl Dispatchable for FileMetadataJob {
         let result = (|| {
             if let Some(root) = &self.root {
                 verify_root(root)?;
+            }
+            if let Some((directory, name)) = &self.named {
+                super::publication::verify_named_regular(*directory, self.fd, name)?;
             }
             let mut stat: libc::stat = unsafe { std::mem::zeroed() };
             // SAFETY: exact descriptor held by accepted handle/SharedFd references.
@@ -88,9 +93,51 @@ impl IoAdapter {
         self: &Rc<Self>,
         file: &FileHandle,
     ) -> Result<Receipt<Result<FileMetadata, IoError>>, IoError> {
+        self.metadata_inner(file, None)
+    }
+    /// Exact no-follow regular-name binding to the already owned descriptor.
+    /// No new descriptor, ledger or pathname adoption is created.
+    pub(crate) fn named_file_metadata(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        file: &FileHandle,
+        name: &str,
+    ) -> Result<Receipt<Result<FileMetadata, IoError>>, IoError> {
+        directory.validate(self)?;
+        if !valid_component(name)
+            || file
+                .core
+                .get()
+                .root
+                .as_ref()
+                .is_none_or(|root| root.identity() != directory.root_identity())
+        {
+            return Err(IoError::Invalid);
+        }
+        self.metadata_inner(file, Some((directory, name)))
+    }
+    fn metadata_inner(
+        self: &Rc<Self>,
+        file: &FileHandle,
+        named: Option<(&DirectoryHandle, &str)>,
+    ) -> Result<Receipt<Result<FileMetadata, IoError>>, IoError> {
         file.validate(self)?;
         let job = self.reserve(size_of::<FileMetadataJob>() as u64, false)?;
         let file = file.try_clone()?;
+        let name_bytes = named.map_or(0, |(_, name)| name.len() + 1);
+        let named_credit = self
+            .ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(name_bytes as u64, 0))?;
+        let named = named
+            .map(|(directory, name)| {
+                Ok::<_, IoError>((
+                    directory.try_clone()?,
+                    CString::new(name).map_err(|_| IoError::Invalid)?,
+                ))
+            })
+            .transpose()?;
         let root = file
             .core
             .get()
@@ -116,13 +163,28 @@ impl IoAdapter {
         let (receipt, output) = self.helper_output()?;
         let mut waiter = self.ctx.file_helpers().capacity_waiter()?;
         let helpers = self.ctx.file_helpers().clone();
+        let (directory_pin, name) = match named {
+            Some((directory, name)) => (Some(directory), Some(name)),
+            None => (None, None),
+        };
         self.launch(job, async move {
             let _verification = verification;
+            let named_fd = directory_pin
+                .as_ref()
+                .map(|directory| directory.file.fd())
+                .transpose()?;
             let fd = file.fd().expect("accepted metadata file");
             let mut helper = FileMetadataJob {
                 root,
                 fd: fd.as_raw_fd(),
                 output,
+                named: name.map(|name| {
+                    (
+                        named_fd.as_ref().expect("named directory pin").as_raw_fd(),
+                        name,
+                    )
+                }),
+                _name_credit: named_credit,
                 _box: credit,
             };
             loop {
@@ -138,7 +200,9 @@ impl IoAdapter {
                     }
                 }
             }
-            receipt.wait()?.await?.map_err(IoError::System)
+            let result = receipt.wait()?.await?.map_err(IoError::System);
+            drop(directory_pin);
+            result
         })
     }
     /// No-create, fixed-depth directory traversal. A missing Active namespace is
