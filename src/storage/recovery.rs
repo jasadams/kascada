@@ -230,7 +230,7 @@ pub(crate) fn replay_stable<'a>(
     origin: Origin,
 ) -> Result<impl Future<Output = Result<NonservingReplay>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
-    let work = run(owner, io, directory, origin, None, false);
+    let work = run(owner, io, directory, origin, None, false, false);
     let credit = pool
         .try_reserve(Capacity::new(
             (size_of_val(&work) + size_of::<Lease>()) as u64,
@@ -261,6 +261,7 @@ pub(crate) fn replay_and_resynchronize_stable<'a>(
             origin,
             Some(SyncPath { root, ancestors }),
             false,
+            false,
         )
         .await?;
         let durable = replay.workspace.anchor()?.c;
@@ -284,6 +285,7 @@ async fn run(
     origin: Origin,
     sync: Option<SyncPath<'_>>,
     resume_absent: bool,
+    existing_successor: bool,
 ) -> Result<NonservingReplay> {
     let ctx = owner.context().clone();
     let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 514)
@@ -356,6 +358,9 @@ async fn run(
         if row.status == 1 {
             if !resume_absent || rows.len() + 1 != count {
                 return Err(RecoveryError::Refused);
+            }
+            if existing_successor {
+                names.push(Name::new(row.generation, false));
             }
         } else {
             if resume_absent && row.status != 3 {
@@ -486,6 +491,9 @@ async fn run(
     }
     replay.workspace().map_err(refused)?;
     drop(replay);
+    if existing_successor {
+        keys.push(custody.import_next()?.await?);
+    }
     for key in std::iter::once(state_key)
         .chain(std::iter::once(checkpoint_key))
         .chain(keys.into_iter().filter(|key| custody.file(*key).is_some()))

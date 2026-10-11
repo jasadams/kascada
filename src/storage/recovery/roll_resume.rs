@@ -59,8 +59,31 @@ pub(crate) fn resume_absent_successor<'a>(
     directory: &'a DirectoryHandle,
     origin: Origin,
 ) -> Result<impl Future<Output = Result<ResumedRoll>> + use<'a>> {
+    resume_pending(owner, io, root, ancestors, directory, origin, false)
+}
+
+pub(crate) fn resume_existing_successor<'a>(
+    owner: PartitionOwner,
+    io: Rc<IoAdapter>,
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
+    directory: &'a DirectoryHandle,
+    origin: Origin,
+) -> Result<impl Future<Output = Result<ResumedRoll>> + use<'a>> {
+    resume_pending(owner, io, root, ancestors, directory, origin, true)
+}
+
+fn resume_pending<'a>(
+    owner: PartitionOwner,
+    io: Rc<IoAdapter>,
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
+    directory: &'a DirectoryHandle,
+    origin: Origin,
+    existing: bool,
+) -> Result<impl Future<Output = Result<ResumedRoll>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
-    let work = resume(owner, io, root, ancestors, directory, origin);
+    let work = resume(owner, io, root, ancestors, directory, origin, existing);
     let credit = pool.try_reserve(Capacity::new(
         (size_of_val(&work) + size_of::<Pin<Box<()>>>() + size_of::<Lease>()) as u64,
         1,
@@ -80,6 +103,7 @@ async fn resume(
     ancestors: &[&str],
     directory: &DirectoryHandle,
     origin: Origin,
+    existing: bool,
 ) -> Result<ResumedRoll> {
     #[cfg(test)]
     let fixture = FIXTURE.with(|f| f.borrow_mut().take());
@@ -90,6 +114,7 @@ async fn resume(
         origin,
         Some(SyncPath { root, ancestors }),
         true,
+        existing,
     )
     .await?;
     #[cfg(test)]
@@ -104,14 +129,16 @@ async fn resume(
     let generation = pending.new_generation;
     let name = Name::new(generation, false);
     // Absence is a refusal boundary, not permission to recreate an Active file.
-    let probe = io.open_directory_file(directory, name.as_str())?;
-    let absent = probe.wait()?.await?;
-    probe.validate_owner(&ctx)?;
-    match absent {
-        Err(crate::io::IoError::System(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
-        _ => return Err(RecoveryError::Refused),
+    if !existing {
+        let probe = io.open_directory_file(directory, name.as_str())?;
+        let absent = probe.wait()?.await?;
+        probe.validate_owner(&ctx)?;
+        match absent {
+            Err(crate::io::IoError::System(e)) if e.kind() == std::io::ErrorKind::NotFound => {}
+            _ => return Err(RecoveryError::Refused),
+        }
+        drop(probe);
     }
-    drop(probe);
     let old_index = facts
         .rows
         .len()
@@ -208,7 +235,34 @@ async fn resume(
     }
     let ([intent, header, active], _, _, _) = encoded.into_parts();
     drop(intent);
-    let lengths = [header.as_slice().len(), active.as_slice().len()];
+    let existing_key = if existing {
+        let key = replay
+            .custody
+            .key_at(facts.rows.len() + 1)
+            .ok_or(RecoveryError::Refused)?;
+        if replay
+            .custody
+            .metadata(key)
+            .ok_or(RecoveryError::Refused)?
+            .length
+            != 160
+        {
+            return Err(RecoveryError::Refused);
+        }
+        let bytes = replay.custody.read_source(key, 0, 160).await?;
+        if bytes.as_slice() != header.as_slice() {
+            return Err(RecoveryError::Refused);
+        }
+        Some(key)
+    } else {
+        None
+    };
+    let lengths = if existing {
+        [active.as_slice().len(), 0]
+    } else {
+        [header.as_slice().len(), active.as_slice().len()]
+    };
+    let stages = if existing { 1 } else { 2 };
     let state_key = replay.custody.state_key().ok_or(RecoveryError::Refused)?;
     let old_state = replay
         .custody
@@ -224,20 +278,29 @@ async fn resume(
     let mut permit = io
         .prepare_remaining_publication_session(
             directory,
-            RemainingSession::MissingHeader([
-                SessionFile {
-                    temporary: tmp0,
-                    final_name: name.as_str(),
-                    policy: PublicationPolicy::NewGeneration,
-                    buffer: header,
-                },
-                SessionFile {
+            if existing {
+                RemainingSession::ExistingHeader(SessionFile {
                     temporary: tmp1,
                     final_name: "partition.state",
                     policy: PublicationPolicy::ReplacePartitionState,
                     buffer: active,
-                },
-            ]),
+                })
+            } else {
+                RemainingSession::MissingHeader([
+                    SessionFile {
+                        temporary: tmp0,
+                        final_name: name.as_str(),
+                        policy: PublicationPolicy::NewGeneration,
+                        buffer: header,
+                    },
+                    SessionFile {
+                        temporary: tmp1,
+                        final_name: "partition.state",
+                        policy: PublicationPolicy::ReplacePartitionState,
+                        buffer: active,
+                    },
+                ])
+            },
             predecessor,
         )
         .map_err(|(_, _, e)| RecoveryError::Io(e))?;
@@ -251,14 +314,14 @@ async fn resume(
         }
     }
     let mut disk: [Option<BoundPendingPhysicalDisk>; 2] = [None, None];
-    for index in 0..2 {
+    for index in 0..stages {
         disk[index] = Some(
             ctx.disk()
                 .try_preclaim_object(DiskClass::Temporary, lengths[index] as u64)
                 .map_err(|_| RecoveryError::Refused)?
                 .preclaim_destination(
                     ctx.disk(),
-                    if index == 0 {
+                    if !existing && index == 0 {
                         DiskClass::Log
                     } else {
                         DiskClass::Checkpoint
@@ -267,6 +330,12 @@ async fn resume(
                 .map_err(|(_, _)| RecoveryError::Refused)?
                 .bind_file_identity(permit.file_identity(index)?),
         );
+    }
+    if let Some(key) = existing_key {
+        replay
+            .custody
+            .resynchronize_open(key, root, ancestors)
+            .await?;
     }
     scope
         .validate_accepted(&ctx)
@@ -279,7 +348,7 @@ async fn resume(
     let mut session = permit.start();
     let mut files: [Option<StoredFile>; 2] = [None, None];
     let mut displacement = None;
-    for index in 0..2 {
+    for index in 0..stages {
         guard
             .scope
             .validate_accepted(&ctx)
@@ -293,7 +362,7 @@ async fn resume(
         if completed.bytes_completed != lengths[index] {
             return Err(RecoveryError::Refused);
         }
-        if index == 1 {
+        if index + 1 == stages {
             displacement = published.take_displaced();
         }
         let (file, dir, witness) = published.into_parts();
@@ -306,7 +375,8 @@ async fn resume(
         files[index] = Some(StoredFile::bound(file, physical));
         drop(dir);
         #[cfg(test)]
-        if index == 0
+        if !existing
+            && index == 0
             && let Some(gate) = fixture.as_ref().and_then(|f| f.after_header.as_ref())
         {
             gate.owner_wait()
@@ -326,6 +396,10 @@ async fn resume(
         .owner()
         .verify_storage()
         .map_err(|_| RecoveryError::Refused)?;
+    if let Some(key) = existing_key {
+        files[1] = files[0].take();
+        files[0] = Some(replay.custody.take_imported(key)?);
+    }
     guard.armed = false;
     Ok(ResumedRoll {
         intent_replay: replay,
