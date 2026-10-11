@@ -181,6 +181,8 @@ impl IoAdapter {
                 gate: None,
                 #[cfg(test)]
                 panic_body: None,
+                #[cfg(test)]
+                fixture: FIXTURE.with(|f| f.borrow().clone()),
             }),
         };
         let Prepared {
@@ -248,6 +250,8 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
         gate,
         #[cfg(test)]
         panic_body,
+        #[cfg(test)]
+        fixture,
     } = job;
     let mut result = ReconciliationCompletion {
         existing: std::array::from_fn(|_| None),
@@ -277,12 +281,18 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
                 true,
                 false,
             )?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::AncestorChild(i))?;
             helper_sync(child.as_raw_fd())?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::AncestorParent(i))?;
             helper_sync(parent)?;
             parent = child.as_raw_fd();
             *slot = Some(child);
         }
         if depth == 0 {
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::Root)?;
             helper_sync(root_fd)?;
         }
         let mut traversed: libc::stat = unsafe { std::mem::zeroed() };
@@ -303,7 +313,11 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
             action = ReconciliationAction::Existing(i);
             verify_root(&root)?;
             verify_named_regular(directory_fd, file.fd, &file.name)?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, file.name.to_str().unwrap(), FixtureBarrier::File)?;
             helper_sync(file.fd)?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, file.name.to_str().unwrap(), FixtureBarrier::Name)?;
             helper_sync(directory_fd)?;
             result.existing[i] = Some(NamespacePublicationWitness::completed(file.identity));
         }
@@ -356,6 +370,54 @@ pub(super) struct ReconciliationBody {
     gate: Option<publication::FixturePublicationGate>,
     #[cfg(test)]
     panic_body: Option<bool>,
+    #[cfg(test)]
+    fixture: Option<FixtureReconciliation>,
+}
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FixtureBarrier {
+    AncestorChild(usize),
+    AncestorParent(usize),
+    Root,
+    File,
+    Name,
+}
+#[cfg(test)]
+#[derive(Clone)]
+pub(crate) struct FixtureReconciliation {
+    pub(crate) target: Option<(String, FixtureBarrier)>,
+    pub(crate) gate: Option<publication::FixturePublicationGate>,
+    pub(crate) fail: bool,
+    pub(crate) panic: bool,
+    /// Records arrival immediately before the real syscall (never success).
+    pub(crate) trace: std::sync::Arc<std::sync::Mutex<Vec<(String, FixtureBarrier)>>>,
+}
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FIXTURE: RefCell<Option<FixtureReconciliation>> = const { RefCell::new(None) };
+}
+#[cfg(test)]
+fn fixture_barrier(
+    fixture: &Option<FixtureReconciliation>,
+    name: &str,
+    barrier: FixtureBarrier,
+) -> std::io::Result<()> {
+    if let Some(f) = fixture {
+        f.trace.lock().unwrap().push((name.to_owned(), barrier));
+        if f.target
+            .as_ref()
+            .is_some_and(|(n, b)| n == name && *b == barrier)
+        {
+            if let Some(gate) = &f.gate {
+                gate.helper_wait()?;
+            }
+            assert!(!f.panic, "qualification barrier body panic");
+            if f.fail {
+                return Err(std::io::Error::from_raw_os_error(libc::EIO));
+            }
+        }
+    }
+    Ok(())
 }
 pub(super) fn failed_reconciliation() -> ReconciliationCompletion {
     ReconciliationCompletion {

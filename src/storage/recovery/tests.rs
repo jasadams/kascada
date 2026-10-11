@@ -249,8 +249,7 @@ fn retained_prefix_deletion_and_expired_checkpoint_do_not_resurrect_producers() 
     }
 }
 
-#[test]
-fn complete_active_group_with_unknown_prior_reply_is_adopted_and_read_back_exactly() {
+fn active_group_fixture() -> (Fixture, Vec<u8>) {
     use crate::codec::envelope::{CommitSeal, FrameHeader, FrameKind, PartitionCommand};
     let f = fixture("none");
     let mut group = std::fs::read(f.0.join("segment-0000000000000005.log")).unwrap();
@@ -287,6 +286,11 @@ fn complete_active_group_with_unknown_prior_reply_is_adopted_and_read_back_exact
     );
     let expected = group[native..native_end].to_vec();
     std::fs::write(f.0.join("segment-0000000000000006.log"), &group).unwrap();
+    (f, expected)
+}
+#[test]
+fn complete_active_group_with_unknown_prior_reply_is_adopted_and_read_back_exactly() {
+    let (f, expected) = active_group_fixture();
     for boot in [1, 2] {
         let expected = expected.clone();
         check(&f.0, boot, 7, boot, move |ctx, io, root, owner, _| {
@@ -881,4 +885,467 @@ fn long_history_refusal_and_entered_cancellation_preserve_actual_retirement_boun
             },
         );
     }
+}
+
+fn sync_fixture(
+    target: Option<(&str, crate::io::FixtureBarrier)>,
+    gate: Option<crate::io::publication::FixturePublicationGate>,
+    fail: bool,
+) -> crate::io::FixtureReconciliation {
+    crate::io::FixtureReconciliation {
+        target: target.map(|(n, b)| (n.to_owned(), b)),
+        gate,
+        fail,
+        panic: false,
+        trace: Default::default(),
+    }
+}
+struct SyncFixtureReset;
+impl Drop for SyncFixtureReset {
+    fn drop(&mut self) {
+        crate::io::RECONCILIATION_FIXTURE.with(|f| *f.borrow_mut() = None);
+    }
+}
+fn install_sync_fixture(fixture: crate::io::FixtureReconciliation) -> SyncFixtureReset {
+    crate::io::RECONCILIATION_FIXTURE.with(|f| *f.borrow_mut() = Some(fixture));
+    SyncFixtureReset
+}
+
+#[test]
+fn recovered_d_c_requires_all_real_source_state_checkpoint_name_and_root_barriers() {
+    use crate::io::FixtureBarrier;
+    for codec in ["none", "lz4"] {
+        let f = fixture(codec);
+        let before: Vec<_> = std::fs::read_dir(&f.0)
+            .unwrap()
+            .map(|entry| {
+                let path = entry.unwrap().path();
+                (path.clone(), std::fs::read(path).unwrap())
+            })
+            .collect();
+        check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let fixture = sync_fixture(None, None, false);
+            let trace = fixture.trace.clone();
+            let _reset = install_sync_fixture(fixture);
+            let recovered = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+            assert_eq!(
+                (
+                    recovered.durable(),
+                    recovered.replay().workspace().anchor().unwrap().c
+                ),
+                (9, 9)
+            );
+            assert_eq!(recovered.replay().state().header().revision, 11);
+            assert_eq!(recovered.replay().checkpoint().header().revision, 3);
+            assert_eq!(ctx.disk().ordinary_used().items, 6);
+            let trace = trace.lock().unwrap();
+            assert_eq!(trace.len(), 18);
+            for name in [
+                "segment-0000000000000001.log",
+                "segment-0000000000000003.log",
+                "segment-0000000000000005.log",
+                "segment-0000000000000006.log",
+                "partition.state",
+                "checkpoint-0000000000000007",
+            ] {
+                assert_eq!(
+                    trace
+                        .iter()
+                        .filter(|(n, b)| n == name && *b == FixtureBarrier::File)
+                        .count(),
+                    1
+                );
+                assert_eq!(
+                    trace
+                        .iter()
+                        .filter(|(n, b)| n == name && *b == FixtureBarrier::Name)
+                        .count(),
+                    1
+                );
+            }
+            assert_eq!(
+                trace
+                    .iter()
+                    .filter(|(_, b)| *b == FixtureBarrier::Root)
+                    .count(),
+                6
+            );
+            Ok(())
+        });
+        for (path, bytes) in before {
+            assert_eq!(std::fs::read(path).unwrap(), bytes);
+        }
+    }
+}
+
+#[test]
+fn every_required_barrier_error_refuses_recovered_d_c_without_mutating_bytes() {
+    use crate::io::FixtureBarrier;
+    let mut targets = vec![("", FixtureBarrier::Root)];
+    for name in [
+        "segment-0000000000000001.log",
+        "segment-0000000000000003.log",
+        "segment-0000000000000005.log",
+        "segment-0000000000000006.log",
+        "partition.state",
+        "checkpoint-0000000000000007",
+    ] {
+        targets.push((name, FixtureBarrier::File));
+        targets.push((name, FixtureBarrier::Name));
+    }
+    for target in targets {
+        let f = fixture("none");
+        let state = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let fixture = sync_fixture(Some(target), None, true);
+            let trace = fixture.trace.clone();
+            let _reset = install_sync_fixture(fixture);
+            let recovered = replay_and_resynchronize_stable(
+                owner,
+                io.clone(),
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await;
+            assert!(
+                matches!(recovered, Err(RecoveryError::Import(super::super::reconciliation_custody::ImportError::Io(crate::io::IoError::System(ref e)))) if e.raw_os_error() == Some(libc::EIO)),
+                "target {target:?}"
+            );
+            assert_eq!(
+                trace.lock().unwrap().last(),
+                Some(&(target.0.to_owned(), target.1))
+            );
+            let physical = ctx.disk().ordinary_used();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while ctx.snapshot().helpers.outstanding != 0 || io.snapshot().jobs.current.items != 0 {
+                assert!(std::time::Instant::now() < deadline);
+                ctx.reap_bounded().map_err(error)?;
+                turn().await;
+            }
+            assert_eq!(ctx.disk().ordinary_used(), physical);
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), state);
+    }
+}
+
+#[test]
+fn persisted_unobserved_active_group_qualifies_only_after_resync_and_restarts_exactly() {
+    let (f, expected) = active_group_fixture();
+    for boot in [1, 2] {
+        let expected = expected.clone();
+        check(&f.0, boot, 7, boot, move |ctx, io, root, owner, _| {
+            let expected = expected.clone();
+            async move {
+                let r = io.root_directory(&root).map_err(error)?;
+                let dir = r
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(r);
+                let mut recovered = replay_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+                assert_eq!(recovered.durable(), 12);
+                let p = recovered
+                    .replay()
+                    .workspace()
+                    .producer(42)
+                    .unwrap()
+                    .unwrap();
+                assert_eq!(
+                    (p.next_sequence, p.activity_revision, p.ranges().count()),
+                    (10, 4, 4)
+                );
+                assert_eq!(
+                    recovered
+                        .replay
+                        .read_source(3, 192, 2160)
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?
+                        .as_slice(),
+                    expected
+                );
+                assert_eq!(ctx.disk().ordinary_used().items, 6);
+                Ok(())
+            }
+        });
+    }
+}
+
+#[test]
+fn late_held_sync_drop_and_pressure_cannot_qualify_or_retire_accepted_custody() {
+    use crate::{
+        io::{FixtureBarrier, publication::FixturePublicationGate},
+        resources::Count,
+    };
+    for cancel in [false, true] {
+        let f = fixture("none");
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let gate = FixturePublicationGate::new();
+            let _reset = install_sync_fixture(sync_fixture(
+                Some(("partition.state", FixtureBarrier::Name)),
+                Some(gate.clone()),
+                false,
+            ));
+            let before = ctx.memory().pool(Pool::Checkpoint).used();
+            let cached = ctx.counts().budget(Count::CachedFiles).used();
+            let mut future = Box::pin(
+                replay_and_resynchronize_stable(
+                    owner,
+                    io.clone(),
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?,
+            );
+            std::future::poll_fn(|cx| {
+                assert!(future.as_mut().poll(cx).is_pending());
+                if gate.entered() {
+                    Poll::Ready(())
+                } else {
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                }
+            })
+            .await;
+            assert_eq!(ctx.disk().ordinary_used().items, 6);
+            assert_eq!(io.snapshot().sync_active, 1);
+            let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
+            let physical = ctx.disk().ordinary_used();
+            let pool = ctx.memory().pool(Pool::Native);
+            let pressure = if cancel {
+                None
+            } else {
+                Some(
+                    pool.try_reserve(Capacity::new(pool.limit().bytes - pool.used().bytes, 0))
+                        .unwrap(),
+                )
+            };
+            if cancel {
+                drop(future);
+                for _ in 0..32 {
+                    ctx.reap_bounded().map_err(error)?;
+                    turn().await;
+                }
+                assert_eq!(io.snapshot().sync_active, 1);
+                // Source/CP may retire, but the accepted state/root pins survive.
+                assert!(ctx.counts().budget(Count::FileDescriptors).used().items >= 3);
+                assert!(
+                    ctx.counts().budget(Count::FileDescriptors).used().items <= descriptors.items
+                );
+            } else {
+                gate.release();
+                assert!(future.await.is_err());
+            }
+            gate.release();
+            drop(pressure);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while ctx.memory().pool(Pool::Checkpoint).used() != before
+                || ctx.counts().budget(Count::CachedFiles).used() != cached
+                || io.snapshot().jobs.current.items != 0
+                || ctx.snapshot().helpers.outstanding != 0
+            {
+                assert!(std::time::Instant::now() < deadline);
+                ctx.reap_bounded().map_err(error)?;
+                turn().await;
+            }
+            assert_eq!(ctx.disk().ordinary_used(), physical);
+            Ok(())
+        });
+    }
+}
+
+#[test]
+fn nested_ancestor_barriers_and_exact_directory_binding_gate_recovered_d_c() {
+    use crate::io::FixtureBarrier;
+    for target in [
+        None,
+        Some(FixtureBarrier::AncestorChild(0)),
+        Some(FixtureBarrier::AncestorParent(0)),
+        Some(FixtureBarrier::AncestorChild(1)),
+        Some(FixtureBarrier::AncestorParent(1)),
+    ] {
+        let f = fixture("none");
+        let files: Vec<_> = std::fs::read_dir(&f.0)
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .collect();
+        std::fs::create_dir_all(f.0.join("a/b")).unwrap();
+        for path in files {
+            std::fs::rename(&path, f.0.join("a/b").join(path.file_name().unwrap())).unwrap();
+        }
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let root_dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let r = io
+                .open_descendant_directory(&root_dir, &["a", "b"])
+                .map_err(error)?;
+            let dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let fixture = sync_fixture(target.map(|b| ("", b)), None, target.is_some());
+            let trace = fixture.trace.clone();
+            let _reset = install_sync_fixture(fixture);
+            let result = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &root_dir,
+                &["a", "b"],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await;
+            if let Some(target) = target {
+                assert!(result.is_err());
+                assert_eq!(trace.lock().unwrap().last(), Some(&(String::new(), target)));
+            } else {
+                assert_eq!(result.map_err(error)?.durable(), 9);
+                let trace = trace.lock().unwrap();
+                for b in [
+                    FixtureBarrier::AncestorChild(0),
+                    FixtureBarrier::AncestorParent(0),
+                    FixtureBarrier::AncestorChild(1),
+                    FixtureBarrier::AncestorParent(1),
+                ] {
+                    assert_eq!(trace.iter().filter(|(_, barrier)| *barrier == b).count(), 6);
+                }
+                assert_eq!(trace.len(), 36);
+            }
+            ctx.validate(&ctx.token()).map_err(error)?;
+            Ok(())
+        });
+    }
+}
+
+#[test]
+fn six_source_resynchronization_preserves_five_cached_descriptor_bound() {
+    use crate::{
+        config::BrokerConfig, resources::Count, storage::creation::tests::check_with_config,
+    };
+    let f = long_fixture();
+    let mut config = BrokerConfig {
+        shards: 1,
+        ..Default::default()
+    };
+    config.limits.cached_file_handles = 5;
+    check_with_config(
+        &f.0,
+        1,
+        7,
+        1,
+        config,
+        |ctx, io, root, owner, _| async move {
+            let r = io.root_directory(&root).map_err(error)?;
+            let dir = r
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(r);
+            let recovered = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+            assert_eq!(recovered.durable(), 12);
+            assert_eq!(recovered.replay().imported(), 8);
+            assert_eq!(ctx.disk().ordinary_used().items, 8);
+            assert!(
+                ctx.counts()
+                    .budget(Count::CachedFiles)
+                    .snapshot()
+                    .high_water
+                    .items
+                    <= 5
+            );
+            Ok(())
+        },
+    );
 }

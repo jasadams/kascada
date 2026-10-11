@@ -290,6 +290,53 @@ impl ReconciliationCustody {
         }
         self.entries().get(key.index)?.metadata
     }
+    /// Private one-file barrier through the canonical shared-helper custody.
+    /// The caller retains the physical ledger and supplies the root-locked path.
+    pub(super) async fn resynchronize_open(
+        &self,
+        key: ImportedKey,
+        root: &DirectoryHandle,
+        ancestors: &[&str],
+    ) -> Result<(), ImportError> {
+        self.owner().verify_storage().map_err(ImportError::Owner)?;
+        let stored = self.file(key).ok_or(ImportError::Invalid)?;
+        let file = stored.file();
+        let identity = file.identity().map_err(ImportError::Io)?;
+        let name = self.entries()[key.index].name();
+        let permit = self
+            .io
+            .prepare_reconciliation(
+                root,
+                ancestors,
+                self.directory(),
+                [Some(crate::io::ExistingFile { file, name }), None, None],
+                [None, None, None],
+            )
+            .map_err(ImportError::Io)?;
+        let receipt = permit.execute().map_err(|(_, e)| ImportError::Io(e))?;
+        let mut done = receipt
+            .wait()
+            .map_err(ImportError::Io)?
+            .await
+            .map_err(ImportError::Io)?;
+        receipt
+            .validate_owner(self.owner().context())
+            .map_err(ImportError::Io)?;
+        if let Some(failure) = done.failure.take() {
+            return Err(ImportError::Io(IoError::System(failure.error)));
+        }
+        if !done.existing[0]
+            .as_ref()
+            .is_some_and(|w| w.matches(&identity))
+        {
+            return Err(ImportError::Invalid);
+        }
+        drop((done, receipt));
+        if Some(named_metadata(self, key).await?) != self.metadata(key) {
+            return Err(ImportError::Invalid);
+        }
+        self.owner().verify_storage().map_err(ImportError::Owner)
+    }
     /// Adopt the already verified source into the canonical retained lifecycle.
     /// The entry keeps its ledger throughout close, cancellation and refusal.
     pub(super) async fn retain_replayed(
