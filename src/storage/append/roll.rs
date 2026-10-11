@@ -97,14 +97,14 @@ impl RollCaptureContext {
             .into_iter()
             .flatten()
         {
-            let stored = core
+            let disk = core
                 .partition
                 .inventory
                 .row(pin.key)
                 .ok_or(AppendError::Invalid)?
-                .stored();
-            let identity = stored.disk().file_identity().ok_or(AppendError::Invalid)?;
-            if !pin.file.matches_identity(identity) || !stored.file().matches_identity(identity) {
+                .disk();
+            let identity = disk.file_identity().ok_or(AppendError::Invalid)?;
+            if !pin.file.matches_identity(identity) {
                 return Err(AppendError::Invalid);
             }
         }

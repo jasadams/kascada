@@ -28,6 +28,7 @@ pub(crate) enum RetainedError {
 mod private {
     pub trait Qualified {}
     impl Qualified for super::super::reconciliation_custody::SealedQualification {}
+    impl Qualified for super::super::segment_inventory::LiveSealedSource<'_> {}
 }
 pub(super) trait QualifiedSource: private::Qualified {
     fn retained_binding(&self) -> Result<QualifiedBinding<'_>, RetainedError>;
@@ -114,7 +115,40 @@ pub(crate) struct OpenPin<'a> {
     file: FileHandle,
     _credit: Lease,
 }
+/// Owned read-only pin for a bounded actor capture or accepted read plan.
+/// Its canonical descriptor alias excludes close until actual pin retirement.
+pub(crate) struct OwnedOpenPin {
+    file: FileHandle,
+    length: u64,
+    _credit: Lease,
+}
+impl OwnedOpenPin {
+    pub(super) fn matches_identity(&self, identity: &crate::io::FileIdentity) -> bool {
+        self.file.matches_identity(identity)
+    }
+    pub(super) fn prepare_read(
+        &self,
+        io: &Rc<IoAdapter>,
+        buffer: OwnedBuffer,
+        offset: u64,
+    ) -> Result<crate::io::read_parts::ReadPermit, (OwnedBuffer, IoError)> {
+        if offset
+            .checked_add(buffer.capacity() as u64)
+            .is_none_or(|end| end > self.length)
+        {
+            return Err((buffer, IoError::Invalid));
+        }
+        io.prepare_read_at(&self.file, buffer, offset)
+    }
+}
 impl OpenPin<'_> {
+    pub(super) fn into_owned(self) -> OwnedOpenPin {
+        OwnedOpenPin {
+            file: self.file,
+            length: self.source.facts.metadata.length,
+            _credit: self._credit,
+        }
+    }
     pub(super) fn prepare_read(
         &self,
         slot: &mut Option<OwnedBuffer>,
@@ -237,6 +271,26 @@ impl RetainedObject {
         self.descriptor = DescriptorState::Closing(wait);
         drop(file);
         Ok(())
+    }
+    /// Preaccept the async frame before the first close mutation.
+    pub(super) fn close<'a>(
+        &'a mut self,
+        source: &'a impl QualifiedSource,
+    ) -> Result<impl Future<Output = Result<(), RetainedError>> + 'a, RetainedError> {
+        let binding = self.source(source)?;
+        let pool = binding
+            .owner
+            .context()
+            .memory()
+            .pool(Pool::Checkpoint)
+            .clone();
+        paid(&pool, async move {
+            self.begin_close(source)?;
+            self.finish_close().await
+        })
+    }
+    pub(super) fn is_quarantined(&self) -> bool {
+        matches!(self.descriptor, DescriptorState::Quarantined)
     }
     pub(super) fn complete_close(
         &mut self,
@@ -385,6 +439,20 @@ impl RetainedObject {
         ));
         self.descriptor = DescriptorState::Open;
         Ok(())
+    }
+    pub(super) fn has_live_aliases(&self) -> bool {
+        self.stored
+            .as_ref()
+            .is_some_and(|stored| !stored.file().is_exclusively_held())
+    }
+    pub(super) fn is_open(&self) -> bool {
+        matches!(self.descriptor, DescriptorState::Open)
+    }
+    pub(super) fn ledger(&self) -> &PhysicalDisk {
+        self.stored.as_ref().map_or_else(
+            || self.disk.as_ref().expect("retained ledger"),
+            StoredFile::disk,
+        )
     }
     #[cfg(test)]
     pub(super) fn descriptor(&self) -> &DescriptorState {

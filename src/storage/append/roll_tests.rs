@@ -313,3 +313,387 @@ print(json.dumps(dict(state=state,checkpoints=results),sort_keys=True))"#;
         }
     }
 }
+
+#[test]
+fn repeated_roll_closes_history_beyond_cached_pin_allowance_and_checkpoints_old_source() {
+    use crate::{
+        config::BrokerConfig, resources::Count, storage::creation::tests::check_with_config,
+    };
+    const ROLLS: usize = 16;
+    const PINS: u64 = 12;
+    let fixture = Fixture::new();
+    let mut config = BrokerConfig {
+        shards: 2,
+        ..Default::default()
+    };
+    config.limits.cached_file_handles = PINS;
+    let measured = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let output = measured.clone();
+    check_with_config(
+        &fixture.0,
+        1,
+        7,
+        1,
+        config,
+        move |ctx, io, root, owner, intent| {
+            let output = output.clone();
+            async move {
+                let task_ctx = ctx.clone();
+                let work = async move {
+                    let ctx = task_ctx;
+                    let bytes =
+                        include_bytes!("../../../tools/codec-fixtures/vectors/java-none.batch");
+                    let (_, known) =
+                        producer_authority::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                    let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                    let binding = partition.owner().binding().clone();
+                    let gate = crate::io::publication::FixturePublicationGate::new();
+                    struct Release(crate::io::publication::FixturePublicationGate);
+                    impl Drop for Release {
+                        fn drop(&mut self) {
+                            self.0.release();
+                        }
+                    }
+                    let _release = Release(gate.clone());
+                    let handle = AppendHandle::start_checkpoint_fixture(
+                        partition,
+                        io.clone(),
+                        Some(known),
+                        checkpoint::PublicationFixture {
+                            fault: None,
+                            pause: None,
+                            after_burn: Some(gate.clone()),
+                        },
+                    )
+                    .await
+                    .map_err(error)?;
+                    handle.ready().await.map_err(error)?;
+                    let startup_peak = ctx.snapshot().tasks_high_water;
+                    let startup_current = ctx.snapshot().tasks;
+                    // One canonical close task per admitted descriptor (PINS), plus
+                    // actor, inventory retirement, root lifetime, fixture, one read
+                    // and publication/CPU terminal tasks (eight fixed controls).
+                    let settled_task_bound = PINS as usize + 8;
+                    eprintln!("initial task peak={startup_peak}, tasks={startup_current}");
+                    let mut oldest = None;
+                    for index in 0..ROLLS {
+                        let mut input =
+                            OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Ingress), bytes.len())
+                                .map_err(error)?;
+                        input.as_mut_slice().copy_from_slice(bytes);
+                        let sequence = if index == 0 {
+                            2147483646
+                        } else {
+                            (3 * index - 2) as i32
+                        };
+                        input.as_mut_slice()[53..57].copy_from_slice(&sequence.to_be_bytes());
+                        let crc = crc32c::crc32c(&input.as_slice()[21..]);
+                        input.as_mut_slice()[17..21].copy_from_slice(&crc.to_be_bytes());
+                        let proof = actor_native_input(&ctx, &handle, input).await?;
+                        let committed = handle
+                            .submit(
+                                proof,
+                                binding.clone(),
+                                Instant::now() + std::time::Duration::from_secs(5),
+                            )
+                            .map_err(|(_, e)| error(e))?
+                            .await
+                            .map_err(|r| error(r.error))?;
+                        assert_eq!(
+                            (committed.base_offset, committed.last_offset),
+                            ((index * 3) as i64, (index * 3 + 2) as i64)
+                        );
+                        let boundary = handle.frontiers();
+                        let budget = ctx.counts().budget(Count::SnapshotJobs);
+                        let snapshot = budget.snapshot();
+                        let refused = budget
+                            .try_reserve(Capacity::new(
+                                0,
+                                snapshot.limit.items - snapshot.current.items,
+                            ))
+                            .map_err(error)?;
+                        assert!(matches!(
+                            handle.roll([210 + index as u8; 16]).map_err(error)?.await,
+                            Err(AppendError::Pressure)
+                        ));
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                        assert_eq!(handle.frontiers(), boundary);
+                        drop(refused);
+                        let roll_close_gate = crate::io::publication::FixturePublicationGate::new();
+                        let _roll_release = Release(roll_close_gate.clone());
+                        if index == 1 {
+                            handle.pause_source(
+                                driver::SourceBoundary::Retiring,
+                                roll_close_gate.clone(),
+                            );
+                        }
+                        let roll = roll_after_refusal(
+                            &handle,
+                            [30 + index as u8; 16],
+                            "bounded retained history",
+                        )
+                        .await?;
+                        assert_eq!(
+                            roll.old_generation,
+                            if index == 0 { 1 } else { index as u64 + 2 }
+                        );
+                        assert_eq!(roll.generation, index as u64 + 3);
+                        assert_eq!(handle.frontiers(), boundary);
+                        if index == 1 {
+                            roll_close_gate.wait_entered().await;
+                            let pool = ctx.memory().pool(Pool::Checkpoint);
+                            let snapshot = pool.snapshot();
+                            let pressure = pool
+                                .try_reserve(Capacity::new(
+                                    snapshot.limit.bytes - snapshot.current.bytes,
+                                    snapshot.limit.items - snapshot.current.items,
+                                ))
+                                .map_err(error)?;
+                            roll_close_gate.release();
+                            handle.flush().map_err(error)?.await.map_err(error)?;
+                            assert_eq!(handle.frontiers(), boundary);
+                            drop(pressure);
+                            handle.flush().map_err(error)?.await.map_err(error)?;
+                        }
+                        let sample = ctx.snapshot();
+                        assert!(
+                            sample.tasks_high_water <= startup_peak,
+                            "roll {index} grew task peak beyond fixed prehistory setup"
+                        );
+                        assert!(
+                            sample.tasks <= settled_task_bound,
+                            "roll {index} exceeded descriptor plus fixed-control task bound"
+                        );
+                        let read = handle.readback(0).map_err(error)?.await.map_err(error)?;
+                        if let Some(expected) = &oldest {
+                            assert_eq!(read.native().unwrap(), expected);
+                        } else {
+                            oldest = Some(read.native().unwrap().to_vec());
+                        }
+                        drop(read);
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                        let cached_before =
+                            ctx.counts().budget(Count::CachedFiles).snapshot().current;
+                        // Response refusal occurs after successful demand-open. Repeat
+                        // on each new historical source, not just the oldest row.
+                        let pool = ctx.memory().pool(Pool::Response);
+                        let snapshot = pool.snapshot();
+                        let refused = pool
+                            .try_reserve(Capacity::new(
+                                snapshot.limit.bytes - snapshot.current.bytes,
+                                snapshot.limit.items - snapshot.current.items,
+                            ))
+                            .map_err(error)?;
+                        assert!(matches!(
+                            handle.readback((index * 3) as i64).map_err(error)?.await,
+                            Err(AppendError::Pressure)
+                        ));
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                        assert_eq!(
+                            ctx.counts().budget(Count::CachedFiles).snapshot().current,
+                            cached_before
+                        );
+                        assert_eq!(handle.frontiers(), boundary);
+                        drop(refused);
+                        // Both maintenance prepare refusals follow a successful
+                        // source open, before their SnapshotJobs claim.
+                        let budget = ctx.counts().budget(Count::SnapshotJobs);
+                        let snapshot = budget.snapshot();
+                        let refused = budget
+                            .try_reserve(Capacity::new(
+                                0,
+                                snapshot.limit.items - snapshot.current.items,
+                            ))
+                            .map_err(error)?;
+                        assert!(matches!(
+                            handle
+                                .checkpoint([150 + index as u8; 16])
+                                .map_err(error)?
+                                .await,
+                            Err(AppendError::Pressure)
+                        ));
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                        assert!(matches!(
+                            handle.roll([180 + index as u8; 16]).map_err(error)?.await,
+                            Err(AppendError::NotReady)
+                        ));
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                        assert_eq!(
+                            ctx.counts().budget(Count::CachedFiles).snapshot().current,
+                            cached_before
+                        );
+                        assert_eq!(handle.frontiers(), boundary);
+                        drop(refused);
+                    }
+                    let boundary = handle.frontiers();
+                    assert_eq!(
+                        (boundary.c, boundary.source_generation),
+                        ((ROLLS * 3) as i64, ROLLS as u64 + 1)
+                    );
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    let log_before_pressure = ctx.disk().category_used(crate::disk::DiskClass::Log);
+                    let pool = ctx.memory().pool(Pool::Checkpoint);
+                    let unused = pool.snapshot();
+                    let pressure = pool
+                        .try_reserve(Capacity::new(
+                            unused.limit.bytes - unused.current.bytes,
+                            unused.limit.items - unused.current.items,
+                        ))
+                        .map_err(error)?;
+                    assert!(matches!(
+                        handle.readback(0).map_err(error)?.await,
+                        Err(AppendError::Pressure)
+                    ));
+                    assert_eq!(handle.frontiers(), boundary);
+                    assert_eq!(
+                        ctx.disk().category_used(crate::disk::DiskClass::Log),
+                        log_before_pressure
+                    );
+                    drop(pressure);
+                    let read = handle.readback(0).map_err(error)?.await.map_err(error)?;
+                    assert_eq!(read.native().unwrap(), oldest.as_ref().unwrap());
+                    drop(read);
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    let close_gate = crate::io::publication::FixturePublicationGate::new();
+                    let _close_release = Release(close_gate.clone());
+                    handle.pause_source(driver::SourceBoundary::Retiring, close_gate.clone());
+                    let read = handle.readback(0).map_err(error)?.await.map_err(error)?;
+                    drop(read);
+                    close_gate.wait_entered().await;
+                    let snapshot = pool.snapshot();
+                    let close_pressure = pool
+                        .try_reserve(Capacity::new(
+                            snapshot.limit.bytes - snapshot.current.bytes,
+                            snapshot.limit.items - snapshot.current.items,
+                        ))
+                        .map_err(error)?;
+                    close_gate.release();
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    assert_eq!(handle.frontiers(), boundary);
+                    // The fixed pending key survives pressure; no subsequent
+                    // historical selection may overwrite it or open another row.
+                    assert!(matches!(
+                        handle.readback(3).map_err(error)?.await,
+                        Err(AppendError::Pressure)
+                    ));
+                    assert_eq!(handle.frontiers(), boundary);
+                    drop(close_pressure);
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    let read = handle.readback(3).map_err(error)?.await.map_err(error)?;
+                    drop(read);
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    // Header-only successor preserves the older sealed committed anchor.
+                    let deadline = Instant::now() + std::time::Duration::from_secs(5);
+                    let ticket = loop {
+                        match handle.checkpoint([100; 16]) {
+                            Ok(ticket) => break ticket,
+                            Err(AppendError::Pressure) if Instant::now() < deadline => {
+                                compio::time::sleep(std::time::Duration::from_millis(1)).await
+                            }
+                            Err(result) => return Err(error(result)),
+                        }
+                    };
+                    gate.wait_entered().await;
+                    // Publication still owns the captured Sealed source pin. A
+                    // simultaneous real read must share its incarnation and cannot
+                    // cause close/reopen under that accepted capture.
+                    let read = handle
+                        .readback(((ROLLS - 1) * 3) as i64)
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                    assert_eq!(&read.native().unwrap()[61..], &bytes[61..]);
+                    assert_eq!(handle.frontiers(), boundary);
+                    drop(read);
+                    let snapshot = pool.snapshot();
+                    let checkpoint_close_pressure = pool
+                        .try_reserve(Capacity::new(
+                            snapshot.limit.bytes - snapshot.current.bytes,
+                            snapshot.limit.items - snapshot.current.items,
+                        ))
+                        .map_err(error)?;
+                    gate.release();
+                    let checkpoint = ticket.await.map_err(error)?;
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    assert_eq!(handle.frontiers(), boundary);
+                    drop(checkpoint_close_pressure);
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    assert_eq!(checkpoint.source.generation, ROLLS as u64 + 1);
+                    assert_eq!(checkpoint.c, boundary.c);
+                    assert_eq!(handle.frontiers(), boundary);
+                    let cached = ctx.counts().budget(Count::CachedFiles).snapshot();
+                    let descriptors = ctx.counts().budget(Count::FileDescriptors).snapshot();
+                    let tasks = ctx.snapshot().tasks_high_water;
+                    assert!(cached.high_water.items <= PINS);
+                    assert!(descriptors.high_water.items <= PINS + 2);
+                    assert!(
+                        tasks <= startup_peak,
+                        "checkpoint grew task peak beyond fixed prehistory setup"
+                    );
+                    assert!(ctx.snapshot().tasks <= settled_task_bound);
+                    *output.lock().unwrap() = Some((
+                        checkpoint,
+                        ctx.disk().category_used(crate::disk::DiskClass::Log),
+                        cached.high_water.items,
+                        descriptors.high_water.items,
+                        tasks,
+                    ));
+                    Ok(())
+                };
+                wait_test(launch_test(&ctx, work)?).await
+            }
+        },
+    );
+    let (checkpoint, log_charge, cached, descriptors, tasks) =
+        measured.lock().unwrap().take().unwrap();
+    let directory = fixture
+        .0
+        .join("topic-02020202020202020202020202020202-partition-0000000000");
+    let mut log_bytes = 0;
+    for generation in std::iter::once(1).chain(3..=ROLLS as u64 + 2) {
+        let bytes =
+            std::fs::read(directory.join(format!("segment-{generation:016x}.log"))).unwrap();
+        let header = crate::codec::envelope::SegmentHeader::decode(&bytes[..160]).unwrap();
+        assert_eq!(header.generation, generation);
+        log_bytes += bytes.len() as u64;
+    }
+    assert_eq!(
+        log_bytes, log_charge,
+        "sole retained physical Log ledgers agree with every real file"
+    );
+    let script = r#"import sys,json,pathlib,hashlib,copy,struct
+sys.path.insert(0,'tools');import storage_oracle as o;import checkpoint_oracle as c
+p=pathlib.Path(sys.argv[1]);original=pathlib.Path('tools/codec-fixtures/vectors/java-none.batch').read_bytes()
+e=next(e for e in json.load(open('tools/codec-fixtures/vectors/decoded-original.json')) if e['file']=='java-none.batch')
+assert hashlib.sha256(original).hexdigest()==e['sha256'];refs=[]
+for i in range(16):
+ seq=2147483646 if i==0 else 3*i-2
+ raw=bytearray(original);struct.pack_into('>i',raw,53,seq);struct.pack_into('>I',raw,17,o.crc32c(raw[21:]));decoded=copy.deepcopy(e['decoded']);decoded['base_sequence']=seq;decoded['last_sequence']=(seq+2)%(2**31)
+ for j,r in enumerate(decoded['records']):r['sequence']=(seq+j)%(2**31)
+ refs.append((bytes(raw),dict(source_sha256=hashlib.sha256(raw).hexdigest(),decoded_original=decoded)))
+references=o.NativeReferences(refs);state=c.state_control((p/'partition.state').read_bytes())
+assert (state['revision'],state['state']['active'],state['state']['high_water'])==(35,18,19)
+journals=[(p/('segment-%016x.log'%g)).read_bytes() for g in [1]+list(range(3,19))]
+c.verify_inventory_sources(state,journals,references)
+raw=(p/'checkpoint-0000000000000013').read_bytes();cp=o.snapshot(raw)['checkpoint'];assert (cp['source'],cp['c'],cp['sequence'])==(17,48,17)
+c.verify_source_chain(raw,journals,references)
+print(json.dumps(dict(rows=17,sealed=16,checkpoint_source=17,c=48),sort_keys=True))"#;
+    let oracle = std::process::Command::new("python3")
+        .args(["-c", script])
+        .arg(&directory)
+        .current_dir(env!("CARGO_MANIFEST_DIR"))
+        .output()
+        .unwrap();
+    assert!(
+        oracle.status.success(),
+        "{}",
+        String::from_utf8_lossy(&oracle.stderr)
+    );
+    eprintln!("{}", String::from_utf8_lossy(&oracle.stdout));
+
+    assert!(ROLLS as u64 > PINS);
+    eprintln!(
+        "retained rows={ROLLS}, cached peak={cached}, descriptors peak={descriptors}, tasks peak={tasks}, log bytes={log_charge}, old checkpoint source={}",
+        checkpoint.source.generation
+    );
+}

@@ -56,6 +56,11 @@ pub(super) struct ReadbackSelection {
     sequence: u64,
     native: Option<(NativeRange, FrameGroupContext, u64, SegmentKey)>,
 }
+impl ReadbackSelection {
+    pub(super) fn source(&self) -> Option<SegmentKey> {
+        self.native.map(|(_, _, _, key)| key)
+    }
+}
 pub(super) enum ReadbackStep {
     Pending(ReadbackCursor),
     Ready(ReadbackSelection),
@@ -159,21 +164,20 @@ impl Core {
             ))
             .map_err(|_| AppendError::Pressure)?;
         let read = if let Some((range, _, _, source)) = selected.native {
-            let stored = self
+            let row = self
                 .partition
                 .inventory
                 .row(source)
-                .ok_or(AppendError::Damage)?
-                .stored();
+                .ok_or(AppendError::Damage)?;
             let buffer = OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Response), native_bytes)
                 .map_err(|_| AppendError::Pressure)?;
-            let permit = self
-                .io
-                .prepare_read_at(stored.file(), buffer, range.native_position)
+            let pin = self.partition.pin(&self.io, source)?;
+            let permit = pin
+                .prepare_read(&self.io, buffer, range.native_position)
                 .map_err(|(_, e)| AppendError::Io(e))?;
             if !permit
                 .identity()
-                .matches(stored.disk().file_identity().ok_or(AppendError::Invalid)?)
+                .matches(row.disk().file_identity().ok_or(AppendError::Invalid)?)
             {
                 return Err(AppendError::Invalid);
             }

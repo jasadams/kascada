@@ -1,11 +1,11 @@
-//! Owner-local sole segment custody. No rolling or recovery is activated here.
+//! Owner-local sole segment custody with bounded retained Sealed descriptors.
 #![allow(dead_code)] // Integration prerequisite; canonical Core handoff follows review.
 use super::{PartitionOwner, PreparedPartition, PreparedStorage};
 use crate::{
     buffer::try_fixed_slots,
     codec::state::InventoryEntry,
     disk::PhysicalDisk,
-    io::{FileHandle, publication::DirectoryHandle},
+    io::{FileHandle, FileMetadata, IoAdapter, IoError, publication::DirectoryHandle},
     resources::{Capacity, Lease, Pool},
     runtime::{ShardContext, WorkerError},
     shared::LeasedArc,
@@ -14,6 +14,7 @@ use std::{
     cell::{Cell, RefCell},
     future::poll_fn,
     mem::size_of,
+    rc::Rc,
     sync::atomic::{AtomicU64, Ordering},
     task::{Poll, Waker},
 };
@@ -70,7 +71,9 @@ impl SegmentKey {
 pub(crate) struct SegmentRow {
     metadata: InventoryEntry,
     header: crate::codec::envelope::SegmentHeader,
-    stored: StoredFile,
+    stored: Option<StoredFile>,
+    sealed: Option<SealedRow>,
+    terminal: Option<[u8; 104]>,
 }
 impl SegmentRow {
     pub(crate) fn metadata(&self) -> InventoryEntry {
@@ -79,11 +82,99 @@ impl SegmentRow {
     pub(crate) fn header(&self) -> crate::codec::envelope::SegmentHeader {
         self.header
     }
+    pub(crate) fn remember_terminal(&mut self, bytes: [u8; 104]) {
+        assert_eq!(
+            self.metadata.status, 2,
+            "only canonical Active commits update source proof"
+        );
+        self.terminal = Some(bytes);
+    }
     pub(crate) fn stored(&self) -> &StoredFile {
-        &self.stored
+        self.stored.as_ref().expect("pinned Active row")
     }
     pub(crate) fn stored_mut(&mut self) -> &mut StoredFile {
-        &mut self.stored
+        self.stored.as_mut().expect("pinned Active row")
+    }
+}
+struct SealedFacts {
+    key: SegmentKey,
+    name: [u8; 28],
+    metadata: FileMetadata,
+    incarnation: crate::io::FileIdentity,
+    header: [u8; 160],
+    terminal: [u8; 104],
+}
+struct SealedRow {
+    facts: SealedFacts,
+    object: super::retained_object::RetainedObject,
+}
+/// Only canonical live roll retirement constructs this qualification.
+pub(super) struct LiveSealedSource<'a> {
+    owner: &'a PartitionOwner,
+    io: &'a Rc<IoAdapter>,
+    directory: &'a DirectoryHandle,
+    facts: &'a SealedFacts,
+}
+impl super::retained_object::QualifiedSource for LiveSealedSource<'_> {
+    fn retained_binding(
+        &self,
+    ) -> Result<super::retained_object::QualifiedBinding<'_>, super::retained_object::RetainedError>
+    {
+        use super::retained_object::{QualifiedBinding, QualifiedFacts};
+        Ok(QualifiedBinding::new(
+            self.owner,
+            self.io,
+            self.directory,
+            QualifiedFacts {
+                key: [
+                    self.facts.key.inventory,
+                    self.facts.key.index as u64,
+                    self.facts.key.generation,
+                ],
+                name: std::str::from_utf8(&self.facts.name).expect("fixed ASCII"),
+                metadata: self.facts.metadata,
+                incarnation: &self.facts.incarnation,
+                header: &self.facts.header,
+                terminal: &self.facts.terminal,
+            },
+        ))
+    }
+}
+pub(crate) enum SegmentPin {
+    Active(FileHandle),
+    Sealed(super::retained_object::OwnedOpenPin),
+}
+impl SegmentPin {
+    pub(crate) fn matches_identity(&self, identity: &crate::io::FileIdentity) -> bool {
+        match self {
+            Self::Active(file) => file.matches_identity(identity),
+            Self::Sealed(pin) => pin.matches_identity(identity),
+        }
+    }
+    pub(crate) fn prepare_read(
+        &self,
+        io: &Rc<IoAdapter>,
+        buffer: crate::buffer::OwnedBuffer,
+        offset: u64,
+    ) -> Result<crate::io::read_parts::ReadPermit, (crate::buffer::OwnedBuffer, IoError)> {
+        match self {
+            Self::Active(file) => io.prepare_read_at(file, buffer, offset),
+            Self::Sealed(pin) => pin.prepare_read(io, buffer, offset),
+        }
+    }
+}
+impl SegmentRow {
+    pub(crate) fn disk(&self) -> &PhysicalDisk {
+        self.stored.as_ref().map_or_else(
+            || {
+                self.sealed
+                    .as_ref()
+                    .expect("retained Sealed row")
+                    .object
+                    .ledger()
+            },
+            StoredFile::disk,
+        )
     }
 }
 struct Backing {
@@ -129,14 +220,9 @@ async fn retire(control: LeasedArc<Retirement>) -> Result<(), WorkerError> {
     })
     .await;
     if let Some(mut backing) = backing {
-        // A row owns metadata, a FileHandle and a ledger with a fixed number of
-        // leases; use 8 conservative cells/row and separate terminal turns.
-        while !backing.rows.is_empty() {
-            for _ in 0..16 {
-                if backing.rows.pop().is_none() {
-                    break;
-                }
-            }
+        // Migrated rows also own fixed qualified facts and lifecycle controls;
+        // retire one bounded row per cooperative turn.
+        while backing.rows.pop().is_some() {
             owner_turn().await;
         }
         drop(backing); // exact array deallocation precedes backing-credit refund.
@@ -262,6 +348,7 @@ impl SegmentInventory {
             .pop()
             .expect("initial row")
             .stored
+            .expect("pinned initial row")
     }
 }
 /// Sole vacant fixed-array slot, accepted before intent; never a generation grant.
@@ -389,7 +476,9 @@ impl SegmentInventory {
                 terminal_group_sequence: 0,
             },
             header,
-            stored,
+            stored: Some(stored),
+            sealed: None,
+            terminal: None,
         });
         slot.control.get().roll_generation.set(None);
         slot.active = false;
@@ -512,7 +601,9 @@ impl InventoryPermit {
                 terminal_group_sequence: 0,
             },
             header: evidence.segment_header(),
-            stored: StoredFile::bound(segment, segment_disk),
+            stored: Some(StoredFile::bound(segment, segment_disk)),
+            sealed: None,
+            terminal: None,
         });
         Ok(InitialInventory {
             custody: PartitionCustody {
@@ -609,6 +700,272 @@ impl CanonicalCustody {
     pub(crate) fn directory(&self) -> &DirectoryHandle {
         &self.custody.directory
     }
+}
+impl CanonicalCustody {
+    pub(crate) fn pin(
+        &self,
+        io: &Rc<IoAdapter>,
+        key: SegmentKey,
+    ) -> Result<SegmentPin, super::retained_object::RetainedError> {
+        use super::retained_object::RetainedError;
+        self.owner()
+            .verify_storage()
+            .map_err(RetainedError::Owner)?;
+        let row = self.inventory.row(key).ok_or(RetainedError::Invalid)?;
+        if let Some(sealed) = &row.sealed {
+            let source = LiveSealedSource {
+                owner: self.owner(),
+                io,
+                directory: self.directory(),
+                facts: &sealed.facts,
+            };
+            Ok(SegmentPin::Sealed(
+                sealed.object.try_pin(&source)?.into_owned(),
+            ))
+        } else {
+            Ok(SegmentPin::Active(
+                row.stored().file().try_clone().map_err(RetainedError::Io)?,
+            ))
+        }
+    }
+    pub(crate) async fn open_source(
+        &mut self,
+        io: &Rc<IoAdapter>,
+        key: SegmentKey,
+    ) -> Result<(), super::retained_object::RetainedError> {
+        use super::retained_object::RetainedError;
+        self.custody
+            .owner
+            .verify_storage()
+            .map_err(RetainedError::Owner)?;
+        let row = self.inventory.row_mut(key).ok_or(RetainedError::Invalid)?;
+        if let Some(sealed) = &mut row.sealed
+            && !sealed.object.is_open()
+        {
+            let source = LiveSealedSource {
+                owner: &self.custody.owner,
+                io,
+                directory: &self.custody.directory,
+                facts: &sealed.facts,
+            };
+            let result =
+                drive_retained(self.custody.owner.context(), sealed.object.reopen(&source)?).await;
+            if result.is_err() && sealed.object.is_quarantined() {
+                return Err(RetainedError::Invalid);
+            }
+            result?;
+        }
+        Ok(())
+    }
+    /// The driver calls only after the canonical roll publication and all source
+    /// pins retire; no fresh recovery/import authority is inferred here.
+    pub(crate) async fn retain_source(
+        &mut self,
+        io: &Rc<IoAdapter>,
+        key: SegmentKey,
+    ) -> Result<(), super::retained_object::RetainedError> {
+        use super::retained_object::{RetainedError, RetainedObject};
+        self.custody
+            .owner
+            .verify_storage()
+            .map_err(RetainedError::Owner)?;
+        let row = self.inventory.row_mut(key).ok_or(RetainedError::Invalid)?;
+        if row.metadata.status != 3 {
+            return Err(RetainedError::Invalid);
+        }
+        if row.sealed.is_none() {
+            let stored = row.stored.as_ref().ok_or(RetainedError::Invalid)?;
+            if !stored.file().is_exclusively_held() {
+                return Err(RetainedError::Invalid);
+            }
+            let mut name = *b"segment-0000000000000000.log";
+            const HEX: &[u8; 16] = b"0123456789abcdef";
+            for (b, pair) in key
+                .generation
+                .to_be_bytes()
+                .iter()
+                .zip(name[8..24].as_chunks_mut::<2>().0)
+            {
+                pair[0] = HEX[(b >> 4) as usize];
+                pair[1] = HEX[(b & 15) as usize];
+            }
+            let name_str = std::str::from_utf8(&name).expect("fixed ASCII");
+            let receipt = io
+                .named_file_metadata(&self.custody.directory, stored.file(), name_str)
+                .map_err(RetainedError::Io)?;
+            let metadata = receipt
+                .wait()
+                .map_err(RetainedError::Io)?
+                .await
+                .map_err(RetainedError::Io)?
+                .map_err(RetainedError::Io)?;
+            receipt
+                .validate_owner(self.custody.owner.context())
+                .map_err(RetainedError::Io)?;
+            drop(receipt);
+            if metadata.length != row.metadata.terminal_seal_end
+                || metadata.links != 1
+                || stored.disk().charge() != Capacity::new(metadata.length, 1)
+            {
+                return Err(RetainedError::Invalid);
+            }
+            let header =
+                read_retained_bytes(io, &self.custody.owner, stored.file(), 0, 160).await?;
+            let terminal = read_retained_bytes(
+                io,
+                &self.custody.owner,
+                stored.file(),
+                metadata.length - 104,
+                104,
+            )
+            .await?;
+            let mut expected_header = [0; 160];
+            row.header
+                .encode(&mut expected_header)
+                .map_err(|_| RetainedError::Invalid)?;
+            let seal = crate::codec::envelope::CommitSeal::decode(&terminal.as_slice()[32..])
+                .map_err(|_| RetainedError::Invalid)?;
+            let frame = crate::codec::envelope::FrameHeader::decode(&terminal.as_slice()[..32], 72)
+                .map_err(|_| RetainedError::Invalid)?;
+            let terminal_header: &[u8; 32] = terminal.as_slice()[..32]
+                .try_into()
+                .map_err(|_| RetainedError::Invalid)?;
+            let mut crc = crate::codec::envelope::FrameChecksum::new(terminal_header, 72)
+                .map_err(|_| RetainedError::Invalid)?;
+            crc.step(&terminal.as_slice()[32..], 72)
+                .map_err(|_| RetainedError::Invalid)?;
+            if crc.finish().map_err(|_| RetainedError::Invalid)? != frame.checksum {
+                return Err(RetainedError::Invalid);
+            }
+            if row
+                .terminal
+                .as_ref()
+                .is_none_or(|bytes| terminal.as_slice() != bytes)
+                || header.as_slice() != expected_header
+                || frame.kind != crate::codec::envelope::FrameKind::CommitSeal
+                || seal.next_c != row.metadata.terminal_c
+                || seal.group_sequence != row.metadata.terminal_group_sequence
+                || seal.seal_end != metadata.length
+                || seal.leader_epoch != self.custody.owner.binding().epoch.get()
+                || frame.ordinal != seal.first_frame_ordinal + u64::from(seal.data_frame_count)
+            {
+                return Err(RetainedError::Invalid);
+            }
+            let receipt = io
+                .named_file_metadata(&self.custody.directory, stored.file(), name_str)
+                .map_err(RetainedError::Io)?;
+            let observed = drive_retained(self.custody.owner.context(), async {
+                receipt
+                    .wait()
+                    .map_err(RetainedError::Io)?
+                    .await
+                    .map_err(RetainedError::Io)?
+                    .map_err(RetainedError::Io)
+            })
+            .await?;
+            receipt
+                .validate_owner(self.custody.owner.context())
+                .map_err(RetainedError::Io)?;
+            drop(receipt);
+            if observed != metadata {
+                return Err(RetainedError::Invalid);
+            }
+            let facts = SealedFacts {
+                key,
+                name,
+                metadata,
+                incarnation: stored.file().identity().map_err(RetainedError::Io)?,
+                header: expected_header,
+                terminal: terminal
+                    .as_slice()
+                    .try_into()
+                    .map_err(|_| RetainedError::Invalid)?,
+            };
+            let source = LiveSealedSource {
+                owner: &self.custody.owner,
+                io,
+                directory: &self.custody.directory,
+                facts: &facts,
+            };
+            let object = RetainedObject::adopt(&source, &mut row.stored)?;
+            row.sealed = Some(SealedRow { facts, object });
+            row.terminal = None;
+        }
+        let sealed = row.sealed.as_mut().expect("qualified row");
+        if sealed.object.is_open() && !sealed.object.has_live_aliases() {
+            let source = LiveSealedSource {
+                owner: &self.custody.owner,
+                io,
+                directory: &self.custody.directory,
+                facts: &sealed.facts,
+            };
+            drive_retained(self.custody.owner.context(), sealed.object.close(&source)?).await?;
+        }
+        Ok(())
+    }
+}
+/// Existing actor custody owns this future. Each IO wake gives the existing
+/// bounded owner reaper a separate cooperative turn before lifecycle work.
+/// No timer, retry admission, extra task or history-sized scan is introduced.
+async fn drive_retained<
+    F: std::future::Future<Output = Result<T, super::retained_object::RetainedError>>,
+    T,
+>(
+    ctx: &ShardContext,
+    future: F,
+) -> Result<T, super::retained_object::RetainedError> {
+    let mut future = std::pin::pin!(future);
+    let mut work_turn = false;
+    poll_fn(|cx| {
+        if work_turn {
+            work_turn = false;
+            future.as_mut().poll(cx)
+        } else {
+            if ctx.reap_bounded().is_err() {
+                return Poll::Ready(Err(super::retained_object::RetainedError::Invalid));
+            }
+            work_turn = true;
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+    })
+    .await
+}
+async fn read_retained_bytes(
+    io: &Rc<IoAdapter>,
+    owner: &PartitionOwner,
+    file: &FileHandle,
+    offset: u64,
+    length: usize,
+) -> Result<crate::buffer::OwnedBuffer, super::retained_object::RetainedError> {
+    use super::retained_object::RetainedError;
+    let buffer = crate::buffer::OwnedBuffer::try_zeroed(
+        owner.context().memory().pool(Pool::Checkpoint),
+        length,
+    )
+    .map_err(|_| RetainedError::Pressure)?;
+    let receipt = io
+        .prepare_read_at(file, buffer, offset)
+        .map_err(|(_, e)| RetainedError::Io(e))?
+        .execute();
+    let completed = drive_retained(owner.context(), async {
+        receipt
+            .wait()
+            .map_err(RetainedError::Io)?
+            .await
+            .map_err(RetainedError::Io)
+    })
+    .await?;
+    receipt
+        .validate_owner(owner.context())
+        .map_err(RetainedError::Io)?;
+    completed
+        .result
+        .map_err(|e| RetainedError::Io(IoError::System(e)))?;
+    if completed.bytes_completed != length {
+        return Err(RetainedError::Invalid);
+    }
+    Ok(completed.buffer)
 }
 #[cfg(test)]
 mod tests;

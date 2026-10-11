@@ -60,6 +60,17 @@ pub enum AppendError {
     Closed,
     Damage,
 }
+impl From<super::retained_object::RetainedError> for AppendError {
+    fn from(error: super::retained_object::RetainedError) -> Self {
+        use super::retained_object::RetainedError;
+        match error {
+            RetainedError::Owner(e) => Self::Ownership(e),
+            RetainedError::Io(e) => Self::Io(e),
+            RetainedError::Pressure => Self::Pressure,
+            RetainedError::Invalid => Self::Damage,
+        }
+    }
+}
 impl std::fmt::Display for AppendError {
     fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
         write!(f, "ordered append: {self:?}")
@@ -1010,6 +1021,17 @@ impl Core<CanonicalCustody> {
         self.partition.committed.source = self.partition.writer.source;
         self.partition.committed.byte_position = completed.group.seal_end();
         self.partition.committed.group_sequence = context.group_sequence;
+        let terminal = completed
+            .group
+            .piece(completed.group.piece_count() - 1)
+            .ok_or(AppendError::Invalid)?
+            .try_into()
+            .map_err(|_| AppendError::Invalid)?;
+        self.partition
+            .inventory
+            .row_mut(self.partition.writer.source)
+            .ok_or(AppendError::Invalid)?
+            .remember_terminal(terminal);
         Ok(CommittedGroup {
             source: self.partition.writer.source,
             context,
