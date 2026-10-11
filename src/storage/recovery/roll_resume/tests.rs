@@ -1,0 +1,732 @@
+use super::super::tests::{active_group_fixture_for, field, rewrite};
+use super::*;
+use crate::{
+    runtime::WorkerError,
+    storage::creation::tests::{Fixture, check},
+};
+fn error(e: impl std::fmt::Debug) -> WorkerError {
+    WorkerError(format!("{e:?}"))
+}
+fn pending_fixture() -> Fixture {
+    pending_fixture_for("none")
+}
+fn pending_fixture_for(codec: &str) -> Fixture {
+    let (f, _) = active_group_fixture_for(codec);
+    let state = std::fs::read(f.0.join("partition.state")).unwrap();
+    let mut inventory = field(&state, 4).to_vec();
+    inventory[..4].copy_from_slice(&5u32.to_le_bytes());
+    let old = 4 + 3 * 48;
+    inventory[old + 16..old + 24].copy_from_slice(&3u64.to_le_bytes());
+    inventory[old + 24..old + 32].copy_from_slice(&12i64.to_le_bytes());
+    inventory[old + 32..old + 40].copy_from_slice(
+        &(std::fs::metadata(f.0.join("segment-0000000000000006.log"))
+            .unwrap()
+            .len())
+        .to_le_bytes(),
+    );
+    inventory[old + 40..old + 48].copy_from_slice(&5u64.to_le_bytes());
+    for value in [8u64, 12, 1, u64::MAX, 0, 0] {
+        inventory.extend_from_slice(&value.to_le_bytes());
+    }
+    let mut pending = vec![91u8; 16];
+    for value in [6u64, 8, 12, 12] {
+        pending.extend_from_slice(&value.to_le_bytes());
+    }
+    let mut state = rewrite(&state, 1, &8u64.to_le_bytes());
+    state = rewrite(&state, 3, &0u64.to_le_bytes());
+    state = rewrite(&state, 4, &inventory);
+    state = rewrite(&state, 8, &pending);
+    let mut header =
+        crate::codec::envelope::SnapshotHeader::decode(&state[..112], 1 << 24).unwrap();
+    header.revision = 12;
+    header
+        .encode((&mut state[..112]).try_into().unwrap(), 1 << 24)
+        .unwrap();
+    std::fs::write(f.0.join("partition.state"), state).unwrap();
+    f
+}
+async fn directory(
+    ctx: &crate::runtime::ShardContext,
+    io: &Rc<IoAdapter>,
+    root: &crate::storage::root::RootLease,
+) -> std::result::Result<DirectoryHandle, WorkerError> {
+    let r = io.root_directory(root).map_err(error)?;
+    let d = r
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    r.validate_owner(ctx).map_err(error)?;
+    Ok(d)
+}
+#[test]
+fn absent_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch() {
+    for codec in ["none", "lz4"] {
+        let f = pending_fixture_for(codec);
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 2, 8, 2, |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            let result = resume_absent_successor(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+            assert_eq!(
+                (result.generation, result.state_revision, result.operation),
+                (8, 13, [91; 16])
+            );
+            let anchor = result.intent_replay.workspace.anchor().map_err(error)?;
+            assert_eq!((anchor.l, anchor.c, anchor.leader_epoch), (0, 12, 7));
+            let p = result
+                .intent_replay
+                .workspace
+                .producer(42)
+                .unwrap()
+                .unwrap();
+            assert_eq!(
+                (p.next_sequence, p.activity_revision, p.ranges().count()),
+                (10, 4, 4)
+            );
+            assert_eq!(result.successor.disk().charge().bytes, 160);
+            assert!(result.active_state.disk().charge().bytes > 112);
+            Ok(())
+        });
+        let active = std::fs::read(f.0.join("partition.state")).unwrap();
+        assert_eq!(field(&active, 1), field(&before, 1));
+        assert_eq!(field(&active, 3), &8u64.to_le_bytes());
+        assert_eq!(field(&active, 5), field(&before, 5));
+        assert_eq!(field(&active, 6), field(&before, 6));
+        assert_eq!(field(&active, 8), &[]);
+        let mut expected_rows = field(&before, 4).to_vec();
+        let n = expected_rows.len();
+        expected_rows[n - 32..n - 24].copy_from_slice(&2u64.to_le_bytes());
+        assert_eq!(field(&active, 4), expected_rows);
+        // Complete-byte oracle uses independent TLV replacement, not the live
+        // roll serializer or its CPU declarations.
+        let expected = rewrite(&rewrite(&before, 3, &8u64.to_le_bytes()), 4, &expected_rows);
+        let mut expected = rewrite(&expected, 8, &[]);
+        let mut envelope =
+            crate::codec::envelope::SnapshotHeader::decode(&expected[..112], 1 << 24).unwrap();
+        envelope.revision = 13;
+        envelope
+            .encode((&mut expected[..112]).try_into().unwrap(), 1 << 24)
+            .unwrap();
+        assert_eq!(active, expected);
+        let header = std::fs::read(f.0.join("segment-0000000000000008.log")).unwrap();
+        let id = crate::storage::creation::tests::definition().identity;
+        let header = SegmentHeader::decode_for(&header, id).unwrap();
+        assert_eq!(
+            (
+                header.generation,
+                header.base_offset,
+                header.predecessor_generation,
+                header.predecessor_c,
+                header.leader_epoch
+            ),
+            (8, 12, 6, 12, 7)
+        );
+        check(&f.0, 3, 9, 3, |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            let result = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+            assert_eq!(result.durable(), 12);
+            assert!(result.replay().accounted());
+            Ok(())
+        });
+    }
+}
+#[test]
+fn absent_resume_refuses_missing_required_active_existing_successor_and_changed_intent() {
+    for damage in 0..6 {
+        let f = pending_fixture();
+        match damage {
+            0 => {
+                std::fs::remove_file(f.0.join("segment-0000000000000005.log")).unwrap();
+            }
+            1 => {
+                std::fs::write(f.0.join("segment-0000000000000008.log"), b"conflict").unwrap();
+            }
+            2 => {
+                let s = std::fs::read(f.0.join("partition.state")).unwrap();
+                let mut p = field(&s, 8).to_vec();
+                p[32..40].copy_from_slice(&13i64.to_le_bytes());
+                std::fs::write(f.0.join("partition.state"), rewrite(&s, 8, &p)).unwrap();
+            }
+            3 => {
+                let s = std::fs::read(f.0.join("partition.state")).unwrap();
+                std::fs::write(
+                    f.0.join("partition.state"),
+                    rewrite(&s, 1, &9u64.to_le_bytes()),
+                )
+                .unwrap();
+            }
+            4 => {
+                let s = std::fs::read(f.0.join("partition.state")).unwrap();
+                let mut rows = field(&s, 4).to_vec();
+                let n = rows.len();
+                rows[n - 32..n - 24].copy_from_slice(&2u64.to_le_bytes());
+                let s = rewrite(&rewrite(&s, 8, &[]), 3, &8u64.to_le_bytes());
+                std::fs::write(f.0.join("partition.state"), rewrite(&s, 4, &rows)).unwrap();
+            }
+            _ => {
+                let s = std::fs::read(f.0.join("segment-0000000000000006.log")).unwrap();
+                let mut s = s;
+                s[200] ^= 1;
+                std::fs::write(f.0.join("segment-0000000000000006.log"), s).unwrap();
+            }
+        }
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 2, 8, 2, |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            assert!(
+                resume_absent_successor(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0
+                    }
+                )
+                .map_err(error)?
+                .await
+                .is_err()
+            );
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), before);
+        if damage != 1 {
+            assert!(!f.0.join("segment-0000000000000008.log").exists());
+        }
+    }
+}
+
+use crate::io::publication::{
+    FixturePublicationBoundary as Boundary, FixturePublicationFault as Fault,
+    FixturePublicationGate as Gate,
+};
+struct Release(Gate);
+impl Drop for Release {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+async fn reach<F: Future>(future: &mut Pin<Box<F>>, gate: &Gate) {
+    std::future::poll_fn(|cx| {
+        assert!(future.as_mut().poll(cx).is_pending());
+        if gate.entered() {
+            Poll::Ready(())
+        } else {
+            cx.waker().wake_by_ref();
+            Poll::Pending
+        }
+    })
+    .await;
+}
+#[test]
+fn remaining_plan_pressure_refuses_before_any_mutation() {
+    for disk_pressure in [false, true] {
+        let f = pending_fixture();
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            let gate = Gate::new();
+            let _release = Release(gate.clone());
+            FIXTURE.with(|f| {
+                *f.borrow_mut() = Some(super::Fixture {
+                    after_replay: Some(gate.clone()),
+                    ..Default::default()
+                })
+            });
+            let mut future = Box::pin(
+                resume_absent_successor(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?,
+            );
+            reach(&mut future, &gate).await;
+            let memory = ctx.memory().pool(Pool::Native);
+            let pressure = if disk_pressure {
+                None
+            } else {
+                Some(
+                    memory
+                        .try_reserve(Capacity::new(memory.limit().bytes - memory.used().bytes, 0))
+                        .unwrap(),
+                )
+            };
+            let disk = if disk_pressure {
+                Some(
+                    ctx.disk()
+                        .try_preclaim_object(
+                            DiskClass::Temporary,
+                            ctx.config().raw().disk.temporary_bytes,
+                        )
+                        .unwrap(),
+                )
+            } else {
+                None
+            };
+            gate.release();
+            assert!(future.await.is_err());
+            drop((pressure, disk));
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), before);
+        assert!(!f.0.join("segment-0000000000000008.log").exists());
+    }
+}
+#[test]
+fn dropped_interest_at_header_barriers_drains_and_preserves_intent() {
+    for boundary in [None, Some(Boundary::FileSync), Some(Boundary::Rename)] {
+        let f = pending_fixture();
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            let gate = Gate::new();
+            let _release = Release(gate.clone());
+            FIXTURE.with(|f| {
+                *f.borrow_mut() = Some(super::Fixture {
+                    after_header: boundary.is_none().then(|| gate.clone()),
+                    pause: boundary.map(|b| (0, b, gate.clone())),
+                    ..Default::default()
+                })
+            });
+            let scope = owner.admit_storage(0).map_err(error)?;
+            let mut future = Box::pin(
+                resume_absent_successor(
+                    owner,
+                    io.clone(),
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?,
+            );
+            reach(&mut future, &gate).await;
+            drop(future);
+            assert!(scope.verify_handle(&ctx).is_err());
+            gate.release();
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while io.snapshot().jobs.current.items != 0 || ctx.snapshot().helpers.outstanding != 0 {
+                assert!(std::time::Instant::now() < deadline);
+                ctx.reap_bounded().map_err(error)?;
+                turn().await;
+            }
+            assert_eq!(ctx.disk().ordinary_used().items, 7);
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), before);
+        assert_eq!(
+            std::fs::metadata(f.0.join("segment-0000000000000008.log"))
+                .unwrap()
+                .len(),
+            160
+        );
+    }
+}
+#[test]
+fn failed_header_or_final_publication_never_claims_a_known_outcome() {
+    for index in [0, 1] {
+        let f = pending_fixture();
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            FIXTURE.with(|f| {
+                *f.borrow_mut() = Some(super::Fixture {
+                    fault: Some((index, Fault::DirectorySync)),
+                    ..Default::default()
+                })
+            });
+            let scope = owner.admit_storage(0).map_err(error)?;
+            assert!(
+                resume_absent_successor(
+                    owner,
+                    io.clone(),
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0
+                    }
+                )
+                .map_err(error)?
+                .await
+                .is_err()
+            );
+            assert!(scope.verify_handle(&ctx).is_err());
+            Ok(())
+        });
+        let after = std::fs::read(f.0.join("partition.state")).unwrap();
+        assert_eq!(field(&after, 1), field(&before, 1));
+        if index == 0 {
+            assert_eq!(after, before);
+        } else {
+            assert_eq!(field(&after, 3), &8u64.to_le_bytes());
+            assert_eq!(field(&after, 8), &[]);
+        }
+    }
+}
+
+const CRASH_ROOT: &str = "KASCADA_ABSENT_RESUME_CRASH_ROOT";
+const CRASH_STAGE: &str = "KASCADA_ABSENT_RESUME_CRASH_STAGE";
+const CRASH_CHILD: &str =
+    "storage::recovery::roll_resume::tests::absent_resume_crash_child_entrypoint";
+#[test]
+fn absent_resume_crash_child_entrypoint() {
+    use std::io::Write;
+    let Some(path) = std::env::var_os(CRASH_ROOT) else {
+        return;
+    };
+    let path = std::path::PathBuf::from(path);
+    let stage: usize = std::env::var(CRASH_STAGE).unwrap().parse().unwrap();
+    assert!(stage < 4);
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    let notifier = std::thread::spawn(move || {
+        rx.recv_timeout(std::time::Duration::from_secs(20)).unwrap();
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "ABSENT-RESUME-READY").unwrap();
+        out.flush().unwrap();
+    });
+    check(&path, 2, 8, 2, move |ctx, io, root, owner, _| {
+        let tx = tx.clone();
+        async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            let gate = Gate::new();
+            FIXTURE.with(|f| {
+                *f.borrow_mut() = Some(super::Fixture {
+                    pause: Some((
+                        stage / 2,
+                        if stage.is_multiple_of(2) {
+                            Boundary::FileSync
+                        } else {
+                            Boundary::Rename
+                        },
+                        gate.clone(),
+                    )),
+                    ..Default::default()
+                })
+            });
+            let mut future = Box::pin(
+                resume_absent_successor(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?,
+            );
+            reach(&mut future, &gate).await;
+            tx.try_send(()).map_err(error)?;
+            future.await.map_err(error)?;
+            Err(error(
+                "child should have been killed at actual publication boundary",
+            ))
+        }
+    });
+    notifier.join().unwrap();
+}
+#[test]
+fn actual_sigkill_at_each_remaining_boundary_preserves_high_water_and_exact_intent() {
+    use std::{
+        io::BufRead,
+        os::unix::process::ExitStatusExt,
+        process::{Command, Stdio},
+    };
+    for stage in 0..4 {
+        let f = pending_fixture();
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", CRASH_CHILD, "--nocapture"])
+            .env(CRASH_ROOT, &f.0)
+            .env(CRASH_STAGE, stage.to_string())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (tx, rx) = std::sync::mpsc::sync_channel(1);
+        let reader = std::thread::spawn(move || {
+            for line in std::io::BufReader::new(stdout).lines() {
+                if line.unwrap().contains("ABSENT-RESUME-READY") {
+                    let _ = tx.try_send(());
+                    break;
+                }
+            }
+        });
+        let ready = rx.recv_timeout(std::time::Duration::from_secs(25));
+        child.kill().unwrap();
+        let status = child.wait().unwrap();
+        reader.join().unwrap();
+        ready.unwrap();
+        assert_eq!(status.signal(), Some(libc::SIGKILL));
+        let after = std::fs::read(f.0.join("partition.state")).unwrap();
+        assert_eq!(field(&after, 1), field(&before, 1));
+        if stage < 3 {
+            assert_eq!(after, before);
+        } else {
+            assert_eq!(field(&after, 8), &[]);
+            assert_eq!(field(&after, 3), &8u64.to_le_bytes());
+        }
+        check(&f.0, 3, 9, 3, move |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            if stage == 0 {
+                // The synced temporary header is not the canonical successor.
+                // It remains an explicit artifact, not evidence of publication.
+                let result = resume_absent_successor(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await;
+                // Its exact operation temporary conflicts. KAS-49 owns artifacts;
+                // resume must refuse rather than adopt/overwrite it.
+                assert!(result.is_err());
+            } else if stage < 3 {
+                assert!(
+                    resume_absent_successor(
+                        owner,
+                        io,
+                        &dir,
+                        &[],
+                        &dir,
+                        Origin {
+                            epoch: 7,
+                            broker_time: 0
+                        }
+                    )
+                    .map_err(error)?
+                    .await
+                    .is_err()
+                );
+            } else {
+                let result = replay_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+                assert_eq!(result.durable(), 12);
+            }
+            Ok(())
+        });
+    }
+}
+
+fn advanced_epoch_fixture() -> Fixture {
+    use crate::codec::envelope::{CommitSeal, FrameHeader, FrameKind, PartitionCommand};
+    let f = pending_fixture();
+    let first = std::fs::read(f.0.join("segment-0000000000000001.log")).unwrap();
+    let old = std::fs::read(f.0.join("segment-0000000000000006.log")).unwrap();
+    let mut image = old[..160].to_vec();
+    let mut epoch_group = first[160..320].to_vec();
+    PartitionCommand::EpochStart {
+        leader_epoch: 8,
+        start_offset: 9,
+        catalog_revision: 9,
+    }
+    .encode(&mut epoch_group[32..56])
+    .unwrap();
+    let mut seal = CommitSeal::decode(&epoch_group[88..]).unwrap();
+    seal.group_sequence = 5;
+    seal.previous_c = 9;
+    seal.next_c = 9;
+    seal.previous_seal_end = 160;
+    seal.seal_end = 320;
+    seal.leader_epoch = 8;
+    seal.encode((&mut epoch_group[88..]).try_into().unwrap())
+        .unwrap();
+    image.extend_from_slice(&epoch_group);
+    image.extend_from_slice(&old[160..]);
+    image[364..368].copy_from_slice(&8i32.to_be_bytes());
+    let mut at = 320;
+    while at < image.len() {
+        let mut header = FrameHeader::decode(&image[at..at + 32], 1 << 20).unwrap();
+        header.ordinal += 2;
+        header
+            .encode((&mut image[at..at + 32]).try_into().unwrap(), 1 << 20)
+            .unwrap();
+        if header.kind == FrameKind::CommitSeal {
+            let mut seal = CommitSeal::decode(&image[at + 32..]).unwrap();
+            seal.group_sequence = 6;
+            seal.first_frame_ordinal += 2;
+            seal.previous_seal_end = 320;
+            seal.seal_end += 160;
+            seal.leader_epoch = 8;
+            seal.encode((&mut image[at + 32..]).try_into().unwrap())
+                .unwrap();
+        }
+        at += 32 + header.payload_length as usize;
+    }
+    let end = image.len() as u64;
+    crate::storage::source_replay::tests::repair(&mut image);
+    std::fs::write(f.0.join("segment-0000000000000006.log"), image).unwrap();
+    let state = std::fs::read(f.0.join("partition.state")).unwrap();
+    let mut rows = field(&state, 4).to_vec();
+    let old = 4 + 3 * 48;
+    rows[old + 32..old + 40].copy_from_slice(&end.to_le_bytes());
+    rows[old + 40..old + 48].copy_from_slice(&6u64.to_le_bytes());
+    std::fs::write(f.0.join("partition.state"), rewrite(&state, 4, &rows)).unwrap();
+    f
+}
+#[test]
+fn successor_epoch_comes_from_terminal_seal_and_refuses_assignment_below_it() {
+    for assignment_epoch in [7, 9] {
+        let f = advanced_epoch_fixture();
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        check(
+            &f.0,
+            2,
+            assignment_epoch,
+            2,
+            move |ctx, io, root, owner, _| async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let result = resume_absent_successor(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await;
+                if assignment_epoch == 7 {
+                    assert!(result.is_err());
+                } else {
+                    let result = result.map_err(error)?;
+                    assert_eq!(
+                        result
+                            .intent_replay
+                            .workspace
+                            .anchor()
+                            .unwrap()
+                            .leader_epoch,
+                        8
+                    );
+                }
+                Ok(())
+            },
+        );
+        if assignment_epoch == 7 {
+            assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), before);
+            assert!(!f.0.join("segment-0000000000000008.log").exists());
+        } else {
+            let id = crate::storage::creation::tests::definition().identity;
+            let old = std::fs::read(f.0.join("segment-0000000000000006.log")).unwrap();
+            assert_eq!(
+                SegmentHeader::decode_for(&old[..160], id)
+                    .unwrap()
+                    .leader_epoch,
+                7
+            );
+            let header = std::fs::read(f.0.join("segment-0000000000000008.log")).unwrap();
+            assert_eq!(
+                SegmentHeader::decode_for(&header, id).unwrap().leader_epoch,
+                8
+            );
+        }
+    }
+}
+
+#[test]
+fn qualified_optional_extension_cannot_bypass_exact_regenerated_intent_hash() {
+    let f = pending_fixture();
+    let before = std::fs::read(f.0.join("partition.state")).unwrap();
+    let mut extended = before;
+    extended.extend_from_slice(&9u16.to_le_bytes());
+    extended.extend_from_slice(&0u16.to_le_bytes());
+    extended.extend_from_slice(&3u32.to_le_bytes());
+    extended.extend_from_slice(&[1, 2, 3]);
+    // The independent rewrite updates the envelope after adding a codec-valid
+    // unknown optional field. Projection ignores it; whole-intent equality must
+    // still reject a reconstructed image that omits its bytes.
+    let extended = rewrite(&extended, 1, &8u64.to_le_bytes());
+    std::fs::write(f.0.join("partition.state"), &extended).unwrap();
+    check(&f.0, 2, 8, 2, |ctx, io, root, owner, _| async move {
+        let dir = directory(&ctx, &io, &root).await?;
+        let result = resume_absent_successor(
+            owner,
+            io,
+            &dir,
+            &[],
+            &dir,
+            Origin {
+                epoch: 7,
+                broker_time: 0,
+            },
+        )
+        .map_err(error)?
+        .await;
+        assert!(matches!(
+            result,
+            Err(RecoveryError::Cpu(crate::cpu::CpuFailure::InvalidInput))
+        ));
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(f.0.join("partition.state")).unwrap(),
+        extended
+    );
+    assert!(!f.0.join("segment-0000000000000008.log").exists());
+}

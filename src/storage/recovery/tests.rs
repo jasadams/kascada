@@ -27,7 +27,7 @@ fn fixture(codec: &str) -> Fixture {
     }
     f
 }
-fn rewrite(image: &[u8], id: u16, replacement: &[u8]) -> Vec<u8> {
+pub(super) fn rewrite(image: &[u8], id: u16, replacement: &[u8]) -> Vec<u8> {
     let mut out = image[..112].to_vec();
     let mut at = 112;
     while at < image.len() {
@@ -50,7 +50,7 @@ fn rewrite(image: &[u8], id: u16, replacement: &[u8]) -> Vec<u8> {
         .unwrap();
     out
 }
-fn field(image: &[u8], id: u16) -> &[u8] {
+pub(super) fn field(image: &[u8], id: u16) -> &[u8] {
     let mut at = 112;
     loop {
         let n = u32::from_le_bytes(image[at + 4..at + 8].try_into().unwrap()) as usize;
@@ -249,25 +249,38 @@ fn retained_prefix_deletion_and_expired_checkpoint_do_not_resurrect_producers() 
     }
 }
 
-fn active_group_fixture() -> (Fixture, Vec<u8>) {
+pub(super) fn active_group_fixture() -> (Fixture, Vec<u8>) {
+    active_group_fixture_for("none")
+}
+pub(super) fn active_group_fixture_for(codec: &str) -> (Fixture, Vec<u8>) {
     use crate::codec::envelope::{CommitSeal, FrameHeader, FrameKind, PartitionCommand};
-    let f = fixture("none");
+    let f = fixture(codec);
     let mut group = std::fs::read(f.0.join("segment-0000000000000005.log")).unwrap();
     let active = std::fs::read(f.0.join("segment-0000000000000006.log")).unwrap();
     group[..160].copy_from_slice(&active);
     let native = 192;
     group[native..native + 8].copy_from_slice(&9i64.to_be_bytes());
     group[native + 53..native + 57].copy_from_slice(&7i32.to_be_bytes());
-    let native_end = native + 2160;
+    let native_end = native
+        + FrameHeader::decode(&group[160..192], 1 << 20)
+            .unwrap()
+            .payload_length as usize;
     let native_crc = crc32c::crc32c(&group[native + 21..native_end]);
     group[native + 17..native + 21].copy_from_slice(&native_crc.to_be_bytes());
+    let PartitionCommand::ProducerActivity {
+        assigned_broker_time_ms: previous_time,
+        ..
+    } = PartitionCommand::decode(&group[native_end + 32..native_end + 80]).unwrap()
+    else {
+        panic!("real predecessor activity command")
+    };
     let command = PartitionCommand::ProducerActivity {
         producer_id: 42,
         epoch: 2,
         batch_base_offset: 9,
         batch_last_offset: 11,
         activity_revision: 4,
-        assigned_broker_time_ms: 1791175173947,
+        assigned_broker_time_ms: previous_time.checked_add(1).unwrap(),
     };
     command
         .encode(&mut group[native_end + 32..native_end + 80])

@@ -26,6 +26,8 @@ use std::{
 #[derive(Debug)]
 pub(crate) enum RecoveryError {
     Refused,
+    Io(crate::io::IoError),
+    Cpu(crate::cpu::CpuFailure),
     Import(super::reconciliation_custody::ImportError),
     Snapshot(super::snapshot_inspection::InspectionError),
     State(super::reconciliation_state::ProjectionError),
@@ -33,6 +35,16 @@ pub(crate) enum RecoveryError {
     Reducer(super::reducer::ReducerError),
     Codec(crate::codec::CodecError),
     Pressure(crate::resources::ReserveError),
+}
+impl From<crate::io::IoError> for RecoveryError {
+    fn from(e: crate::io::IoError) -> Self {
+        Self::Io(e)
+    }
+}
+impl From<crate::cpu::CpuFailure> for RecoveryError {
+    fn from(e: crate::cpu::CpuFailure) -> Self {
+        Self::Cpu(e)
+    }
 }
 impl From<super::reconciliation_custody::ImportError> for RecoveryError {
     fn from(e: super::reconciliation_custody::ImportError) -> Self {
@@ -89,6 +101,7 @@ pub(crate) struct NonservingReplay {
     state: QualifiedSnapshot,
     checkpoint: QualifiedSnapshot,
     workspace: ReplayWorkspace,
+    resume: Option<roll_resume::ResumeFacts>,
     _credit: Lease,
 }
 /// A recovered prefix qualified by all required local stable-storage barriers.
@@ -217,7 +230,7 @@ pub(crate) fn replay_stable<'a>(
     origin: Origin,
 ) -> Result<impl Future<Output = Result<NonservingReplay>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
-    let work = run(owner, io, directory, origin, None);
+    let work = run(owner, io, directory, origin, None, false);
     let credit = pool
         .try_reserve(Capacity::new(
             (size_of_val(&work) + size_of::<Lease>()) as u64,
@@ -247,6 +260,7 @@ pub(crate) fn replay_and_resynchronize_stable<'a>(
             directory,
             origin,
             Some(SyncPath { root, ancestors }),
+            false,
         )
         .await?;
         let durable = replay.workspace.anchor()?.c;
@@ -269,6 +283,7 @@ async fn run(
     directory: &DirectoryHandle,
     origin: Origin,
     sync: Option<SyncPath<'_>>,
+    resume_absent: bool,
 ) -> Result<NonservingReplay> {
     let ctx = owner.context().clone();
     let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 514)
@@ -297,13 +312,17 @@ async fn run(
     }
     let view = projection.finish().map_err(refused)?;
     let fields = view.fields().map_err(refused)?;
-    if fields.pending.is_some()
-        || fields.active_generation == 0
+    if (fields.pending.is_some() != resume_absent)
+        || (fields.active_generation == 0) != resume_absent
         || fields.format_revision != 1
         || fields.lifecycle_operation != custody.owner().authority().operation()
     {
         return Err(RecoveryError::Refused);
     }
+    let pending = fields.pending;
+    let high_water = fields.high_water;
+    let lifecycle = fields.lifecycle_operation;
+    let format_revision = fields.format_revision;
     let count = fields.inventory.count as usize;
     if count == 0 || count > 512 {
         return Err(RecoveryError::Refused);
@@ -313,7 +332,9 @@ async fn run(
         .memory()
         .pool(Pool::Checkpoint)
         .try_reserve(Capacity::new(
-            ((if sync.is_some() {
+            ((if resume_absent {
+                size_of::<roll_resume::ResumedRoll>()
+            } else if sync.is_some() {
                 size_of::<StableRecovery>()
             } else {
                 size_of::<NonservingReplay>()
@@ -333,11 +354,20 @@ async fn run(
             return Err(RecoveryError::Refused);
         };
         if row.status == 1 {
-            return Err(RecoveryError::Refused);
+            if !resume_absent || rows.len() + 1 != count {
+                return Err(RecoveryError::Refused);
+            }
+        } else {
+            if resume_absent && row.status != 3 {
+                return Err(RecoveryError::Refused);
+            }
+            names.push(Name::new(row.generation, false));
         }
-        names.push(Name::new(row.generation, false));
         rows.push(row);
         turn().await;
+    }
+    if resume_absent {
+        roll_resume::validate_intent(pending.ok_or(RecoveryError::Refused)?, high_water, &rows)?;
     }
     let reference = fields.checkpoint;
     let l = fields.l;
@@ -422,7 +452,7 @@ async fn run(
         origin.broker_time,
     )
     .map_err(refused)?;
-    for row in &rows {
+    for row in rows.iter().filter(|r| r.status != 1) {
         let key = custody
             .import_next()
             .map_err(refused)?
@@ -480,6 +510,16 @@ async fn run(
         state,
         checkpoint,
         workspace,
+        resume: pending.map(|pending| roll_resume::ResumeFacts {
+            pending,
+            rows,
+            high_water,
+            l,
+            reference,
+            lifecycle,
+            format_revision,
+            checkpoint_source: source,
+        }),
         _credit: credit,
     })
 }
@@ -506,3 +546,5 @@ fn allocate_slots<T>(count: usize) -> Result<Vec<T>> {
 }
 #[cfg(test)]
 thread_local! { static ALLOCATION_FAILURE: std::cell::Cell<Option<usize>> = const { std::cell::Cell::new(None) }; }
+
+pub(crate) mod roll_resume;

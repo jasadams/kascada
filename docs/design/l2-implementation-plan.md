@@ -249,7 +249,7 @@ outcomes, torn tails, CRC-valid malformed structures, required versions and
 identity corruption. C never loses a receipted prefix; speculative tails do not
 leak; restart performs no healthy empty fallback. Prerequisites: L2.4, L2.5.
 
-Current bounded recovery evidence map (KAS-44/KAS-45):
+Current bounded recovery evidence map (KAS-44–46):
 
 | Contract | Implementation / focused evidence | Remaining boundary |
 | --- | --- | --- |
@@ -259,14 +259,16 @@ Current bounded recovery evidence map (KAS-44/KAS-45):
 | Complete post-CP Active group and unknown prior reply | Same reducer application after CP; repeated reopen adopts C12/producer seq10/revision4/retry4 and exact native readback; KAS-45's separate owned StableRecovery exposes recovered D=C only after all real source/State/CP/name/root/ancestor barriers and owner revalidation | No actor handoff, write or Serving authority; supplied-authority local filesystem evidence only |
 | Stable-prefix synchronization and failure custody (KAS-45) | Source barriers precede canonical retained close, preserving six-source/cache-five bound; none/LZ4 byte/state oracles, 13 injected root/file/name failures, four ancestor failures, held late drop/pressure and read-only body panic; existing shared-helper worker/waker/dispatch refusal/panic coverage | Strict replay alone has no D/C qualification; incomplete tails/Preparing remain refusals; no physical power-loss claim |
 | Resource/cancellation custody | Entry/result/backing precharged and fallibly allocated, Copy-only names; incremental KAS-68 retained-slot adoption and observed physical close bound six-source replay to five cache slots (two root descriptors + State/CP/one source); owned readback exposes no write aliases; pressure, partial allocation refusal, late refusal and cancellation wait for actual import/helper/FileJobs retirement | No recovered actor (KAS-50) |
-| Other recovery contracts | KAS-46/47 exact roll-intent resume, KAS-48 qualified Active tail truncation, KAS-49 bounded orphan accounting remain unfinished; strict replay currently refuses pending rolls and incomplete/unsealed tails | KAS-19 final evidence review waits for KAS-44–50; KAS-20 owns integrated qualification after KAS-52 |
+| Absent Preparing successor (KAS-46) | Private strict pending replay qualifies State/CP/Sealed source chain and resynchronizes original files; shared bounded CPU roll encoder requires exact regenerated intent SHA; canonical remaining session publishes recorded generation/base/predecessor with terminal seal epoch, then guarded Active; returned pairs remain below actor authority | Focused none/LZ4, refusal/pressure/cancel/unknown and actual SIGKILL checks are recorded in [the absent-successor design](absent-roll-successor.md); existing successor KAS-47 and operation artifacts KAS-49 remain separate; no missing Active recreation |
+| Other recovery contracts | KAS-47 existing roll-intent successor, KAS-48 qualified Active tail truncation, KAS-49 bounded orphan accounting remain unfinished; strict replay currently refuses pending rolls and incomplete/unsealed tails | KAS-19 final evidence review waits for KAS-44–50; KAS-20 owns integrated qualification after KAS-52 |
 
-Focused executable commands and final pass counts are recorded in the KAS-44/KAS-45
-handoffs and PRs. This map describes NONSERVING facts/custody and explicitly qualified
-local Stable barriers only, never Kafka
+Focused executable commands and final pass counts are recorded in the KAS-44–46
+handoffs and PRs. This map describes NONSERVING facts/custody, explicitly qualified
+local Stable barriers and exact Preparing completion only, never Kafka
 compatibility, physical power-loss evidence, production Serving or completion of
 KAS-19/KAS-20. See [the strict replay design](strict-nonserving-replay.md) and
-[the recovered synchronization boundary](recovered-stable-sync.md).
+[the recovered synchronization boundary](recovered-stable-sync.md) and
+[the absent-successor boundary](absent-roll-successor.md).
 
 ### L2.7 — Integrated storage fault/resource qualification and L3 handoff
 
