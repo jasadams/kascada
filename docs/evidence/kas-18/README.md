@@ -1,11 +1,35 @@
 # Segment inventory and crash-safe rolling — KAS-18
 
-Status: implementation in progress, 2026-10-05. KAS-17 qualification is complete.
-Actual multiroll/checkpoint, size/age, stage-fault and SIGKILL checks now pass on
-both GNU backends; see namespace-integrated/ for the post-scanner source-specific
-regression. current-integrated/ retains the earlier close-terminal freeze.
-Admission failures below record earlier intermediate sources. Engine restart,
-Kafka Serving and Arcstream acceptance remain unimplemented/unqualified.
+Current live-writer acceptance: KAS-43's unchanged integrated scenarios passed
+locally on both GNU backends on 2026-10-11 at source
+`dc62083fb296c98df19bf5368b7a4c8f001ff001`. Independent final review and
+PR/current-head CI remain delivery gates; this local result does not mark a ticket
+Done. [The compact current index](../kas-43/README.md) and its single source/artifact
+manifest supersede earlier live-writer runs while retaining their historical
+provenance. No broker, quota, fixture or assertion changed.
+
+| Live-writer criterion | Current KAS-43 evidence |
+| --- | --- |
+| Complete None/LZ4 inventory, shared generation nonreuse, exact header/state/checkpoint/source chains and frontiers | Actual three-roll/interleaved-checkpoint scenarios; final revision/Active/H 11/6/7 and exact checkpoints 4/7 on sources 1/5; independent complete Python source/inventory oracles |
+| Size/age, content and EpochStart-only/header-only dormancy | Five unchanged trigger entries per backend, including closed-source pressure park/resume |
+| No success before completion barrier or false unchanged attempted outcome | Nine checkpoint entries with both oracle flags; final-directory-barrier pending receipt, detach/Closing/panic/preflight; 24 attempted roll-stage fault cases per backend preserve frontiers and fence Offline |
+| Actual durable transition images | Six actual roll SIGKILL cases per backend at qualified intent/header/observed final receipt, plus checkpoint process-kill images; exact persisted state/header/Native/checkpoint checks |
+| Bounded retained-history descriptors and current resource peaks | Sixteen rolls beyond twelve cached pins; cache peak 9, FD peak 11, startup/task peak 43, retained Log bytes 40,896 on each backend; independent 17-row inventory and source-17 checkpoint at C 48 |
+
+All twelve current invocations exit 0: 36 Rust entries, zero failures. Checkpoint's
+nine include an inert child entrypoint, not an additional crash case. The unchanged
+harness does not emit numeric Native-byte/item high-water or physical RSS; no
+whole-engine/concurrency fit is inferred. Those measurements remain part of KAS-20
+integrated qualification. Exact interrupted Preparing recovery, missing Active
+rejection and recovered actor authority now belong to KAS-19 and its approved
+children, preserving their acceptance rather than blocking this live-writer scope.
+No restart, power-loss, Kafka Serving or Arcstream acceptance is claimed.
+
+## Historical prerequisites and earlier integration
+
+The source-specific descriptions below retain original evidence and gaps. Their
+old next-ticket/status statements are historical; the current live-writer map above
+and the approved [execution plan](../../planning.md) control current scope.
 
 The unified bounded namespace scanner has final independent source clearance:
 namespace-inspection/source-review.md. Its87 IO and15 preparation tests pass
