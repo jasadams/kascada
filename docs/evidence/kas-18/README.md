@@ -1,29 +1,55 @@
 # Segment inventory and crash-safe rolling — KAS-18
 
-Current live-writer acceptance: KAS-43's unchanged integrated scenarios passed
-locally on both GNU backends on 2026-10-11 at source
-`dc62083fb296c98df19bf5368b7a4c8f001ff001`. Independent final review and
-PR/current-head CI remain delivery gates; this local result does not mark a ticket
-Done. [The compact current index](../kas-43/README.md) and its single source/artifact
-manifest supersede earlier live-writer runs while retaining their historical
-provenance. No broker, quota, fixture or assertion changed.
+Current live-writer coverage, reconciled 2026-10-11 from fetched `origin/main`
+`7cecc457f41cc3fb24dbb6fa4bfc43ef1dfac792`: KAS-17 and KAS-43 are Done.
+[KAS-43 PR #14](https://github.com/jasadams/kascada/pull/14) merged at this base;
+its final head `5070befe2713ed8c9c00a0ee2cb2ea9bd08b6e3a` received independent
+written approval and both CI checks passed. The KAS-43 index's pending delivery
+wording describes its pre-handoff snapshot; those gates are now satisfied for
+KAS-43. This KAS-18 documentation reconciliation still requires its own independent
+review, PR and current-head CI and does not mark KAS-18 Done.
 
-| Live-writer criterion | Current KAS-43 evidence |
-| --- | --- |
-| Complete None/LZ4 inventory, shared generation nonreuse, exact header/state/checkpoint/source chains and frontiers | Actual three-roll/interleaved-checkpoint scenarios; final revision/Active/H 11/6/7 and exact checkpoints 4/7 on sources 1/5; independent complete Python source/inventory oracles |
-| Size/age, content and EpochStart-only/header-only dormancy | Five unchanged trigger entries per backend, including closed-source pressure park/resume |
-| No success before completion barrier or false unchanged attempted outcome | Nine checkpoint entries with both oracle flags; final-directory-barrier pending receipt, detach/Closing/panic/preflight; 24 attempted roll-stage fault cases per backend preserve frontiers and fence Offline |
-| Actual durable transition images | Six actual roll SIGKILL cases per backend at qualified intent/header/observed final receipt, plus checkpoint process-kill images; exact persisted state/header/Native/checkpoint checks |
-| Bounded retained-history descriptors and current resource peaks | Sixteen rolls beyond twelve cached pins; cache peak 9, FD peak 11, startup/task peak 43, retained Log bytes 40,896 on each backend; independent 17-row inventory and source-17 checkpoint at C 48 |
+Reuse is source-qualified, not inferred from ticket status: all **516** inputs in
+[KAS-43's single manifest](../kas-43/manifest.json) match this checkout byte for
+byte, including actor, CPU, physical publication, tests, oracles and embedded
+fixtures. Its canonical source-map SHA-256 remains
+`399ed95c237c9d25ed083562fa3485b87812ba7aae78d2ade6aab1fd094b7022`.
+All 316 retained artifact hashes and 13 tracked log hashes also match.
+The manifest preserves generated names separately from retained historical paths;
+byte-identical historical storage is evidence of this run only through that index.
+The qualified executable hash remains recorded there; source equivalence does not
+claim a new compilation or new scenario execution on this documentation branch.
 
-All twelve current invocations exit 0: 36 Rust entries, zero failures. Checkpoint's
-nine include an inert child entrypoint, not an additional crash case. The unchanged
-harness does not emit numeric Native-byte/item high-water or physical RSS; no
-whole-engine/concurrency fit is inferred. Those measurements remain part of KAS-20
-integrated qualification. Exact interrupted Preparing recovery, missing Active
-rejection and recovered actor authority now belong to KAS-19 and its approved
-children, preserving their acceptance rather than blocking this live-writer scope.
-No restart, power-loss, Kafka Serving or Arcstream acceptance is claimed.
+[The twelve recorded invocations](../kas-43/results.json) at executable source
+`dc62083fb296c98df19bf5368b7a4c8f001ff001` all exit 0: 18 Rust entries per GNU
+backend, **36 total, zero failures**. Checkpoint's nine include an inert child
+entrypoint, not another crash case. The canceled native-trigger queue wait is
+excluded; the subsequent native trigger run passed. No executable inputs changed,
+so no affected live scenario requires rerun. The following is the one current
+KAS-18 acceptance map; [KAS-43's index](../kas-43/README.md) provides run details.
+Source links identify the named assertions below in the exact hashed files.
+
+| Live-writer criterion | Source assertion and actual evidence | Scope/result |
+| --- | --- | --- |
+| Durable old-Sealed/nonserving Preparing intent precedes successor creation | [CPU roll encoder](../../../src/cpu/roll.rs) derives old terminal C/sequence/seal end, status 3 old row and status 1 successor, intent active=0, pending UUID/base/predecessor and burned H. [Actor publication plan](../../../src/storage/append/roll.rs) orders intent/header/final; [metadata chain `publish`](../../../src/storage/append/metadata_chain.rs) requires the qualified stage-zero capability before requesting stage 1. [SIGKILL assertions](../../../src/storage/append/roll_crash_tests.rs) check no successor exists at qualified intent, exact old/intent state equality and pending operation `5b` ×16, old/new 1/3, base/predecessor C 3. | Both codecs × three stages = six actual kills per backend; [polling log](../kas-43/crash-polling.log), [native log](../kas-43/crash-native.log), persisted images indexed by manifest. No resume claim. |
+| Successor file/name barriers precede Active installation and successful receipt | [Physical publication](../../../src/io/publication.rs) completes write, file fsync, rename and directory fsync before its witness; metadata chain qualifies each stage serially. `apply_roll_publication` requires published/qualified prefix 3, exact hashes, identities and stage-zero proof before installing inventory/writer. [Driver `roll_io_done`](../../../src/storage/append/driver.rs) replies only after that installation. SIGKILL stage 1 checks durable header with intent still canonical; stage 2 checks observed receipt hashes against actual header/final state. | Crash logs above; [checkpoint tests](../../../src/storage/append/checkpoint/tests.rs) additionally hold final directory barrier and assert receipt pending, with both oracle flags in [polling](../kas-43/checkpoint-polling.log)/[native](../kas-43/checkpoint-native.log). Source ordering plus process images; no device power-loss guarantee. |
+| Exact inventory, generation nonreuse, terminal C/sequence and retained checkpoint anchors | [Shared `reserve_generation`](../../../src/storage/append/checkpoint.rs) uses checked H+1/revision increments; CPU verifies exact H+1, nonzero/different operation and terminal/checkpoint relationships. [Three-roll assertions and independent Python oracle](../../../src/storage/append/roll_tests.rs) check generations 1→3→5→6 with checkpoints 4/7, revision/Active/H 11/6/7, sources 1/5, C 3/9, sequence 2/4 and exact checkpoint hashes. Complete source oracles validate Native bytes, headers, predecessor links and ordinal/seal chains; frontiers stay unchanged by roll. | None/LZ4, both backends; [polling](../kas-43/multiroll-polling.log), [native](../kas-43/multiroll-native.log), exact exports in manifest. Integer exhaustion has a checked refusal in source; this current matrix does not execute an actor at maximal H. Historical [CPU qualification](roll-cpu/) is prerequisite evidence, not a new current runtime exhaustion pass. |
+| Bounded size/age triggers and dormant empty/control-only successors | [Trigger tests](../../../src/storage/append/roll_trigger_tests.rs) independently decode generated state/header/checkpoint; content triggers once, EpochStart-only and header-only successors do not keep rolling. Closed-source pressure parks until external work resumes. Actor capture refuses C≤base and bounds inventory to 512; driver retains one maintenance slot. | Five entries per backend, [polling](../kas-43/triggers-polling.log)/[native](../kas-43/triggers-native.log). No idle workload performance claim. |
+| Attempted faults never fabricate success or reversible unchanged outcomes | [Fault assertions](../../../src/storage/append/roll_fault_tests.rs) inject Write/FileSync/Rename/DirectorySync at intent/header/final, require Offline, unchanged committed frontiers and subsequent mutation refusal, then independently decode retained source/checkpoint and successor presence. Driver retains failed attempted maintenance custody. | Two codecs × three stages × four faults = 24 adapter-injected cases per backend; [polling](../kas-43/fault-polling.log)/[native](../kas-43/fault-native.log). These are injected errors, not kernel ENOSPC or physical stalls. |
+| Bounded retained-history descriptors and admission | [History assertions](../../../src/storage/append/roll_tests.rs), `repeated_roll_closes_history_beyond_cached_pin_allowance_and_checkpoints_old_source`, perform 16 rolls beyond twelve cached pins, exercise pressure/refund/held close, old-source reads and checkpoint, and independently compare disk/inventory/source bytes. Actor precharges slot, snapshot, source pins, staging, all three publication objects/destinations and task/outcome capacity before submission; uncertain work retains custody. | [Polling](../kas-43/bounded-history-polling.log)/[native](../kas-43/bounded-history-native.log): cache peak 9, FD peak 11 (bound 14), task/startup peak 43, retained Log 40,896 bytes. Exact 17-row inventory/16 Sealed, Active/H 18/19, revision 35, checkpoint 19 on source 17, C 48/sequence 17. |
+
+Numeric Native-byte/item high-water, physical RSS and whole-engine/two-partition
+concurrency fit are not emitted by this harness and remain unverified KAS-20
+qualification. Native defaults remain 64 MiB/256 items; no quotas, fixtures or
+assertions were changed. Generation exhaustion is source-reviewed as above, with
+no claim of a new maximal-generation actor run. No new implementation deferrals.
+
+Exact interrupted Preparing reconciliation, missing Active rejection and recovered
+actor authority remain [KAS-44–50/KAS-19](../../planning-backlog-split-proposal.md);
+[KAS-52/KAS-20](../../planning.md) own independent receipt-ledger composition and
+integrated qualification. Preserve those acceptance gates. SIGKILL retains kernel
+page cache; no restart recovery, power-loss, Kafka Serving, real-client broker
+compatibility or Arcstream acceptance is established here.
 
 ## Historical prerequisites and earlier integration
 

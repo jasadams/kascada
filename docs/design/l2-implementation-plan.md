@@ -2,13 +2,13 @@
 
 Status: implementation in progress; historical evidence snapshot 2026-10-05,
 approved execution scope reconciled by KAS-42 on 2026-10-08. KAS-14–KAS-17 are qualified;
-KAS-18 segment inventory and crash-safe rolling is in progress. Actual size/age
-rolls and checkpoint session integration pass on both GNU backends; the unchanged
-repeated-roll scenario now passes through its final checkpoint and full-source
-oracle at the original Native limit. Actual roll-stage failures and process-kill
-images are qualified on both GNU backends. Exact Preparing reconciliation and
-final constrained qualification remain unfinished. KAS-19 recovery
-and KAS-20 integrated qualification have not been completed.
+KAS-43's unchanged live-writer matrix is qualified on both GNU backends and
+merged in PR #14. KAS-18 now reconciles that source/evidence in its
+[one current coverage map](../evidence/kas-18/README.md), pending its own independent
+written review and PR/current-head CI handoff. Exact Preparing reconciliation and
+final constrained qualification remain unfinished: KAS-44–50/KAS-19 own recovery,
+and KAS-52/KAS-20 own runner composition/integrated qualification. Neither restart
+nor Kafka Serving/Arcstream readiness follows from this live-writer evidence.
 This plan implements the
 reviewed KAS-4/5/6 contracts; it does not change their durability or MVP scope.
 Prerequisites KAS-11 (F5) and KAS-12 (L1) are complete. Tracker mappings are in
@@ -194,7 +194,9 @@ reclamation is activated here; those remain L5/C2. Prerequisite: L2.3.
 ### L2.5 — Segment inventory and durable live rolling
 
 Scope reset after KAS-32, 2026-10-05: KAS-33–41 simplify the underlying
-resource/lifetime machinery; KAS-42 reconciles documentation only; KAS-43 requalifies this existing live path. Restart
+resource/lifetime machinery; KAS-42 reconciles documentation only. KAS-43 has
+qualified this existing live path; KAS-18 reviews its final
+[source-qualified coverage](../evidence/kas-18/README.md). Restart
 Preparing reconciliation is allocated to L2.6/KAS-19 rather than making the live
 writer depend on recovery that was scheduled after it. The acceptance is retained.
 
