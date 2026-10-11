@@ -1,4 +1,4 @@
-//! Owned Stable replay result. No resynchronization, mutation or Serving rights.
+//! Owned Stable replay and optional resynchronization. No Serving/write rights.
 use super::{
     PartitionOwner,
     reconciliation_custody::{ImportSelection, ReconciliationCustody, named_metadata},
@@ -90,6 +90,25 @@ pub(crate) struct NonservingReplay {
     checkpoint: QualifiedSnapshot,
     workspace: ReplayWorkspace,
     _credit: Lease,
+}
+/// A recovered prefix qualified by all required local stable-storage barriers.
+/// This owns replay custody, but grants neither actor handoff nor Serving rights.
+pub(crate) struct StableRecovery {
+    replay: NonservingReplay,
+    durable: i64,
+}
+impl StableRecovery {
+    pub(crate) fn replay(&self) -> &NonservingReplay {
+        &self.replay
+    }
+    pub(crate) fn durable(&self) -> i64 {
+        self.durable
+    }
+}
+#[derive(Clone, Copy)]
+struct SyncPath<'a> {
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
 }
 impl NonservingReplay {
     /// Bounded readback through canonical source custody; returns only owned bytes.
@@ -198,7 +217,7 @@ pub(crate) fn replay_stable<'a>(
     origin: Origin,
 ) -> Result<impl Future<Output = Result<NonservingReplay>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
-    let work = run(owner, io, directory, origin);
+    let work = run(owner, io, directory, origin, None);
     let credit = pool
         .try_reserve(Capacity::new(
             (size_of_val(&work) + size_of::<Lease>()) as u64,
@@ -210,13 +229,46 @@ pub(crate) fn replay_stable<'a>(
         _credit: credit,
     })
 }
+/// Strict replay plus funded fixed helper barriers before recovered D=C.
+/// The caller supplies fresh-process root exclusion and current authority.
+pub(crate) fn replay_and_resynchronize_stable<'a>(
+    owner: PartitionOwner,
+    io: Rc<IoAdapter>,
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
+    directory: &'a DirectoryHandle,
+    origin: Origin,
+) -> Result<impl Future<Output = Result<StableRecovery>> + use<'a>> {
+    let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
+    let work = async move {
+        let replay = run(
+            owner,
+            io,
+            directory,
+            origin,
+            Some(SyncPath { root, ancestors }),
+        )
+        .await?;
+        let durable = replay.workspace.anchor()?.c;
+        Ok(StableRecovery { replay, durable })
+    };
+    let credit = pool.try_reserve(Capacity::new(
+        (size_of_val(&work) + size_of::<Lease>()) as u64,
+        1,
+    ))?;
+    Ok(PaidRun {
+        work,
+        _credit: credit,
+    })
+}
 /// Caller supplies fresh-process root exclusion and current authority-bound owner.
-/// This result requires KAS-45 resync and KAS-50 handoff before further writes.
+/// Optional local barriers do not replace KAS-50 handoff or Serving prerequisites.
 async fn run(
     owner: PartitionOwner,
     io: Rc<IoAdapter>,
     directory: &DirectoryHandle,
     origin: Origin,
+    sync: Option<SyncPath<'_>>,
 ) -> Result<NonservingReplay> {
     let ctx = owner.context().clone();
     let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 514)
@@ -261,13 +313,15 @@ async fn run(
         .memory()
         .pool(Pool::Checkpoint)
         .try_reserve(Capacity::new(
-            (size_of::<NonservingReplay>()
-                + (count + 1)
-                    * (size_of::<Name>()
-                        + size_of::<ImportSelection<'_>>()
-                        + size_of::<InventoryEntry>()
-                        + size_of::<super::reconciliation_custody::ImportedKey>()))
-                as u64,
+            ((if sync.is_some() {
+                size_of::<StableRecovery>()
+            } else {
+                size_of::<NonservingReplay>()
+            }) + (count + 1)
+                * (size_of::<Name>()
+                    + size_of::<ImportSelection<'_>>()
+                    + size_of::<InventoryEntry>()
+                    + size_of::<super::reconciliation_custody::ImportedKey>())) as u64,
             1,
         ))
         .map_err(refused)?;
@@ -388,6 +442,13 @@ async fn run(
         if Some(named_metadata(&custody, key).await.map_err(refused)?) != custody.metadata(key) {
             return Err(RecoveryError::Refused);
         }
+        // Every complete group, including a persisted-but-unobserved Active
+        // group, is covered before its source descriptor can be retired.
+        if let Some(path) = sync {
+            custody
+                .resynchronize_open(key, path.root, path.ancestors)
+                .await?;
+        }
         if row.status == 3 {
             let proof = replay.take_sealed().ok_or(RecoveryError::Refused)?;
             custody.retain_replayed(key, proof).await.map_err(refused)?;
@@ -401,6 +462,13 @@ async fn run(
     {
         if Some(named_metadata(&custody, key).await.map_err(refused)?) != custody.metadata(key) {
             return Err(RecoveryError::Refused);
+        }
+    }
+    if let Some(path) = sync {
+        for key in [state_key, checkpoint_key] {
+            custody
+                .resynchronize_open(key, path.root, path.ancestors)
+                .await?;
         }
     }
     custody

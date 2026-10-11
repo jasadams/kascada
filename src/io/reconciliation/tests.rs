@@ -141,7 +141,10 @@ fn configure(
     let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input else {
         unreachable!("reconciliation fixture input")
     };
-    body.gate = Some(gate);
+    body.fixture = Some(Arc::new(FixtureReconciliationPlan {
+        entry: Some(gate),
+        barriers: None,
+    }));
     body.panic_body = panic_body;
 }
 async fn pending_close(wait: &mut Pin<Box<CloseWait>>) {
@@ -610,4 +613,68 @@ fn partial_prepare_verification_fd_refusal_refunds_task_cell_and_pins_exactly() 
         drop((result, receipt, file, root_lease, dir, io));
         Ok(())
     });
+}
+
+#[test]
+fn read_only_resync_body_panics_at_file_or_name_barrier_never_deliver_witnesses() {
+    for barrier in [FixtureBarrier::File, FixtureBarrier::Name] {
+        let fixture = Fixture::new();
+        std::fs::write(fixture.0.join("orphan"), b"required stable bytes").unwrap();
+        run(&fixture, true, move |ctx, path, _| async move {
+            let (root, io, dir) = directory(&ctx, &path).await?;
+            let file = opened(&io, &dir).await?;
+            let close = file.observe_close().map_err(error)?.wait();
+            let permit = io
+                .prepare_reconciliation(
+                    &dir,
+                    &[],
+                    &dir,
+                    [
+                        Some(ExistingFile {
+                            file: &file,
+                            name: "orphan",
+                        }),
+                        None,
+                        None,
+                    ],
+                    [None, None, None],
+                )
+                .map_err(error)?;
+            let gate = publication::FixturePublicationGate::new();
+            {
+                let mut helper = permit.control.get().helper.borrow_mut();
+                let HelperInput::Reconciliation(body) = &mut helper.as_mut().unwrap().input else {
+                    unreachable!()
+                };
+                body.fixture = Some(
+                    FixtureReconciliation {
+                        target: Some(("orphan".to_owned(), barrier)),
+                        gate: Some(gate.clone()),
+                        fail: false,
+                        panic: true,
+                        trace: Default::default(),
+                    }
+                    .into_shared(),
+                );
+            }
+            let receipt = permit.execute().map_err(|(_, e)| error(e))?;
+            gate.wait_entered().await;
+            drop(file);
+            let mut close = Box::pin(close);
+            pending_close(&mut close).await;
+            assert_eq!(io.snapshot().sync_active, 1);
+            gate.release();
+            assert!(matches!(
+                receipt.wait().map_err(error)?.await,
+                Err(IoError::TaskFailed)
+            ));
+            close.await.map_err(error)?;
+            assert_eq!(
+                std::fs::read(path.join("orphan")).unwrap(),
+                b"required stable bytes"
+            );
+            drop((receipt, root, dir, io));
+            Ok(())
+        });
+    }
 }

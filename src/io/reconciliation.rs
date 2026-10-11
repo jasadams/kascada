@@ -178,9 +178,9 @@ impl IoAdapter {
                 _box: credit,
                 _paths: paths,
                 #[cfg(test)]
-                gate: None,
-                #[cfg(test)]
                 panic_body: None,
+                #[cfg(test)]
+                fixture: FIXTURE.with(|f| f.borrow().clone()),
             }),
         };
         let Prepared {
@@ -245,9 +245,9 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
         _box,
         _paths,
         #[cfg(test)]
-        gate,
-        #[cfg(test)]
         panic_body,
+        #[cfg(test)]
+        fixture,
     } = job;
     let mut result = ReconciliationCompletion {
         existing: std::array::from_fn(|_| None),
@@ -258,7 +258,7 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
     let mut namespace_may_have_changed = false;
     let work = (|| {
         #[cfg(test)]
-        if let Some(gate) = &gate {
+        if let Some(gate) = fixture.as_ref().and_then(|f| f.entry.as_ref()) {
             gate.helper_wait()?;
         }
         #[cfg(test)]
@@ -277,12 +277,18 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
                 true,
                 false,
             )?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::AncestorChild(i))?;
             helper_sync(child.as_raw_fd())?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::AncestorParent(i))?;
             helper_sync(parent)?;
             parent = child.as_raw_fd();
             *slot = Some(child);
         }
         if depth == 0 {
+            #[cfg(test)]
+            fixture_barrier(&fixture, "", FixtureBarrier::Root)?;
             helper_sync(root_fd)?;
         }
         let mut traversed: libc::stat = unsafe { std::mem::zeroed() };
@@ -303,7 +309,11 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
             action = ReconciliationAction::Existing(i);
             verify_root(&root)?;
             verify_named_regular(directory_fd, file.fd, &file.name)?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, file.name.to_str().unwrap(), FixtureBarrier::File)?;
             helper_sync(file.fd)?;
+            #[cfg(test)]
+            fixture_barrier(&fixture, file.name.to_str().unwrap(), FixtureBarrier::Name)?;
             helper_sync(directory_fd)?;
             result.existing[i] = Some(NamespacePublicationWitness::completed(file.identity));
         }
@@ -353,9 +363,71 @@ pub(super) struct ReconciliationBody {
     _box: Lease,
     _paths: Lease,
     #[cfg(test)]
-    gate: Option<publication::FixturePublicationGate>,
-    #[cfg(test)]
     panic_body: Option<bool>,
+    #[cfg(test)]
+    fixture: Option<std::sync::Arc<FixtureReconciliationPlan>>,
+}
+#[cfg(test)]
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum FixtureBarrier {
+    AncestorChild(usize),
+    AncestorParent(usize),
+    Root,
+    File,
+    Name,
+}
+#[cfg(test)]
+#[derive(Clone)]
+pub(crate) struct FixtureReconciliation {
+    pub(crate) target: Option<(String, FixtureBarrier)>,
+    pub(crate) gate: Option<publication::FixturePublicationGate>,
+    pub(crate) fail: bool,
+    pub(crate) panic: bool,
+    /// Records arrival immediately before the real syscall (never success).
+    pub(crate) trace: std::sync::Arc<std::sync::Mutex<Vec<(String, FixtureBarrier)>>>,
+}
+/// Qualification setup owns all instrumentation backing. The helper retains
+/// one alias in the former entry-gate slot, preserving the physical job layout.
+#[cfg(test)]
+pub(crate) struct FixtureReconciliationPlan {
+    entry: Option<publication::FixturePublicationGate>,
+    barriers: Option<FixtureReconciliation>,
+}
+#[cfg(test)]
+impl FixtureReconciliation {
+    pub(crate) fn into_shared(self) -> std::sync::Arc<FixtureReconciliationPlan> {
+        std::sync::Arc::new(FixtureReconciliationPlan {
+            entry: None,
+            barriers: Some(self),
+        })
+    }
+}
+#[cfg(test)]
+thread_local! {
+    pub(crate) static FIXTURE: RefCell<Option<std::sync::Arc<FixtureReconciliationPlan>>> = const { RefCell::new(None) };
+}
+#[cfg(test)]
+fn fixture_barrier(
+    fixture: &Option<std::sync::Arc<FixtureReconciliationPlan>>,
+    name: &str,
+    barrier: FixtureBarrier,
+) -> std::io::Result<()> {
+    if let Some(f) = fixture.as_ref().and_then(|f| f.barriers.as_ref()) {
+        f.trace.lock().unwrap().push((name.to_owned(), barrier));
+        if f.target
+            .as_ref()
+            .is_some_and(|(n, b)| n == name && *b == barrier)
+        {
+            if let Some(gate) = &f.gate {
+                gate.helper_wait()?;
+            }
+            assert!(!f.panic, "qualification barrier body panic");
+            if f.fail {
+                return Err(std::io::Error::from_raw_os_error(libc::EIO));
+            }
+        }
+    }
+    Ok(())
 }
 pub(super) fn failed_reconciliation() -> ReconciliationCompletion {
     ReconciliationCompletion {

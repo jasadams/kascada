@@ -13,6 +13,10 @@ pub use reconciliation::{
     ExistingFile, OrphanFile, ReconciliationAction, ReconciliationCompletion,
     ReconciliationFailure, ReconciliationPermit,
 };
+#[cfg(test)]
+pub(crate) use reconciliation::{
+    FIXTURE as RECONCILIATION_FIXTURE, FixtureBarrier, FixtureReconciliation,
+};
 pub mod publication;
 use crate::{
     buffer::{IoOwned, OwnedBuffer},
