@@ -1362,3 +1362,454 @@ fn six_source_resynchronization_preserves_five_cached_descriptor_bound() {
         },
     );
 }
+
+const ACTIVE: &str = "segment-0000000000000006.log";
+#[test]
+fn active_crash_tails_truncate_sync_and_repeat_reopen_without_speculative_state() {
+    use crate::codec::envelope::FrameHeader;
+    for codec in ["none", "lz4"] {
+        let (base, _) = active_group_fixture_for(codec);
+        let group = std::fs::read(base.0.join(ACTIVE)).unwrap();
+        let native_end = 192
+            + FrameHeader::decode(&group[160..192], 1 << 20)
+                .unwrap()
+                .payload_length as usize;
+        let seal = native_end + 80;
+        // Every incomplete framing region and valid complete unsealed prefix.
+        for cut in [
+            161,
+            191,
+            192,
+            193,
+            native_end - 1,
+            native_end,
+            native_end + 1,
+            native_end + 32,
+            native_end + 79,
+            seal,
+            seal + 1,
+            seal + 31,
+            seal + 32,
+            group.len() - 1,
+        ] {
+            let (f, _) = active_group_fixture_for(codec);
+            std::fs::write(f.0.join(ACTIVE), &group[..cut]).unwrap();
+            for boot in [1, 2] {
+                let charged_bytes: u64 = std::fs::read_dir(&f.0)
+                    .unwrap()
+                    .map(|e| e.unwrap().metadata().unwrap().len())
+                    .sum();
+                check(
+                    &f.0,
+                    boot,
+                    7,
+                    boot,
+                    move |ctx, io, root, owner, _| async move {
+                        let receipt = io.root_directory(&root).map_err(error)?;
+                        let dir = receipt
+                            .wait()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?
+                            .map_err(error)?;
+                        drop(receipt);
+                        let mut recovered = replay_and_resynchronize_stable(
+                            owner,
+                            io,
+                            &dir,
+                            &[],
+                            &dir,
+                            Origin {
+                                epoch: 7,
+                                broker_time: 0,
+                            },
+                        )
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                        assert_eq!(recovered.durable(), 9);
+                        let p = recovered
+                            .replay()
+                            .workspace()
+                            .producer(42)
+                            .unwrap()
+                            .unwrap();
+                        assert_eq!(
+                            (p.next_sequence, p.activity_revision, p.ranges().count()),
+                            (7, 3, 3)
+                        );
+                        assert_eq!(
+                            recovered
+                                .replay
+                                .read_source(3, 0, 160)
+                                .map_err(error)?
+                                .await
+                                .map_err(error)?
+                                .as_slice()
+                                .len(),
+                            160
+                        );
+                        assert!(
+                            recovered
+                                .replay
+                                .read_source(3, 160, 1)
+                                .map_err(error)?
+                                .await
+                                .is_err()
+                        );
+                        assert!(recovered.replay.accounted());
+                        assert_eq!(ctx.disk().ordinary_used(), Capacity::new(charged_bytes, 6));
+                        Ok(())
+                    },
+                );
+                assert_eq!(std::fs::read(f.0.join(ACTIVE)).unwrap(), group[..160]);
+            }
+        }
+    }
+}
+
+#[test]
+fn valid_unknown_reply_group_before_short_tail_remains_exactly_adopted() {
+    for codec in ["none", "lz4"] {
+        let (f, expected) = active_group_fixture_for(codec);
+        let prefix = std::fs::read(f.0.join(ACTIVE)).unwrap();
+        let mut tail = prefix.clone();
+        tail.extend_from_slice(b"KFR");
+        std::fs::write(f.0.join(ACTIVE), tail).unwrap();
+        for boot in [1, 2] {
+            let expected = expected.clone();
+            check(&f.0, boot, 7, boot, move |ctx, io, root, owner, _| {
+                let expected = expected.clone();
+                async move {
+                    let receipt = io.root_directory(&root).map_err(error)?;
+                    let dir = receipt
+                        .wait()
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?
+                        .map_err(error)?;
+                    drop(receipt);
+                    let mut recovered = replay_and_resynchronize_stable(
+                        owner,
+                        io,
+                        &dir,
+                        &[],
+                        &dir,
+                        Origin {
+                            epoch: 7,
+                            broker_time: 0,
+                        },
+                    )
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                    assert_eq!(recovered.durable(), 12);
+                    assert_eq!(
+                        recovered
+                            .replay()
+                            .workspace()
+                            .producer(42)
+                            .unwrap()
+                            .unwrap()
+                            .next_sequence,
+                        10
+                    );
+                    assert_eq!(
+                        recovered
+                            .replay
+                            .read_source(3, 192, expected.len())
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?
+                            .as_slice(),
+                        expected
+                    );
+                    assert_eq!(ctx.disk().ordinary_used().items, 6);
+                    Ok(())
+                }
+            });
+            assert_eq!(std::fs::read(f.0.join(ACTIVE)).unwrap(), prefix);
+        }
+    }
+}
+
+#[test]
+fn active_complete_damage_and_required_or_sealed_short_bytes_never_truncate() {
+    use crate::codec::envelope::FrameHeader;
+    for damage in 0..9 {
+        let (f, _) = active_group_fixture();
+        let mut image = std::fs::read(f.0.join(ACTIVE)).unwrap();
+        let native_end = 192
+            + FrameHeader::decode(&image[160..192], 1 << 20)
+                .unwrap()
+                .payload_length as usize;
+        let mut name = ACTIVE;
+        match damage {
+            0 => image[200] ^= 1, // complete Native damage
+            1 => {
+                image[176..184].copy_from_slice(&1u64.to_le_bytes());
+                image.truncate(193);
+            } // impossible ordinal even if short
+            2 => {
+                image[168..176].copy_from_slice(&u64::MAX.to_le_bytes());
+                image.truncate(193);
+            }
+            3 => {
+                image[native_end] ^= 1;
+                image.truncate(native_end + 80);
+            } // valid unsealed Native then bad header
+            4 => {
+                image[native_end + 40] ^= 1;
+                image.truncate(native_end + 80);
+            } // complete unsealed command CRC damage
+            5 => {
+                let last = image.len() - 1;
+                image[last] ^= 1;
+            } // complete bad final seal
+            6 => {
+                name = "segment-0000000000000005.log";
+                image = std::fs::read(f.0.join(name)).unwrap();
+                image.pop();
+            }
+            7 => {
+                name = "segment-0000000000000005.log";
+                image = std::fs::read(f.0.join(name)).unwrap();
+                image.push(0);
+            }
+            8 => {
+                // The required CP is not yet reached: no fallback to Active header.
+                let cp = std::fs::read(f.0.join("checkpoint-0000000000000007")).unwrap();
+                let mut source = field(&cp, 3).to_vec();
+                source[..8].copy_from_slice(&6u64.to_le_bytes());
+                source[16..24].copy_from_slice(&(image.len() as u64).to_le_bytes());
+                install_cp(&f, &rewrite(&cp, 3, &source));
+                image.truncate(161);
+            }
+            _ => unreachable!(),
+        }
+        std::fs::write(f.0.join(name), &image).unwrap();
+        for boot in [1, 2] {
+            check(&f.0, boot, 7, boot, |_ctx, io, root, owner, _| async move {
+                let receipt = io.root_directory(&root).map_err(error)?;
+                let dir = receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(receipt);
+                assert!(
+                    replay_and_resynchronize_stable(
+                        owner,
+                        io,
+                        &dir,
+                        &[],
+                        &dir,
+                        Origin {
+                            epoch: 7,
+                            broker_time: 0
+                        }
+                    )
+                    .map_err(error)?
+                    .await
+                    .is_err()
+                );
+                Ok(())
+            });
+            assert_eq!(std::fs::read(f.0.join(name)).unwrap(), image);
+        }
+    }
+}
+
+#[test]
+fn active_tail_truncate_and_sync_failures_never_qualify_recovery() {
+    use crate::io::{FixtureBarrier, FixtureReconciliation};
+    for barrier in [
+        FixtureBarrier::Truncate,
+        FixtureBarrier::Truncated,
+        FixtureBarrier::File,
+        FixtureBarrier::Name,
+    ] {
+        let (f, _) = active_group_fixture();
+        let prefix = std::fs::read(f.0.join(ACTIVE)).unwrap();
+        let mut image = prefix.clone();
+        image.push(0);
+        std::fs::write(f.0.join(ACTIVE), &image).unwrap();
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| async move {
+            let receipt = io.root_directory(&root).map_err(error)?;
+            let dir = receipt
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(receipt);
+            crate::io::RECONCILIATION_FIXTURE.with(|f| {
+                *f.borrow_mut() = Some(
+                    FixtureReconciliation {
+                        target: Some((ACTIVE.to_owned(), barrier)),
+                        gate: None,
+                        fail: true,
+                        panic: false,
+                        trace: Default::default(),
+                    }
+                    .into_shared(),
+                )
+            });
+            let result = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await;
+            crate::io::RECONCILIATION_FIXTURE.with(|f| *f.borrow_mut() = None);
+            assert!(result.is_err());
+            assert_eq!(ctx.disk().ordinary_used().items, 6);
+            Ok(())
+        });
+        assert_eq!(
+            std::fs::read(f.0.join(ACTIVE)).unwrap().as_slice(),
+            if barrier == FixtureBarrier::Truncate {
+                image.as_slice()
+            } else {
+                prefix.as_slice()
+            }
+        );
+        // A fresh owner inspects the actual unknown-outcome image and synchronizes.
+        check(&f.0, 2, 7, 2, |ctx, io, root, owner, _| async move {
+            let receipt = io.root_directory(&root).map_err(error)?;
+            let dir = receipt
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(receipt);
+            let recovered = replay_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?
+            .await
+            .map_err(error)?;
+            assert_eq!(recovered.durable(), 12);
+            assert_eq!(ctx.disk().ordinary_used().items, 6);
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join(ACTIVE)).unwrap(), prefix);
+    }
+}
+
+#[test]
+fn held_truncation_drop_and_pressure_keep_actual_custody() {
+    use crate::{
+        io::{FixtureBarrier, publication::FixturePublicationGate},
+        resources::Count,
+    };
+    use std::{future::Future, task::Poll};
+    for mode in 0..2 {
+        let (f, _) = active_group_fixture();
+        let prefix = std::fs::read(f.0.join(ACTIVE)).unwrap();
+        let mut image = prefix.clone();
+        image.push(0);
+        std::fs::write(f.0.join(ACTIVE), &image).unwrap();
+        check(&f.0, 1, 7, 1, move |ctx, io, root, owner, _| async move {
+            let receipt = io.root_directory(&root).map_err(error)?;
+            let dir = receipt
+                .wait()
+                .map_err(error)?
+                .await
+                .map_err(error)?
+                .map_err(error)?;
+            drop(receipt);
+            let gate = FixturePublicationGate::new();
+            let fixture = sync_fixture(
+                Some((ACTIVE, FixtureBarrier::Truncated)),
+                Some(gate.clone()),
+                false,
+            );
+            let _reset = install_sync_fixture(fixture);
+            let before = ctx.memory().pool(Pool::Checkpoint).used();
+            let cached = ctx.counts().budget(Count::CachedFiles).used();
+            let mut future = Box::pin(
+                replay_and_resynchronize_stable(
+                    owner,
+                    io.clone(),
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?,
+            );
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            std::future::poll_fn(|cx| {
+                assert!(std::time::Instant::now() < deadline);
+                assert!(future.as_mut().poll(cx).is_pending());
+                if gate.entered() {
+                    Poll::Ready(())
+                } else {
+                    cx.waker().wake_by_ref();
+                    Poll::Pending
+                }
+            })
+            .await;
+            assert_eq!(io.snapshot().sync_active, 1);
+            let physical = ctx.disk().ordinary_used();
+            assert_eq!(physical.items, 6);
+            let pressure = if mode == 1 {
+                let pool = ctx.memory().pool(Pool::Native);
+                Some(
+                    pool.try_reserve(Capacity::new(pool.limit().bytes - pool.used().bytes, 0))
+                        .unwrap(),
+                )
+            } else {
+                None
+            };
+            if mode == 0 {
+                drop(future);
+                for _ in 0..32 {
+                    ctx.reap_bounded().map_err(error)?;
+                    turn().await;
+                }
+                assert_eq!(io.snapshot().sync_active, 1);
+                assert!(ctx.counts().budget(Count::FileDescriptors).used().items >= 3);
+            } else {
+                gate.release();
+                assert!(future.await.is_err());
+            }
+            gate.release();
+            drop(pressure);
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while ctx.memory().pool(Pool::Checkpoint).used() != before
+                || ctx.counts().budget(Count::CachedFiles).used() != cached
+                || io.snapshot().jobs.current.items != 0
+                || ctx.snapshot().helpers.outstanding != 0
+            {
+                assert!(std::time::Instant::now() < deadline);
+                ctx.reap_bounded().map_err(error)?;
+                turn().await;
+            }
+            assert_eq!(ctx.disk().ordinary_used(), physical);
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join(ACTIVE)).unwrap(), prefix);
+    }
+}

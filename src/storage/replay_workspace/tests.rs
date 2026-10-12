@@ -565,3 +565,36 @@ fn explicit_origin_time_is_preserved_and_never_derived_from_checkpoint() {
         Ok(())
     });
 }
+
+#[test]
+fn only_unapplied_unsealed_operands_can_be_discarded() {
+    let fixture = Fixture::new();
+    check(&fixture.0, 1, 7, 1, |ctx, _, _, _, _| async move {
+        let mut w = workspace(&ctx, 2, 2).await;
+        epoch(&mut w, 7).await;
+        append(&mut w, 42, 1).await;
+        let before = w.anchor().unwrap();
+        let producer = w.producer(42).unwrap().unwrap();
+        let checkpoint = ctx.memory().pool(Pool::Checkpoint).used();
+        w.begin_group(32).unwrap();
+        append_in_group(&mut w, 42, before.c, 3, 2, 2);
+        w.discard_unsealed().unwrap();
+        assert_eq!(w.anchor().unwrap().c, before.c);
+        assert_eq!(
+            w.producer(42).unwrap().unwrap().next_sequence,
+            producer.next_sequence
+        );
+        assert_eq!(ctx.memory().pool(Pool::Checkpoint).used(), checkpoint);
+        assert!(w.discard_unsealed().is_err()); // Ready is not a collecting tail.
+        w.begin_group(32).unwrap();
+        append_in_group(&mut w, 42, before.c, 3, 2, 2);
+        w.finish_group(seal(before.c, before.c + 3, 2, 7)).unwrap();
+        assert!(w.discard_unsealed().is_err()); // Applying cannot reset partial state.
+        apply(&mut w).await;
+        assert_eq!(w.anchor().unwrap().c, before.c + 3);
+        w.begin_group(32).unwrap();
+        w.abandon_group();
+        assert!(w.discard_unsealed().is_err()); // sticky failure remains fenced.
+        Ok(())
+    });
+}

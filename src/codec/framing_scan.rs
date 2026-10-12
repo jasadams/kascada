@@ -105,6 +105,28 @@ impl FramingScan {
             provisional_sequence: true,
         })
     }
+    /// Validate continuity before classifying a short final payload. This is
+    /// observational: no missing bytes can advance framing or qualify a seal.
+    pub(crate) fn next_header(
+        &self,
+        physical_offset: u64,
+        encoded: &[u8; FRAME_LEN],
+        max_payload: u64,
+    ) -> Result<FrameHeader> {
+        if self.failed {
+            return Err(E::Semantics);
+        }
+        let header = FrameHeader::decode(encoded, max_payload)?;
+        if physical_offset != self.position || header.ordinal != self.ordinal {
+            return Err(E::Order);
+        }
+        self.position
+            .checked_add(FRAME_LEN as u64)
+            .and_then(|n| n.checked_add(header.payload_length))
+            .ok_or(E::Overflow)?;
+        self.ordinal.checked_add(1).ok_or(E::Overflow)?;
+        Ok(header)
+    }
     /// Fixed header work; immutable payload remains borrowed until acceptance.
     pub fn frame<'s, 'p>(
         &'s mut self,

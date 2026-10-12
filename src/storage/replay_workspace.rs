@@ -373,6 +373,15 @@ impl ReplayWorkspace {
             }
         }
     }
+    /// Private recovery-only discard of unapplied speculative operands.
+    pub(super) fn discard_unsealed(&mut self) -> Result<()> {
+        if self.phase != Phase::Collecting || self.operands.apply.is_some() {
+            return Err(ReducerError::Offline);
+        }
+        self.operands.group = None;
+        self.phase = Phase::Ready;
+        Ok(())
+    }
     pub(crate) fn abandon_group(&mut self) {
         if self.phase != Phase::Ready {
             self.phase = Phase::Failed;
