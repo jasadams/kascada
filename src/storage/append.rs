@@ -34,6 +34,7 @@ mod readback;
 mod roll;
 pub use readback::{CommittedReadback, ReadbackPlan};
 mod driver;
+pub use super::recovery::Origin as RecoveryOrigin;
 pub use checkpoint::CommittedCheckpoint;
 pub use driver::{
     AppendHandle, AppendRejection, AppendTicket, CheckpointTicket, FlushTicket, ReadbackTicket,
@@ -174,6 +175,167 @@ struct CommittedGroup {
     sha256: [u8; 32],
     batches: [Option<NativeRange>; MEMBERS],
 }
+/// Qualified immutable facts from the sole source reader, without writer keys.
+pub(super) struct RecoveredGroup {
+    generation: u64,
+    context: FrameGroupContext,
+    seal_end: u64,
+    sha256: [u8; 32],
+    batches: [Option<NativeRange>; MEMBERS],
+}
+pub(super) struct RecoveredHistory {
+    groups: Vec<RecoveredGroup>,
+    credit: Lease,
+    digest: sha2::Sha256,
+    batches: [Option<NativeRange>; MEMBERS],
+    frames: usize,
+    count: usize,
+}
+impl RecoveredHistory {
+    pub(super) fn prepare(ctx: &crate::runtime::ShardContext) -> Result<Box<Self>, AppendError> {
+        use sha2::Digest;
+        let credit = ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(
+                (HISTORY_GROUPS * size_of::<RecoveredGroup>() + size_of::<Self>()) as u64,
+                1,
+            ))
+            .map_err(|_| AppendError::Pressure)?;
+        let (groups, credit) = crate::buffer::try_fixed_slots(HISTORY_GROUPS, credit)
+            .map_err(|_| AppendError::Pressure)?;
+        let layout = std::alloc::Layout::new::<Self>();
+        // SAFETY: the exact nonzero Self allocation is funded by credit above.
+        // Null leaves both paid backings owned locally for ordinary retirement.
+        let pointer = unsafe { std::alloc::alloc(layout) }.cast::<Self>();
+        if pointer.is_null() {
+            return Err(AppendError::Pressure);
+        }
+        // SAFETY: pointer is aligned and owns one funded Self allocation; write
+        // initializes it once, and Box retires using the same allocator/layout.
+        Ok(unsafe {
+            pointer.write(Self {
+                groups,
+                credit,
+                digest: sha2::Sha256::new(),
+                batches: [None; MEMBERS],
+                frames: 0,
+                count: 0,
+            });
+            Box::from_raw(pointer)
+        })
+    }
+    pub(super) async fn frame(&mut self, header: &[u8; 32], payload: &[u8]) {
+        use sha2::Digest;
+        self.digest.update(header);
+        for bytes in payload.chunks(65_536) {
+            self.digest.update(bytes);
+            yield_turn().await;
+        }
+    }
+    pub(super) fn native(
+        &mut self,
+        summary: &crate::codec::native::NativeSummary,
+        payload: &[u8],
+        position: u64,
+    ) -> Result<(), AppendError> {
+        if self.count == MEMBERS {
+            return Err(AppendError::Damage);
+        }
+        let base = i64::from_be_bytes(payload[..8].try_into().unwrap());
+        self.batches[self.count] = Some(NativeRange {
+            pid: summary.producer_id(),
+            producer_epoch: summary.producer_epoch(),
+            first_sequence: summary.base_sequence(),
+            last_sequence: summary.last_sequence(),
+            base,
+            last: base
+                .checked_add(summary.last_offset_delta() as i64)
+                .ok_or(AppendError::Damage)?,
+            max_timestamp: summary.max_timestamp(),
+            native_position: position,
+            native_bytes: summary.native_bytes(),
+            expanded_bytes: summary.expanded_bytes(),
+            compression: summary.compression(),
+            frame: self.frames,
+            expected_header: Some(payload[..61].try_into().unwrap()),
+        });
+        self.count += 1;
+        Ok(())
+    }
+    pub(super) fn advance_frame(&mut self) {
+        self.frames += 1;
+    }
+    pub(super) fn seal(
+        &mut self,
+        generation: u64,
+        seal: crate::codec::envelope::CommitSeal,
+    ) -> Result<(), AppendError> {
+        use sha2::Digest;
+        if self.groups.len() == HISTORY_GROUPS {
+            return Err(AppendError::Pressure);
+        }
+        let digest = std::mem::take(&mut self.digest).finalize().into();
+        self.groups.push(RecoveredGroup {
+            generation,
+            context: FrameGroupContext {
+                group_sequence: seal.group_sequence,
+                previous_seal_end: seal.previous_seal_end,
+                first_frame_ordinal: seal.first_frame_ordinal,
+                previous_c: seal.previous_c,
+                next_c: seal.next_c,
+                leader_epoch: seal.leader_epoch,
+            },
+            seal_end: seal.seal_end,
+            sha256: digest,
+            batches: std::mem::replace(&mut self.batches, [None; MEMBERS]),
+        });
+        self.frames = 0;
+        self.count = 0;
+        Ok(())
+    }
+    async fn into_live(
+        self: Box<Self>,
+        partition: &CanonicalCustody,
+    ) -> Result<(Vec<CommittedGroup>, Lease), AppendError> {
+        // A second fixed backing is precharged before ownership moves. Each
+        // group binds only to the inventory produced by this linear handoff.
+        let ctx = partition.owner().context();
+        let credit = ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(
+                (HISTORY_GROUPS * size_of::<CommittedGroup>()
+                    + size_of::<Vec<CommittedGroup>>()
+                    + size_of::<Lease>()) as u64,
+                1,
+            ))
+            .map_err(|_| AppendError::Pressure)?;
+        let (mut history, credit) = crate::buffer::try_fixed_slots(HISTORY_GROUPS, credit)
+            .map_err(|_| AppendError::Pressure)?;
+        let Self {
+            groups,
+            credit: staging_credit,
+            ..
+        } = *self;
+        for group in groups {
+            let source = partition
+                .inventory
+                .key_for_generation(group.generation)
+                .ok_or(AppendError::Damage)?;
+            history.push(CommittedGroup {
+                source,
+                context: group.context,
+                seal_end: group.seal_end,
+                sha256: group.sha256,
+                batches: group.batches,
+            });
+            yield_turn().await;
+        }
+        drop(staging_credit);
+        Ok((history, credit))
+    }
+}
 // Fixed groups retain source proofs and exact effects through actual IO completion.
 #[allow(clippy::large_enum_variant)]
 enum Effect {
@@ -302,6 +464,165 @@ struct Core<P = CanonicalCustody> {
     committed_broker_time: i64,
     history: Vec<CommittedGroup>,
     _history_credit: Lease,
+}
+impl Core<CanonicalCustody> {
+    /// Only a fully resynchronized, linearly owned recovery can start this Core.
+    async fn recover(
+        recovered: super::recovery::StableRecovery,
+        io: Rc<IoAdapter>,
+        epoch_grant: EpochGrant,
+        producers_grant: KnownProducerAuthority,
+    ) -> Result<Self, AppendError> {
+        use crate::codec::state::{Limits, RecordKind, RecordRef, ValueRef};
+        use sha2::{Digest, Sha256};
+        let replay = recovered.replay;
+        let owner = replay.custody.owner();
+        epoch_grant.validate(owner)?;
+        producers_grant.validate(owner)?;
+        let anchor = replay.workspace.anchor()?;
+        if anchor.leader_epoch != owner.binding().epoch.get() {
+            return Err(AppendError::Invalid);
+        }
+        let ctx = owner.context().clone();
+        let mut projection =
+            super::reconciliation_state::StateProjection::prepare(&replay.state, owner).map_err(
+                |e| match e {
+                    super::reconciliation_state::ProjectionError::Pressure => AppendError::Pressure,
+                    _ => AppendError::Damage,
+                },
+            )?;
+        while !projection.step(128).map_err(|_| AppendError::Damage)? {
+            yield_turn().await;
+        }
+        let view = projection.finish().map_err(|_| AppendError::Damage)?;
+        let fields = view.fields().map_err(|_| AppendError::Damage)?;
+        let mut rows = Vec::new();
+        let row_credit = ctx
+            .memory()
+            .pool(Pool::Checkpoint)
+            .try_reserve(Capacity::new(
+                (fields.inventory.count as usize * size_of::<crate::codec::state::InventoryEntry>())
+                    as u64,
+                1,
+            ))
+            .map_err(|_| AppendError::Pressure)?;
+        rows.try_reserve_exact(fields.inventory.count as usize)
+            .map_err(|_| AppendError::Pressure)?;
+        for row in fields.inventory.iter() {
+            let crate::codec::state::ArrayItem::Inventory(row) =
+                row.map_err(|_| AppendError::Damage)?
+            else {
+                return Err(AppendError::Damage);
+            };
+            rows.push(row);
+            yield_turn().await;
+        }
+        let record = RecordRef::payload(RecordKind::PartitionState, &replay.state.bytes()[112..]);
+        let raw_inventory = record
+            .fields()
+            .find_map(|f| match f {
+                Ok(f) if f.id == 4 => Some(Ok(f)),
+                Err(e) => Some(Err(e)),
+                _ => None,
+            })
+            .ok_or(AppendError::Damage)?
+            .map_err(|_| AppendError::Damage)?;
+        let cp = RecordRef::payload(RecordKind::Checkpoint, &replay.checkpoint.bytes()[112..]);
+        let ValueRef::SourcePosition(source) = cp
+            .field(3, Limits::default())
+            .map_err(|_| AppendError::Damage)?
+        else {
+            return Err(AppendError::Damage);
+        };
+        let manifest = checkpoint::Manifest::recovered(
+            &replay.state,
+            &replay.checkpoint,
+            fields,
+            source,
+            Sha256::digest(raw_inventory.bytes).into(),
+        );
+        let facts = replay.active_facts.ok_or(AppendError::Damage)?;
+        if facts.2.anchor.c != anchor.c || facts.2.anchor.leader_epoch != anchor.leader_epoch {
+            return Err(AppendError::Damage);
+        }
+        drop(view);
+        let limit = ctx.config().raw().limits.epochs_per_partition;
+        let budget = Budget::try_new(ctx.memory().pool(Pool::Checkpoint), Capacity::new(0, limit))
+            .map_err(|_| AppendError::Pressure)?;
+        let mut epochs = OwnedEpochProjection::prepare(&ctx, limit as usize, budget, anchor.l)?;
+        while !epochs.step(128)? {
+            yield_turn().await;
+        }
+        let mut epochs = epochs.finish().map_err(|(_, e)| AppendError::Reducer(e))?;
+        for i in 0..replay.workspace.epoch_len()? {
+            epochs.restore_replayed(
+                replay.workspace.epoch(i)?.ok_or(AppendError::Damage)?,
+                anchor.c,
+            )?;
+            yield_turn().await;
+        }
+        let mut producers = OwnedProducerTable::prepare(&ctx, owner.operations_budget().clone())?;
+        while !producers.step(128)? {
+            yield_turn().await;
+        }
+        let mut producers = producers
+            .finish()
+            .map_err(|(_, e)| AppendError::Reducer(e))?;
+        for i in 0..replay.workspace.producer_len()? {
+            let state = replay
+                .workspace
+                .producer_at(i)?
+                .ok_or(AppendError::Damage)?;
+            producers_grant.check(owner, state.producer_id)?;
+            producers.restore_replayed(state.producer_id, state).await?;
+        }
+        let checkpoints = checkpoint::CheckpointHistory::prepare(&ctx)?;
+        let inventory = InventoryPermit::prepare(
+            &ctx,
+            ctx.config().raw().disk.physical_objects.min(512) as usize,
+        )
+        .map_err(|_| AppendError::Pressure)?;
+        let partition = inventory
+            .attach_recovered(
+                replay.custody,
+                &rows,
+                facts,
+                source.generation,
+                replay._credit,
+            )
+            .await
+            .map_err(|_| AppendError::Damage)?;
+        drop(rows);
+        drop(row_credit);
+        let (history, credit) = replay
+            .history
+            .ok_or(AppendError::Damage)?
+            .into_live(&partition)
+            .await?;
+        Ok(Self {
+            partition,
+            manifest,
+            checkpoints,
+            io,
+            epoch_grant,
+            producers_grant,
+            epochs,
+            producers,
+            frontiers: AppendFrontiers {
+                l: anchor.l,
+                a: anchor.c,
+                d: anchor.c,
+                c: anchor.c,
+                source_position: facts.2.last_seal_end,
+                source_generation: facts.2.anchor.generation,
+                group_sequence: facts.2.anchor.group_sequence,
+            },
+            broker_time: anchor.broker_time,
+            committed_broker_time: anchor.broker_time,
+            history,
+            _history_credit: credit,
+        })
+    }
 }
 impl Core<PreparedPartition> {
     #[allow(clippy::result_large_err)]
@@ -1282,3 +1603,6 @@ mod roll_fault_tests;
 
 #[cfg(test)]
 mod roll_crash_tests;
+
+#[cfg(test)]
+mod recovered_tests;

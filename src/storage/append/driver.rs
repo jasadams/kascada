@@ -140,7 +140,272 @@ pub struct ReadbackTicket(Ticket);
 pub struct CheckpointTicket(Ticket);
 pub struct RollTicket(Ticket);
 
+type ActorResources = (
+    AdmissionScope,
+    Stop,
+    CollectionTimer,
+    LeasedArc<Mailbox>,
+    LeasedArc<Mailbox>,
+    AdmissionScope,
+    crate::runtime::TaskPermit,
+);
+fn actor_resources(
+    owner: &PartitionOwner,
+    frontiers: AppendFrontiers,
+    gate: Gate,
+) -> Result<ActorResources, AppendError> {
+    let ctx = owner.context();
+
+    let scope = owner.handle_scope()?;
+    let stop = ctx.stop().map_err(|_| AppendError::Pressure)?;
+    let timer = CollectionTimer::prepare(ctx).map_err(|_| AppendError::Pressure)?;
+    let mailbox = LeasedArc::try_new(
+        ctx.memory().pool(Pool::Native),
+        Mailbox(Mutex::new(MailboxState {
+            gate,
+            next_order: 0,
+            slots: std::array::from_fn(|_| Slot {
+                kind: ReplyKind::Flush,
+                generation: 0,
+                order: 0,
+                interested: false,
+                state: SlotState::Empty,
+                waiter: None,
+            }),
+            actor: None,
+            ready_waiter: None,
+            ready_waiting: false,
+            frontiers,
+            #[cfg(test)]
+            panic_requested: false,
+            #[cfg(test)]
+            source_pause: None,
+        })),
+    )
+    .map_err(|(_, _)| AppendError::Pressure)?;
+    let actor_mailbox = mailbox.try_clone().map_err(|_| AppendError::Pressure)?;
+    let guard_scope = scope.handle_clone().map_err(|_| AppendError::Pressure)?;
+    // Outer task storage and the bounded inner async frame are both
+    // funded. Boxing at first poll is backed by this accepted credit.
+    let task = ctx
+        .reserve_partition_task(
+            owner.operations_budget(),
+            actor_frame_size() as u64,
+            size_of::<ActorTask>(),
+        )
+        .map_err(|_| AppendError::Pressure)?;
+    Ok::<_, AppendError>((
+        scope,
+        stop,
+        timer,
+        mailbox,
+        actor_mailbox,
+        guard_scope,
+        task,
+    ))
+}
+fn recovery_failure(error: super::super::recovery::RecoveryError) -> AppendError {
+    use super::super::recovery::RecoveryError;
+    match error {
+        RecoveryError::Cpu(CpuFailure::Pressure)
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Cpu(
+            CpuFailure::Pressure,
+        ))
+        | RecoveryError::Snapshot(super::super::snapshot_inspection::InspectionError::Cpu(
+            CpuFailure::Pressure,
+        ))
+        | RecoveryError::Io(IoError::Admission(_))
+        | RecoveryError::Import(super::super::reconciliation_custody::ImportError::Io(
+            IoError::Admission(_),
+        ))
+        | RecoveryError::Import(super::super::reconciliation_custody::ImportError::Owner(
+            StorageError::Pressure(_),
+        ))
+        | RecoveryError::Snapshot(super::super::snapshot_inspection::InspectionError::Io(
+            IoError::Admission(_),
+        ))
+        | RecoveryError::Snapshot(super::super::snapshot_inspection::InspectionError::Ownership(
+            StorageError::Pressure(_),
+        ))
+        | RecoveryError::Snapshot(super::super::snapshot_inspection::InspectionError::Buffer(
+            crate::buffer::BufferError::Reservation(_)
+            | crate::buffer::BufferError::AllocationFailed,
+        ))
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Io(
+            IoError::Admission(_),
+        ))
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Ownership(
+            StorageError::Pressure(_),
+        ))
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Buffer(
+            crate::buffer::BufferError::Reservation(_)
+            | crate::buffer::BufferError::AllocationFailed,
+        )) => AppendError::Pressure,
+        RecoveryError::Io(e) => AppendError::Io(e),
+        RecoveryError::Cpu(e) => AppendError::Cpu(e),
+        RecoveryError::Pressure(_)
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Pressure(_))
+        | RecoveryError::Source(super::super::source_replay::ReplayError::Reducer(
+            ReducerError::Pressure,
+        ))
+        | RecoveryError::State(super::super::reconciliation_state::ProjectionError::Pressure)
+        | RecoveryError::Import(super::super::reconciliation_custody::ImportError::Pressure)
+        | RecoveryError::Snapshot(super::super::snapshot_inspection::InspectionError::Pressure(
+            _,
+        ))
+        | RecoveryError::Reducer(ReducerError::Pressure) => AppendError::Pressure,
+        _ => AppendError::Damage,
+    }
+}
 impl AppendHandle {
+    /// Strictly replay and resynchronize an existing partition under the supplied
+    /// owner and independent durable authority, then consume it into this writer.
+    /// This remains below catalog/bootstrap Serving barriers.
+    pub async fn recover(
+        owner: PartitionOwner,
+        io: Rc<IoAdapter>,
+        root: &crate::io::publication::DirectoryHandle,
+        ancestors: &[&str],
+        directory: &crate::io::publication::DirectoryHandle,
+        origin: RecoveryOrigin,
+        authority: (EpochGrant, KnownProducerAuthority),
+    ) -> Result<Self, AppendError> {
+        use super::super::recovery;
+        authority.0.validate(&owner)?;
+        authority.1.validate(&owner)?;
+        let recovered = recovery::replay_and_resynchronize_stable(
+            owner,
+            io.clone(),
+            root,
+            ancestors,
+            directory,
+            origin,
+        )
+        .map_err(recovery_failure)?
+        .await
+        .map_err(recovery_failure)?;
+        Self::start_recovered(recovered, io, authority.0, authority.1).await
+    }
+    /// Consumes one qualified recovered owner below Serving. Authority is supplied
+    /// separately and checked before launching the same canonical actor.
+    pub(crate) async fn start_recovered(
+        recovered: super::super::recovery::StableRecovery,
+        io: Rc<IoAdapter>,
+        epoch: EpochGrant,
+        known: KnownProducerAuthority,
+    ) -> Result<Self, AppendError> {
+        Self::start_recovered_inner(
+            recovered,
+            io,
+            epoch,
+            known,
+            #[cfg(test)]
+            None,
+        )
+        .await
+    }
+    async fn start_recovered_inner(
+        recovered: super::super::recovery::StableRecovery,
+        io: Rc<IoAdapter>,
+        epoch: EpochGrant,
+        known: KnownProducerAuthority,
+        #[cfg(test)] fixture: Option<DriverFixture>,
+    ) -> Result<Self, AppendError> {
+        #[cfg(test)]
+        let (panic_point, sync_gate, checkpoint_fixture, checkpoint_task_panic, roll_fixture) =
+            fixture.map_or((None, None, None, false, None), |f| {
+                (
+                    f.panic,
+                    f.sync_gate,
+                    f.checkpoint,
+                    f.checkpoint_task_panic,
+                    f.roll,
+                )
+            });
+        let core = Core::recover(recovered, io, epoch, known).await?;
+        let ctx = core.partition.owner().context().clone();
+        let (scope, stop, timer, mailbox, actor_mailbox, guard_scope, task) =
+            actor_resources(core.partition.owner(), core.frontiers, Gate::Running)?;
+        let actor = InitialDriver {
+            core,
+            retirement: MailboxRetirement {
+                mailbox: actor_mailbox,
+                scope: guard_scope,
+                ctx: ctx.clone(),
+                active: true,
+            },
+            stop,
+            timer,
+            startup: None,
+            #[cfg(test)]
+            checkpoint_fixture,
+            #[cfg(test)]
+            roll_fixture,
+            #[cfg(test)]
+            checkpoint_task_panic,
+            #[cfg(test)]
+            panic_point,
+            #[cfg(test)]
+            sync_gate,
+        };
+        let future = ActorTask {
+            driver: Some(ActorStart::Recovered(actor)),
+            running: None,
+        };
+        task.launch(future).map_err(|_| AppendError::Pressure)?;
+        Ok(Self {
+            ctx,
+            scope,
+            mailbox,
+        })
+    }
+    #[cfg(test)]
+    pub(super) async fn start_recovered_sync_fixture(
+        recovered: super::super::recovery::StableRecovery,
+        io: Rc<IoAdapter>,
+        epoch: EpochGrant,
+        known: KnownProducerAuthority,
+        sequence: u64,
+        gate: crate::io::append_parts::qualification::SyncGate,
+    ) -> Result<Self, AppendError> {
+        Self::start_recovered_inner(
+            recovered,
+            io,
+            epoch,
+            known,
+            Some(DriverFixture {
+                sync_gate: Some((sequence, gate)),
+                checkpoint: None,
+                roll: None,
+                panic: None,
+                checkpoint_task_panic: false,
+            }),
+        )
+        .await
+    }
+    #[cfg(test)]
+    pub(super) async fn start_recovered_checkpoint_fixture(
+        recovered: super::super::recovery::StableRecovery,
+        io: Rc<IoAdapter>,
+        epoch: EpochGrant,
+        known: KnownProducerAuthority,
+        checkpoint: checkpoint::PublicationFixture,
+    ) -> Result<Self, AppendError> {
+        Self::start_recovered_inner(
+            recovered,
+            io,
+            epoch,
+            known,
+            Some(DriverFixture {
+                sync_gate: None,
+                checkpoint: Some(checkpoint),
+                roll: None,
+                panic: None,
+                checkpoint_task_panic: false,
+            }),
+        )
+        .await
+    }
     /// Starts the actual tracked writer. Native admission remains gated until
     /// the standalone initial epoch group passes its physical sync barrier.
     #[allow(clippy::result_large_err)] // Exact prepared owner and ledgers on refusal.
@@ -196,55 +461,7 @@ impl AppendHandle {
         let ctx = core.partition.owner().context().clone();
         // All fallible representation acquisition precedes the first initial
         // physical write, as well as every native projection change.
-        let resources = (|| {
-            let scope = core.partition.owner().handle_scope()?;
-            let stop = ctx.stop().map_err(|_| AppendError::Pressure)?;
-            let timer = CollectionTimer::prepare(&ctx).map_err(|_| AppendError::Pressure)?;
-            let mailbox = LeasedArc::try_new(
-                ctx.memory().pool(Pool::Native),
-                Mailbox(Mutex::new(MailboxState {
-                    gate: Gate::Starting,
-                    next_order: 0,
-                    slots: std::array::from_fn(|_| Slot {
-                        kind: ReplyKind::Flush,
-                        generation: 0,
-                        order: 0,
-                        interested: false,
-                        state: SlotState::Empty,
-                        waiter: None,
-                    }),
-                    actor: None,
-                    ready_waiter: None,
-                    ready_waiting: false,
-                    frontiers: core.frontiers,
-                    #[cfg(test)]
-                    panic_requested: false,
-                    #[cfg(test)]
-                    source_pause: None,
-                })),
-            )
-            .map_err(|(_, _)| AppendError::Pressure)?;
-            let actor_mailbox = mailbox.try_clone().map_err(|_| AppendError::Pressure)?;
-            let guard_scope = scope.handle_clone().map_err(|_| AppendError::Pressure)?;
-            // Outer task storage and the bounded inner async frame are both
-            // funded. Boxing at first poll is backed by this accepted credit.
-            let task = ctx
-                .reserve_partition_task(
-                    core.partition.owner().operations_budget(),
-                    actor_frame_size() as u64,
-                    size_of::<ActorTask>(),
-                )
-                .map_err(|_| AppendError::Pressure)?;
-            Ok::<_, AppendError>((
-                scope,
-                stop,
-                timer,
-                mailbox,
-                actor_mailbox,
-                guard_scope,
-                task,
-            ))
-        })();
+        let resources = actor_resources(core.partition.owner(), core.frontiers, Gate::Starting);
         let (scope, stop, timer, mailbox, actor_mailbox, guard_scope, task) = match resources {
             Ok(r) => r,
             Err(error) => return Err(start_failure(core, None, error)),
@@ -280,11 +497,13 @@ impl AppendHandle {
             sync_gate,
         };
         let task_future = ActorTask {
-            driver: Some(actor),
+            driver: Some(ActorStart::Initial(actor)),
             running: None,
         };
         if let Err((_permit, mut task_future, _)) = task.launch(task_future) {
-            let mut actor = task_future.driver.take().expect("unpolled refused actor");
+            let Some(ActorStart::Initial(mut actor)) = task_future.driver.take() else {
+                unreachable!("unpolled initial actor")
+            };
             actor.retirement.active = false;
             let initial = actor.startup.take();
             return Err(start_failure(
@@ -792,25 +1011,45 @@ fn actor_frame_size() -> usize {
     frame_size(Driver::run)
 }
 type RunningActor = Pin<Box<dyn Future<Output = Result<(), WorkerError>>>>;
+#[allow(clippy::large_enum_variant)] // One union of precharged startup representations.
+enum ActorStart {
+    Initial(InitialDriver),
+    Recovered(InitialDriver<CanonicalCustody>),
+}
 struct ActorTask {
-    driver: Option<InitialDriver>,
+    driver: Option<ActorStart>,
     running: Option<RunningActor>,
+}
+// Keep the funded startup union and Driver::run construction frame off every
+// running poll. In particular, nested framing preflight must not share this
+// sizeable stack frame with the physical writer's running future.
+#[inline(never)]
+fn start_actor(task: &mut ActorTask) -> RunningActor {
+    let driver = match task.driver.take().expect("single actor start") {
+        ActorStart::Initial(driver) => driver.activate(),
+        ActorStart::Recovered(driver) => driver.into_running(|core| core),
+    };
+    let future = driver.run();
+    assert_eq!(
+        size_of_val(&future),
+        actor_frame_size(),
+        "bounded funded actor frame"
+    );
+    Box::pin(future)
 }
 impl Future for ActorTask {
     type Output = Result<(), WorkerError>;
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         if self.running.is_none() {
-            let driver = self.driver.take().expect("single actor start").activate();
-            let future = driver.run();
-            assert!(
-                size_of_val(&future) == actor_frame_size(),
-                "bounded funded actor frame"
-            );
-            self.running = Some(Box::pin(future));
+            self.running = Some(start_actor(&mut self));
+            // Start polling only after the startup helper's stack has unwound.
+            cx.waker().wake_by_ref();
+            return Poll::Pending;
         }
         self.running.as_mut().unwrap().as_mut().poll(cx)
     }
 }
+
 pub(super) fn start_failure(
     mut core: Core<PreparedPartition>,
     initial: Option<Group>,
@@ -1080,8 +1319,8 @@ struct Driver {
 // Startup retains only actually preclaimed fields. In particular, it does not
 // materialize the running actor's large empty flight/checkpoint unions on the
 // preflight stack. This type has no IO-driving methods.
-struct InitialDriver {
-    core: Core<InitialInventory>,
+struct InitialDriver<P = InitialInventory> {
+    core: Core<P>,
     retirement: MailboxRetirement,
     stop: Stop,
     timer: CollectionTimer,
@@ -1099,8 +1338,14 @@ struct InitialDriver {
 }
 impl InitialDriver {
     fn activate(self) -> Driver {
+        self.into_running(Core::activate)
+    }
+}
+impl<P> InitialDriver<P> {
+    fn into_running(self, activate: impl FnOnce(Core<P>) -> Core) -> Driver {
+        let initial = self.startup.is_some();
         Driver {
-            core: self.core.activate(),
+            core: activate(self.core),
             retirement: self.retirement,
             stop: self.stop,
             timer: self.timer,
@@ -1134,7 +1379,7 @@ impl InitialDriver {
             timer_armed: None,
             roll_due: false,
             roll_admission_wait: false,
-            initial: true,
+            initial,
             closing: false,
         }
     }
@@ -2402,11 +2647,15 @@ impl Driver {
         if self.panic_point == Some(ActorPanicPoint::BeforeInitialDispatch) {
             panic!("actor fixture before initial dispatch");
         }
-        let initial = self.startup.take().expect("preaccepted initial epoch");
-        self.flight = Some(Flight::begin(
-            initial,
-            self.core.partition.owner().context(),
-        ));
+        if let Some(initial) = self.startup.take() {
+            self.flight = Some(Flight::begin(
+                initial,
+                self.core.partition.owner().context(),
+            ));
+        } else {
+            self.observe_roll_trigger()
+                .map_err(|e| WorkerError(e.to_string()))?;
+        }
         loop {
             // Maintenance gets its own cooperative turn; its eight tracked
             // entries never compose with a Core lookup/history work quantum.

@@ -97,7 +97,7 @@ impl SegmentRow {
     }
 }
 struct SealedFacts {
-    key: SegmentKey,
+    qualified_key: [u64; 3],
     name: [u8; 28],
     metadata: FileMetadata,
     incarnation: crate::io::FileIdentity,
@@ -126,11 +126,7 @@ impl super::retained_object::QualifiedSource for LiveSealedSource<'_> {
             self.io,
             self.directory,
             QualifiedFacts {
-                key: [
-                    self.facts.key.inventory,
-                    self.facts.key.index as u64,
-                    self.facts.key.generation,
-                ],
+                key: self.facts.qualified_key,
                 name: std::str::from_utf8(&self.facts.name).expect("fixed ASCII"),
                 metadata: self.facts.metadata,
                 incarnation: &self.facts.incarnation,
@@ -307,6 +303,19 @@ impl SegmentInventory {
             .capacity()
     }
     /// One metadata cell per call; caller's capture cursor bounds total visits.
+    pub(super) fn key_for_generation(&self, generation: u64) -> Option<SegmentKey> {
+        let index = self
+            .backing
+            .as_ref()?
+            .rows
+            .binary_search_by_key(&generation, |row| row.metadata.generation)
+            .ok()?;
+        Some(SegmentKey {
+            inventory: self.nonce,
+            index,
+            generation,
+        })
+    }
     pub(crate) fn metadata_at(&self, index: usize) -> Option<InventoryEntry> {
         self.backing
             .as_ref()?
@@ -493,8 +502,9 @@ impl Drop for SegmentInventory {
 struct PartitionCustody {
     owner: PartitionOwner,
     directory: DirectoryHandle,
-    evidence: PreparedStorage,
+    evidence: Option<PreparedStorage>,
     representation: Lease,
+    _recovered: Option<super::reconciliation_custody::ReconciliationCustody>,
 }
 /// Reversible only while no file/ledger/owner mutation is exposed. It must remain
 /// live until all canonical driver preflight is accepted. No caller boolean proof.
@@ -609,7 +619,8 @@ impl InventoryPermit {
             custody: PartitionCustody {
                 owner,
                 directory,
-                evidence,
+                evidence: Some(evidence),
+                _recovered: None,
                 representation: _representation,
             },
             inventory,
@@ -644,7 +655,7 @@ impl InitialInventory {
         })
     }
     pub(crate) fn evidence(&self) -> &PreparedStorage {
-        &self.custody.evidence
+        self.custody.evidence.as_ref().expect("creation evidence")
     }
     pub(crate) fn metadata(&self) -> InventoryEntry {
         self.inventory
@@ -659,7 +670,7 @@ impl InitialInventory {
         PreparedPartition {
             owner: self.custody.owner,
             directory: self.custody.directory,
-            evidence: self.custody.evidence,
+            evidence: self.custody.evidence.expect("creation evidence"),
             _representation: self.custody.representation,
             files: [segment, checkpoint, state],
             disk: [segment_disk, checkpoint_disk, state_disk],
@@ -668,8 +679,18 @@ impl InitialInventory {
     pub(crate) fn activate(self) -> CanonicalCustody {
         let committed = CommittedAnchor {
             source: self.active,
-            byte_position: self.custody.evidence.source_position(),
-            group_sequence: self.custody.evidence.group_sequence(),
+            byte_position: self
+                .custody
+                .evidence
+                .as_ref()
+                .expect("creation evidence")
+                .source_position(),
+            group_sequence: self
+                .custody
+                .evidence
+                .as_ref()
+                .expect("creation evidence")
+                .group_sequence(),
         };
         let writer = WriterCursor {
             source: self.active,
@@ -687,15 +708,153 @@ impl InitialInventory {
         }
     }
 }
+impl InventoryPermit {
+    /// Consumes the qualified original pairs and retained proofs, never reimports.
+    pub(super) async fn attach_recovered(
+        mut self,
+        mut custody: super::reconciliation_custody::ReconciliationCustody,
+        rows: &[InventoryEntry],
+        active_facts: ([u8; 160], [u8; 104], crate::codec::framing_scan::FramingEnd),
+        checkpoint_generation: u64,
+        credit: Lease,
+    ) -> Result<CanonicalCustody, InventoryError> {
+        use crate::codec::envelope::{FrameHeader, SegmentHeader};
+        if rows.is_empty()
+            || rows.len() > self.inventory.capacity()
+            || !custody.accounted()
+            || custody
+                .owner()
+                .context()
+                .validate(&self.ctx.token())
+                .is_err()
+        {
+            return Err(InventoryError::Binding);
+        }
+        let mut active = None;
+        let mut checkpoint_source = None;
+        for (i, row) in rows.iter().copied().enumerate() {
+            let key = SegmentKey {
+                inventory: self.inventory.nonce,
+                index: i,
+                generation: row.generation,
+            };
+            let imported = custody.key_at(i + 2).ok_or(InventoryError::Binding)?;
+            let (header, stored, sealed, terminal) = if row.status == 3 {
+                let (object, proof) = custody
+                    .take_retained(imported)
+                    .map_err(|_| InventoryError::Binding)?;
+                let header = SegmentHeader::decode_for(&proof.header, custody.owner().identity())
+                    .map_err(|_| InventoryError::Binding)?;
+                let mut name = *b"segment-0000000000000000.log";
+                const HEX: &[u8; 16] = b"0123456789abcdef";
+                for (b, pair) in row
+                    .generation
+                    .to_be_bytes()
+                    .iter()
+                    .zip(name[8..24].as_chunks_mut::<2>().0)
+                {
+                    pair[0] = HEX[(b >> 4) as usize];
+                    pair[1] = HEX[(b & 15) as usize];
+                }
+                let qualified_key = custody.qualified_key(imported, row.generation);
+                let facts = SealedFacts {
+                    qualified_key,
+                    name,
+                    metadata: proof.metadata,
+                    incarnation: proof.identity,
+                    header: proof.header,
+                    terminal: proof.terminal_bytes,
+                };
+                (
+                    header,
+                    None,
+                    Some(SealedRow { facts, object }),
+                    Some(proof.terminal_bytes),
+                )
+            } else if row.status == 2 && i + 1 == rows.len() {
+                let header = SegmentHeader::decode_for(&active_facts.0, custody.owner().identity())
+                    .map_err(|_| InventoryError::Binding)?;
+                if header.generation != row.generation {
+                    return Err(InventoryError::Binding);
+                }
+                active = Some(key);
+                (
+                    header,
+                    Some(
+                        custody
+                            .take_imported(imported)
+                            .map_err(|_| InventoryError::Binding)?,
+                    ),
+                    None,
+                    (active_facts.2.last_seal_end > 160).then_some(active_facts.1),
+                )
+            } else {
+                return Err(InventoryError::Binding);
+            };
+            if row.generation == checkpoint_generation {
+                checkpoint_source = Some(key);
+            }
+            self.inventory
+                .backing
+                .as_mut()
+                .unwrap()
+                .rows
+                .push(SegmentRow {
+                    metadata: row,
+                    header,
+                    stored,
+                    sealed,
+                    terminal,
+                });
+        }
+        let active = active.ok_or(InventoryError::Binding)?;
+        let next_ordinal = if active_facts.2.last_seal_end == 160 {
+            0
+        } else {
+            FrameHeader::decode(&active_facts.1[..32], 72)
+                .map_err(|_| InventoryError::Binding)?
+                .ordinal
+                .checked_add(1)
+                .ok_or(InventoryError::Exhausted)?
+        };
+        let state = custody
+            .take_imported(custody.key_at(0).ok_or(InventoryError::Binding)?)
+            .map_err(|_| InventoryError::Binding)?;
+        let checkpoint = custody
+            .take_imported(custody.key_at(1).ok_or(InventoryError::Binding)?)
+            .map_err(|_| InventoryError::Binding)?;
+        let (owner, directory) = custody.transfer_owner();
+        Ok(CanonicalCustody {
+            custody: PartitionCustody {
+                owner,
+                directory,
+                evidence: None,
+                representation: credit,
+                _recovered: Some(custody),
+            },
+            inventory: self.inventory,
+            state,
+            checkpoint,
+            writer: WriterCursor {
+                source: active,
+                byte_position: active_facts.2.last_seal_end,
+                next_ordinal,
+            },
+            committed: CommittedAnchor {
+                source: active,
+                byte_position: active_facts.2.last_seal_end,
+                group_sequence: active_facts.2.anchor.group_sequence,
+            },
+            checkpoint_source: checkpoint_source.ok_or(InventoryError::Binding)?,
+        })
+    }
+}
 impl CanonicalCustody {
     pub(crate) fn owner(&self) -> &PartitionOwner {
         &self.custody.owner
     }
     pub(crate) fn owner_mut(&mut self) -> &mut PartitionOwner {
         &mut self.custody.owner
-    }
-    pub(crate) fn evidence(&self) -> &PreparedStorage {
-        &self.custody.evidence
     }
     pub(crate) fn directory(&self) -> &DirectoryHandle {
         &self.custody.directory
@@ -871,7 +1030,7 @@ impl CanonicalCustody {
                 return Err(RetainedError::Invalid);
             }
             let facts = SealedFacts {
-                key,
+                qualified_key: [key.inventory, key.index as u64, key.generation],
                 name,
                 metadata,
                 incarnation: stored.file().identity().map_err(RetainedError::Io)?,

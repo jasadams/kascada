@@ -358,6 +358,36 @@ impl OwnedProducerTable {
         }
         Ok(LookupStep::Pending(cursor))
     }
+    /// Restore a qualified committed replay row before exposing an actor.
+    pub(super) async fn restore_replayed(&mut self, pid: i64, state: ProducerState) -> Result<()> {
+        let mut lookup = self.begin_lookup(pid)?;
+        let vacancy = loop {
+            match self.step_lookup(lookup, 128).map_err(|(_, e)| e)? {
+                LookupStep::Pending(next) => {
+                    lookup = next;
+                    super::source_replay::turn().await;
+                }
+                LookupStep::Vacant(v) => break v,
+                LookupStep::Found(_) => return Err(ReducerError::Invalid),
+            }
+        };
+        let entry = ProducerEntry::new(
+            &self.ctx,
+            &self.producers,
+            &self.operations,
+            pid,
+            Some(state),
+        )?;
+        let slot = &mut self.backing.as_mut().unwrap().slots[vacancy.index];
+        if slot.entry.is_some() || vacancy.version != self.version {
+            return Err(ReducerError::Stale);
+        }
+        slot.pid = pid;
+        slot.entry = Some(Box::new(entry));
+        self.version = self.version.checked_add(1).ok_or(ReducerError::Overflow)?;
+        self.len += 1;
+        Ok(())
+    }
     pub fn get_mut(&mut self, key: &ProducerKey) -> Result<&mut ProducerEntry> {
         self.owner()?;
         if self.control.get().capture.get() {

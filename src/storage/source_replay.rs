@@ -109,6 +109,8 @@ pub(crate) struct SourceReplay<'w> {
     cropped: bool,
     crash_tail: bool,
     tail: Option<ActiveTail>,
+    writer_history: Option<Box<super::append::RecoveredHistory>>,
+    active_facts: Option<([u8; 160], [u8; 104], FramingEnd)>,
     historical_group: Option<super::replay_group::GroupReplay>,
     _representation: Lease,
 }
@@ -154,6 +156,8 @@ impl<'w> SourceReplay<'w> {
             cropped: false,
             crash_tail: false,
             tail: None,
+            active_facts: None,
+            writer_history: None,
             historical_group: None,
             _representation: representation,
         })
@@ -208,12 +212,27 @@ impl<'w> SourceReplay<'w> {
             cropped: false,
             crash_tail: false,
             tail: None,
+            active_facts: None,
+            writer_history: None,
             historical_group: None,
             _representation: representation,
         })
     }
     pub(super) fn allow_crash_tail(&mut self) {
         self.crash_tail = true;
+    }
+    pub(super) fn capture_writer_history(&mut self) -> Result<()> {
+        self.writer_history = Some(
+            super::append::RecoveredHistory::prepare(&self.ctx)
+                .map_err(|_| ReplayError::Pressure(ReserveError::Exhausted))?,
+        );
+        Ok(())
+    }
+    pub(super) fn take_writer_history(&mut self) -> Option<Box<super::append::RecoveredHistory>> {
+        self.writer_history.take()
+    }
+    pub(super) fn take_active_facts(&mut self) -> Option<([u8; 160], [u8; 104], FramingEnd)> {
+        self.active_facts.take()
     }
     pub(super) fn take_tail(&mut self) -> Option<ActiveTail> {
         self.tail.take()
@@ -256,6 +275,11 @@ impl<'w> SourceReplay<'w> {
             return Err(ReplayError::Damage);
         }
         let source = self.source.take().ok_or(ReplayError::Damage)?;
+        self.active_facts = Some((
+            source.header.ok_or(ReplayError::Damage)?,
+            source.terminal_bytes,
+            end,
+        ));
         self.tail = Some(ActiveTail {
             identity: source.identity,
             metadata: actual,
@@ -552,6 +576,11 @@ impl<'w> SourceReplay<'w> {
                 self.previous = Some(end);
             } else {
                 // Terminal Active/Preparing cannot be used to start a successor.
+                self.active_facts = Some((
+                    source.header.ok_or(ReplayError::Damage)?,
+                    source.terminal_bytes,
+                    end,
+                ));
                 self.previous = None;
                 self.source = None;
                 self.terminal = true;
@@ -634,6 +663,9 @@ impl<'w> SourceReplay<'w> {
             self.scope
                 .validate_accepted(&self.ctx)
                 .map_err(ReplayError::Cpu)?;
+            if let Some(history) = self.writer_history.as_mut() {
+                history.frame(&encoded, payload.as_slice()).await;
+            }
             match header.kind {
                 FrameKind::Native => {
                     let work = CpuWork::ValidateNative {
@@ -663,6 +695,11 @@ impl<'w> SourceReplay<'w> {
                     proof
                         .check_stored(&self.ctx, &self.scope, &payload)
                         .map_err(ReplayError::Cpu)?;
+                    if let Some(history) = self.writer_history.as_mut() {
+                        history
+                            .native(proof.summary(), payload.as_slice(), payload_offset)
+                            .map_err(|_| ReplayError::Damage)?;
+                    }
                     if let Some(group) = self.historical_group.as_mut() {
                         group
                             .native(proof.summary())
@@ -714,6 +751,11 @@ impl<'w> SourceReplay<'w> {
                             return Err(ReplayError::Damage);
                         }
                     }
+                    if let Some(history) = self.writer_history.as_mut() {
+                        history
+                            .seal(source.expected.generation, seal)
+                            .map_err(|_| ReplayError::Pressure(ReserveError::Exhausted))?;
+                    }
                     source.position = end;
                     source.collecting = false;
                     let position = SourcePosition {
@@ -724,6 +766,9 @@ impl<'w> SourceReplay<'w> {
                     self.inspect_checkpoint_boundary(position)?;
                     return Ok(Some(position));
                 }
+            }
+            if let Some(history) = self.writer_history.as_mut() {
+                history.advance_frame();
             }
             source.position = end;
             if end == length {

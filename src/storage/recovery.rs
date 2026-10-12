@@ -92,25 +92,30 @@ impl From<super::replay_workspace::Initializer> for RecoveryError {
     }
 }
 /// Origin scalars must come from independent durable creation authority, never CP.
-pub(crate) struct Origin {
-    pub(crate) epoch: i32,
-    pub(crate) broker_time: i64,
+pub struct Origin {
+    pub epoch: i32,
+    pub broker_time: i64,
 }
 pub(crate) struct NonservingReplay {
-    custody: ReconciliationCustody,
-    state: QualifiedSnapshot,
-    checkpoint: QualifiedSnapshot,
-    workspace: ReplayWorkspace,
+    pub(super) custody: ReconciliationCustody,
+    pub(super) state: QualifiedSnapshot,
+    pub(super) checkpoint: QualifiedSnapshot,
+    pub(super) workspace: ReplayWorkspace,
+    pub(super) history: Option<Box<super::append::RecoveredHistory>>,
     resume: Option<roll_resume::ResumeFacts>,
-    _credit: Lease,
+    pub(super) active_facts: Option<([u8; 160], [u8; 104], crate::codec::framing_scan::FramingEnd)>,
+    pub(super) _credit: Lease,
 }
 /// A recovered prefix qualified by all required local stable-storage barriers.
 /// This owns replay custody, but grants neither actor handoff nor Serving rights.
 pub(crate) struct StableRecovery {
-    replay: NonservingReplay,
+    pub(super) replay: NonservingReplay,
     durable: i64,
 }
 impl StableRecovery {
+    pub(crate) fn owner(&self) -> &PartitionOwner {
+        self.replay.custody.owner()
+    }
     pub(crate) fn replay(&self) -> &NonservingReplay {
         &self.replay
     }
@@ -467,6 +472,7 @@ async fn run(
     // Only Stable synchronization opts into the declared append-crash model.
     if sync.is_some() && !resume_absent {
         replay.allow_crash_tail();
+        replay.capture_writer_history().map_err(refused)?;
     }
     for row in rows.iter().filter(|r| r.status != 1) {
         ctx.reap_bounded().map_err(|_| RecoveryError::Refused)?;
@@ -510,6 +516,8 @@ async fn run(
         }
     }
     replay.workspace().map_err(refused)?;
+    let active_facts = replay.take_active_facts();
+    let history = replay.take_writer_history();
     drop(replay);
     if existing_successor {
         keys.push(custody.import_next()?.await?);
@@ -539,6 +547,8 @@ async fn run(
         state,
         checkpoint,
         workspace,
+        active_facts,
+        history,
         resume: pending.map(|pending| roll_resume::ResumeFacts {
             pending,
             rows,

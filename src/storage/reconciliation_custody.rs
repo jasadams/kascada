@@ -89,8 +89,8 @@ struct Backing {
 }
 struct Payload {
     backing: Backing,
-    _owner: PartitionOwner,
-    _directory: DirectoryHandle,
+    _owner: Option<PartitionOwner>,
+    _directory: Option<DirectoryHandle>,
     _scope: AdmissionScope,
 }
 struct Retirement {
@@ -162,8 +162,8 @@ impl Drop for ReconciliationCustody {
     fn drop(&mut self) {
         self.retirement.get().deliver(Payload {
             backing: self.backing.take().expect("owned backing"),
-            _owner: self.owner.take().expect("owned owner"),
-            _directory: self.directory.take().expect("owned directory"),
+            _owner: self.owner.take(),
+            _directory: self.directory.take(),
             _scope: self.scope.take().expect("owned scope"),
         });
     }
@@ -312,6 +312,36 @@ impl ReconciliationCustody {
             .filter(|e| !e.artifact)
             .and_then(|e| e.stored.take())
             .ok_or(ImportError::Invalid)
+    }
+    /// Used only after full recovered actor preflight, preserving opaque accounting.
+    pub(super) fn transfer_owner(&mut self) -> (PartitionOwner, DirectoryHandle) {
+        (
+            self.owner.take().expect("one owner transfer"),
+            self.directory.take().expect("one directory transfer"),
+        )
+    }
+    pub(super) fn qualified_key(&self, key: ImportedKey, generation: u64) -> [u64; 3] {
+        assert_eq!(key.custody, self.nonce);
+        [key.custody, key.index as u64, generation]
+    }
+    pub(super) fn take_retained(
+        &mut self,
+        key: ImportedKey,
+    ) -> Result<(RetainedObject, super::source_replay::SealedSource), ImportError> {
+        if key.custody != self.nonce {
+            return Err(ImportError::Invalid);
+        }
+        let entry = self
+            .entries_mut()
+            .get_mut(key.index)
+            .ok_or(ImportError::Invalid)?;
+        if entry.retained.is_none() || entry.replay_proof.is_none() {
+            return Err(ImportError::Invalid);
+        }
+        Ok((
+            entry.retained.take().unwrap(),
+            entry.replay_proof.take().unwrap(),
+        ))
     }
     pub(crate) fn metadata(&self, key: ImportedKey) -> Option<FileMetadata> {
         if key.custody != self.nonce {
