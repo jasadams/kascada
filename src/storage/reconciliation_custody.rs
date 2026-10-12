@@ -355,6 +355,76 @@ impl ReconciliationCustody {
         }
         self.owner().verify_storage().map_err(ImportError::Owner)
     }
+    /// Consume only the sole reader's private eligible-tail proof. The original
+    /// physical reservation remains conservative until a future exact reopen.
+    pub(super) async fn truncate_active_tail(
+        &mut self,
+        key: ImportedKey,
+        tail: super::source_replay::ActiveTail,
+        root: &DirectoryHandle,
+        ancestors: &[&str],
+    ) -> Result<(), ImportError> {
+        self.owner().verify_storage().map_err(ImportError::Owner)?;
+        let stored = self.file(key).ok_or(ImportError::Invalid)?;
+        let file = stored.file();
+        if !file.is_exclusively_held()
+            || !file.matches_identity(&tail.identity)
+            || self.metadata(key) != Some(tail.metadata)
+            || stored.disk().class() != Some(DiskClass::Log)
+            || stored.disk().pending_destination().is_some()
+            || tail.identity.has_growth_obligations()
+        {
+            return Err(ImportError::Invalid);
+        }
+        let permit = self
+            .io
+            .prepare_reconciliation(
+                root,
+                ancestors,
+                self.directory(),
+                [
+                    Some(crate::io::ExistingFile {
+                        file,
+                        name: self.entries()[key.index].name(),
+                    }),
+                    None,
+                    None,
+                ],
+                [None, None, None],
+            )
+            .map_err(ImportError::Io)?
+            .truncate_existing(tail.metadata.length, tail.retain)
+            .map_err(ImportError::Io)?;
+        let receipt = permit.execute().map_err(|(_, e)| ImportError::Io(e))?;
+        let mut done = receipt
+            .wait()
+            .map_err(ImportError::Io)?
+            .await
+            .map_err(ImportError::Io)?;
+        receipt
+            .validate_owner(self.owner().context())
+            .map_err(ImportError::Io)?;
+        if let Some(failure) = done.failure.take() {
+            return Err(ImportError::Io(IoError::System(failure.error)));
+        }
+        if !done.existing[0]
+            .as_ref()
+            .is_some_and(|w| w.matches(&tail.identity))
+        {
+            return Err(ImportError::Invalid);
+        }
+        drop((done, receipt));
+        let expected = FileMetadata {
+            length: tail.retain,
+            ..tail.metadata
+        };
+        if named_metadata(self, key).await? != expected {
+            return Err(ImportError::Invalid);
+        }
+        self.owner().verify_storage().map_err(ImportError::Owner)?;
+        self.entries_mut()[key.index].metadata = Some(expected);
+        Ok(())
+    }
     /// Adopt the already verified source into the canonical retained lifecycle.
     /// The entry keeps its ledger throughout close, cancellation and refusal.
     pub(super) async fn retain_replayed(

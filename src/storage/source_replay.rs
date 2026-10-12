@@ -7,7 +7,7 @@ use crate::{
     buffer::{BufferError, OwnedBuffer},
     codec::{
         CodecError,
-        envelope::{FRAME_LEN, FrameHeader, FrameKind, PartitionCommand, SEGMENT_LEN},
+        envelope::{FRAME_LEN, FrameKind, PartitionCommand, SEGMENT_LEN},
         framing_scan::{FramingEnd, FramingScan},
         state::{InventoryEntry, SourcePosition},
     },
@@ -84,6 +84,14 @@ pub(super) struct SealedSource {
     pub(super) terminal_bytes: [u8; 104],
     _credit: Lease,
 }
+/// Private source-reader proof of an eligible final speculative extent.
+/// Only synchronized recovery consumes it; facts confer no write authority.
+pub(super) struct ActiveTail {
+    pub(super) identity: FileIdentity,
+    pub(super) metadata: FileMetadata,
+    pub(super) retain: u64,
+    _qualified: (),
+}
 /// Keeps one projection lineage across all source files. The caller must retain
 /// canonical custody and exclusion for the complete chain; no inode is reopened.
 pub(crate) struct SourceReplay<'w> {
@@ -99,6 +107,8 @@ pub(crate) struct SourceReplay<'w> {
     checkpoint: Option<SourcePosition>,
     historical_anchor: Option<super::replay_group::ReplayAnchor>,
     cropped: bool,
+    crash_tail: bool,
+    tail: Option<ActiveTail>,
     historical_group: Option<super::replay_group::GroupReplay>,
     _representation: Lease,
 }
@@ -142,6 +152,8 @@ impl<'w> SourceReplay<'w> {
             checkpoint: None,
             historical_anchor: None,
             cropped: false,
+            crash_tail: false,
+            tail: None,
             historical_group: None,
             _representation: representation,
         })
@@ -194,9 +206,65 @@ impl<'w> SourceReplay<'w> {
                 last_epoch: None,
             }),
             cropped: false,
+            crash_tail: false,
+            tail: None,
             historical_group: None,
             _representation: representation,
         })
+    }
+    pub(super) fn allow_crash_tail(&mut self) {
+        self.crash_tail = true;
+    }
+    pub(super) fn take_tail(&mut self) -> Option<ActiveTail> {
+        self.tail.take()
+    }
+    async fn finish_tail(&mut self) -> Result<Option<SourcePosition>> {
+        let source = self.source.as_ref().ok_or(ReplayError::Damage)?;
+        if !self.crash_tail || source.expected.status != 2 || self.checkpoint.is_some() {
+            return Err(ReplayError::Damage);
+        }
+        let end = source
+            .framing
+            .as_ref()
+            .ok_or(ReplayError::Damage)?
+            .end_at(source.position)
+            .map_err(ReplayError::Codec)?;
+        let receipt = self
+            .io
+            .file_metadata(&source.file)
+            .map_err(ReplayError::Io)?;
+        let actual = receipt
+            .wait()
+            .map_err(ReplayError::Io)?
+            .await
+            .map_err(ReplayError::Io)?
+            .map_err(ReplayError::Io)?;
+        receipt.validate_owner(&self.ctx).map_err(ReplayError::Io)?;
+        if Some(actual) != source.metadata || end.last_seal_end >= actual.length {
+            return Err(ReplayError::Damage);
+        }
+        self.scope
+            .validate_accepted(&self.ctx)
+            .map_err(ReplayError::Cpu)?;
+        if source.collecting {
+            self.workspace
+                .discard_unsealed()
+                .map_err(ReplayError::Reducer)?;
+        }
+        let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
+        if anchor.c != end.anchor.c || anchor.leader_epoch != end.anchor.leader_epoch {
+            return Err(ReplayError::Damage);
+        }
+        let source = self.source.take().ok_or(ReplayError::Damage)?;
+        self.tail = Some(ActiveTail {
+            identity: source.identity,
+            metadata: actual,
+            retain: end.last_seal_end,
+            _qualified: (),
+        });
+        self.previous = None;
+        self.terminal = true;
+        Ok(None)
     }
     fn anchor(&self) -> Result<super::replay_group::ReplayAnchor> {
         if let Some(anchor) = self.historical_anchor {
@@ -429,6 +497,9 @@ impl<'w> SourceReplay<'w> {
             return Ok(Some(position));
         }
         let length = source.length.ok_or(ReplayError::Damage)?;
+        if source.position == length && source.collecting {
+            return self.finish_tail().await;
+        }
         if source.position == length {
             let receipt = self
                 .io
@@ -506,7 +577,7 @@ impl<'w> SourceReplay<'w> {
                 .checked_add(FRAME_LEN as u64)
                 .is_none_or(|n| n > length)
             {
-                return Err(ReplayError::Damage);
+                return self.finish_tail().await;
             }
             let bytes = read(&self.ctx, &self.io, source, offset, FRAME_LEN).await?;
             let encoded: [u8; FRAME_LEN] = bytes
@@ -515,7 +586,12 @@ impl<'w> SourceReplay<'w> {
                 .map_err(|_| ReplayError::Damage)?;
             drop(bytes);
             let maximum = self.ctx.config().raw().limits.native_batch_bytes.max(72);
-            let header = FrameHeader::decode(&encoded, maximum).map_err(ReplayError::Codec)?;
+            let header = source
+                .framing
+                .as_ref()
+                .ok_or(ReplayError::Damage)?
+                .next_header(offset, &encoded, maximum)
+                .map_err(ReplayError::Codec)?;
             let payload_offset = offset
                 .checked_add(FRAME_LEN as u64)
                 .ok_or(ReplayError::Damage)?;
@@ -523,7 +599,7 @@ impl<'w> SourceReplay<'w> {
                 .checked_add(header.payload_length)
                 .ok_or(ReplayError::Damage)?;
             if end > length {
-                return Err(ReplayError::Damage);
+                return self.finish_tail().await;
             }
             let payload = read(
                 &self.ctx,
@@ -650,6 +726,9 @@ impl<'w> SourceReplay<'w> {
                 }
             }
             source.position = end;
+            if end == length {
+                return self.finish_tail().await;
+            }
             turn().await;
             self.scope
                 .validate_accepted(&self.ctx)

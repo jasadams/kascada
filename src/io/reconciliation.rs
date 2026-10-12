@@ -234,6 +234,22 @@ impl IoAdapter {
     }
 }
 pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationCompletion {
+    reconciliation_program(job, None)
+}
+pub(super) struct TruncationBody {
+    body: Vec<ReconciliationBody>,
+    observed: u64,
+    retain: u64,
+    _credit: Lease,
+}
+pub(super) fn truncation_body(mut job: TruncationBody) -> ReconciliationCompletion {
+    let body = job.body.pop().expect("one precharged reconciliation cell");
+    reconciliation_program(body, Some((job.observed, job.retain)))
+}
+fn reconciliation_program(
+    job: ReconciliationBody,
+    truncate: Option<(u64, u64)>,
+) -> ReconciliationCompletion {
     let ReconciliationBody {
         root,
         root_fd,
@@ -309,6 +325,34 @@ pub(super) fn reconciliation_body(job: ReconciliationBody) -> ReconciliationComp
             action = ReconciliationAction::Existing(i);
             verify_root(&root)?;
             verify_named_regular(directory_fd, file.fd, &file.name)?;
+            if let Some((observed, retain)) = truncate {
+                let mut stat: libc::stat = unsafe { std::mem::zeroed() };
+                // SAFETY: accepted canonical descriptor pins and exact stat ABI.
+                if unsafe { libc::fstat(file.fd, &mut stat) } != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                if stat.st_size < 0 || stat.st_size as u64 != observed || stat.st_nlink != 1 {
+                    return Err(std::io::Error::from_raw_os_error(libc::ESTALE));
+                }
+                #[cfg(test)]
+                fixture_barrier(
+                    &fixture,
+                    file.name.to_str().unwrap(),
+                    FixtureBarrier::Truncate,
+                )?;
+                namespace_may_have_changed = true;
+                // SAFETY: verified exclusive named inode, checked signed offset;
+                // all helper custody was accepted before mutation.
+                if unsafe { libc::ftruncate(file.fd, retain as libc::off_t) } != 0 {
+                    return Err(std::io::Error::last_os_error());
+                }
+                #[cfg(test)]
+                fixture_barrier(
+                    &fixture,
+                    file.name.to_str().unwrap(),
+                    FixtureBarrier::Truncated,
+                )?;
+            }
             #[cfg(test)]
             fixture_barrier(&fixture, file.name.to_str().unwrap(), FixtureBarrier::File)?;
             helper_sync(file.fd)?;
@@ -374,6 +418,8 @@ pub(crate) enum FixtureBarrier {
     AncestorParent(usize),
     Root,
     File,
+    Truncate,
+    Truncated,
     Name,
 }
 #[cfg(test)]
@@ -444,6 +490,61 @@ pub(super) fn failed_reconciliation() -> ReconciliationCompletion {
 }
 
 impl ReconciliationPermit {
+    /// Private exact-tail extension of the same fully funded helper program.
+    pub(crate) fn truncate_existing(self, observed: u64, retain: u64) -> Result<Self, IoError> {
+        if retain < crate::codec::envelope::SEGMENT_LEN as u64
+            || retain >= observed
+            || observed > i64::MAX as u64
+        {
+            return Err(IoError::Invalid);
+        }
+        let control = self.control.get();
+        let mut job = control.helper.borrow_mut();
+        let Some(HelperJob {
+            input: HelperInput::Reconciliation(body),
+            ..
+        }) = job.as_ref()
+        else {
+            return Err(IoError::Invalid);
+        };
+        if body.existing[0].is_none()
+            || body.existing[1..].iter().any(Option::is_some)
+            || body.orphans.iter().any(Option::is_some)
+        {
+            return Err(IoError::Invalid);
+        }
+        // Preserve the shared largest variant layout: only truncation pays an
+        // extra immutable one-cell program, before any helper can be accepted.
+        let credit = control
+            .io
+            .ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(size_of::<ReconciliationBody>() as u64, 1))?;
+        let mut cells = Vec::new();
+        cells
+            .try_reserve_exact(1)
+            .map_err(|_| IoError::Admission(ReserveError::Impossible))?;
+        if cells.capacity() != 1 {
+            return Err(IoError::Invalid);
+        }
+        let HelperJob { input, token } = job.take().expect("checked helper program");
+        let HelperInput::Reconciliation(body) = input else {
+            unreachable!("checked variant")
+        };
+        cells.push(body);
+        *job = Some(HelperJob {
+            input: HelperInput::Truncation(TruncationBody {
+                body: cells,
+                observed,
+                retain,
+                _credit: credit,
+            }),
+            token,
+        });
+        drop(job);
+        Ok(self)
+    }
     /// A launch refusal returns every prepared input and pin without FIFO insertion.
     #[allow(clippy::result_large_err)]
     pub fn execute(self) -> Result<Receipt<ReconciliationCompletion>, (Self, IoError)> {

@@ -1,4 +1,5 @@
 use super::*;
+use crate::codec::envelope::FrameHeader;
 use crate::{
     codec::{envelope::SnapshotKind, state::Limits},
     disk::DiskClass,

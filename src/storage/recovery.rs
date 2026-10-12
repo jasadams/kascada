@@ -457,6 +457,10 @@ async fn run(
         origin.broker_time,
     )
     .map_err(refused)?;
+    // Only Stable synchronization opts into the declared append-crash model.
+    if sync.is_some() && !resume_absent {
+        replay.allow_crash_tail();
+    }
     for row in rows.iter().filter(|r| r.status != 1) {
         let key = custody
             .import_next()
@@ -474,6 +478,12 @@ async fn run(
             .map_err(refused)?
             .is_some()
         {}
+        if let Some(tail) = replay.take_tail() {
+            let path = sync.ok_or(RecoveryError::Refused)?;
+            custody
+                .truncate_active_tail(key, tail, path.root, path.ancestors)
+                .await?;
+        }
         if Some(named_metadata(&custody, key).await.map_err(refused)?) != custody.metadata(key) {
             return Err(RecoveryError::Refused);
         }

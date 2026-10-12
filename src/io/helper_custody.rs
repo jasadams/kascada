@@ -4,7 +4,8 @@ use super::publication::{
     DirectoryHandle, MAX_PUBLICATION_DEPTH, OpenBody, OpenedPublication, StageFailure, open_body,
 };
 use super::reconciliation::{
-    ReconciliationBody, ReconciliationPermit, failed_reconciliation, reconciliation_body,
+    ReconciliationBody, ReconciliationPermit, TruncationBody, failed_reconciliation,
+    reconciliation_body, truncation_body,
 };
 use super::*;
 use std::{mem::align_of, sync::Arc};
@@ -125,6 +126,7 @@ impl Drop for HelperToken {
 #[allow(clippy::large_enum_variant)]
 pub(super) enum HelperInput {
     Reconciliation(ReconciliationBody),
+    Truncation(TruncationBody),
     RootedOpen(OpenBody),
 }
 pub(super) struct HelperJob {
@@ -235,6 +237,7 @@ impl Dispatchable for HelperJob {
             HelperInput::Reconciliation(body) => {
                 HelperPayload::Reconciliation(reconciliation_body(body))
             }
+            HelperInput::Truncation(body) => HelperPayload::Reconciliation(truncation_body(body)),
             HelperInput::RootedOpen(body) => HelperPayload::RootedOpen(open_body(body)),
         }));
         match result {

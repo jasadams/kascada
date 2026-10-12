@@ -678,3 +678,115 @@ fn read_only_resync_body_panics_at_file_or_name_barrier_never_deliver_witnesses(
         });
     }
 }
+
+#[test]
+fn truncate_body_panic_after_mutation_is_unknown_without_witness_and_closes_actual_pins() {
+    let fixture = Fixture::new();
+    std::fs::write(fixture.0.join("orphan"), [7u8; 200]).unwrap();
+    run(&fixture, true, |ctx, path, _events| async move {
+        let (root_lease, io, dir) = directory(&ctx, &path).await?;
+        let file = opened(&io, &dir).await?;
+        let mut close = Box::pin(file.observe_close().map_err(error)?.wait());
+        let gate = publication::FixturePublicationGate::new();
+        FIXTURE.with(|f| {
+            *f.borrow_mut() = Some(
+                FixtureReconciliation {
+                    target: Some(("orphan".to_owned(), FixtureBarrier::Truncated)),
+                    gate: Some(gate.clone()),
+                    fail: false,
+                    panic: true,
+                    trace: Default::default(),
+                }
+                .into_shared(),
+            )
+        });
+        let permit = io
+            .prepare_reconciliation(
+                &dir,
+                &[],
+                &dir,
+                [
+                    Some(ExistingFile {
+                        file: &file,
+                        name: "orphan",
+                    }),
+                    None,
+                    None,
+                ],
+                [None, None, None],
+            )
+            .map_err(error)?
+            .truncate_existing(200, 160)
+            .map_err(error)?;
+        FIXTURE.with(|f| *f.borrow_mut() = None);
+        let receipt = permit.execute().map_err(|(_, e)| error(e))?;
+        gate.wait_entered().await;
+        drop(file);
+        pending_close(&mut close).await;
+        assert_eq!(io.snapshot().sync_active, 1);
+        gate.release();
+        assert!(matches!(
+            receipt.wait().map_err(error)?.await,
+            Err(IoError::TaskFailed)
+        ));
+        assert!(ctx.validate(&ctx.token()).is_err());
+        close.await.map_err(error)?;
+        drop((receipt, root_lease, dir, io));
+        Ok(())
+    });
+    assert_eq!(std::fs::read(fixture.0.join("orphan")).unwrap(), [7u8; 160]);
+}
+
+#[test]
+fn truncate_program_pressure_refuses_before_dispatch_and_stale_length_never_mutates() {
+    for pressure in [true, false] {
+        let fixture = Fixture::new();
+        std::fs::write(fixture.0.join("orphan"), [7u8; 200]).unwrap();
+        run(&fixture, false, move |ctx, path, _events| async move {
+            let (root_lease, io, dir) = directory(&ctx, &path).await?;
+            let file = opened(&io, &dir).await?;
+            let close = file.observe_close().map_err(error)?.wait();
+            let permit = io
+                .prepare_reconciliation(
+                    &dir,
+                    &[],
+                    &dir,
+                    [
+                        Some(ExistingFile {
+                            file: &file,
+                            name: "orphan",
+                        }),
+                        None,
+                        None,
+                    ],
+                    [None, None, None],
+                )
+                .map_err(error)?;
+            if pressure {
+                let pool = ctx.memory().pool(Pool::Native);
+                let used = pool.used();
+                let fill = pool
+                    .try_reserve(Capacity::new(pool.limit().bytes - used.bytes, 0))
+                    .unwrap();
+                assert!(permit.truncate_existing(200, 160).is_err());
+                drop(fill);
+            } else {
+                let receipt = permit
+                    .truncate_existing(201, 160)
+                    .map_err(error)?
+                    .execute()
+                    .map_err(|(_, e)| error(e))?;
+                let done = receipt.wait().map_err(error)?.await.map_err(error)?;
+                assert!(done.failure.is_some());
+                assert!(done.existing.iter().all(Option::is_none));
+                assert!(!done.failure.as_ref().unwrap().namespace_may_have_changed);
+                drop((done, receipt));
+            }
+            drop(file);
+            close.await.map_err(error)?;
+            drop((root_lease, dir, io));
+            Ok(())
+        });
+        assert_eq!(std::fs::read(fixture.0.join("orphan")).unwrap(), [7u8; 200]);
+    }
+}
