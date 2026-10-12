@@ -766,6 +766,11 @@ async fn read(
         .map_err(ReplayError::Io)?;
     receipt.validate_owner(ctx).map_err(ReplayError::Io)?;
     drop(receipt);
+    // Physical receipt retirement is distinct from joining its tracked task.
+    // Reap a fixed runtime quantum per read, so an arbitrarily many-frame
+    // group cannot accumulate terminal task credits behind retained artifacts.
+    ctx.reap_bounded()
+        .map_err(|_| ReplayError::Io(IoError::TaskFailed))?;
     completed
         .result
         .map_err(|e| ReplayError::Io(IoError::System(e)))?;

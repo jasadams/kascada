@@ -267,6 +267,7 @@ fn funded_sort_handles_reverse_duplicates_and_abandoned_work() {
         for mode in 0..3 {
             let credit = pool.try_reserve(Capacity::new(1024, 1)).map_err(error)?;
             let mut candidates = PaidCandidates {
+                artifacts: Vec::new(),
                 values: (1..=128).rev().collect(),
                 _credit: credit,
             };
@@ -399,6 +400,7 @@ fn held_candidate_custody(mode: u8) {
                 1,
                 6,
                 Some(CandidatePolicy {
+                    artifacts: false,
                     high_water: 1,
                     limit: 1,
                 }),

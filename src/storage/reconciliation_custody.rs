@@ -57,6 +57,9 @@ struct Entry {
     stored: Option<StoredFile>,
     retained: Option<RetainedObject>,
     replay_proof: Option<super::source_replay::SealedSource>,
+    artifact: bool,
+    artifact_disk: Option<crate::disk::PhysicalDisk>,
+    artifact_close: Option<crate::io::CloseWait>,
 }
 impl Entry {
     fn new(name: &str, class: DiskClass) -> Self {
@@ -71,6 +74,9 @@ impl Entry {
             stored: None,
             retained: None,
             replay_proof: None,
+            artifact: false,
+            artifact_disk: None,
+            artifact_close: None,
         }
     }
     fn name(&self) -> &str {
@@ -147,6 +153,8 @@ pub(crate) struct ReconciliationCustody {
     io: Rc<IoAdapter>,
     nonce: u64,
     next: usize,
+    authoritative: usize,
+    artifacts_reconciled: bool,
     sealed: bool,
     failed: bool,
 }
@@ -245,6 +253,8 @@ impl ReconciliationCustody {
                 io,
                 nonce,
                 next: 0,
+                authoritative: 1,
+                artifacts_reconciled: false,
                 sealed: false,
                 failed: false,
             }),
@@ -276,7 +286,7 @@ impl ReconciliationCustody {
         self.entries().get(key.index)?.stored.as_ref()
     }
     pub(super) fn key_at(&self, index: usize) -> Option<ImportedKey> {
-        if !self.accounted() || index >= self.entries().len() {
+        if !self.accounted() || index >= self.entries().len() || self.entries()[index].artifact {
             return None;
         }
         Some(ImportedKey {
@@ -299,6 +309,7 @@ impl ReconciliationCustody {
         }
         self.entries_mut()
             .get_mut(key.index)
+            .filter(|e| !e.artifact)
             .and_then(|e| e.stored.take())
             .ok_or(ImportError::Invalid)
     }
@@ -550,11 +561,134 @@ impl ReconciliationCustody {
             .map_err(ImportError::from)?;
         result
     }
+    pub(crate) fn artifact_count(&self) -> usize {
+        // Artifacts append after the frozen authoritative prefix. Partial
+        // selection has not frozen that prefix and cannot contain artifacts.
+        if self.sealed {
+            self.entries().len() - self.authoritative
+        } else {
+            0
+        }
+    }
+    /// Only after qualified State/inventory/exact CP. Opaque additional objects never
+    /// expose keys, replay proofs or write/retained-source rights.
+    pub(super) async fn reconcile_artifacts(&mut self) -> Result<(), ImportError> {
+        if self.failed || !self.sealed || self.next != 2 || self.artifacts_reconciled {
+            return Err(ImportError::Invalid);
+        }
+        self.failed = true;
+        let count = self.authoritative;
+        let pool = self.owner().context().memory().pool(Pool::Checkpoint);
+        let _names_credit = pool
+            .try_reserve(Capacity::new((count * size_of::<&str>()) as u64, 1))
+            .map_err(|_| ImportError::Pressure)?;
+        let mut expected = Vec::new();
+        expected
+            .try_reserve_exact(count)
+            .map_err(|_| ImportError::Pressure)?;
+        // Entries are state then a sorted CP/source selection. Insert state at
+        // its exact byte-order position without sorting an unbounded collection.
+        let mut inserted = false;
+        for entry in &self.entries()[1..] {
+            if !inserted && entry.name().as_bytes() > b"partition.state".as_slice() {
+                expected.push("partition.state");
+                inserted = true;
+            }
+            expected.push(entry.name());
+            turn().await;
+        }
+        if !inserted {
+            expected.push("partition.state");
+        }
+        let available = self.backing.as_ref().expect("live").entries.capacity() - count;
+        let limit = available.min(128);
+        if limit == 0 {
+            return Err(ImportError::Invalid);
+        }
+        let receipt = self
+            .io
+            .discover_artifacts(self.directory(), &expected, limit)
+            .await
+            .map_err(ImportError::Io)?;
+        let hints = receipt
+            .wait()
+            .map_err(ImportError::Io)?
+            .await
+            .map_err(ImportError::Io)?
+            .map_err(ImportError::Io)?;
+        receipt
+            .validate_owner(self.owner().context())
+            .map_err(ImportError::Io)?;
+        drop(receipt);
+        if hints.known().count() != count {
+            return Err(ImportError::Invalid);
+        }
+        drop(expected);
+        // Paid hints remain alive throughout serial imports. Import uses the
+        // existing inode uniqueness check, physical ledger and helper custody.
+        for hint in hints.artifacts() {
+            let index = self.entries().len();
+            let mut entry = Entry::new(hint.name(), DiskClass::Temporary);
+            entry.artifact = true;
+            self.entries_mut().push(entry);
+            let key = self.import_at(index).await?;
+            self.failed = true;
+            if self.metadata(key) != Some(hint.metadata)
+                || named_metadata(self, key).await? != hint.metadata
+            {
+                return Err(ImportError::Invalid);
+            }
+            let wait = self.entries()[index]
+                .stored
+                .as_ref()
+                .ok_or(ImportError::Invalid)?
+                .file()
+                .observe_close()
+                .map_err(ImportError::Io)?
+                .wait();
+            let (file, disk) = self.entries_mut()[index]
+                .stored
+                .take()
+                .ok_or(ImportError::Invalid)?
+                .into_parts();
+            self.entries_mut()[index].artifact_disk = Some(disk);
+            self.entries_mut()[index].artifact_close = Some(wait);
+            drop(file);
+            (&mut self.entries_mut()[index]
+                .artifact_close
+                .as_mut()
+                .ok_or(ImportError::Invalid)?)
+                .await
+                .map_err(ImportError::Io)?;
+            self.entries_mut()[index].artifact_close.take();
+            turn().await;
+            // Actual-close observation can precede the local task's join. Reap
+            // the runtime's canonical fixed quantum before admitting another
+            // object, rather than accumulating completed close/helper tasks.
+            self.owner()
+                .context()
+                .reap_bounded()
+                .map_err(|_| ImportError::Failed)?;
+            #[cfg(test)]
+            if self.artifact_count() == 1 {
+                let gate = ARTIFACT_GATE.with(|cell| cell.borrow().clone());
+                if let Some(gate) = gate {
+                    gate.owner_wait()
+                        .await
+                        .map_err(|e| ImportError::Io(IoError::System(e)))?;
+                }
+            }
+        }
+        self.owner().verify_storage().map_err(ImportError::Owner)?;
+        self.artifacts_reconciled = true;
+        self.failed = false;
+        Ok(())
+    }
     pub(crate) fn accounted(&self) -> bool {
-        !self.failed && self.sealed && self.next == self.entries().len()
+        !self.failed && self.sealed && self.next == self.authoritative
     }
     pub(crate) fn imported(&self) -> usize {
-        self.next
+        self.next + self.artifact_count()
     }
     pub(crate) fn set_remaining_selection<'a>(
         &'a mut self,
@@ -616,6 +750,7 @@ impl ReconciliationCustody {
             .expect("live scope")
             .validate_accepted(self.owner().context())
             .map_err(|_| ImportError::Failed)?;
+        self.authoritative = self.entries().len();
         self.sealed = true;
         self.failed = false;
         Ok(())
@@ -623,7 +758,7 @@ impl ReconciliationCustody {
     pub(crate) fn import_next(
         &mut self,
     ) -> Result<impl Future<Output = Result<ImportedKey, ImportError>> + '_, ImportError> {
-        if self.failed || self.next >= self.entries().len() {
+        if self.failed || self.next >= self.authoritative {
             return Err(ImportError::Failed);
         }
         let pool = self
@@ -636,9 +771,13 @@ impl ReconciliationCustody {
         paid(&pool, work)
     }
     async fn import(&mut self) -> Result<ImportedKey, ImportError> {
+        let key = self.import_at(self.next).await?;
+        self.next += 1;
+        Ok(key)
+    }
+    async fn import_at(&mut self, index: usize) -> Result<ImportedKey, ImportError> {
         self.failed = true;
         self.owner().verify_storage().map_err(ImportError::Owner)?;
-        let index = self.next;
         let receipt = self
             .io
             .open_directory_file(self.directory(), self.entries()[index].name())
@@ -672,8 +811,14 @@ impl ReconciliationCustody {
         if metadata.links != 1 {
             return Err(ImportError::Invalid);
         }
-        for begin in (0..index).step_by(16) {
-            for earlier in &self.entries()[begin..(begin + 16).min(index)] {
+        for begin in (0..self.entries().len()).step_by(16) {
+            for (offset, earlier) in self.entries()[begin..(begin + 16).min(self.entries().len())]
+                .iter()
+                .enumerate()
+            {
+                if begin + offset == index {
+                    continue;
+                }
                 if earlier
                     .metadata
                     .is_some_and(|m| m.device == metadata.device && m.inode == metadata.inode)
@@ -706,7 +851,6 @@ impl ReconciliationCustody {
         let disk = pending.bind_file_identity(identity).retain();
         let file = self.entries_mut()[index].unresolved.take().expect("opened");
         self.entries_mut()[index].stored = Some(StoredFile::bound(file, disk));
-        self.next += 1;
         self.failed = false;
         Ok(ImportedKey {
             custody: self.nonce,
@@ -1176,4 +1320,11 @@ impl QualifiedSource for ReplayQualification<'_> {
             },
         ))
     }
+}
+
+// Qualification-only owner pause after the first witnessed close, before the
+// next open. This introduces no production admission or extra helper program.
+#[cfg(test)]
+thread_local! {
+    pub(crate) static ARTIFACT_GATE: RefCell<Option<crate::io::publication::FixturePublicationGate>> = const { RefCell::new(None) };
 }

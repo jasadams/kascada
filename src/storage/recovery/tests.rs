@@ -1813,3 +1813,6 @@ fn held_truncation_drop_and_pressure_keep_actual_custody() {
         assert_eq!(std::fs::read(f.0.join(ACTIVE)).unwrap(), prefix);
     }
 }
+
+#[path = "artifact_tests.rs"]
+mod artifacts;
