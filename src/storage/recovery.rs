@@ -165,6 +165,9 @@ impl NonservingReplay {
     pub(crate) fn imported(&self) -> usize {
         self.custody.imported()
     }
+    pub(crate) fn artifact_count(&self) -> usize {
+        self.custody.artifact_count()
+    }
     pub(crate) fn workspace(&self) -> &ReplayWorkspace {
         &self.workspace
     }
@@ -288,7 +291,7 @@ async fn run(
     existing_successor: bool,
 ) -> Result<NonservingReplay> {
     let ctx = owner.context().clone();
-    let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 514)
+    let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 645)
         .map_err(|r| refused(r.error))?;
     let state_key = custody
         .import_next()
@@ -448,6 +451,10 @@ async fn run(
     {
         return Err(RecoveryError::Refused);
     }
+    // State, inventory and exact CP have qualified. Reconcile opaque extents
+    // before opening a source, preserving the five-slot descriptor bound. Full
+    // source-chain replay below still gates every usable result.
+    custody.reconcile_artifacts().await?;
     let mut replay = SourceReplay::prepare_checkpoint(
         custody.owner(),
         io.clone(),
@@ -462,6 +469,7 @@ async fn run(
         replay.allow_crash_tail();
     }
     for row in rows.iter().filter(|r| r.status != 1) {
+        ctx.reap_bounded().map_err(|_| RecoveryError::Refused)?;
         let key = custody
             .import_next()
             .map_err(refused)?
@@ -477,7 +485,9 @@ async fn run(
             .await
             .map_err(refused)?
             .is_some()
-        {}
+        {
+            ctx.reap_bounded().map_err(|_| RecoveryError::Refused)?;
+        }
         if let Some(tail) = replay.take_tail() {
             let path = sync.ok_or(RecoveryError::Refused)?;
             custody
@@ -508,6 +518,7 @@ async fn run(
         .chain(std::iter::once(checkpoint_key))
         .chain(keys.into_iter().filter(|key| custody.file(*key).is_some()))
     {
+        ctx.reap_bounded().map_err(|_| RecoveryError::Refused)?;
         if Some(named_metadata(&custody, key).await.map_err(refused)?) != custody.metadata(key) {
             return Err(RecoveryError::Refused);
         }

@@ -53,12 +53,38 @@ impl RetainedCheckpointHints {
         &self.candidates.values
     }
 }
+/// Bounded opaque namespace hints. Names and metadata never confer authority.
+pub(crate) struct ArtifactHints {
+    known: ManifestInventoryMask,
+    candidates: PaidCandidates,
+}
+impl ArtifactHints {
+    pub(crate) fn known(&self) -> &ManifestInventoryMask {
+        &self.known
+    }
+    pub(crate) fn artifacts(&self) -> &[ArtifactHint] {
+        &self.candidates.artifacts
+    }
+}
+#[derive(Clone, Copy)]
+pub(crate) struct ArtifactHint {
+    name: [u8; 255],
+    len: u8,
+    pub(crate) metadata: FileMetadata,
+}
+impl ArtifactHint {
+    pub(crate) fn name(&self) -> &str {
+        std::str::from_utf8(&self.name[..self.len as usize]).expect("validated artifact name")
+    }
+}
 struct PaidCandidates {
     values: Vec<u64>,
+    artifacts: Vec<ArtifactHint>,
     _credit: Lease,
 }
 #[derive(Clone, Copy)]
 struct CandidatePolicy {
+    artifacts: bool,
     high_water: u64,
     limit: usize,
 }
@@ -333,9 +359,14 @@ fn turn(mut body: Body, physical: &Physical) -> Result<Turn, IoError> {
                 let policy = physical
                     .candidates
                     .ok_or_else(|| bad(libc::ENOTRECOVERABLE))?;
-                let generation = checkpoint_generation(name, policy.high_water)?;
+                let generation = if policy.artifacts {
+                    std::str::from_utf8(name).map_err(|_| bad(libc::ENOTRECOVERABLE))?;
+                    0 // opaque artifact; never interpreted as a generation
+                } else {
+                    checkpoint_generation(name, policy.high_water)?
+                };
                 let candidates = cursor.candidates.as_ref().expect("preclaimed candidates");
-                if candidates.values.len() == policy.limit {
+                if candidates.values.len() + candidates.artifacts.len() == policy.limit {
                     return Err(bad(libc::EOVERFLOW));
                 }
                 // The dirent's verified terminator remains in this exact pinned scratch.
@@ -360,12 +391,26 @@ fn turn(mut body: Body, physical: &Physical) -> Result<Turn, IoError> {
                 return Err(bad(libc::ENOTRECOVERABLE));
             }
             if let Some(generation) = generation {
-                cursor
-                    .candidates
-                    .as_mut()
-                    .expect("paid candidates")
-                    .values
-                    .push(generation);
+                let candidates = cursor.candidates.as_mut().expect("paid candidates");
+                if physical.candidates.expect("candidate policy").artifacts {
+                    if facts.st_size < 0 {
+                        return Err(bad(libc::EINVAL));
+                    }
+                    let mut bytes = [0; 255];
+                    bytes[..name.len()].copy_from_slice(name);
+                    candidates.artifacts.push(ArtifactHint {
+                        name: bytes,
+                        len: name.len() as u8,
+                        metadata: FileMetadata {
+                            length: facts.st_size as u64,
+                            links: facts.st_nlink,
+                            device: facts.st_dev,
+                            inode: facts.st_ino,
+                        },
+                    });
+                } else {
+                    candidates.values.push(generation);
+                }
             } else {
                 let index = found.expect("exact known name").original;
                 cursor.mask.bits[index / 8] |= 1 << (index % 8);
@@ -485,6 +530,7 @@ enum Output {
     Legacy(TerminalGuard<Result<InventoryMask, IoError>>),
     Manifest(TerminalGuard<Result<ManifestInventoryMask, IoError>>),
     Retained(TerminalGuard<Result<RetainedCheckpointHints, IoError>>),
+    Artifacts(TerminalGuard<Result<ArtifactHints, IoError>>),
 }
 impl Output {
     fn complete(&self, result: Result<ScanResult, IoError>) {
@@ -496,6 +542,13 @@ impl Output {
                 }),
             ),
             Self::Manifest(g) => finish_interested(&g.output, result.map(|m| m.mask)),
+            Self::Artifacts(g) => finish_interested(
+                &g.output,
+                result.map(|m| ArtifactHints {
+                    known: m.mask,
+                    candidates: m.candidates.expect("artifact policy backing"),
+                }),
+            ),
             Self::Retained(g) => finish_interested(
                 &g.output,
                 result.map(|m| RetainedCheckpointHints {
@@ -750,6 +803,30 @@ async fn sort_candidates(candidates: &mut PaidCandidates) -> Result<(), IoError>
             yield_owner().await;
         }
     }
+    // Bounded insertion sort also rejects duplicate artifact names. Each step
+    // includes a fixed <=255-byte comparison/move and yields every 16 steps.
+    for index in 1..candidates.artifacts.len() {
+        let value = candidates.artifacts[index];
+        let mut at = index;
+        while at > 0 && candidates.artifacts[at - 1].name().as_bytes() > value.name().as_bytes() {
+            candidates.artifacts[at] = candidates.artifacts[at - 1];
+            at -= 1;
+            work += 1;
+            if work == 16 {
+                work = 0;
+                yield_owner().await;
+            }
+        }
+        if at > 0 && candidates.artifacts[at - 1].name() == value.name() {
+            return Err(bad(libc::EINVAL));
+        }
+        candidates.artifacts[at] = value;
+        work += 1;
+        if work == 16 {
+            work = 0;
+            yield_owner().await;
+        }
+    }
     Ok(())
 }
 async fn retire(owner: LeasedArc<Owner>) -> Result<(), WorkerError> {
@@ -881,17 +958,36 @@ impl Builder {
         if count == 0
             || count > MAX_NAMES
             || additional > MAX_NAMES - count
-            || policy.is_some_and(|p| p.high_water == 0 || !(1..=MAX_RETAINED).contains(&p.limit))
+            || policy.is_some_and(|p| {
+                (!p.artifacts && p.high_water == 0) || !(1..=MAX_RETAINED).contains(&p.limit)
+            })
         {
             return Err(IoError::Invalid);
         }
         let turns = (count + additional + 2).div_ceil(8) + 1;
         let pool = io.ctx.memory().pool(Pool::Native);
+        let candidate_size = if policy.is_some_and(|p| p.artifacts) {
+            size_of::<ArtifactHint>()
+        } else {
+            size_of::<u64>()
+        };
         let candidates = if additional > 0 {
             let credit =
-                pool.try_reserve(Capacity::new((additional * size_of::<u64>()) as u64, 1))?;
+                pool.try_reserve(Capacity::new((additional * candidate_size) as u64, 1))?;
+            let mut values = Vec::new();
+            let mut artifacts = Vec::new();
+            if policy.expect("candidate policy").artifacts {
+                artifacts
+                    .try_reserve_exact(additional)
+                    .map_err(|_| bad(libc::ENOMEM))?;
+            } else {
+                values
+                    .try_reserve_exact(additional)
+                    .map_err(|_| bad(libc::ENOMEM))?;
+            }
             Some(PaidCandidates {
-                values: Vec::with_capacity(additional),
+                values,
+                artifacts,
                 _credit: credit,
             })
         } else {
@@ -903,7 +999,7 @@ impl Builder {
         let box_credit = pool.try_reserve(Capacity::new(size_of::<InventoryJob>() as u64, 1))?;
         let job = io.reserve_exact(
             (bytes
-                + additional * size_of::<u64>()
+                + additional * candidate_size
                 + count * size_of::<Name>()
                 + size_of::<InventoryJob>()) as u64,
             false,
@@ -1118,6 +1214,7 @@ impl IoAdapter {
         candidate_limit: usize,
     ) -> Result<Receipt<Result<RetainedCheckpointHints, IoError>>, IoError> {
         let policy = CandidatePolicy {
+            artifacts: false,
             high_water,
             limit: candidate_limit,
         };
@@ -1129,6 +1226,30 @@ impl IoAdapter {
             preparing,
             observer,
             Output::Retained(TerminalGuard { output }),
+        )?;
+        Ok(Receipt { completion })
+    }
+    /// Collect up to128 additional opaque regular singly-linked names, keeping
+    /// the existing <=645-entry scan envelope and actual helper/cursor custody.
+    pub(crate) async fn discover_artifacts(
+        self: &Rc<Self>,
+        directory: &DirectoryHandle,
+        expected: &[&str],
+        limit: usize,
+    ) -> Result<Receipt<Result<ArtifactHints, IoError>>, IoError> {
+        let policy = CandidatePolicy {
+            artifacts: true,
+            high_water: 0,
+            limit,
+        };
+        let (preparing, observer) = self
+            .prepare_manifest(directory, expected, Some(policy))
+            .await?;
+        let OwnedOperation { completion, output } = self.precharge_owned()?;
+        launch(
+            preparing,
+            observer,
+            Output::Artifacts(TerminalGuard { output }),
         )?;
         Ok(Receipt { completion })
     }
