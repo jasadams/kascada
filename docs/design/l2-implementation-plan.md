@@ -4,9 +4,9 @@ Status: implementation in progress; historical evidence snapshot 2026-10-05,
 approved execution scope reconciled by KAS-42 on 2026-10-08. KAS-14–KAS-17 are qualified;
 KAS-43's unchanged live-writer matrix is qualified on both GNU backends and
 merged in PR #14. KAS-18 now reconciles that source/evidence in its
-[one current coverage map](../evidence/kas-18/README.md), pending its own independent
-written review and PR/current-head CI handoff. Exact Preparing reconciliation and
-final constrained qualification remain unfinished: KAS-44–50/KAS-19 own recovery,
+[one current coverage map](../evidence/kas-18/README.md), merged in PR #15.
+KAS-44–50 implement exact recovery and are merged; KAS-19 reconciles their evidence
+below, while final constrained qualification remains unfinished,
 and KAS-52/KAS-20 own runner composition/integrated qualification. Neither restart
 nor Kafka Serving/Arcstream readiness follows from this live-writer evidence.
 This plan implements the
@@ -249,30 +249,108 @@ outcomes, torn tails, CRC-valid malformed structures, required versions and
 identity corruption. C never loses a receipted prefix; speculative tails do not
 leak; restart performs no healthy empty fallback. Prerequisites: L2.4, L2.5.
 
-Current bounded recovery evidence map (KAS-44–49):
+Current bounded recovery evidence map — KAS-19 reconciliation, 2026-10-13:
+
+Review base: `017d8807b0cc6626eb3ffe96f3ee29b4dc89316e` (fetched
+`origin/main`). Owned files are this existing L2.6 map and its references in
+`docs/planning.md`; no executable changes or duplicate integrated matrix.
+Prerequisites KAS-17, KAS-18, KAS-32 and KAS-44–50 are completed in the tracker,
+but status is not qualification. Review uses merged source, child design notes
+and their Trakkt final review/check/merge records. Refusal means no qualified
+result/writer; unknown physical outcomes require fresh named-state inspection,
+retained accounting and actual retirement, never inferred abort or empty fallback.
+Selected new checks are static diff, relative-link and source-reference checks;
+child executable evidence is reused, not rerun. Completion is one independently
+reviewed coverage verdict with explicit gaps, not completed broker recovery
+qualification. Instructions: `AGENTS.md`, `CLAUDE.md`, `.claude/team.md`,
+`.claude/build-test.md`, `docs/backlog-fast.md`, `docs/CODING_STANDARDS.md`,
+`.claude/agents/feature-implementation-engineer.md`, goals/architecture/MVP and
+the canonical backlog-fast skill.
+
+Merged provenance (squash commit / PR / reviewed head):
+
+| Child | Main commit | PR and reviewed head | Delivery evidence |
+| --- | --- | --- | --- |
+| KAS-44 | `50268b2` | [#16](https://github.com/jasadams/kascada/pull/16), `2daa17b` | Final independent approval and current-head CI passed |
+| KAS-45 | `0b47480` | [#17](https://github.com/jasadams/kascada/pull/17), `806852f` | Final review/CI recorded; additional native publication timing failure remains below |
+| KAS-46 | `a4661d6` | [#18](https://github.com/jasadams/kascada/pull/18), `8a6161a` | Final independent approval, focused checks and current-head CI passed |
+| KAS-47 | `f0dd70f` | [#19](https://github.com/jasadams/kascada/pull/19), `bdf8099` | Final independent approval, focused checks and current-head CI passed |
+| KAS-48 | `a43a760` | [#20](https://github.com/jasadams/kascada/pull/20), `0a82875` | Final independent approval; CI passed after unchanged-head retry |
+| KAS-49 | `effa6d2` | [#21](https://github.com/jasadams/kascada/pull/21), `32fb689` | Final source approval and focused checks; Rust CI failed twice; explicitly user-directed merge |
+| KAS-50 | `017d880` | [#22](https://github.com/jasadams/kascada/pull/22), `7351c85` | Final independent approval and current-head CI passed |
 
 | Contract | Implementation / focused evidence | Remaining boundary |
 | --- | --- | --- |
 | Stable state, required CP and inventory reopen under root/authority | `storage::recovery`: original qualified state/CP, one canonical fresh custody import per named file, exact CP hash/source/C/L binding; required/missing/damaged source refusals | Production catalog and lifecycle barriers remain L3 |
 | Exact checkpoint projection; retained history does not restore expired producer state | Existing fixed `ReplayWorkspace` loads qualified CP producer retries/epochs/L/time; original none/LZ4 and cropped none fixtures, CP oldest/later retained source, deleted prefix L3/L6 and expired producers | No automatic retention or new checkpoint publication |
 | Required retained bytes and provisional oldest sequence | Sole `FramingScan` and structural `GroupReplay`; every Sealed terminal plus exact downstream CP qualifies retained continuity; CRC-valid required/native/command/ordinal damage and terminal/CP sequence disagreement refuse | No forward search, historical PID reconstruction or empty fallback |
-| Complete post-CP Active group and unknown prior reply | Same reducer application after CP; repeated reopen adopts C12/producer seq10/revision4/retry4 and exact native readback; KAS-45's separate owned StableRecovery exposes recovered D=C only after all real source/State/CP/name/root/ancestor barriers and owner revalidation | No actor handoff, write or Serving authority; supplied-authority local filesystem evidence only |
+| Complete post-CP Active group and unknown prior reply | Same reducer application after CP; repeated reopen adopts C12/producer seq10/revision4/retry4 and exact native readback; KAS-45's separate owned StableRecovery exposes recovered D=C only after all real source/State/CP/name/root/ancestor barriers and owner revalidation | KAS-50 supplies the separately granted canonical actor handoff below; replay/resync alone grants no write or Serving authority |
 | Stable-prefix synchronization and failure custody (KAS-45) | Source barriers precede canonical retained close, preserving six-source/cache-five bound; none/LZ4 byte/state oracles, 13 injected root/file/name failures, four ancestor failures, held late drop/pressure and read-only body panic; existing shared-helper worker/waker/dispatch refusal/panic coverage | Strict read-only replay alone has no D/C qualification and refuses incomplete tails; Preparing remains separate KAS-46/47 composition; no physical power-loss claim |
-| Resource/cancellation custody | Entry/result/backing precharged and fallibly allocated, Copy-only names; incremental KAS-68 retained-slot adoption and observed physical close bound six-source replay to five cache slots (two root descriptors + State/CP/one source); owned readback exposes no write aliases; pressure, partial allocation refusal, late refusal and cancellation wait for actual import/helper/FileJobs retirement | KAS-50 transfers the same custody into the canonical actor; final independent review pending |
-| Absent Preparing successor (KAS-46) | Private strict pending replay qualifies State/CP/Sealed source chain and resynchronizes original files; shared bounded CPU roll encoder requires exact regenerated intent SHA; canonical remaining session publishes recorded generation/base/predecessor with terminal seal epoch, then guarded Active; returned pairs remain below actor authority | Focused none/LZ4, refusal/pressure/cancel/unknown and actual SIGKILL checks are recorded in [the absent-successor design](absent-roll-successor.md); existing successor KAS-47 and operation artifacts KAS-49 remain separate; no missing Active recreation |
-| Existing Preparing successor (KAS-47) | Same strict pending replay imports the recorded successor inode/Log ledger; exact length and canonical regenerated header bytes qualify it, real file/name/ancestor barriers precede the one-stage ExistingHeader guarded Active publication; the original pair transfers linearly into the result | Focused complete-byte/frontier oracles, refusal/pressure/cancel/unknown and actual interrupted-process evidence are recorded in [the existing-successor design](existing-roll-successor.md); artifacts/tails/handoff remain KAS-48–50; no filename authority or Serving claim |
+| Resource/cancellation custody | Entry/result/backing precharged and fallibly allocated, Copy-only names; incremental KAS-68 retained-slot adoption and observed physical close bound six-source replay to five cache slots (two root descriptors + State/CP/one source); owned readback exposes no write aliases; pressure, partial allocation refusal, late refusal and cancellation wait for actual import/helper/FileJobs retirement | KAS-50 transfers the same custody into the canonical actor; integrated retirement/admission reliability remains unqualified |
+| Absent Preparing successor (KAS-46) | Private strict pending replay qualifies State/CP/Sealed source chain and resynchronizes original files; shared bounded CPU roll encoder requires exact regenerated intent SHA; canonical remaining session publishes recorded generation/base/predecessor with terminal seal epoch, then guarded Active; returned pairs remain below actor authority | Focused none/LZ4, refusal/pressure/cancel/unknown and actual SIGKILL checks are recorded in [the absent-successor design](absent-roll-successor.md); KAS-47 and KAS-49 supply the separate existing-successor/artifact paths below; an exact conflicting operation temporary still refuses; no missing Active recreation |
+| Existing Preparing successor (KAS-47) | Same strict pending replay imports the recorded successor inode/Log ledger; exact length and canonical regenerated header bytes qualify it, real file/name/ancestor barriers precede the one-stage ExistingHeader guarded Active publication; the original pair transfers linearly into the result | Focused complete-byte/frontier oracles, refusal/pressure/cancel/unknown and actual interrupted-process evidence are recorded in [the existing-successor design](existing-roll-successor.md); KAS-48–50 supply separate tail/artifact/handoff paths below; no filename authority or Serving claim |
 | Qualified Active tail truncation (KAS-48) | Stable synchronization alone opts into the declared append-crash model; sole source framing/native/reducer checks qualify only short/valid unsealed Active EOF after exact CP, discard unapplied operands, and pass an opaque boundary to the existing funded rooted helper for exact-inode/length ftruncate and file/name barriers; observed shortened metadata updates only after witnessed completion | Both drivers: recovery 22/source 8/helper 12/custody 30/workspace 10/framing 6 and exact publication ledger2; none/LZ4 14 cut positions, unchanged corruption/required/Sealed refusals, repeated reopen/readback, truncate/sync failure, held drop/pressure and actual helper panic. Conservative pre-truncate charge persists; reopen imports actual extent. See [the tail design](active-tail-truncation.md) for commands, failure history and an unexplained initial native workspace pool-snapshot flake; no actor/Serving/power-loss claim |
-| Nonauthoritative artifact reconciliation (KAS-49) | Qualified State/inventory/exact CP precede the sole bounded scanner; up to128 opaque regular singly-linked artifacts and known names fit645 total. Original custody imports exact inode/whole extent into Temporary physical ledger, witnesses close serially and retains every charge; source replay still gates every result. Five cached descriptors remain sufficient; canonical bounded reaping prevents completed helper/close-task accumulation | Focused foreign/orphan/interrupted images, three fresh-runtime reopens, exact bytes/object counters, 128/129 ceiling, nonregular/alias/non-UTF8 refusal, authority/source-corruption ordering, deterministic Native/FD/disk pressure and entered cancellation; actual SIGKILL after canonical helper Write/FileSync with two reopens. No deletion/movement, source adoption, fallback or Serving. See [artifact accounting](non-authoritative-artifacts.md) for commands and limits; independent review remains required |
+| Nonauthoritative artifact reconciliation (KAS-49) | Qualified State/inventory/exact CP precede the sole bounded scanner; up to128 opaque regular singly-linked artifacts and known names fit645 total. Original custody imports exact inode/whole extent into Temporary physical ledger, witnesses close serially and retains every charge; source replay still gates every result. Five cached descriptors remain sufficient; canonical bounded reaping prevents completed helper/close-task accumulation | Focused foreign/orphan/interrupted images, three fresh-runtime reopens, exact bytes/object counters, 128/129 ceiling, nonregular/alias/non-UTF8 refusal, authority/source-corruption ordering, deterministic Native/FD/disk pressure and entered cancellation; actual SIGKILL after canonical helper Write/FileSync with two reopens. No deletion/movement, source adoption, fallback or Serving. See [artifact accounting](non-authoritative-artifacts.md) for commands and limits; source review approved; red integrated Rust CI remains unresolved |
 | Canonical recovered actor (KAS-50) | Public adapter consumes independently granted owner/epoch/producer authority; exact State/CP/Active pairs and qualified Sealed objects enter the existing Core/Driver. None/LZ4 receipt, retry/readback, exact checkpoint producer/epoch bytes, same-actor checkpoint/roll and second fresh-runtime recovery; held real sync with pressure/dropped reply, excluded/cross-assignment authority, 128/129 paid history, retryable early history/public recovery and prelaunch projection pressure, and unknown checkpoint publication Offline checks | See [handoff design](recovered-actor-handoff.md). Canonical history retains its existing 128-group lifetime ceiling; no newer-epoch barrier, catalog/Serving, client compatibility or power-loss claim |
-| Other recovery contracts | Read-only replay and pending-roll source replay remain strict about incomplete/unsealed tails | KAS-19 final evidence review waits for KAS-44–50; KAS-20 owns integrated qualification after KAS-52 |
+| Missing Active, unsupported required structures and no healthy fallback | `missing_required_and_complete_corrupt_sources_refuse_without_mutation` removes the named Active as well as State/CP/Sealed sources; CRC-repaired structural/required-field cases and source replay validator checks refuse. `recovery::run` requires format revision1 and exact named imports; missing Active cannot enter the absent Preparing-only path | Supported-version refusal is source/validator and focused-test evidence, not a migration or exhaustive cross-version integration claim; read-only/pending paths still refuse incomplete tails |
 
-Focused executable commands and final pass counts are recorded in the KAS-44–49
-handoffs and PRs. This map describes NONSERVING facts/custody, explicitly qualified
-local Stable barriers and exact Preparing completion only, never Kafka
-compatibility, physical power-loss evidence, production Serving or completion of
-KAS-19/KAS-20. See [the strict replay design](strict-nonserving-replay.md) and
-[the recovered synchronization boundary](recovered-stable-sync.md) and
-[the absent-successor boundary](absent-roll-successor.md).
+KAS-19 coverage verdict: the merged implementations and focused child evidence
+cover every bounded recovery contract above through the canonical validators,
+reducers, physical custody and existing Core/Driver. This is a coverage verdict
+with unresolved integrated reliability evidence, not an unconditional recovery
+qualification. Review traced `storage/recovery.rs::run` through exact snapshot/CP
+projection, opaque accounting, SourceReplay, barrier/retained close and final owner
+validation; `recovery/roll_resume.rs` through canonical CPU/session publication;
+and `append.rs::Core::recover` plus `append/recovered_tests.rs` through the consumed
+custody and first canonical append/checkpoint/roll. No alternate append path or
+healthy empty fallback was found in these reviewed paths.
+
+Focused check provenance remains in [strict replay](strict-nonserving-replay.md),
+[Stable synchronization](recovered-stable-sync.md),
+[absent successor](absent-roll-successor.md),
+[existing successor](existing-roll-successor.md),
+[tail truncation](active-tail-truncation.md),
+[artifact accounting](non-authoritative-artifacts.md) and
+[actor handoff](recovered-actor-handoff.md), together with the linked child PRs
+and Trakkt review/handoff records. Counts are historical per source revision:
+KAS-44 recovery11 each driver; KAS-45 recovery17 each; KAS-46 selected polling67;
+KAS-47 selected polling76; KAS-48 recovery22/source8/helper12/custody30/workspace10/
+framing6/publication-ledger2 each; KAS-49 recovery46/source8/inventory28/custody30
+each and isolated artifact ceiling20 each; KAS-50 append47/recovery46 each before
+its final pure pressure-mapper repair, then recovered handoff6/mapper1 each after.
+Child fmt/check/Clippy exited0. These are reused records, not checks run by KAS-19
+or proof all historical selections passed against this current base.
+
+Unresolved evidence and handoff boundaries:
+
+- KAS-49 PR #21 merged on explicit user instruction despite two failed current-head
+  Rust CI attempts: long-history cancellation physical-items assertion, then
+  Sealed replacement `Cpu(Pressure)`. A local broad held-sync admission failure
+  was also unclassified. Focused repetitions and source approval do not explain
+  these failures. The 2026-10-12 KAS-49 Trakkt comments preserve the proposed
+  bounded causal investigation; no expansion was approved or implemented here.
+  KAS-50's green polling CI does not establish that those intermittent causes
+  were resolved. Integrated admission/retirement reliability remains unqualified.
+- KAS-45's additional native publication opcode-unwind timeout has no established
+  baseline attribution. KAS-48's native workspace pool-snapshot transient remains
+  unexplained; its hosted notification failure was reproduced on clean baseline,
+  with subsequent unchanged-head CI success. Retries do not supply causal evidence.
+- Actual SIGKILL evidence exists for absent/existing Preparing publication and
+  artifact Write/FileSync boundaries; tail corruption/cuts and helper errors/panics
+  are injected or constructed real-file evidence. Successful synchronization uses
+  actual syscalls. Process kill retains kernel page cache; none proves physical
+  power-loss durability. KAS-52 composes the receipt-ledger runner and KAS-20 alone
+  qualifies the integrated constrained matrix and records these limits.
+- Handoff uses supplied owner/epoch/producer authority, not a durable catalog issuer.
+  KAS-50 refuses a changed assigned epoch and preserves the 128-group lifetime
+  writer-history bound (129th refuses before launch). Catalog incarnation,
+  lifecycle, newer-epoch and coordinator barriers still gate Serving under KAS-21
+  and downstream work; Kafka clients and Arcstream readiness remain unverified.
+
+No implementation was deferred from KAS-19: this ticket owns reconciliation,
+not fixes or a second qualification runner. Missing evidence stays missing;
+completed child statuses do not waive it. KAS-19's final documentation review and
+PR/CI delivery gates remain separate from this recorded coverage verdict.
 
 ### L2.7 — Integrated storage fault/resource qualification and L3 handoff
 

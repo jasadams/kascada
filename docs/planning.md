@@ -180,9 +180,12 @@ checks. [Evidence](evidence/kas-14/README.md). KAS-15 preparation/publication is
 KAS-16 ordered append is qualified. [Evidence](evidence/kas-16/README.md).
 KAS-17 exact committed checkpoints are qualified. [Evidence](evidence/kas-17/README.md).
 KAS-43 live-writer qualification is complete (merged PR #14); KAS-18 is the
-bounded final [coverage review](evidence/kas-18/README.md), still awaiting its own
-reviewed PR/CI handoff. KAS-19 recovery and KAS-20 integrated
-qualification remain dependent.
+bounded final [coverage review](evidence/kas-18/README.md), merged in PR #15.
+KAS-44–50 are merged. The sole [KAS-19 recovery map](design/l2-implementation-plan.md#l26--strict-bounded-recovery-and-safe-restart-handoff)
+reconciles focused evidence and canonical actor handoff; KAS-49 merged despite red
+Rust CI by explicit user instruction, so integrated admission/retirement reliability
+remains unqualified. KAS-19 documentation delivery and KAS-52/KAS-20 integrated
+qualification remain separate gates.
 Implementation follows the dependency order below.
 
 | Slice | Ticket | Blocking prerequisites |
