@@ -302,10 +302,7 @@ fn canonical_epoch_gate_and_native_activity_publish_after_real_sync() {
                         (core.frontiers.a, core.frontiers.d, core.frontiers.c),
                         (3, 0, 0)
                     );
-                    assert_eq!(
-                        core.committed_broker_time,
-                        core.partition.evidence().initial_broker_time()
-                    );
+                    assert_eq!(core.committed_broker_time, intent.broker_time);
                     assert!(matches!(
                         core.checkpoint_boundary(),
                         Err(AppendError::NotReady)

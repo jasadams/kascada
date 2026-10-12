@@ -408,3 +408,27 @@ fn actual_tracked_actor_panic_wakes_ready_and_terminal_requests_and_retires_on_j
         }
     }
 }
+
+#[test]
+fn recovery_mapper_preserves_direct_and_nested_cpu_pressure() {
+    use crate::storage::{
+        recovery::RecoveryError, snapshot_inspection::InspectionError, source_replay::ReplayError,
+    };
+    for error in [
+        RecoveryError::Cpu(CpuFailure::Pressure),
+        RecoveryError::Source(ReplayError::Cpu(CpuFailure::Pressure)),
+        RecoveryError::Snapshot(InspectionError::Cpu(CpuFailure::Pressure)),
+    ] {
+        assert!(matches!(recovery_failure(error), AppendError::Pressure));
+    }
+    assert!(matches!(
+        recovery_failure(RecoveryError::Cpu(CpuFailure::WorkerPanicked)),
+        AppendError::Cpu(CpuFailure::WorkerPanicked)
+    ));
+    assert!(matches!(
+        recovery_failure(RecoveryError::Source(ReplayError::Cpu(
+            CpuFailure::InvalidInput
+        ))),
+        AppendError::Damage
+    ));
+}

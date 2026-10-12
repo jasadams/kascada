@@ -81,6 +81,30 @@ pub(super) struct Manifest {
     config_revision: u64,
 }
 impl Manifest {
+    pub(super) fn recovered(
+        state: &super::super::snapshot_inspection::QualifiedSnapshot,
+        checkpoint: &super::super::snapshot_inspection::QualifiedSnapshot,
+        fields: &super::super::reconciliation_state::StateFields<'_>,
+        source: SourcePosition,
+        inventory_hash: [u8; 32],
+    ) -> Self {
+        Self {
+            revision: state.header().revision,
+            checkpoint_revision: checkpoint.header().revision,
+            high_water: fields.high_water,
+            checkpoint: fields.checkpoint,
+            checkpoint_source: source,
+            inventory: InventoryCaptureSummary {
+                structural_version: 0,
+                count: fields.inventory.count,
+                expected_encoded_sha256: inventory_hash,
+            },
+            active_generation: fields.active_generation,
+            hash: state.sha256(),
+            lifecycle_operation: fields.lifecycle_operation,
+            config_revision: fields.format_revision,
+        }
+    }
     pub(super) fn initial(e: &super::super::PreparedStorage) -> Self {
         Self {
             revision: e.state_revision(),

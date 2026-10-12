@@ -180,6 +180,38 @@ impl OwnedEpochProjection {
             capacity,
         })
     }
+    /// Copies one independently qualified committed point into paid empty backing.
+    pub(super) fn restore_replayed(&mut self, point: EpochPoint, c: i64) -> Result<()> {
+        self.check()?;
+        let previous = self.state.length.checked_sub(1).and_then(|i| self.point(i));
+        // Snapshot history is not a new EpochStart at current C. The first
+        // retained point may precede L; later points are strictly ordered.
+        if point.epoch < 0
+            || point.start < 0
+            || point.start > c
+            || previous.is_none() && point.start > self.state.l
+            || previous.is_some_and(|old| point.epoch <= old.epoch || point.start <= old.start)
+            || self.state.length == self.backing.as_ref().unwrap().slots.len()
+        {
+            return Err(ReducerError::Invalid);
+        }
+        let credit = Admission::try_acquire(
+            &self.state.local,
+            Capacity::new(0, 1),
+            [(
+                self.ctx.counts().budget(crate::resources::Count::Epochs),
+                Capacity::new(0, 1),
+            )],
+        )
+        .map_err(|_| ReducerError::Pressure)?;
+        self.backing.as_mut().unwrap().slots[self.state.length] = EpochSlot {
+            point: Some(point),
+            credit: Some(credit),
+        };
+        self.state.length += 1;
+        self.state.current = Some(point.epoch);
+        Ok(())
+    }
     fn check(&self) -> Result<()> {
         self.ctx
             .validate_assignment(&self.ctx.token())
