@@ -16,6 +16,7 @@ type OwnerOperation<'a> =
 struct Entry {
     _route: Partitions<1>,
     partition: crate::identity::PartitionId,
+    binding: Binding,
     prepared: Option<PreparedPartition>,
     handle: Option<AppendHandle>,
 }
@@ -108,6 +109,33 @@ impl Owner {
     }
     async fn execute_inner(&mut self, request: Request) -> Result<Response, WorkerError> {
         match request {
+            Request::Discover { binding } => {
+                self.ctx.validate(&binding.owner)?;
+                let entry = self
+                    .entries
+                    .iter()
+                    .find(|e| e.partition == binding.partition)
+                    .ok_or_else(|| error("unknown discovery partition"))?;
+                if entry.binding.assignment != binding.assignment
+                    || entry.binding.config != binding.config
+                    || entry.binding.epoch != binding.epoch
+                {
+                    return Err(error("stale discovery route"));
+                }
+                let evidence = entry
+                    .handle
+                    .as_ref()
+                    .ok_or_else(|| error("nonserving discovery partition"))?
+                    .startup_evidence()
+                    .map_err(error)?;
+                if evidence.identity.partition != binding.partition
+                    || evidence.epoch != binding.epoch.get()
+                    || evidence.config != binding.config.get()
+                {
+                    return Err(error("stale discovery authority"));
+                }
+                Ok(Response::Discovered)
+            }
             Request::Prepare {
                 receipt,
                 config,
@@ -137,8 +165,10 @@ impl Owner {
                     .map_err(|e| error(e.error))?;
                 drop(response);
                 let evidence = *prepared.evidence();
+                let binding = prepared.owner().binding().clone();
                 self.entries.push(Entry {
                     _route: route,
+                    binding,
                     partition: intent.identity.partition,
                     prepared: Some(prepared),
                     handle: None,
@@ -207,7 +237,6 @@ impl Owner {
                     .map_err(error)?
                     .map_err(error)?;
                 drop(opened);
-                #[cfg(test)]
                 let binding = owner.binding().clone();
                 let handle = AppendHandle::recover(
                     owner,
@@ -229,6 +258,7 @@ impl Owner {
                 let evidence = handle.startup_evidence().map_err(error)?;
                 self.entries.push(Entry {
                     _route: route,
+                    binding,
                     partition: intent.identity.partition,
                     prepared: None,
                     handle: Some(handle),
