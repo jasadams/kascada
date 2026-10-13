@@ -284,6 +284,11 @@ pub struct OwnerToken {
     shard: usize,
 }
 impl OwnerToken {
+    pub(crate) fn report_helper_body_failure(&self) {
+        self.run.close(Some(WorkerError(
+            "file helper job panicked; completion may be unknown".into(),
+        )));
+    }
     /// Existing funded supervisor identity: fallback destructor notification
     /// failures close admission without new aliases or a second panic.
     pub(crate) fn report_helper_observer_failure(&self) {

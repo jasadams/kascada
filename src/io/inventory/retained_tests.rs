@@ -479,6 +479,7 @@ fn held_candidate_custody(mode: u8) {
                 gate.release();
                 let result = receipt.wait().map_err(error)?.await.map_err(error)?;
                 assert!(matches!(result, Err(IoError::TaskFailed)));
+                assert!(ctx.validate(&ctx.token()).is_err());
                 drop(receipt);
             }
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(5);

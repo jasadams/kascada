@@ -451,16 +451,38 @@ fn paid_maximum_initialization_pressure_and_partial_disposal_conserve_exact_cred
 #[test]
 fn accepted_workspace_group_and_apply_need_no_fresh_memory_admission() {
     let fixture = Fixture::new();
-    check(&fixture.0, 1, 7, 1, |ctx, _, _, _, _| async move {
+    check(&fixture.0, 1, 7, 1, |ctx, io, _, _, _| async move {
         let mut w = workspace(&ctx, 2, 2).await;
         epoch(&mut w, 7).await;
         let summary = changed(42, 0, 0);
-        // Let unrelated admitted startup controls retire before taking the
-        // full-pool snapshot; their retirement is not workspace admission.
-        for _ in 0..64 {
-            ctx.reap_bounded().map_err(error)?;
-            yield_turn().await;
-        }
+        // Replies precede destruction of helper inputs/output aliases. Pool
+        // outstanding reaches zero only after run returns and those tails drop.
+        let mut waiter = ctx.file_helpers().capacity_waiter().map_err(error)?;
+        compio::time::timeout(std::time::Duration::from_secs(10), async {
+            loop {
+                waiter.reset();
+                ctx.reap_bounded().map_err(error)?;
+                let snapshot = ctx.snapshot();
+                // Wildcard fixture root/owner inputs have already dropped.
+                // Join their lifetime/acquisition/close tasks as well as the
+                // helper tail; a retiring lifetime may dispatch another close.
+                if snapshot.tasks == 0
+                    && snapshot.helpers.outstanding == 0
+                    && io.snapshot().jobs.current.items == 0
+                {
+                    break;
+                }
+                if snapshot.helpers.outstanding != 0 {
+                    waiter.wait().await.map_err(error)?;
+                } else {
+                    yield_turn().await;
+                }
+            }
+            Ok::<(), WorkerError>(())
+        })
+        .await
+        .map_err(error)??;
+        drop(waiter);
         let checkpoint = ctx.memory().pool(Pool::Checkpoint);
         let native = ctx.memory().pool(Pool::Native);
         let fill = |pool: &crate::resources::Budget| {

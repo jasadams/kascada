@@ -310,6 +310,16 @@ fn actual_body_panics_before_and_after_unlink_are_terminal_unknown_without_witne
             let permit = prepared(&io, &dir, &file);
             let gate = publication::FixturePublicationGate::new();
             configure(&permit, gate.clone(), Some(after));
+            let delayed_unwind = publication::FixturePublicationGate::new();
+            permit
+                .control
+                .get()
+                .helper
+                .borrow_mut()
+                .as_mut()
+                .unwrap()
+                .token
+                .delayed_unwind = Some(delayed_unwind.clone());
             let receipt = permit.execute().map_err(|(_, e)| error(e))?;
             gate.wait_entered().await;
             drop(file);
@@ -318,6 +328,14 @@ fn actual_body_panics_before_and_after_unlink_are_terminal_unknown_without_witne
                 receipt.wait().map_err(error)?.await,
                 Err(IoError::TaskFailed)
             ));
+            delayed_unwind.wait_entered().await;
+            // Outer asyncify catch/failure hook cannot have run while this gate
+            // holds resumed unwind. The failed receipt must already be fenced.
+            assert!(ctx.validate(&ctx.token()).is_err());
+            let helpers = ctx.file_helpers().snapshot();
+            assert!(helpers.running > 0);
+            assert!(!helpers.failed);
+            delayed_unwind.release();
             close.await.map_err(error)?;
             assert_eq!(path.join("orphan").exists(), !after);
             drop((receipt, root_lease, dir, io));

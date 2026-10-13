@@ -571,6 +571,7 @@ fn panic_qualification(
             }
             let result = poll_fn(|cx| session.poll_stage(0, cx)).await;
             if helper {
+                assert!(ctx.validate(&ctx.token()).is_err());
                 let done = result.map_err(error)?;
                 let failure = done
                     .result
@@ -917,11 +918,17 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
                 _root: Option<crate::storage::root::RootInode>,
             }
             assert_eq!(size_of::<crate::io::CloseControl>(), size_of::<BeforeGrowthObservation>() + 8);
+            // KAS-70 adds an OwnerToken and a test-only delay gate to each
+            // Open HelperToken (24 bytes in this GNU test build).
+            // The standalone three-plan accounting also carries tokens in
+            // three helper boxes (3*48=144 bytes). The session funds the same
+            // tokens in its Work/Owner frames and boxes, plus its PhysicalRoot
+            // token (304 bytes total); alias/backing item counts are unchanged.
             // Three candidates each retain one CloseControl. Its in-place
             // AtomicU64 growth-obligation observation adds eight funded bytes
             // per candidate; task, helper and descriptor counts are unchanged.
-            assert_eq!(standalone.bytes-before.bytes,796376);
-            assert_eq!(shared.bytes-before.bytes,542768);
+            assert_eq!(standalone.bytes-before.bytes,796520);
+            assert_eq!(shared.bytes-before.bytes,543072);
         }
         drop((session,observer));
         assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
@@ -970,7 +977,7 @@ fn two_partition_preflights_keep_work_counts_independent_and_refund_exactly() {
         assert_eq!(two.items - before.items, 2 * (one.items - before.items));
         assert_eq!(two.items - before.items, 70);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
-        assert_eq!(two.bytes - before.bytes, 1085536);
+        assert_eq!(two.bytes - before.bytes, 1086144);
         eprintln!(
             "TWO_PARTITION_LEDGER {} items/{} bytes",
             two.items - before.items,
