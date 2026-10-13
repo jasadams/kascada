@@ -49,3 +49,5 @@ pub(crate) mod reconciliation_state;
 // Stable replay composition only; no recovered actor or Serving activation.
 #[allow(dead_code)]
 pub(crate) mod recovery;
+
+pub(crate) use preparation::directory_name as preparation_directory;

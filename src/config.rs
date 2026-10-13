@@ -721,6 +721,136 @@ impl BrokerConfig {
     }
 }
 
+/// Bounded line-oriented deployment input for the local provisioning command.
+/// Topic IDs, operations, layout and supported config are explicit; no topic
+/// name or broker identity is allocated from application-specific defaults.
+pub fn parse_startup(
+    text: &str,
+    config: &ValidatedConfig,
+    boot_operation: [u8; 16],
+) -> Result<crate::bootstrap::Definition, crate::runtime::WorkerError> {
+    use crate::{
+        bootstrap::{Definition, Listener},
+        catalog::{CatalogIdentity, OpenMode, TopicConfig, TopicDefinition},
+        identity::{BrokerUuid, ClusterId, DirectoryId, TopicId},
+        runtime::WorkerError,
+    };
+    fn bad() -> WorkerError {
+        WorkerError("invalid startup definition; see docs/design/broker-bootstrap.md".into())
+    }
+    fn number<T: std::str::FromStr>(s: &str) -> Result<T, WorkerError> {
+        s.parse().map_err(|_| bad())
+    }
+    fn id(s: &str) -> Result<u128, WorkerError> {
+        if s.len() != 32 {
+            return Err(bad());
+        }
+        u128::from_str_radix(s, 16).map_err(|_| bad())
+    }
+    if text.len() > 65536 {
+        return Err(bad());
+    }
+    let mut mode = None;
+    let mut root = None;
+    let mut identity = None;
+    let mut internal = None;
+    let mut topics = Vec::new();
+    let mut listeners = Vec::new();
+    for line in text.lines() {
+        let line = line.trim();
+        if line.is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let words: Vec<&str> = line.split_whitespace().take(11).collect();
+        match words.as_slice() {
+            ["mode", m] if mode.is_none() => {
+                if *m != "format" && *m != "existing" {
+                    return Err(bad());
+                }
+                mode = Some(*m);
+            }
+            ["root", r] if root.is_none() => root = Some(std::path::PathBuf::from(r)),
+            ["identity", cluster, broker, directory, broker_id] if identity.is_none() => {
+                identity = Some(CatalogIdentity {
+                    cluster: ClusterId::new(id(cluster)?).map_err(|_| bad())?,
+                    broker: BrokerUuid::new(id(broker)?).map_err(|_| bad())?,
+                    directory: DirectoryId::new(id(directory)?).map_err(|_| bad())?,
+                    broker_id: number(broker_id)?,
+                })
+            }
+            ["internal", topic] if internal.is_none() => {
+                internal = Some(TopicId::new(id(topic)?).map_err(|_| bad())?)
+            }
+            [
+                "topic",
+                name,
+                topic,
+                operation,
+                partitions,
+                time,
+                max_message,
+                segment_bytes,
+                segment_ms,
+            ] => {
+                if topics.len() as u64 >= config.raw().limits.topics {
+                    return Err(bad());
+                }
+                topics.push(TopicDefinition {
+                    name: (*name).into(),
+                    id: TopicId::new(id(topic)?).map_err(|_| bad())?,
+                    operation: id(operation)?.to_be_bytes(),
+                    partitions: number(partitions)?,
+                    broker_time: number(time)?,
+                    config: TopicConfig {
+                        max_message_bytes: number(max_message)?,
+                        retention_ms: -1,
+                        retention_bytes: None,
+                        segment_bytes: number(segment_bytes)?,
+                        segment_ms: number(segment_ms)?,
+                    },
+                });
+            }
+            ["listener", name, bind, host, port] => {
+                if listeners.len() == 8 {
+                    return Err(bad());
+                }
+                listeners.push(Listener {
+                    name: (*name).into(),
+                    bind: number(bind)?,
+                    advertised_host: (*host).into(),
+                    advertised_port: number(port)?,
+                });
+            }
+            _ => return Err(bad()),
+        }
+    }
+    let identity = identity.ok_or_else(bad)?;
+    let internal = internal.ok_or_else(bad)?;
+    let internal_topic = topics
+        .iter()
+        .find(|t| t.id == internal)
+        .ok_or_else(bad)?
+        .clone();
+    let open = match mode.ok_or_else(bad)? {
+        "format" => OpenMode::Format {
+            identity,
+            internal_topic,
+        },
+        "existing" => OpenMode::Existing { identity },
+        _ => return Err(bad()),
+    };
+    let definition = Definition {
+        root: root.ok_or_else(bad)?,
+        open,
+        topics,
+        internal_topic: internal,
+        listeners,
+        boot_operation,
+    };
+    definition.validate(config)?;
+    Ok(definition)
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;

@@ -503,7 +503,8 @@ fn schema_foreign_identity_missing_catalog_and_nonempty_format_fail_closed() {
         Ok(())
     });
     let db = rusqlite::Connection::open(f.0.join("catalog.sqlite")).unwrap();
-    db.pragma_update(None, "user_version", 2).unwrap();
+    db.pragma_update(None, "user_version", SCHEMA_VERSION + 1)
+        .unwrap();
     drop(db);
     f.run(|ctx, path| async move {
         let (r, _i) = root(&ctx, &path).await?;
@@ -520,7 +521,8 @@ fn schema_foreign_identity_missing_catalog_and_nonempty_format_fail_closed() {
         Ok(())
     });
     let db = rusqlite::Connection::open(f.0.join("catalog.sqlite")).unwrap();
-    db.pragma_update(None, "user_version", 1).unwrap();
+    db.pragma_update(None, "user_version", SCHEMA_VERSION)
+        .unwrap();
     drop(db);
     f.run(|ctx, path| async move {
         let (r, _i) = root(&ctx, &path).await?;
@@ -1291,4 +1293,41 @@ fn finite_retention_refuses_format_and_create_without_authority_change() {
             Ok(())
         });
     }
+}
+
+#[test]
+fn activation_and_bootstrap_completion_cannot_use_counts_without_exact_receipts() {
+    let f = Fixture::new();
+    f.run(|ctx, path| async move {
+        let (_root, _io, c, v) = start(&ctx, &path, format()).await?;
+        let expected = v.preconditions();
+        drop(v);
+        assert!(matches!(
+            c.submit(Command::ActivateTopic {
+                expected,
+                topic: TopicId::new(44).unwrap(),
+                operation: [90; 16],
+                receipts: Vec::new()
+            })
+            .map_err(error)?
+            .await,
+            Err(CatalogError::Conflict)
+        ));
+        assert!(matches!(
+            c.submit(Command::FinishBoot {
+                expected,
+                operation: [91; 16]
+            })
+            .map_err(error)?
+            .await,
+            Err(CatalogError::Conflict)
+        ));
+        let v = view(call(&c, Command::View).await?);
+        assert_eq!(v.preconditions(), expected);
+        assert!(v.is_bootstrapping());
+        assert!(!v.topics()[0].is_active());
+        drop(v);
+        drop(c);
+        Ok(())
+    });
 }

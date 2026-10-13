@@ -38,7 +38,7 @@ pub use super::recovery::Origin as RecoveryOrigin;
 pub use checkpoint::CommittedCheckpoint;
 pub use driver::{
     AppendHandle, AppendRejection, AppendTicket, CheckpointTicket, FlushTicket, ReadbackTicket,
-    RollTicket,
+    RollTicket, StartupStorage,
 };
 pub use roll::CommittedRoll;
 
@@ -480,7 +480,7 @@ impl Core<CanonicalCustody> {
         epoch_grant.validate(owner)?;
         producers_grant.validate(owner)?;
         let anchor = replay.workspace.anchor()?;
-        if anchor.leader_epoch != owner.binding().epoch.get() {
+        if anchor.leader_epoch > owner.binding().epoch.get() {
             return Err(AppendError::Invalid);
         }
         let ctx = owner.context().clone();
@@ -753,6 +753,61 @@ impl Core<PreparedPartition> {
     }
 }
 impl<P: PreflightView> Core<P> {
+    fn initial_epoch(&mut self) -> Result<Group, AppendError> {
+        let mut group = self.group(None)?;
+        let owner = self.partition.owner();
+        let command = self.epoch_grant.command(owner, self.frontiers.c)?;
+        let effect = self.epochs.prepare_epoch(
+            owner.binding().epoch.get(),
+            self.frontiers.c,
+            owner.binding().epoch.get(),
+            self.frontiers.c,
+            self.epoch_grant.catalog_revision(),
+        )?;
+        let member = match group.cpu.reserve_member(
+            owner.context(),
+            GroupMember::Command {
+                command,
+                effect_index: None,
+            },
+        ) {
+            Ok(m) => m,
+            Err((_, e)) => {
+                self.epochs
+                    .cancel_unattempted(effect)
+                    .map_err(|(_, e)| AppendError::Reducer(e))?;
+                return Err(AppendError::Cpu(e));
+            }
+        };
+        let delta = member.image_len() as u64 - 104;
+        let disk = match group.growth.prepare_more(owner.context().disk(), delta) {
+            Ok(d) => d,
+            Err(_) => {
+                drop(member);
+                self.epochs
+                    .cancel_unattempted(effect)
+                    .map_err(|(_, e)| AppendError::Reducer(e))?;
+                return Err(AppendError::Pressure);
+            }
+        };
+        let io = match group.io.reserve_extent(delta) {
+            Ok(i) => i,
+            Err(e) => {
+                drop(disk);
+                drop(member);
+                self.epochs
+                    .cancel_unattempted(effect)
+                    .map_err(|(_, e)| AppendError::Reducer(e))?;
+                return Err(AppendError::Io(e));
+            }
+        };
+        member.commit();
+        disk.commit();
+        io.commit();
+        group.epoch = Some(effect);
+        Ok(group)
+    }
+
     fn context(&self) -> Result<FrameGroupContext, AppendError> {
         Ok(FrameGroupContext {
             group_sequence: self
@@ -837,60 +892,6 @@ impl<P: PreflightView> Core<P> {
             oldest: None,
             _credit: credit,
         })
-    }
-    fn initial_epoch(&mut self) -> Result<Group, AppendError> {
-        let mut group = self.group(None)?;
-        let owner = self.partition.owner();
-        let command = self.epoch_grant.command(owner, 0)?;
-        let effect = self.epochs.prepare_epoch(
-            owner.binding().epoch.get(),
-            0,
-            owner.binding().epoch.get(),
-            0,
-            owner.authority_revision(),
-        )?;
-        let member = match group.cpu.reserve_member(
-            owner.context(),
-            GroupMember::Command {
-                command,
-                effect_index: None,
-            },
-        ) {
-            Ok(m) => m,
-            Err((_, e)) => {
-                self.epochs
-                    .cancel_unattempted(effect)
-                    .map_err(|(_, e)| AppendError::Reducer(e))?;
-                return Err(AppendError::Cpu(e));
-            }
-        };
-        let delta = member.image_len() as u64 - 104;
-        let disk = match group.growth.prepare_more(owner.context().disk(), delta) {
-            Ok(d) => d,
-            Err(_) => {
-                drop(member);
-                self.epochs
-                    .cancel_unattempted(effect)
-                    .map_err(|(_, e)| AppendError::Reducer(e))?;
-                return Err(AppendError::Pressure);
-            }
-        };
-        let io = match group.io.reserve_extent(delta) {
-            Ok(i) => i,
-            Err(e) => {
-                drop(disk);
-                drop(member);
-                self.epochs
-                    .cancel_unattempted(effect)
-                    .map_err(|(_, e)| AppendError::Reducer(e))?;
-                return Err(AppendError::Io(e));
-            }
-        };
-        member.commit();
-        disk.commit();
-        io.commit();
-        group.epoch = Some(effect);
-        Ok(group)
     }
 }
 impl Core<CanonicalCustody> {

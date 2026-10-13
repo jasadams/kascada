@@ -1,5 +1,5 @@
-//! Opaque durable append authority, below Serving. Production metadata issuance
-//! belongs to L3; a volatile AuthorityInput cannot construct these capabilities.
+//! Opaque durable append authority, below Serving. Active epoch issuance consumes
+//! an exact catalog receipt; volatile AuthorityInput cannot construct it.
 use super::{PartitionOwner, PreparedPartition, StorageError, root::RootLease};
 use crate::{
     codec::envelope::{PartitionCommand, StorageIdentity},
@@ -79,6 +79,7 @@ impl AuthorityBinding {
 pub struct EpochGrant {
     authority: AuthorityBinding,
     provenance_sha256: [u8; 32],
+    catalog_revision: u64,
     #[cfg(test)]
     _fixture_disk: Option<crate::disk::PhysicalDisk>,
 }
@@ -106,12 +107,45 @@ impl EpochGrant {
         Ok(Self {
             authority: AuthorityBinding::capture(owner, size_of::<Self>())?,
             provenance_sha256: evidence.intent_sha256(),
+            catalog_revision: evidence.catalog_revision(),
+            #[cfg(test)]
+            _fixture_disk: None,
+        })
+    }
+    /// Assigned epoch comes from one exact Active catalog recovery receipt.
+    pub(crate) fn catalog(
+        owner: &PartitionOwner,
+        receipt: crate::catalog::CommittedStorage,
+    ) -> Result<Self, StorageError> {
+        let r = &receipt.creation;
+        let i = r.intent();
+        if !r.current()
+            || r.boot != owner.authority().broker_incarnation()
+            || !r.root.same_root(owner.root())
+            || i.identity != owner.identity()
+            || i.catalog_revision != owner.authority_revision()
+            || i.config_revision != owner.binding().config
+            || receipt.epoch != owner.binding().epoch
+            || i.operation != owner.authority().operation()
+            || owner.authority().lifecycle() != super::AuthorityLifecycle::Active
+        {
+            return Err(StorageError::Scope);
+        }
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        hash.update(i.operation);
+        hash.update(r.observed_revision.to_le_bytes());
+        hash.update(receipt.epoch.get().to_le_bytes());
+        Ok(Self {
+            authority: AuthorityBinding::capture(owner, size_of::<Self>())?,
+            provenance_sha256: hash.finalize().into(),
+            catalog_revision: r.observed_revision,
             #[cfg(test)]
             _fixture_disk: None,
         })
     }
     pub(crate) fn validate(&self, owner: &PartitionOwner) -> Result<(), StorageError> {
-        if self.provenance_sha256 == [0; 32] {
+        if self.provenance_sha256 == [0; 32] || self.catalog_revision < self.authority.revision {
             return Err(StorageError::Identity);
         }
         self.authority.validate(owner)
@@ -119,10 +153,13 @@ impl EpochGrant {
     /// Publication gate for work accepted before Closing, never new admission.
     pub(crate) fn validate_committed(&self, owner: &PartitionOwner) -> Result<(), StorageError> {
         owner.verify_storage_accepted()?;
-        if self.provenance_sha256 == [0; 32] {
+        if self.provenance_sha256 == [0; 32] || self.catalog_revision < self.authority.revision {
             return Err(StorageError::Identity);
         }
         self.authority.validate_binding(owner)
+    }
+    pub(crate) fn catalog_revision(&self) -> u64 {
+        self.catalog_revision
     }
     pub(crate) fn command(
         &self,
@@ -133,7 +170,7 @@ impl EpochGrant {
         let command = PartitionCommand::EpochStart {
             leader_epoch: self.authority.binding.epoch.get(),
             start_offset: c,
-            catalog_revision: self.authority.revision,
+            catalog_revision: self.catalog_revision,
         };
         command.validate().map_err(|_| StorageError::Identity)?;
         Ok(command)

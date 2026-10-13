@@ -1,0 +1,714 @@
+//! General local provisioning through the sole catalog and canonical owners.
+//! Storage Serving does not advertise Kafka handlers; listeners are inputs to
+//! the protocol slice. Mutable partition state stays on its assigned shard.
+mod owner;
+#[cfg(test)]
+mod tests;
+use crate::{
+    catalog::{self, Catalog, CatalogResult, CatalogView, Command, OpenMode, TopicDefinition},
+    config::ValidatedConfig,
+    io::IoAdapter,
+    resources::{Capacity, Lease, Pool},
+    runtime::{Foundation, ShardContext, WorkerError},
+    shared::LeasedArc,
+    storage::{PreparedStorage, append::StartupStorage, root::RootLease},
+    worker_config::ValidatedWorkers,
+};
+use std::{
+    future::poll_fn,
+    mem::size_of,
+    net::SocketAddr,
+    path::PathBuf,
+    sync::{Arc, Mutex, mpsc},
+    task::{Poll, Waker},
+    time::Duration,
+};
+fn error(e: impl ToString) -> WorkerError {
+    WorkerError(e.to_string())
+}
+
+/// Bind and advertise are independent. No DNS lookup or bind is done by provisioning.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct Listener {
+    pub name: String,
+    pub bind: SocketAddr,
+    pub advertised_host: String,
+    pub advertised_port: u16,
+}
+#[derive(Clone, Debug)]
+pub struct Definition {
+    pub root: PathBuf,
+    pub open: OpenMode,
+    /// Includes the same exact internal definition supplied to format.
+    pub topics: Vec<TopicDefinition>,
+    pub internal_topic: crate::identity::TopicId,
+    pub listeners: Vec<Listener>,
+    pub boot_operation: [u8; 16],
+}
+impl Definition {
+    pub fn validate(&self, config: &ValidatedConfig) -> Result<(), WorkerError> {
+        let l = &config.raw().limits;
+        if !self.root.is_absolute()
+            || self.root.as_os_str().len() > 4095
+            || self.topics.is_empty()
+            || self.topics.len() as u64 > l.topics
+            || self
+                .topics
+                .iter()
+                .try_fold(0u64, |n, t| n.checked_add(u64::from(t.partitions)))
+                .is_none_or(|n| n > l.partitions)
+            || self.listeners.is_empty()
+            || self.listeners.len() > 8
+            || self.boot_operation == [0; 16]
+            || config.raw().shards > 2
+        {
+            return Err(error("invalid bounded startup definition"));
+        }
+        if !self.topics.iter().any(|t| t.id == self.internal_topic) {
+            return Err(error("missing configured coordinator topic"));
+        }
+        if let OpenMode::Format { internal_topic, .. } = &self.open
+            && (internal_topic.id != self.internal_topic
+                || !self.topics.iter().any(|t| t == internal_topic))
+        {
+            return Err(error(
+                "format coordinator definition conflicts with deployment",
+            ));
+        }
+        let mut bytes = size_of::<Self>() + self.root.as_os_str().len();
+        for (index, t) in self.topics.iter().enumerate() {
+            if t.name.len() > 249
+                || t.partitions == 0
+                || t.partitions > i32::MAX as u32
+                || self.topics[..index]
+                    .iter()
+                    .any(|old| old.name == t.name || old.id == t.id || old.operation == t.operation)
+            {
+                return Err(error("invalid or duplicate topic definition"));
+            }
+            bytes += size_of::<TopicDefinition>() + t.name.capacity();
+            if t.name.is_empty()
+                || t.name == "."
+                || t.name == ".."
+                || !t
+                    .name
+                    .bytes()
+                    .all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b))
+                || t.operation == [0; 16]
+                || t.broker_time < 0
+                || t.config.max_message_bytes == 0
+                || t.config.max_message_bytes > l.native_batch_bytes
+                || t.config.segment_bytes < t.config.max_message_bytes
+                || t.config.segment_ms == 0
+                || t.config.segment_bytes != config.raw().topic.segment_bytes
+                || t.config.segment_ms != config.raw().topic.segment_ms
+                || t.config.retention_ms != -1
+                || t.config.retention_bytes.is_some()
+            {
+                return Err(error("unsupported topic configuration"));
+            }
+        }
+        for (index, l) in self.listeners.iter().enumerate() {
+            if l.name.is_empty()
+                || l.name.len() > 64
+                || l.advertised_host.is_empty()
+                || l.advertised_host.len() > 253
+                || l.advertised_host
+                    .parse::<std::net::IpAddr>()
+                    .is_ok_and(|ip| ip.is_unspecified())
+                || l.advertised_port == 0
+                || l.bind.port() == 0
+                || l.advertised_host
+                    .bytes()
+                    .any(|b| b.is_ascii_whitespace() || b == 0 || b == b'/')
+                || self.listeners[..index]
+                    .iter()
+                    .any(|old| old.name == l.name || old.bind == l.bind)
+            {
+                return Err(error("invalid listener bind/advertisement"));
+            }
+            bytes += size_of::<Listener>() + l.name.capacity() + l.advertised_host.capacity();
+        }
+        if bytes as u64 > l.catalog_view_bytes || self.charged_bytes() > l.catalog_view_bytes {
+            return Err(error("startup definition exceeds input budget"));
+        }
+        Ok(())
+    }
+    fn charged_bytes(&self) -> u64 {
+        (size_of::<Self>()
+            + self.root.as_os_str().len()
+            + self.topics.capacity() * size_of::<TopicDefinition>()
+            + self.topics.iter().map(|t| t.name.capacity()).sum::<usize>()
+            + self.listeners.capacity() * size_of::<Listener>()
+            + self
+                .listeners
+                .iter()
+                .map(|l| l.name.capacity() + l.advertised_host.capacity())
+                .sum::<usize>()) as u64
+    }
+}
+
+#[derive(Clone, Debug)]
+pub struct Serving {
+    pub catalog: catalog::Preconditions,
+    pub partitions: u64,
+    pub owner_partitions: [u64; 2],
+    pub listeners: Vec<Listener>,
+}
+/// Holds actual Foundation supervision until shutdown physically joins owners/helpers.
+pub struct Broker {
+    foundation: Foundation,
+    serving: Serving,
+}
+impl Broker {
+    pub fn start(
+        workers: ValidatedWorkers,
+        definition: Definition,
+        timeout: Duration,
+    ) -> Result<Self, WorkerError> {
+        definition.validate(workers.config())?;
+        // Two fixed control cells and one immutable input are startup factory
+        // custody, funded again in owner-local pools before operational work.
+        let hub = Arc::new(Hub {
+            state: Mutex::new(HubState {
+                slots: [None, None],
+                waiter: None,
+            }),
+        });
+        let definition = Arc::new(definition);
+        let (tx, rx) = mpsc::sync_channel(1);
+        let mut foundation = Foundation::start(workers, move |ctx| {
+            let hub = hub.clone();
+            let definition = definition.clone();
+            let tx = tx.clone();
+            async move { run(ctx.clone(), hub, definition, tx).await }
+        })?;
+        match rx.recv_timeout(timeout) {
+            Ok(Ok(serving)) => Ok(Self {
+                foundation,
+                serving,
+            }),
+            outcome => {
+                foundation.close();
+                let drained = foundation.drain(timeout)?;
+                if let Some(e) = drained.failure {
+                    return Err(e);
+                }
+                match outcome {
+                    Ok(Err(e)) => Err(e),
+                    Err(e) => Err(error(e)),
+                    Ok(Ok(_)) => unreachable!(),
+                }
+            }
+        }
+    }
+    /// Current runtime availability after the exact storage startup barrier.
+    /// Kafka protocol readiness remains a separate contract.
+    pub fn is_serving(&self) -> bool {
+        let state = self.foundation.snapshot();
+        state.runtime_ready && state.admission_open && !state.failure_present
+    }
+    /// Immutable durable startup receipt, retained for identity/listener routing.
+    pub fn serving(&self) -> &Serving {
+        &self.serving
+    }
+    pub fn foundation(&self) -> &Foundation {
+        &self.foundation
+    }
+    pub fn shutdown(
+        &mut self,
+        timeout: Duration,
+    ) -> Result<crate::runtime::DrainReport, WorkerError> {
+        self.foundation.close();
+        self.foundation.drain(timeout)
+    }
+}
+
+struct HubState {
+    slots: [Option<LeasedArc<Slot>>; 2],
+    waiter: Option<Waker>,
+}
+struct Hub {
+    state: Mutex<HubState>,
+}
+struct Slot {
+    state: Mutex<SlotState>,
+}
+struct SlotState {
+    request: Option<Request>,
+    response: Option<Result<Response, WorkerError>>,
+    receiver: Option<Waker>,
+    sender: Option<Waker>,
+    closed: bool,
+}
+// The single admitted cell funds every variant before cross-owner dispatch.
+#[allow(clippy::large_enum_variant)]
+enum Request {
+    Prepare {
+        receipt: catalog::CommittedCreation,
+        config: catalog::TopicConfig,
+        boot: u64,
+    },
+    Recover {
+        receipt: catalog::CommittedStorage,
+        config: catalog::TopicConfig,
+        boot: u64,
+    },
+    Start {
+        partition: crate::identity::PartitionId,
+    },
+}
+#[allow(clippy::large_enum_variant)]
+enum Response {
+    Prepared(PreparedStorage),
+    Ready(StartupStorage),
+}
+impl Slot {
+    fn new(ctx: &ShardContext) -> Result<LeasedArc<Self>, WorkerError> {
+        LeasedArc::try_new(
+            ctx.memory().pool(Pool::Catalog),
+            Self {
+                state: Mutex::new(SlotState {
+                    request: None,
+                    response: None,
+                    receiver: None,
+                    sender: None,
+                    closed: false,
+                }),
+            },
+        )
+        .map_err(|(_, e)| error(e))
+    }
+    async fn call(&self, request: Request) -> Result<Response, WorkerError> {
+        {
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if s.closed || s.request.is_some() || s.response.is_some() || s.sender.is_some() {
+                return Err(error("bootstrap owner unavailable"));
+            }
+            s.request = Some(request);
+            if let Some(w) = s.receiver.take() {
+                w.wake();
+            }
+        }
+        poll_fn(|cx| {
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(r) = s.response.take() {
+                Poll::Ready(r)
+            } else if s.closed {
+                Poll::Ready(Err(error("bootstrap owner stopped")))
+            } else {
+                s.sender = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        })
+        .await
+    }
+    async fn next(&self, ctx: &ShardContext) -> Result<Option<Request>, WorkerError> {
+        let mut stop = ctx.stop()?;
+        poll_fn(|cx| {
+            use std::{future::Future, pin::Pin};
+            if Pin::new(&mut stop).poll(cx).is_ready() {
+                return Poll::Ready(Ok(None));
+            }
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if let Some(r) = s.request.take() {
+                Poll::Ready(Ok(Some(r)))
+            } else {
+                s.receiver = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        })
+        .await
+    }
+    fn complete(&self, response: Result<Response, WorkerError>) {
+        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        s.response = Some(response);
+        if let Some(w) = s.sender.take() {
+            w.wake();
+        }
+    }
+    fn close(&self) {
+        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        s.closed = true;
+        if let Some(w) = s.sender.take() {
+            w.wake();
+        }
+    }
+}
+struct SlotGuard(LeasedArc<Slot>);
+impl Drop for SlotGuard {
+    fn drop(&mut self) {
+        self.0.get().close();
+    }
+}
+async fn run(
+    ctx: ShardContext,
+    hub: Arc<Hub>,
+    definition: Arc<Definition>,
+    tx: mpsc::SyncSender<Result<Serving, WorkerError>>,
+) -> Result<(), WorkerError> {
+    let slot = Slot::new(&ctx)?;
+    let _guard = SlotGuard(slot.try_clone().map_err(error)?);
+    let hub_credit = ctx
+        .memory()
+        .pool(Pool::Catalog)
+        .try_reserve(Capacity::new(size_of::<Hub>() as u64, 1))
+        .map_err(error)?;
+    {
+        let mut h = hub.state.lock().unwrap_or_else(|e| e.into_inner());
+        h.slots[ctx.shard()] = Some(slot.try_clone().map_err(error)?);
+        if let Some(w) = h.waiter.take() {
+            w.wake();
+        }
+    }
+    let mut owner = owner::Owner::new(&ctx)?;
+    if ctx.shard() != 0 {
+        while let Some(request) = slot.get().next(&ctx).await? {
+            let response = match owner.execute(request) {
+                Ok(future) => future.await,
+                Err(e) => Err(e),
+            };
+            slot.get().complete(response);
+        }
+        drop(owner);
+        drop(hub_credit);
+        hub.state.lock().unwrap_or_else(|e| e.into_inner()).slots[ctx.shard()].take();
+        return Ok(());
+    }
+    let mut startup_stop = ctx.stop()?;
+    let slots = poll_fn(|cx| {
+        use std::{future::Future, pin::Pin};
+        if Pin::new(&mut startup_stop).poll(cx).is_ready() {
+            return Poll::Ready(Err(error("startup closed before owners initialized")));
+        }
+        let mut h = hub.state.lock().unwrap_or_else(|e| e.into_inner());
+        if h.slots[..ctx.config().raw().shards as usize]
+            .iter()
+            .all(Option::is_some)
+        {
+            Poll::Ready(Ok(std::array::from_fn::<_, 2, _>(|i| {
+                h.slots[i].as_ref().map(|s| s.try_clone())
+            })))
+        } else {
+            h.waiter = Some(cx.waker().clone());
+            Poll::Pending
+        }
+    })
+    .await?;
+    drop(startup_stop);
+    let remote = if ctx.config().raw().shards == 2 {
+        Some(
+            slots[1]
+                .as_ref()
+                .unwrap()
+                .as_ref()
+                .map_err(error)?
+                .try_clone()
+                .map_err(error)?,
+        )
+    } else {
+        None
+    };
+    drop(slots);
+    let input = ctx
+        .memory()
+        .pool(Pool::Catalog)
+        .try_reserve(Capacity::new(definition.charged_bytes(), 1))
+        .map_err(error)?;
+    let io = owner.io.clone();
+    let acquisition = RootLease::acquire(&ctx, &io, &definition.root).map_err(error)?;
+    let root = acquisition
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    drop(acquisition);
+    let (mut catalog, receipt) =
+        Catalog::start(&ctx, &root, definition.open.clone()).map_err(error)?;
+    let initial = view(receipt.await.map_err(error)?)?;
+    let result = coordinate(
+        &ctx,
+        &definition,
+        &catalog,
+        initial,
+        &mut owner,
+        remote.as_ref(),
+    )
+    .await;
+    match result {
+        Ok(serving) => {
+            tx.try_send(Ok(serving)).map_err(error)?;
+            ctx.stop()?.await;
+        }
+        Err(e) => {
+            let message = e.clone();
+            tx.try_send(Err(message)).map_err(error)?;
+            catalog.close();
+            return Err(e);
+        }
+    }
+    catalog.close();
+    drop(owner);
+    drop(root);
+    drop(io);
+    drop(input);
+    drop(remote);
+    hub.state.lock().unwrap_or_else(|e| e.into_inner()).slots[0].take();
+    drop(hub_credit);
+    Ok(())
+}
+fn view(result: CatalogResult) -> Result<CatalogView, WorkerError> {
+    if let CatalogResult::View(v) = result {
+        Ok(v)
+    } else {
+        Err(error("unexpected catalog result"))
+    }
+}
+async fn change(catalog: &Catalog, command: Command) -> Result<CatalogView, WorkerError> {
+    view(
+        catalog
+            .submit(command)
+            .map_err(error)?
+            .await
+            .map_err(error)?,
+    )
+}
+fn operation(boot: [u8; 16], kind: u8, topic: crate::identity::TopicId, index: i32) -> [u8; 16] {
+    use sha2::{Digest, Sha256};
+    let mut h = Sha256::new();
+    h.update(boot);
+    h.update([kind]);
+    h.update(topic.as_bytes());
+    h.update(index.to_le_bytes());
+    let digest = h.finalize();
+    let mut out = [0; 16];
+    out.copy_from_slice(&digest[..16]);
+    out
+}
+async fn dispatch(
+    owner: &mut owner::Owner,
+    remote: Option<&LeasedArc<Slot>>,
+    shard: usize,
+    request: Request,
+) -> Result<Response, WorkerError> {
+    if shard == 0 {
+        owner.execute(request)?.await
+    } else {
+        remote
+            .ok_or_else(|| error("missing owner"))?
+            .get()
+            .call(request)
+            .await
+    }
+}
+async fn coordinate(
+    ctx: &ShardContext,
+    d: &Definition,
+    catalog: &Catalog,
+    mut current: CatalogView,
+    owner: &mut owner::Owner,
+    remote: Option<&LeasedArc<Slot>>,
+) -> Result<Serving, WorkerError> {
+    // The deployment definition is the complete immutable topic set; omissions
+    // and changed configs/UUIDs do not silently alter durable authority.
+    if current.internal_topic() != d.internal_topic {
+        return Err(error("coordinator identity conflicts with deployment"));
+    }
+    for saved in current.topics() {
+        if !d.topics.iter().any(|t| t == saved.definition()) {
+            return Err(error(
+                "persisted topic conflicts with deployment definition",
+            ));
+        }
+    }
+    let p = current.preconditions();
+    drop(current);
+    current = change(
+        catalog,
+        Command::BeginBoot {
+            expected: p,
+            operation: d.boot_operation,
+        },
+    )
+    .await?;
+    for t in &d.topics {
+        if !current.topics().iter().any(|old| old.definition() == t) {
+            let p = current.preconditions();
+            drop(current);
+            current = change(
+                catalog,
+                Command::CreateTopic {
+                    expected: p,
+                    definition: t.clone(),
+                },
+            )
+            .await?;
+        }
+    }
+    #[cfg(test)]
+    tests::pause(ctx, "preparing").await?;
+    let mut ordinal = 0usize;
+    let mut owner_partitions = [0u64; 2];
+    for t in &d.topics {
+        let active = current
+            .topics()
+            .iter()
+            .find(|old| old.definition().id == t.id)
+            .ok_or_else(|| error("missing topic"))?
+            .is_active();
+        if !active {
+            let credit = ctx
+                .memory()
+                .pool(Pool::Catalog)
+                .try_reserve(Capacity::new(
+                    u64::from(t.partitions) * size_of::<PreparedStorage>() as u64,
+                    1,
+                ))
+                .map_err(error)?;
+            let mut receipts = Vec::new();
+            receipts
+                .try_reserve_exact(t.partitions as usize)
+                .map_err(error)?;
+            for index in 0..t.partitions as i32 {
+                let p = current.preconditions();
+                drop(current);
+                let result = catalog
+                    .submit(Command::RecoverCreation {
+                        expected: p,
+                        topic: t.id,
+                        partition: index,
+                        operation: t.operation,
+                    })
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let receipt = if let CatalogResult::Creation(r) = result {
+                    r
+                } else {
+                    return Err(error("creation authority unavailable"));
+                };
+                let evidence = match dispatch(
+                    owner,
+                    remote,
+                    (ordinal + index as usize) % ctx.config().raw().shards as usize,
+                    Request::Prepare {
+                        receipt,
+                        config: t.config,
+                        boot: p.incarnation,
+                    },
+                )
+                .await?
+                {
+                    Response::Prepared(e) => e,
+                    _ => return Err(error("missing preparation receipt")),
+                };
+                current = change(
+                    catalog,
+                    Command::RecordPrepared {
+                        expected: p,
+                        operation: operation(d.boot_operation, 1, t.id, index),
+                        evidence,
+                    },
+                )
+                .await?;
+                receipts.push(evidence);
+                #[cfg(test)]
+                tests::pause(ctx, "prepared").await?;
+            }
+            let p = current.preconditions();
+            drop(current);
+            current = change(
+                catalog,
+                Command::ActivateTopic {
+                    expected: p,
+                    topic: t.id,
+                    operation: operation(d.boot_operation, 2, t.id, 0),
+                    receipts,
+                },
+            )
+            .await?;
+            drop(credit);
+            #[cfg(test)]
+            tests::pause(ctx, "active").await?;
+        }
+        for index in 0..t.partitions as i32 {
+            let p = current.preconditions();
+            drop(current);
+            let partition = crate::identity::PartitionId::new(p.identity.cluster, t.id, index)
+                .map_err(error)?;
+            let request = if active {
+                let result = catalog
+                    .submit(Command::RecoverStorage {
+                        expected: p,
+                        topic: t.id,
+                        partition: index,
+                        operation: t.operation,
+                    })
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let receipt = if let CatalogResult::Storage(r) = result {
+                    r
+                } else {
+                    return Err(error("active storage authority unavailable"));
+                };
+                Request::Recover {
+                    receipt,
+                    config: t.config,
+                    boot: p.incarnation,
+                }
+            } else {
+                Request::Start { partition }
+            };
+            let evidence = match dispatch(
+                owner,
+                remote,
+                (ordinal + index as usize) % ctx.config().raw().shards as usize,
+                request,
+            )
+            .await?
+            {
+                Response::Ready(e) => e,
+                _ => return Err(error("missing startup receipt")),
+            };
+            #[cfg(test)]
+            tests::pause(ctx, "epoch").await?;
+            owner_partitions[evidence.shard] += 1;
+            current = change(
+                catalog,
+                Command::RecordReady {
+                    expected: p,
+                    operation: operation(d.boot_operation, 3, t.id, index),
+                    evidence,
+                },
+            )
+            .await?;
+            #[cfg(test)]
+            tests::pause(ctx, "ready").await?;
+        }
+        ordinal += t.partitions as usize;
+    }
+    let p = current.preconditions();
+    let internal = current.internal_topic();
+    drop(current);
+    current = change(
+        catalog,
+        Command::FinishBoot {
+            expected: p,
+            operation: operation(d.boot_operation, 4, internal, 0),
+        },
+    )
+    .await?;
+    #[cfg(test)]
+    tests::pause(ctx, "serving").await?;
+    if current.is_bootstrapping() {
+        return Err(error("bootstrap remains nonserving"));
+    }
+    Ok(Serving {
+        catalog: current.preconditions(),
+        partitions: ordinal as u64,
+        owner_partitions,
+        listeners: d.listeners.clone(),
+    })
+}

@@ -158,6 +158,7 @@ pub(crate) async fn issue(
             EpochGrant {
                 authority: epoch_binding,
                 provenance_sha256: sha,
+                catalog_revision: owner.authority_revision(),
                 _fixture_disk: Some(disk),
             },
             KnownProducerAuthority {
@@ -216,6 +217,7 @@ pub(crate) async fn issue(
         EpochGrant {
             authority: epoch_binding,
             provenance_sha256: sha,
+            catalog_revision: owner.authority_revision(),
             _fixture_disk: Some(disk),
         },
         KnownProducerAuthority {

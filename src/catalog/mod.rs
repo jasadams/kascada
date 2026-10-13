@@ -23,7 +23,7 @@ use std::{
     task::{Context, Poll, Waker},
 };
 
-pub const SCHEMA_VERSION: i64 = 1;
+pub const SCHEMA_VERSION: i64 = 2;
 pub const APPLICATION_ID: i64 = 0x4b415343;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub struct CatalogIdentity {
@@ -110,6 +110,7 @@ pub struct TopicView {
     creation_revision: u64,
     creation_incarnation: u64,
     prepared_partitions: u32,
+    active: bool,
 }
 /// A complete immutable revision. Its memory/count credit stays until drop.
 #[derive(Debug)]
@@ -121,6 +122,7 @@ pub struct CatalogView {
     producer_expiration_ms: u64,
     offset_retention_ms: u64,
     topics: Vec<TopicView>,
+    serving: bool,
     _lease: Credits,
 }
 #[derive(Debug)]
@@ -160,6 +162,19 @@ impl CommittedCreation {
             && self.fence.revision.load(Ordering::Acquire) == self.observed_revision
     }
 }
+/// Exact Active partition authority recovered only by the catalog worker.
+pub struct CommittedStorage {
+    pub(crate) creation: CommittedCreation,
+    pub(crate) epoch: crate::identity::LeaderEpoch,
+}
+impl CommittedStorage {
+    pub fn intent(&self) -> &CreationIntent {
+        self.creation.intent()
+    }
+    pub fn epoch(&self) -> crate::identity::LeaderEpoch {
+        self.epoch
+    }
+}
 /// A durably burned producer-ID range; no partition retry semantics follow.
 #[derive(Debug)]
 pub struct ProducerReservation {
@@ -171,6 +186,7 @@ pub struct ProducerReservation {
 pub enum CatalogResult {
     View(CatalogView),
     Creation(CommittedCreation),
+    Storage(CommittedStorage),
     ProducerRange(ProducerReservation),
     Qualification(SqliteQualification),
 }
@@ -214,6 +230,27 @@ pub enum Command {
         expected: Preconditions,
         operation: [u8; 16],
         evidence: PreparedStorage,
+    },
+    ActivateTopic {
+        expected: Preconditions,
+        topic: TopicId,
+        operation: [u8; 16],
+        receipts: Vec<PreparedStorage>,
+    },
+    RecoverStorage {
+        expected: Preconditions,
+        topic: TopicId,
+        partition: i32,
+        operation: [u8; 16],
+    },
+    RecordReady {
+        expected: Preconditions,
+        operation: [u8; 16],
+        evidence: crate::storage::append::StartupStorage,
+    },
+    FinishBoot {
+        expected: Preconditions,
+        operation: [u8; 16],
     },
     ReserveProducerIds {
         expected: Preconditions,
@@ -514,6 +551,9 @@ impl Catalog {
             Command::BeginBoot { .. }
                 | Command::CreateTopic { .. }
                 | Command::RecordPrepared { .. }
+                | Command::ActivateTopic { .. }
+                | Command::RecordReady { .. }
+                | Command::FinishBoot { .. }
                 | Command::ReserveProducerIds { .. }
         ) {
             self.fence
@@ -583,6 +623,9 @@ fn command_size(c: &Command) -> u64 {
             #[cfg(test)]
             Command::FixturePause { marker, .. } => marker.as_os_str().len() as u64,
             Command::CreateTopic { definition, .. } => definition.name.capacity() as u64,
+            Command::ActivateTopic { receipts, .. } => {
+                (receipts.capacity() * std::mem::size_of::<PreparedStorage>()) as u64
+            }
             _ => 0,
         }
         + 1024
@@ -643,7 +686,11 @@ fn validate_command(c: &Command, l: &Limits) -> Result<(), CatalogError> {
         validate_definition(definition, l)?;
     }
     match c {
-        Command::BeginBoot { operation, .. }
+        Command::ActivateTopic { operation, .. }
+        | Command::RecordReady { operation, .. }
+        | Command::FinishBoot { operation, .. }
+        | Command::RecoverStorage { operation, .. }
+        | Command::BeginBoot { operation, .. }
         | Command::ReserveProducerIds { operation, .. }
         | Command::RecoverCreation { operation, .. }
         | Command::RecordPrepared { operation, .. }
@@ -666,6 +713,9 @@ impl TopicView {
     }
     pub fn creation_incarnation(&self) -> u64 {
         self.creation_incarnation
+    }
+    pub fn is_active(&self) -> bool {
+        self.active
     }
     pub fn prepared_partitions(&self) -> u32 {
         self.prepared_partitions
@@ -692,7 +742,7 @@ impl CatalogView {
     }
     /// Schema v1 persists only the nonserving Bootstrapping lifecycle.
     pub fn is_bootstrapping(&self) -> bool {
-        true
+        !self.serving
     }
     pub fn coordinator_mapping_version(&self) -> u32 {
         1

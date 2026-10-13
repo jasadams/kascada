@@ -128,6 +128,19 @@ pub struct AppendHandle {
     scope: AdmissionScope,
     mailbox: LeasedArc<Mailbox>,
 }
+/// Opaque evidence minted only after the canonical actor's startup sync barrier.
+#[derive(Debug)]
+pub struct StartupStorage {
+    pub(crate) shard: usize,
+    pub(crate) identity: crate::codec::envelope::StorageIdentity,
+    pub(crate) root: crate::storage::root::RootInode,
+    pub(crate) boot: u64,
+    pub(crate) operation: [u8; 16],
+    pub(crate) creation_revision: u64,
+    pub(crate) config: u64,
+    pub(crate) epoch: i32,
+    pub(crate) frontiers: AppendFrontiers,
+}
 struct Ticket {
     mailbox: LeasedArc<Mailbox>,
     slot: usize,
@@ -322,10 +335,21 @@ impl AppendHandle {
                     f.roll,
                 )
             });
-        let core = Core::recover(recovered, io, epoch, known).await?;
+        let mut core = Core::recover(recovered, io, epoch, known).await?;
+        let startup =
+            if core.epochs.current_epoch() != Some(core.partition.owner().binding().epoch.get()) {
+                Some(core.initial_epoch()?)
+            } else {
+                None
+            };
+        let gate = if startup.is_some() {
+            Gate::Starting
+        } else {
+            Gate::Running
+        };
         let ctx = core.partition.owner().context().clone();
         let (scope, stop, timer, mailbox, actor_mailbox, guard_scope, task) =
-            actor_resources(core.partition.owner(), core.frontiers, Gate::Running)?;
+            actor_resources(core.partition.owner(), core.frontiers, gate)?;
         let actor = InitialDriver {
             core,
             retirement: MailboxRetirement {
@@ -336,7 +360,7 @@ impl AppendHandle {
             },
             stop,
             timer,
-            startup: None,
+            startup,
             #[cfg(test)]
             checkpoint_fixture,
             #[cfg(test)]
@@ -703,6 +727,28 @@ impl AppendHandle {
         .await;
         drop(guard);
         result
+    }
+    pub(crate) fn startup_evidence(&self) -> Result<StartupStorage, AppendError> {
+        self.scope.verify_handle(&self.ctx)?;
+        let state = self
+            .mailbox
+            .get()
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner());
+        gate_result(state.gate)?;
+        let a = self.scope.authority();
+        Ok(StartupStorage {
+            shard: self.ctx.shard(),
+            identity: self.scope.identity(),
+            root: self.scope.root_inode(),
+            boot: a.broker_incarnation(),
+            operation: a.operation(),
+            creation_revision: a.revision(),
+            config: self.scope.config(),
+            epoch: self.scope.epoch(),
+            frontiers: state.frontiers,
+        })
     }
     pub fn frontiers(&self) -> AppendFrontiers {
         self.mailbox

@@ -2,8 +2,10 @@
 //!
 //! Validated resource budgets, supervised shard runtimes and bounded raw TCP
 //! framing/routing and owner-local storage below Serving. Kafka API handlers
-//! and complete broker recovery/bootstrap remain future work.
+//! remain future work. Durable local startup/provisioning uses the canonical
+//! catalog and partition owners; protocol readiness is a separate boundary.
 #![deny(unsafe_op_in_unsafe_fn)]
+pub mod bootstrap;
 pub mod buffer;
 pub mod catalog;
 pub mod codec;
