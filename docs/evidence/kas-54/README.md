@@ -1,6 +1,8 @@
 # KAS-54 canonical broker bootstrap evidence
 
-Base: `5c93f7999fa2c5ac7b05a96386b51737ebafa3b0` (fetched main, KAS-53 PR #26).
+Original base: `5c93f7999fa2c5ac7b05a96386b51737ebafa3b0` (KAS-53 PR #26).
+Current stacked prerequisite: approved KAS-70 PR #28,
+`c34c656b60ec1a6a2a5b70a8bec9ed6041334c63`. Repository guidance is unchanged.
 Implementation/design: [broker bootstrap](../../design/broker-bootstrap.md).
 This is the current acceptance map for this startup capability; KAS-21 remains
 its final integrated evidence ticket. Independent final review is still required.
@@ -15,7 +17,34 @@ its final integrated evidence ticket. Independent final review is still required
 | Two local owners, readiness and actual root drain | Actual actor receipt provenance `[2,2]`; concurrent independent startup on the live root refuses. Foundation shutdown physically joins, all memory/count budgets return to zero, and fresh startup reacquires the root. Runtime availability is separate from immutable durable startup receipt and Kafka readiness. |
 | Deployment topic/layout/listener inputs and local surface | Definitions use caller-supplied names/UUIDs/operations/partition counts and independently validated bind/advertised endpoints. Conflicting UUID/config/layout and invalid advertisement refuse. Documented definition file was executed by the real `kascada provision` binary: format and existing exit 0, four partitions, revisions 14/20, incarnations 2/3; SQLite confirms BootstrapComplete and epoch 1. Invalid advertised port exits 1. |
 
-## Final source validation
+## Combined prerequisite qualification — 2026-10-13
+
+Combined source: `519088ff0380483d8cde7346738e54bde8fd736c`, rebased onto
+KAS-70 without bootstrap production changes. [KAS-70's current map](../../design/helper-failure-fencing.md)
+owns helper fencing/retirement evidence; its implementation is not duplicated here.
+
+- `scripts/dev-build cargo fmt --all -- --check`: exit 0.
+- `scripts/dev-build cargo check --locked --all-targets -p kascada`: exit 0.
+- `scripts/preflight-clippy.sh -p kascada`: exit 0.
+- CI-exact polling/default-parallel all-target command with `--no-fail-fast` for complete inventory: exit 0, 633 passed (443 library + 190 integration), 1 explicit crash child ignored; no failures. Log: `/tmp/kas-54-stacked-polling.log`.
+- Native serial `cargo test --locked --all-targets -p kascada --no-fail-fast -- --test-threads=1`: exit 0, 633 passed, 1 explicit crash child ignored; no failures. Covers integrated bootstrap/restart, recovery, helper failure fencing, physical retirement and actual joins. Log: `/tmp/kas-54-stacked-native-serial.log`.
+
+All commands ran in the foreground to actual exit. No source or assertion repairs
+were needed for the combined inventory. Hosted current-head CI and fresh final
+independent review remain delivery gates; these local results do not claim them.
+
+Historical PR #27 CI on `1967968` failed the exact Pool::Native full-pool assertion in
+`accepted_workspace_group_and_apply_need_no_fresh_memory_admission`: 256 bytes/two
+items retired after its pressure snapshot. The exact local polling/default-parallel
+command then passed 633 tests. A clean fetched-main `5c93f799` run passed that
+workspace test but failed the separate reconciliation helper panic/fencing test;
+this did not prove the original CI cause. Jason subsequently approved KAS-70 as a
+separate prerequisite. Its actual retirement boundary replaces fixed yields while
+preserving exact assertions, and its helper failure ordering is independently
+owned/reviewed. Earlier failing inventories remain historical evidence rather
+than being relabelled successful or repaired solely by an unchanged rerun.
+
+## Validation before the prerequisite rebase
 
 All commands ran in the foreground to actual completion, using the shared build
 queue and serial test harness while retaining internal owner/process concurrency.

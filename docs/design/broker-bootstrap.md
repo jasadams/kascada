@@ -1,8 +1,18 @@
 # KAS-54 canonical broker bootstrap
 
-Base: 5c93f7999fa2c5ac7b05a96386b51737ebafa3b0. Instructions: AGENTS.md,
+Original base: 5c93f7999fa2c5ac7b05a96386b51737ebafa3b0.
+Current stacked prerequisite: KAS-70 PR #28,
+`c34c656b60ec1a6a2a5b70a8bec9ed6041334c63`. Guidance is unchanged by this rebase.
+Instructions: AGENTS.md,
 CLAUDE.md, .claude/team.md, .claude/build-test.md, implementation role and
 CODING_STANDARDS.md. KAS-53 supplies the sole durable catalog authority.
+The approved KAS-70 [helper fencing/retirement prerequisite](helper-failure-fencing.md)
+provides fence-before-failed-terminal ordering and observed physical retirement;
+bootstrap consumes those existing adapters without duplicating their production
+implementation. Combined polling default-parallel and native serial all-target
+qualification each passes 633 tests/1 explicit crash child ignored, exit 0, on
+source `519088ff0380483d8cde7346738e54bde8fd736c`. This does not establish hosted
+CI or final independent approval.
 
 Owned files: src/bootstrap/, src/config.rs, src/catalog/, existing storage
 preparation/recovery/authority/append entry points, src/bin/kascada.rs and focused
