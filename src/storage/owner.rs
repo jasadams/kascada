@@ -71,6 +71,9 @@ impl AuthorityInput {
             lifecycle,
         })
     }
+    pub(crate) fn revision(&self) -> u64 {
+        self.revision
+    }
     pub fn broker_incarnation(&self) -> u64 {
         self.broker_incarnation
     }
@@ -174,6 +177,12 @@ impl AdmissionScope {
     }
     pub(crate) fn epoch(&self) -> i32 {
         self.backing.get().route.binding().epoch.get()
+    }
+    pub(crate) fn authority(&self) -> AuthorityInput {
+        self.backing.get().authority
+    }
+    pub(crate) fn config(&self) -> u64 {
+        self.backing.get().route.binding().config.get()
     }
     pub(crate) fn root_inode(&self) -> RootInode {
         self.backing.get().root.identity()

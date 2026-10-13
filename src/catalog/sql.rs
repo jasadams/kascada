@@ -18,7 +18,7 @@ CREATE TABLE authority (
  singleton INTEGER PRIMARY KEY CHECK(singleton=1), cluster BLOB NOT NULL CHECK(length(cluster)=16),
  broker BLOB NOT NULL CHECK(length(broker)=16), broker_id INTEGER NOT NULL CHECK(broker_id>=0),
  directory BLOB NOT NULL CHECK(length(directory)=16), revision INTEGER NOT NULL CHECK(revision>0),
- incarnation INTEGER NOT NULL CHECK(incarnation>0), bootstrap INTEGER NOT NULL CHECK(bootstrap=0),
+ incarnation INTEGER NOT NULL CHECK(incarnation>0), bootstrap INTEGER NOT NULL CHECK(bootstrap BETWEEN 0 AND 1),
  internal_topic BLOB NOT NULL CHECK(length(internal_topic)=16), buckets INTEGER NOT NULL CHECK(buckets>0),
  producer_high INTEGER NOT NULL CHECK(producer_high>=-1),
  mapping_version INTEGER NOT NULL CHECK(mapping_version=1),
@@ -32,7 +32,7 @@ CREATE TABLE topics (
  retention_ms INTEGER NOT NULL CHECK(retention_ms>=-1), retention_bytes INTEGER CHECK(retention_bytes>0),
  segment_bytes INTEGER NOT NULL CHECK(segment_bytes>=max_message), segment_ms INTEGER NOT NULL CHECK(segment_ms>0),
  operation BLOB NOT NULL UNIQUE REFERENCES operations(operation) DEFERRABLE INITIALLY DEFERRED CHECK(length(operation)=16), created_revision INTEGER NOT NULL CHECK(created_revision>0),
- created_boot INTEGER NOT NULL CHECK(created_boot>0), broker_time INTEGER NOT NULL CHECK(broker_time>=0)
+ created_boot INTEGER NOT NULL CHECK(created_boot>0), broker_time INTEGER NOT NULL CHECK(broker_time>=0), active INTEGER NOT NULL CHECK(active BETWEEN 0 AND 1)
 ) STRICT;
 CREATE TABLE partitions (
  topic BLOB NOT NULL REFERENCES topics(id), idx INTEGER NOT NULL CHECK(idx>=0),
@@ -40,10 +40,11 @@ CREATE TABLE partitions (
  segment_generation INTEGER NOT NULL CHECK(segment_generation=1), checkpoint_generation INTEGER NOT NULL CHECK(checkpoint_generation=2),
  generation_high INTEGER NOT NULL CHECK(generation_high=2), checkpoint_revision INTEGER NOT NULL CHECK(checkpoint_revision=1),
  state_revision INTEGER NOT NULL CHECK(state_revision=1),
+ assigned_epoch INTEGER NOT NULL CHECK(assigned_epoch BETWEEN 0 AND 2147483647), ready_boot INTEGER NOT NULL CHECK(ready_boot>=0),
  PRIMARY KEY(topic,idx)
 ) STRICT;
 CREATE TABLE operations (
- operation BLOB PRIMARY KEY CHECK(length(operation)=16), kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 3),
+ operation BLOB PRIMARY KEY CHECK(length(operation)=16), kind INTEGER NOT NULL CHECK(kind BETWEEN 0 AND 6),
  fingerprint BLOB NOT NULL CHECK(length(fingerprint)=32), revision INTEGER NOT NULL UNIQUE CHECK(revision>0),
  first_pid INTEGER, last_pid INTEGER,
  CHECK((kind=2 AND first_pid>=0 AND last_pid>=first_pid) OR (kind!=2 AND first_pid IS NULL AND last_pid IS NULL))
@@ -109,6 +110,7 @@ pub(super) fn worker(
             }
             r => r,
         };
+        drop(e._mutation);
         e.output.complete(result);
     }
 }
@@ -373,6 +375,24 @@ impl Sql {
         if incomplete != 0 || layout != 1 {
             return Err(CatalogError::Schema);
         }
+        let bad_active:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM topics t WHERE t.active=1 AND (SELECT count(*) FROM prepared p WHERE p.topic=t.id)!=t.partitions)",[],|r|r.get(0))?;
+        let bad_ready:bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM authority a JOIN partitions p JOIN topics t ON t.id=p.topic WHERE a.bootstrap=1 AND (t.active=0 OR p.ready_boot!=a.incarnation))",[],|r|r.get(0))?;
+        if bad_active || bad_ready {
+            return Err(CatalogError::Schema);
+        }
+        let mut receipts=self.conn.prepare("SELECT p.receipt,o.fingerprint,o.kind FROM prepared p JOIN operations o ON o.operation=p.operation")?;
+        for row in receipts.query_map([], |r| {
+            Ok((
+                r.get::<_, Vec<u8>>(0)?,
+                r.get::<_, Vec<u8>>(1)?,
+                r.get::<_, i64>(2)?,
+            ))
+        })? {
+            let (receipt, fingerprint, kind) = row?;
+            if kind != 3 || fingerprint.as_slice() != Sha256::digest(&receipt).as_slice() {
+                return Err(CatalogError::Schema);
+            }
+        }
         self.fence
             .incarnation
             .store(p.incarnation, Ordering::Release);
@@ -403,7 +423,7 @@ impl Sql {
     }
     fn view(&self, lease: Credits) -> Result<CatalogView, CatalogError> {
         self.check_bounds()?;
-        let mut stmt=self.conn.prepare("SELECT t.id,t.name,t.partitions,t.max_message,t.retention_ms,t.retention_bytes,t.segment_bytes,t.segment_ms,t.operation,t.broker_time,t.created_revision,t.created_boot,(SELECT count(*) FROM prepared p WHERE p.topic=t.id) FROM topics t ORDER BY t.name")?;
+        let mut stmt=self.conn.prepare("SELECT t.id,t.name,t.partitions,t.max_message,t.retention_ms,t.retention_bytes,t.segment_bytes,t.segment_ms,t.operation,t.broker_time,t.created_revision,t.created_boot,(SELECT count(*) FROM prepared p WHERE p.topic=t.id)  ,t.active FROM topics t ORDER BY t.name")?;
         let mut rows = stmt.query([])?;
         let mut topics = Vec::new();
         let mut bytes = std::mem::size_of::<CatalogView>() as u64;
@@ -422,6 +442,7 @@ impl Sql {
                 creation_revision: r.get(10)?,
                 creation_incarnation: r.get(11)?,
                 prepared_partitions: r.get(12)?,
+                active: r.get(13)?,
             });
         }
         let (internal, buckets, high) = self.conn.query_row(
@@ -437,6 +458,9 @@ impl Sql {
             producer_expiration_ms: self.limits.producer_expiration_ms,
             offset_retention_ms: self.limits.offset_retention_ms,
             topics,
+            serving: self
+                .conn
+                .query_row("SELECT bootstrap FROM authority", [], |r| r.get(0))?,
             _lease: lease,
         })
     }
@@ -484,6 +508,18 @@ impl Sql {
                 operation,
             } => {
                 self.expected(expected)?;
+                let active: bool = self
+                    .conn
+                    .query_row(
+                        "SELECT active FROM topics WHERE id=?1",
+                        [topic.as_bytes()],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .ok_or(CatalogError::Conflict)?;
+                if active {
+                    return Err(CatalogError::Conflict);
+                }
                 self.creation(topic, partition, operation, result)
                     .map(CatalogResult::Creation)
             }
@@ -511,9 +547,14 @@ impl Sql {
                 self.operation_room()?;
                 let tx = self.conn.transaction()?;
                 tx.execute(
-                    "UPDATE authority SET incarnation=?1, revision=?2",
+                    "UPDATE authority SET incarnation=?1, revision=?2,bootstrap=0",
                     params![incarnation, revision],
                 )?;
+                let exhausted: bool = tx.query_row("SELECT EXISTS(SELECT 1 FROM partitions p JOIN topics t ON t.id=p.topic WHERE t.active=1 AND p.assigned_epoch=2147483647)", [], |r| r.get(0))?;
+                if exhausted {
+                    return Err(CatalogError::Exhausted);
+                }
+                tx.execute("UPDATE partitions SET assigned_epoch=assigned_epoch+1,ready_boot=0 WHERE topic IN(SELECT id FROM topics WHERE active=1)", [])?;
                 insert_operation(&tx, operation, 1, fingerprint, revision, None)?;
                 tx.commit()?;
                 self.publish()?;
@@ -574,7 +615,7 @@ impl Sql {
                 insert_topic(&tx, &definition, revision, expected.incarnation)?;
                 insert_operation(&tx, definition.operation, 0, fp, revision, None)?;
                 tx.execute(
-                    "UPDATE authority SET revision=?1,last_broker_time=?2",
+                    "UPDATE authority SET revision=?1,last_broker_time=?2,bootstrap=0",
                     params![revision, definition.broker_time],
                 )?;
                 #[cfg(test)]
@@ -591,6 +632,171 @@ impl Sql {
                 if let Some((marker, true)) = &self.pause {
                     pause_for_kill(marker)?;
                 }
+                self.publish()?;
+                Ok(CatalogResult::View(self.view(result)?))
+            }
+            Command::ActivateTopic {
+                expected,
+                topic,
+                operation,
+                receipts,
+            } => {
+                self.expected(expected)?;
+                self.operation_room()?;
+                let (partitions, active): (u32, bool) = self.conn.query_row(
+                    "SELECT partitions,active FROM topics WHERE id=?1",
+                    [topic.as_bytes()],
+                    |r| Ok((r.get(0)?, r.get(1)?)),
+                )?;
+                if active || receipts.len() != partitions as usize {
+                    return Err(CatalogError::Conflict);
+                }
+                let mut hash = Sha256::new();
+                hash.update(topic.as_bytes());
+                for (index, e) in receipts.iter().enumerate() {
+                    if e.identity().partition.topic() != topic
+                        || e.identity().partition.index() != index as i32
+                    {
+                        return Err(CatalogError::Identity);
+                    }
+                    let i = self.intent(topic, index as i32, e.operation())?;
+                    validate_prepared(&i, &self.root, expected.incarnation, *e)?;
+                    let bytes = prepared_bytes(*e);
+                    let saved: Vec<u8> = self.conn.query_row(
+                        "SELECT receipt FROM prepared WHERE topic=?1 AND idx=?2",
+                        params![topic.as_bytes(), index as i32],
+                        |r| r.get(0),
+                    )?;
+                    if saved.as_slice() != bytes {
+                        return Err(CatalogError::Identity);
+                    }
+                    hash.update(bytes);
+                }
+                let revision = next(expected.revision)?;
+                let tx = self.conn.transaction()?;
+                tx.execute("UPDATE topics SET active=1 WHERE id=?1", [topic.as_bytes()])?;
+                tx.execute("UPDATE authority SET revision=?1,bootstrap=0", [revision])?;
+                insert_operation(&tx, operation, 4, hash.finalize().into(), revision, None)?;
+                tx.commit()?;
+                self.publish()?;
+                Ok(CatalogResult::View(self.view(result)?))
+            }
+            Command::RecoverStorage {
+                expected,
+                topic,
+                partition,
+                operation,
+            } => {
+                self.expected(expected)?;
+                let active: bool = self
+                    .conn
+                    .query_row(
+                        "SELECT active FROM topics WHERE id=?1",
+                        [topic.as_bytes()],
+                        |r| r.get(0),
+                    )
+                    .optional()?
+                    .ok_or(CatalogError::Conflict)?;
+                if !active {
+                    return Err(CatalogError::Conflict);
+                }
+                // Presence of the exact persisted preparation receipt is mandatory.
+                let saved: Vec<u8> = self.conn.query_row(
+                    "SELECT receipt FROM prepared WHERE topic=?1 AND idx=?2",
+                    params![topic.as_bytes(), partition],
+                    |r| r.get(0),
+                )?;
+                let creation = self.creation(topic, partition, operation, result)?;
+                if saved.len() != 320
+                    || saved[..16] != self.identity.cluster.as_bytes()[..]
+                    || saved[16..32] != topic.as_bytes()[..]
+                    || saved[32..48] != self.identity.broker.as_bytes()[..]
+                    || saved[48..64] != self.identity.directory.as_bytes()[..]
+                    || saved[64..80] != operation
+                    || u64::from_le_bytes(saved[80..88].try_into().unwrap()) != partition as u64
+                    || u64::from_le_bytes(saved[88..96].try_into().unwrap())
+                        != self.root.identity().device()
+                    || u64::from_le_bytes(saved[96..104].try_into().unwrap())
+                        != self.root.identity().inode()
+                    || u64::from_le_bytes(saved[104..112].try_into().unwrap())
+                        != creation.intent.catalog_revision
+                    || u64::from_le_bytes(saved[112..120].try_into().unwrap())
+                        != creation.intent.config_revision.get()
+                {
+                    return Err(CatalogError::Identity);
+                }
+                let epoch: i32 = self.conn.query_row(
+                    "SELECT assigned_epoch FROM partitions WHERE topic=?1 AND idx=?2",
+                    params![topic.as_bytes(), partition],
+                    |r| r.get(0),
+                )?;
+                Ok(CatalogResult::Storage(CommittedStorage {
+                    creation,
+                    epoch: LeaderEpoch::new(epoch).map_err(|_| CatalogError::Schema)?,
+                }))
+            }
+            Command::RecordReady {
+                expected,
+                operation,
+                evidence,
+            } => {
+                self.expected(expected)?;
+                self.operation_room()?;
+                let i = evidence.identity.partition;
+                let (active,epoch):(bool,i32)=self.conn.query_row("SELECT t.active,p.assigned_epoch FROM topics t JOIN partitions p ON p.topic=t.id WHERE t.id=?1 AND p.idx=?2",params![i.topic().as_bytes(),i.index()],|r|Ok((r.get(0)?,r.get(1)?)))?;
+                let intent = self.intent(i.topic(), i.index(), evidence.operation)?;
+                if !active
+                    || evidence.identity != intent.identity
+                    || evidence.boot != expected.incarnation
+                    || evidence.epoch != epoch
+                    || evidence.root != self.root.identity()
+                    || evidence.config != intent.config_revision.get()
+                    || evidence.creation_revision != intent.catalog_revision
+                    || evidence.frontiers.a != evidence.frontiers.c
+                    || evidence.frontiers.d != evidence.frontiers.c
+                    || evidence.frontiers.group_sequence == 0
+                {
+                    return Err(CatalogError::Identity);
+                }
+                let mut hash = Sha256::new();
+                hash.update(i.topic().as_bytes());
+                hash.update(i.index().to_le_bytes());
+                hash.update(expected.incarnation.to_le_bytes());
+                hash.update(epoch.to_le_bytes());
+                let revision = next(expected.revision)?;
+                let tx = self.conn.transaction()?;
+                tx.execute(
+                    "UPDATE partitions SET ready_boot=?1 WHERE topic=?2 AND idx=?3",
+                    params![expected.incarnation, i.topic().as_bytes(), i.index()],
+                )?;
+                tx.execute("UPDATE authority SET revision=?1", [revision])?;
+                insert_operation(&tx, operation, 5, hash.finalize().into(), revision, None)?;
+                tx.commit()?;
+                self.publish()?;
+                Ok(CatalogResult::View(self.view(result)?))
+            }
+            Command::FinishBoot {
+                expected,
+                operation,
+            } => {
+                self.expected(expected)?;
+                self.operation_room()?;
+                let incomplete: bool=self.conn.query_row("SELECT EXISTS(SELECT 1 FROM partitions p JOIN topics t ON t.id=p.topic WHERE t.active=0 OR p.ready_boot!=?1)",[expected.incarnation],|r|r.get(0))?;
+                if incomplete {
+                    return Err(CatalogError::Conflict);
+                }
+                let revision = next(expected.revision)?;
+                let tx = self.conn.transaction()?;
+                tx.execute("UPDATE authority SET bootstrap=1,revision=?1", [revision])?;
+                insert_operation(
+                    &tx,
+                    operation,
+                    6,
+                    Sha256::digest(expected.incarnation.to_le_bytes()).into(),
+                    revision,
+                    None,
+                )?;
+                tx.commit()?;
                 self.publish()?;
                 Ok(CatalogResult::View(self.view(result)?))
             }
@@ -670,13 +876,36 @@ impl Sql {
                     |r| r.get(0),
                 )?;
                 if exists {
+                    let mut prior: Vec<u8> = self.conn.query_row(
+                        "SELECT receipt FROM prepared WHERE topic=?1 AND idx=?2",
+                        params![
+                            intent.identity.partition.topic().as_bytes(),
+                            intent.identity.partition.index()
+                        ],
+                        |r| r.get(0),
+                    )?;
+                    if prior.len() != 320 {
+                        return Err(CatalogError::Schema);
+                    }
+                    // Only the reconstructed execution boot/assignment may differ.
+                    prior[136..152].copy_from_slice(&encoded[136..152]);
+                    if prior.as_slice() != encoded {
+                        return Err(CatalogError::Conflict);
+                    }
+                }
+                let active: bool = self.conn.query_row(
+                    "SELECT active FROM topics WHERE id=?1",
+                    [intent.identity.partition.topic().as_bytes()],
+                    |r| r.get(0),
+                )?;
+                if active {
                     return Err(CatalogError::Conflict);
                 }
                 let revision = next(expected.revision)?;
                 let tx = self.conn.transaction()?;
                 insert_operation(&tx, operation, 3, fp, revision, None)?;
                 tx.execute(
-                    "INSERT INTO prepared VALUES(?1,?2,?3,?4)",
+                    "INSERT INTO prepared VALUES(?1,?2,?3,?4) ON CONFLICT(topic,idx) DO UPDATE SET operation=excluded.operation,receipt=excluded.receipt",
                     params![
                         intent.identity.partition.topic().as_bytes(),
                         intent.identity.partition.index(),
@@ -874,7 +1103,7 @@ fn insert_topic(
     boot: u64,
 ) -> Result<(), CatalogError> {
     c.execute(
-        "INSERT INTO topics VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12)",
+        "INSERT INTO topics VALUES(?1,?2,?3,?4,?5,?6,?7,?8,?9,?10,?11,?12,0)",
         params![
             d.id.as_bytes(),
             d.name,
@@ -890,7 +1119,7 @@ fn insert_topic(
             d.broker_time
         ],
     )?;
-    let mut stmt = c.prepare("INSERT INTO partitions VALUES(?1,?2,1,0,1,2,2,1,1)")?;
+    let mut stmt = c.prepare("INSERT INTO partitions VALUES(?1,?2,1,0,1,2,2,1,1,0,0)")?;
     for idx in 0..d.partitions {
         stmt.execute(params![d.id.as_bytes(), idx])?;
     }

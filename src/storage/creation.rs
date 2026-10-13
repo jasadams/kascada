@@ -1,4 +1,4 @@
-//! Exact durable creation capability. No production issuer exists before L3.
+//! Exact durable creation capability issued by the canonical catalog.
 //! Structural intent is deliberately distinct from authority to create files.
 use super::{AuthorityInput, AuthorityLifecycle, root::RootLease};
 use crate::{

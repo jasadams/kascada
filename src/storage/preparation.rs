@@ -1,4 +1,4 @@
-//! Canonical initial preparation; no production authority issuer or Serving.
+//! Canonical initial preparation below catalog lifecycle and Serving barriers.
 use super::{
     AdmissionScope, AuthorityLifecycle, PartitionOwner, StorageError,
     creation::{CreationGrant, CreationIntent},
@@ -279,6 +279,11 @@ struct Names {
     directory: [u8; 64],
     directory_len: usize,
     temporary: [[u8; 64]; 3],
+}
+pub(crate) fn directory_name(intent: &CreationIntent) -> [u8; 59] {
+    Names::new(intent).directory[..59]
+        .try_into()
+        .expect("fixed canonical namespace")
 }
 impl Names {
     fn new(intent: &CreationIntent) -> Self {
