@@ -1057,11 +1057,15 @@ fn every_required_barrier_error_refuses_recovered_d_c_without_mutating_bytes() {
             .await;
             assert!(
                 matches!(recovered, Err(RecoveryError::Import(super::super::reconciliation_custody::ImportError::Io(crate::io::IoError::System(ref e)))) if e.raw_os_error() == Some(libc::EIO)),
-                "target {target:?}"
+                "target {target:?}, recovered {:?}, trace {:?}",
+                recovered.as_ref().map(|_| ()),
+                trace.lock().unwrap()
             );
             assert_eq!(
                 trace.lock().unwrap().last(),
-                Some(&(target.0.to_owned(), target.1))
+                Some(&(target.0.to_owned(), target.1)),
+                "target {target:?}, recovered {:?}",
+                recovered.as_ref().map(|_| ())
             );
             let physical = ctx.disk().ordinary_used();
             let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);

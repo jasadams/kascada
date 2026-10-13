@@ -884,8 +884,14 @@ impl Dispatchable for FinishPublicationJob {
             Ok(result) => output.complete(result),
             Err(panic) => {
                 match output {
-                    FinishOutput::Standalone(output) => drop(TerminalGuard { output }),
-                    FinishOutput::Session(guard) => drop(guard),
+                    FinishOutput::Standalone(output) => {
+                        output.get().owner.report_helper_body_failure();
+                        drop(TerminalGuard { output });
+                    }
+                    FinishOutput::Session(guard) => {
+                        guard.report_failure();
+                        drop(guard);
+                    }
                 }
                 std::panic::resume_unwind(panic);
             }

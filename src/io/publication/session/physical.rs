@@ -23,6 +23,7 @@ struct State {
     custodian: Option<Waker>,
 }
 struct Control {
+    runtime: OwnerToken,
     owner: ThreadId,
     state: Mutex<State>,
 }
@@ -70,6 +71,7 @@ impl PhysicalRoot {
         }
         let backing = Arc::new(Backing {
             control: Control {
+                runtime: ctx.token(),
                 owner: std::thread::current().id(),
                 state: Mutex::new(State {
                     slots: std::array::from_fn(|_| Slot {
@@ -188,6 +190,9 @@ impl PhysicalRoot {
     }
 }
 impl HelperGuard {
+    pub(in crate::io::publication) fn report_failure(&self) {
+        self.backing.control.runtime.report_helper_body_failure();
+    }
     pub(in crate::io::publication) fn complete(&self, result: HelperResult) {
         let mut state = self
             .backing

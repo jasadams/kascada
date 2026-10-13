@@ -198,6 +198,7 @@ fn failed_close(panic_before: bool, panic_after: bool, errno_after: Option<i32>)
                 assert!(matches!(identity.control.get().state.lock().unwrap().terminal, Some(CloseStatus::Failed(e)) if e==errno));
             } else {
                 assert!(matches!(failed, IoError::TaskFailed));
+                assert!(ctx.validate(&ctx.token()).is_err());
                 assert!(matches!(identity.control.get().state.lock().unwrap().terminal, Some(CloseStatus::TaskFailed)));
             }
             // External consumption never takes or clears the internal terminal.

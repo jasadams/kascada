@@ -38,6 +38,9 @@ pub(super) struct HelperCell {
     _reference: Lease,
 }
 pub(super) struct HelperToken {
+    owner: OwnerToken,
+    #[cfg(test)]
+    pub(super) delayed_unwind: Option<publication::FixturePublicationGate>,
     backing: Arc<Backing>,
     _reference: Lease,
 }
@@ -65,6 +68,9 @@ impl HelperCell {
                 _reference: reference,
             },
             HelperToken {
+                owner: ctx.token(),
+                #[cfg(test)]
+                delayed_unwind: None,
                 backing,
                 _reference: helper_reference,
             },
@@ -96,6 +102,11 @@ impl HelperCell {
 }
 impl HelperToken {
     pub(super) fn complete(&self, terminal: HelperTerminal) {
+        // The private physical failure cannot wake its custodian until new
+        // runtime admission is fenced. Pool supervision still receives unwind.
+        if matches!(terminal, HelperTerminal::FailedUnknown) {
+            self.owner.report_helper_body_failure();
+        }
         let mut state = self.backing.state.lock().unwrap_or_else(|e| e.into_inner());
         assert!(
             state.terminal.is_none() && !state.retired,
@@ -244,7 +255,13 @@ impl Dispatchable for HelperJob {
             Ok(result) => token.complete(HelperTerminal::Returned(result)),
             Err(panic) => {
                 token.complete(HelperTerminal::FailedUnknown);
+                #[cfg(test)]
+                let delayed_unwind = token.delayed_unwind.clone();
                 drop(token);
+                #[cfg(test)]
+                if let Some(gate) = delayed_unwind {
+                    gate.helper_wait().expect("bounded delayed outer unwind");
+                }
                 std::panic::resume_unwind(panic);
             }
         }

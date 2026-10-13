@@ -128,6 +128,7 @@ struct PhysicalState {
     custodian: Option<Waker>,
 }
 struct Physical {
+    runtime: OwnerToken,
     names: Names,
     root: RootLease,
     state: Mutex<PhysicalState>,
@@ -454,6 +455,7 @@ impl Dispatchable for InventoryJob {
             hook(&guard, true);
         }));
         if caught.is_err() {
+            guard.physical.runtime.report_helper_body_failure();
             guard
                 .physical
                 .state
@@ -1076,6 +1078,7 @@ impl Builder {
         let references =
             pool.try_reserve(Capacity::new((3 * size_of::<Arc<Physical>>()) as u64, 0))?;
         let physical = Arc::new(Physical {
+            runtime: io.ctx.token(),
             names,
             root: directory.root().try_clone()?,
             state: Mutex::new(PhysicalState {

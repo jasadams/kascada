@@ -639,6 +639,14 @@ struct CloseTerminal {
 }
 impl CloseTerminal {
     fn complete(mut self, terminal: CloseStatus) {
+        if matches!(terminal, CloseStatus::TaskFailed) {
+            self.control
+                .as_ref()
+                .expect("canonical close terminal")
+                .get()
+                .owner
+                .report_helper_body_failure();
+        }
         self.control
             .take()
             .expect("canonical close terminal")
