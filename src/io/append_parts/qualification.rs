@@ -16,6 +16,8 @@ struct State {
     entry_waiter: Option<Waker>,
     release_waiter: Option<Waker>,
     error: Option<i32>,
+    first_write: Option<super::super::transfer_tests::Script>,
+    trace: Option<super::super::transfer_tests::Trace>,
 }
 pub(crate) struct SyncGate(LeasedArc<Mutex<State>>);
 impl SyncGate {
@@ -30,10 +32,34 @@ impl SyncGate {
                 entry_waiter: None,
                 release_waiter: None,
                 error: None,
+                first_write: None,
+                trace: None,
             }),
         )
         .map(Self)
         .map_err(|(_, e)| e.into())
+    }
+    /// Compose the existing finite transfer fixture before actor admission.
+    pub(crate) fn inject_interrupted_short_write_error(&self) {
+        use super::super::transfer_tests::{Script, Step};
+        let (script, trace) = Script::new(&[
+            Step::Error(libc::EINTR),
+            Step::Limit(2),
+            Step::Error(libc::EIO),
+        ]);
+        let mut state = self.0.get().lock().unwrap();
+        assert!(!state.entered && state.first_write.is_none());
+        state.first_write = Some(script);
+        state.trace = Some(trace);
+    }
+    pub(super) fn take_first_write(&self) -> Option<super::super::transfer_tests::Script> {
+        self.0.get().lock().unwrap().first_write.take()
+    }
+    pub(crate) fn write_attempt_offsets(&self) -> [u64; 3] {
+        let state = self.0.get().lock().unwrap();
+        let attempts = super::super::transfer_tests::observed(state.trace.as_ref().unwrap());
+        assert_eq!(attempts.len(), 3);
+        [attempts[0].offset, attempts[1].offset, attempts[2].offset]
     }
     pub(crate) fn try_clone(&self) -> Result<Self, ReserveError> {
         self.0.try_clone().map(Self)

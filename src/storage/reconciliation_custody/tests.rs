@@ -797,7 +797,7 @@ fn sealed_outstanding_owned_growth_and_following_claim_block_acceptance() {
             .file(key)
             .unwrap()
             .disk()
-            .preclaim_owned_growth(ctx.disk(), 7)
+            .preclaim_owned_growth(ctx.disk(), c.file(key).unwrap().disk().charge().bytes, 7)
             .map_err(error)?;
         let following = pending.preclaim_following(ctx.disk(), 11).map_err(error)?;
         let refused = match c.prepare_sealed(snapshot, key) {

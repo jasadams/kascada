@@ -15,3 +15,4 @@ for suite in \
 done
 python3 scripts/tests/test_backlog_tooling.py
 python3 scripts/tests/test_review_hooks.py
+python3 -m unittest discover -s scripts/tests -p test_storage_receipt_runner.py

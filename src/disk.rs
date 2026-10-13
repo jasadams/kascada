@@ -598,6 +598,7 @@ impl PhysicalDisk {
     pub(crate) fn preclaim_owned_growth(
         &self,
         budgets: &DiskBudgets,
+        logical_start: u64,
         bytes: u64,
     ) -> Result<OwnedGrowthClaim, ReserveError> {
         if self.leases.destination.is_some() {
@@ -621,6 +622,7 @@ impl PhysicalDisk {
             self.leases.total.budget(),
             self.leases.category.as_ref().map(|l| l.budget()),
             budgets,
+            logical_start,
             bytes,
         )
     }
@@ -687,6 +689,7 @@ struct GrowthAnchor {
 #[must_use = "consume into the exact physical ledger before any write plan reaches IO"]
 pub(crate) struct OwnedGrowthClaim {
     anchor: GrowthAnchor,
+    logical_start: u64,
     claim_id: u64,
     identity: crate::io::GrowthIdentity,
     category: Option<crate::resources::Lease>,
@@ -702,9 +705,12 @@ impl OwnedGrowthClaim {
         total_scope: &Budget,
         category_scope: Option<&Budget>,
         budgets: &DiskBudgets,
+        logical_start: u64,
         bytes: u64,
     ) -> Result<Self, ReserveError> {
         if bytes == 0
+            || logical_start > anchor.extent
+            || logical_start.checked_add(bytes).is_none()
             || anchor.extent.checked_add(bytes).is_none()
             || anchor.version.checked_add(1).is_none()
         {
@@ -735,6 +741,7 @@ impl OwnedGrowthClaim {
         let total = total_budget.try_reserve(Capacity::new(bytes, 0))?;
         Ok(Self {
             anchor,
+            logical_start,
             claim_id,
             identity,
             category,
@@ -746,11 +753,10 @@ impl OwnedGrowthClaim {
         self.total.charge().bytes
     }
     pub(crate) fn start(&self) -> u64 {
-        self.anchor.extent
+        self.logical_start
     }
     pub(crate) fn end(&self) -> u64 {
-        self.anchor
-            .extent
+        self.logical_start
             .checked_add(self.bytes())
             .expect("checked complete growth extent")
     }
@@ -762,7 +768,11 @@ impl OwnedGrowthClaim {
         bytes: u64,
     ) -> Result<Self, ReserveError> {
         let anchor = GrowthAnchor {
-            extent: self.end(),
+            extent: self
+                .anchor
+                .extent
+                .checked_add(self.bytes())
+                .ok_or(ReserveError::Impossible)?,
             version: self
                 .anchor
                 .version
@@ -777,6 +787,7 @@ impl OwnedGrowthClaim {
             self.total.budget(),
             self.category.as_ref().map(|l| l.budget()),
             budgets,
+            self.end(),
             bytes,
         )
     }
@@ -801,6 +812,12 @@ impl OwnedGrowthClaim {
         if bytes == 0
             || self.bytes().checked_add(bytes).is_none()
             || self.end().checked_add(bytes).is_none()
+            || self
+                .anchor
+                .extent
+                .checked_add(self.bytes())
+                .and_then(|end| end.checked_add(bytes))
+                .is_none()
         {
             return Err(ReserveError::Impossible);
         }
@@ -1102,6 +1119,67 @@ mod owned_growth_tests {
             .unwrap()
     }
     #[test]
+    fn recovered_logical_extent_preserves_conservative_charge_and_claim_lineage() {
+        let fixture = Fixture::new();
+        check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
+            let _slots = funded_slots(&ctx);
+            let disk = fixture_disk(100);
+            let (_, _, mut ledger) = object(
+                &ctx,
+                &io,
+                &root,
+                &disk,
+                "recovered-extent",
+                "recovered-extent.tmp",
+            )
+            .await?;
+            // A witnessed truncation may leave two conservatively charged bytes.
+            assert!(ledger.preclaim_owned_growth(&disk, 11, 1).is_err());
+            assert!(ledger.preclaim_owned_growth(&disk, 8, 100).is_err());
+            assert_eq!(disk.ordinary_used(), Capacity::new(10, 1));
+            let cancelled = ledger.preclaim_owned_growth(&disk, 8, 7).map_err(error)?;
+            assert_eq!((cancelled.start(), cancelled.end()), (8, 15));
+            drop(cancelled);
+            assert_eq!(disk.ordinary_used(), Capacity::new(10, 1));
+            let first = ledger.preclaim_owned_growth(&disk, 8, 7).map_err(error)?;
+            let following = first.preclaim_following(&disk, 11).map_err(error)?;
+            assert_eq!((following.start(), following.end()), (15, 26));
+            first.merge(&mut ledger).map_err(|(_, e)| error(e))?;
+            following.merge(&mut ledger).map_err(|(_, e)| error(e))?;
+            assert_eq!(ledger.charge(), Capacity::new(28, 1));
+            assert_eq!(disk.ordinary_used(), Capacity::new(28, 1));
+            // Drop/unknown custody cannot refund either the original excess or growth.
+            drop(ledger);
+            assert_eq!(disk.ordinary_used(), Capacity::new(28, 1));
+            Ok(())
+        });
+    }
+    #[test]
+    fn charged_end_overflow_is_rejected_after_logical_extent_diverges() {
+        let fixture = Fixture::new();
+        check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
+            let _slots = funded_slots(&ctx);
+            let disk = fixture_disk(100);
+            let (_, _, ledger) = object(
+                &ctx,
+                &io,
+                &root,
+                &disk,
+                "charged-overflow",
+                "charged-overflow.tmp",
+            )
+            .await?;
+            let mut claim = ledger.preclaim_owned_growth(&disk, 0, 7).map_err(error)?;
+            // Isolate arithmetic from enormous resource limits: logical end is 7.
+            claim.anchor.extent = u64::MAX - 7;
+            assert!(claim.prepare_more(&disk, 1).is_err());
+            assert!(claim.preclaim_following(&disk, 1).is_err());
+            drop(claim);
+            assert_eq!(disk.ordinary_used(), Capacity::new(10, 1));
+            Ok(())
+        });
+    }
+    #[test]
     fn growth_observation_follows_reserve_failure_refusal_merge_and_drop() {
         let fixture = Fixture::new();
         check(&fixture.0, 1, 7, 1, |ctx, io, root, _, _| async move {
@@ -1126,12 +1204,18 @@ mod owned_growth_tests {
             )
             .await?;
             assert!(!ledger.file_identity().unwrap().has_growth_obligations());
-            assert!(ledger.preclaim_owned_growth(&disk, 1000).is_err());
+            assert!(
+                ledger
+                    .preclaim_owned_growth(&disk, ledger.charge().bytes, 1000)
+                    .is_err()
+            );
             assert!(
                 !ledger.file_identity().unwrap().has_growth_obligations(),
                 "reservation rollback retires guard"
             );
-            let first = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let first = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             let following = first.preclaim_following(&disk, 11).map_err(error)?;
             assert!(ledger.file_identity().unwrap().has_growth_obligations());
             let (first, _) = first.merge(&mut foreign).expect_err("foreign merge");
@@ -1143,7 +1227,9 @@ mod owned_growth_tests {
             );
             following.merge(&mut ledger).map_err(|(_, e)| error(e))?;
             assert!(!ledger.file_identity().unwrap().has_growth_obligations());
-            let claim = ledger.preclaim_owned_growth(&disk, 5).map_err(error)?;
+            let claim = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 5)
+                .map_err(error)?;
             drop(claim);
             assert!(!ledger.file_identity().unwrap().has_growth_obligations());
             assert_eq!(ledger.charge(), Capacity::new(28, 1));
@@ -1165,7 +1251,9 @@ mod owned_growth_tests {
             let disk = fixture_disk(40);
             let (_file, _directory, mut ledger) =
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
-            let first = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let first = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             let next = first.preclaim_following(&disk, 9).map_err(error)?;
             assert_eq!(
                 (first.start(), first.end(), next.start(), next.end()),
@@ -1203,7 +1291,9 @@ mod owned_growth_tests {
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
             let (_file, _b, mut two) =
                 object(&ctx, &io, &root, &disk, "owned-b", "owned-b.tmp").await?;
-            let claim = one.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let claim = one
+                .preclaim_owned_growth(&disk, one.charge().bytes, 7)
+                .map_err(error)?;
             let before = disk.ordinary_used();
             let (claim, _) = claim.merge(&mut two).expect_err("foreign file");
             assert_eq!((claim.bytes(), claim.start()), (7, 10));
@@ -1234,11 +1324,15 @@ mod owned_growth_tests {
             let disk = fixture_disk(100);
             let (_file, _directory, mut ledger) =
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
-            let cancelled = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let cancelled = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             let next = cancelled.preclaim_following(&disk, 9).map_err(error)?;
             drop(cancelled); // crate-private never-attempted plan; refund only its7bytes
             assert_eq!(disk.ordinary_used(), Capacity::new(19, 1));
-            let replacement = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let replacement = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             replacement.merge(&mut ledger).map_err(|(_, e)| error(e))?;
             assert_eq!(ledger.charge(), Capacity::new(17, 1));
             assert_eq!(ledger.leases.growth_version, 1);
@@ -1261,7 +1355,9 @@ mod owned_growth_tests {
             let disk = fixture_disk(40);
             let (_file, _directory, mut ledger) =
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
-            let mut first = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let mut first = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             let following = first.preclaim_following(&disk, 9).map_err(error)?;
             let before = disk.ordinary_used();
             assert!(matches!(
@@ -1312,7 +1408,9 @@ mod owned_growth_tests {
             let disk = fixture_disk(40);
             let (_file, _directory, mut ledger) =
                 object(&ctx, &io, &root, &disk, "owned-stage", "owned-stage.tmp").await?;
-            let mut claim = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let mut claim = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             let before = disk.ordinary_used();
             let staged = claim.prepare_more(&disk, 9).map_err(error)?;
             assert_eq!(
@@ -1347,7 +1445,9 @@ mod owned_growth_tests {
             let disk = super::retirement_tests::dynamic_disk(&backing);
             let (_file, _directory, ledger) =
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
-            let claim = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let claim = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             drop(ledger); // base10bytes are stranded while budgets live
             assert_eq!(disk.ordinary_used(), Capacity::new(17, 1));
             drop(disk);
@@ -1365,7 +1465,9 @@ mod owned_growth_tests {
             let disk = fixture_disk(100);
             let (_file, _directory, mut ledger) =
                 object(&ctx, &io, &root, &disk, "owned-a", "owned-a.tmp").await?;
-            let claim = ledger.preclaim_owned_growth(&disk, 7).map_err(error)?;
+            let claim = ledger
+                .preclaim_owned_growth(&disk, ledger.charge().bytes, 7)
+                .map_err(error)?;
             ledger.preclaim_growth(&disk, 1).unwrap().retain();
             let before = disk.ordinary_used();
             let (claim, _) = claim
@@ -1381,7 +1483,7 @@ mod owned_growth_tests {
                 .try_reserve(Capacity::new(native.limit().bytes - native.used().bytes, 0))
                 .unwrap();
             assert!(matches!(
-                ledger.preclaim_owned_growth(&disk, 7),
+                ledger.preclaim_owned_growth(&disk, ledger.charge().bytes, 7),
                 Err(ReserveError::Exhausted)
             ));
             assert_eq!(disk.ordinary_used(), before);
@@ -1393,7 +1495,9 @@ mod owned_growth_tests {
                 .unwrap()
                 .bind_file_identity(ledger.file_identity().unwrap().try_clone().map_err(error)?)
                 .retain();
-            let pending = unresolved.preclaim_owned_growth(&disk, 3).map_err(error)?;
+            let pending = unresolved
+                .preclaim_owned_growth(&disk, unresolved.charge().bytes, 3)
+                .map_err(error)?;
             unresolved
                 .preclaim_destination(&disk, DiskClass::Log)
                 .unwrap()
@@ -1406,7 +1510,7 @@ mod owned_growth_tests {
             assert_eq!(pending.bytes(), 3);
             drop(pending);
             assert!(matches!(
-                unresolved.preclaim_owned_growth(&disk, 3),
+                unresolved.preclaim_owned_growth(&disk, unresolved.charge().bytes, 3),
                 Err(ReserveError::Impossible)
             ));
             Ok(())
@@ -1420,7 +1524,7 @@ mod owned_growth_tests {
             .unwrap()
             .retain();
         assert!(matches!(
-            ledger.preclaim_owned_growth(&disk, 7),
+            ledger.preclaim_owned_growth(&disk, ledger.charge().bytes, 7),
             Err(ReserveError::Impossible)
         ));
         ledger.leases.growth_version = u64::MAX;

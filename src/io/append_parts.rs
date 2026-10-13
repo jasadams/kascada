@@ -308,6 +308,7 @@ impl AppendPartsPermit {
         gate: qualification::SyncGate,
     ) -> Receipt<AppendPartsCompletion> {
         self.execute_inner(Some(tests::Hooks {
+            first_write: gate.take_first_write(),
             sync_gate: Some(gate),
             ..Default::default()
         }))

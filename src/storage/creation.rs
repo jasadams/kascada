@@ -595,6 +595,44 @@ pub(crate) mod tests {
             + 'static,
         U: Future<Output = Result<(), WorkerError>> + 'static,
     {
+        check_on_shard(
+            path,
+            FixtureOwner {
+                boot,
+                epoch,
+                assignment,
+                shard: 0,
+            },
+            config,
+            check,
+        );
+    }
+    pub(crate) struct FixtureOwner {
+        pub(crate) boot: u64,
+        pub(crate) epoch: i32,
+        pub(crate) assignment: u64,
+        pub(crate) shard: usize,
+    }
+    /// Isolated qualification adapter; production routing remains unchanged.
+    pub(crate) fn check_on_shard<F, U>(
+        path: &Path,
+        fixture: FixtureOwner,
+        config: BrokerConfig,
+        check: F,
+    ) where
+        F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+            + Send
+            + Sync
+            + 'static,
+        U: Future<Output = Result<(), WorkerError>> + 'static,
+    {
+        let FixtureOwner {
+            boot,
+            epoch,
+            assignment,
+            shard,
+        } = fixture;
+        assert!(u64::try_from(shard).unwrap() < config.shards);
         let config = config.validate().unwrap();
         let driver = match std::env::var("KASCADA_TEST_DRIVER").as_deref() {
             Ok("native") => DriverMode::Native,
@@ -615,7 +653,7 @@ pub(crate) mod tests {
         let mut f = Foundation::start(workers, move |ctx| {
             let (path, check, tx) = (path.clone(), check.clone(), tx.clone());
             async move {
-                if ctx.shard() == 0 {
+                if ctx.shard() == shard {
                     let io = IoAdapter::new(&ctx).map_err(error)?;
                     let r = RootLease::acquire(&ctx, &io, &path).map_err(error)?;
                     let root = r
