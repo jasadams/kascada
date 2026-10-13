@@ -267,9 +267,15 @@ impl Drop for Release {
         self.0.release();
     }
 }
-async fn reach<F: Future>(future: &mut Pin<Box<F>>, gate: &Gate) {
+async fn reach<F: Future<Output = Result<ResumedRoll>>>(future: &mut Pin<Box<F>>, gate: &Gate) {
     std::future::poll_fn(|cx| {
-        assert!(future.as_mut().poll(cx).is_pending());
+        if let Poll::Ready(result) = future.as_mut().poll(cx) {
+            panic!(
+                "resume completed before gate: {:?}; entered={}",
+                result.as_ref().map(|_| ()),
+                gate.entered()
+            );
+        }
         if gate.entered() {
             Poll::Ready(())
         } else {

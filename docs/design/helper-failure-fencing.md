@@ -21,7 +21,8 @@ Owned files: `src/io/helper_custody.rs`, `src/runtime.rs`, `src/io.rs`,
 `src/io/inventory.rs`, `src/io/publication.rs`,
 `src/io/publication/session/physical.rs`, narrowly needed IO helper tests,
 `src/storage/replay_workspace/tests.rs`,
-`src/storage/recovery/tests.rs`, and this note. No bootstrap scope changes.
+`src/storage/recovery/tests.rs`, `src/storage/recovery/roll_resume/tests.rs`,
+and this note. No bootstrap scope changes.
 
 Fixed yields cannot establish retirement. Workspace pressure checks instead await
 the fixed pool's observable outstanding-zero boundary with a finite timeout and
@@ -69,3 +70,25 @@ Logs: `/tmp/kas70-all-polling.log`, `/tmp/kas70-all-native.log`,
 workspace snapshot crossing owner-task retirement, then an incorrect retained
 root-task assumption; both were replaced by the complete observed zero-work
 boundary. Exact byte-ledger expectations were updated for funded identities.
+
+Hosted CI on `c34c656` (PR #28) failed one library test:
+`remaining_plan_pressure_refuses_before_any_mutation` returned Ready before its
+`after_replay` gate, before the test applied memory or disk pressure. Library
+inventory: 432 pass / 1 fail / 1 ignored; original workspace and barrier tests
+passed. The log did not record the early result, so its cause remains unknown.
+The shared `reach` fixture now prints the actual result/error and gate state while
+retaining the Pending requirement and all pressure/refusal/mutation assertions.
+Diagnostic-only reproduction: default-parallel library and two-CPU/two-thread
+library each 433 pass / 1 ignored, exit 0; 100 focused two-CPU invocations each
+pass, exit 0. No retirement settling or production change is justified by this
+evidence. Hosted rerun on the diagnostic revision remains necessary. Logs:
+`/tmp/kas-70-ci-failed.log`, `/tmp/kas70-roll-diagnostic-lib.log`,
+`/tmp/kas70-roll-diagnostic-two-cpu.log`, `/tmp/kas70-roll-diagnostic-stress.log`.
+
+Diagnostic revision final checks: default-parallel polling all-target matrix
+623 pass / 1 ignored in 28 targets, exit 0; native roll-resume module 18 pass,
+exit 0 with serial test harness and unchanged internal concurrency. Formatting,
+all-target package check and Clippy pass, exit 0. Logs:
+`/tmp/kas70-roll-diagnostic-all-polling.log`,
+`/tmp/kas70-roll-diagnostic-native.log`,
+`/tmp/kas70-roll-diagnostic-check.log`, `/tmp/kas70-roll-diagnostic-clippy.log`.
