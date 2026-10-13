@@ -1,0 +1,233 @@
+{
+  "ticket": "KAS-55",
+  "date": "2026-10-13",
+  "base": "4b2b370ae815c7286f6f9b5a0cbff7931e4122a8",
+  "status": "Implementation evidence complete; independent final review and hosted CI remain coordinator gates.",
+  "source_manifest_sha256": "961e7a0c0f139d63a99672285a387800f3fbecc5dddd5049bbeecd73348ea691",
+  "source_manifest": {
+    "src/bin/kascada.rs": "48f0214174d73bbb31f15469427ecfb7519370c571c16882f73410362bde87f9",
+    "src/bootstrap/mod.rs": "4a2ed83fedd5a43000ab645755b73104527fd050b9e647169f932cfa6ed4a6b7",
+    "src/bootstrap/owner.rs": "7218acf27acaa54e3b5c4e817211c52f0f084a1339fef03eeb6e03efbdd98da1",
+    "src/bootstrap/network.rs": "16a626b7be0d5697cec34ff8730a7f64c36556ed04009f02e41e167d47bfc496",
+    "src/bootstrap/tests.rs": "ec08ed39902205f6dea8670cfa10c40d4a64353e122d0d956d70f45963ecf41d",
+    "src/lib.rs": "7e32244495ef331cf0795d89dce1d137aca447bdfebc3ad6039d003143ed23bf",
+    "src/protocol/mod.rs": "90b4dfe801543a365d0ec04af2e604cd66d44ed0aee0e91775badeb0cba7a3ec",
+    "src/protocol/codec.rs": "715ee8475f8ae8d66f16e307e060060b410f11317598da4df79404b85783528b",
+    "src/protocol/tests.rs": "1913ad40a8fe9bd062c674b04e79d04926741ef486a4ef4e7e03dc0bf028f874",
+    "tools/discovery/Discovery.java": "2c2d59de3c8b52e7110ec1b5556c46741f65513ddb3bee727db0549d57a32c00",
+    "tools/discovery/discovery.c": "6e749c6cdd1e5fa99f344f9e42a983825e8a8022c89474b93acdb765834fab80",
+    "tools/discovery/run.py": "8722cee54215c4977cd91d6b765d57491b7f273d1748ce76962cfe3fbf1602b3"
+  },
+  "scope": "Explicit Polling and Native production negotiation/discovery only: ApiVersions0-3 and Metadata8. No Produce/Fetch/groups/admin activation.",
+  "invariants_design": "docs/design/kafka-discovery.md",
+  "acceptance_map": [
+    {
+      "requirement": "ApiVersions3 request header2/flexible tags; response header0/flexible body; truthful API registry",
+      "evidence": "protocol::tests literal response oracle, unknown ordered tag/truncation/overflow tests, real Java3.4/librdkafka2.12.1 success; registry only (3,8,8),(18,0,3)."
+    },
+    {
+      "requirement": "Metadata8 complete fields/errors and listener-correct reachable advertisements",
+      "evidence": "bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect independently decodes broker/rack/cluster/controller/topic/internal/partition/leader/epoch/replica/ISR/offline/auth fields; unknown=3 invalid-name=17. Pinned clients validate both endpoints on fresh root and restart."
+    },
+    {
+      "requirement": "Route exact stable identities to two actual canonical owners; no handler filesystem I/O",
+      "evidence": "Real durable bootstrap reports owner_partitions [2,2]; each selected partition passes owner-local exact binding + startup_evidence readiness through fixed control cell. Probe count is bounded by two existing cells; full paid future bytes precede allocation. Named unknown requests probe no catalog partitions."
+    },
+    {
+      "requirement": "Length/request count/byte admission before body allocation; arrays/counts before allocation",
+      "evidence": "Unchanged Session read_frame reserves PendingRequest before prefix, validates length before OwnedBuffer ingress lease/allocation. transport eof_classes_and_oversize_do_not_allocate_a_body; replies pending/global-capacity tests; parser count tests borrow input and allocate no request array. Exact wire size and precharged per-route result bytes precede probing."
+    },
+    {
+      "requirement": "Malformed/truncated/unsupported requests, pipelines, slow readers, disconnects remain ordered/bounded",
+      "evidence": "Production fragmented two-request pipeline verifies correlations1,2 in order; malformed/unsupported/count/truncated close without success. Connections2 stops third request until disconnect. Small receive buffer +64-topic pipelined metadata reaches actual TCP backpressure, retains <=1 admitted request/<64KiB Response/<128KiB Ingress; shutdown checks every memory/count budget zero. Existing transport real blocked write/deadline/cancel and routing ordering/stale/pressure contracts passed."
+    },
+    {
+      "requirement": "No partially activated listener set or successful unavailable partition placeholder",
+      "evidence": "Occupied SECOND listener refuses within5s against30s startup timeout; first listener is closed after refusal; exact same-root retry succeeds/drains. Mixed per-partition availability oracle verifies only refused partition error5/leader-1/ISR0/offline1; healthy partition remains success; response capacity unchanged; auth masks follow primary Kafka3.4 ACL resources."
+    }
+  ],
+  "checks": [
+    {
+      "command": "scripts/dev-build cargo fmt --all -- --check",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+      "exit": 0
+    },
+    {
+      "command": "scripts/preflight-clippy.sh -p kascada",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo build --locked -p kascada --bin kascada",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib kafka_discovery -- --test-threads=1",
+      "exit": 0,
+      "passed": 5
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib protocol::tests -- --test-threads=1",
+      "exit": 0,
+      "passed": 5,
+      "reuse": "Unchanged semantics/source qualified on prior staged tree21c269139deed935415c15a5d976eb09c2f65248; narrow connection type/dead-tail repair does not affect these tests."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib two_owner_format_restart_and_listener_inputs -- --test-threads=1",
+      "exit": 0,
+      "passed": 1,
+      "reuse": "Unchanged semantics/source qualified on prior staged tree21c269139deed935415c15a5d976eb09c2f65248; narrow connection type/dead-tail repair does not affect these tests."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --test transport_contract --test routing_contract --test replies_contract -- --test-threads=1",
+      "exit": 0,
+      "passed": 30,
+      "reuse": "Passed before bind-all/per-route discovery repair; these unchanged foundation files/tests retain valid unaffected evidence. New discovery path requalified after repair."
+    },
+    {
+      "command": "python3 tools/discovery/run.py --broker /home/jason/repos/kascada-wt-kas-55-discovery-20261013/target/debug/kascada --librdkafka-client /tmp/kascada-kas55-clients/discovery --java-jar /home/jason/.m2/repository/org/apache/kafka/kafka-clients/3.4.0/kafka-clients-3.4.0.jar --slf4j-jar /home/jason/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
+      "exit": 0,
+      "java_runs": 4,
+      "librdkafka_runs": 4,
+      "broker_runs": 2,
+      "broker_exits": [
+        0,
+        0
+      ],
+      "reuse": "Qualified on staged tree21c269139deed935415c15a5d976eb09c2f65248 and broker SHAb3554329a0e6e4ba620fb90547ceb21b11ee5ea583a30cb15a10839602962497. Subsequent repair only explicitly types the existing Result<(),WorkerError> and removes unreachable Ok tail/suppression; no executed control flow, handler, registry, wire codec, listener, admission or owner behavior changed. Final Polling/Native focused discovery tests requalified repaired source."
+    },
+    {
+      "command": "git diff --check",
+      "exit": 0
+    }
+  ],
+  "pinned_artifacts": {
+    "broker": {
+      "path": "/home/jason/repos/kascada-wt-kas-55-discovery-20261013/target/debug/kascada",
+      "sha256": "286c8fbdb687a13186a1149816a03e448fa832816991404d438fd18e52c2841a",
+      "client_qualified_artifact_sha256": "b3554329a0e6e4ba620fb90547ceb21b11ee5ea583a30cb15a10839602962497",
+      "client_evidence_reuse_relation": "Qualified on staged tree21c269139deed935415c15a5d976eb09c2f65248 and broker SHAb3554329a0e6e4ba620fb90547ceb21b11ee5ea583a30cb15a10839602962497. Subsequent repair only explicitly types the existing Result<(),WorkerError> and removes unreachable Ok tail/suppression; no executed control flow, handler, registry, wire codec, listener, admission or owner behavior changed. Final Polling/Native focused discovery tests requalified repaired source."
+    },
+    "java_kafka": {
+      "version": "3.4.0",
+      "sha256": "48f38dede69bf2ed3709e270afb6b72fac869651fc258997727dba350333ac64"
+    },
+    "slf4j": {
+      "version": "1.7.36",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    },
+    "librdkafka": {
+      "version": "2.12.1",
+      "source": "rdkafka-sys-4.10.0+2.12.1/librdkafka (registry source unchanged)",
+      "static_library_sha256": "cf33aaf4df976cd9210dc37428fa40ac1ee733e86a4294879c9ea37f273eb489",
+      "generated_config_sha256": "941fc654a88d89b3599680d0a42bc11573172cc2dfa605eb5858fef069cf840f",
+      "client_executable_sha256": "ef87ffcc3c2347214d46be3e4c4a76b2b826d779d46b2e63a5ece6d4d5c38444",
+      "cmake_flags": [
+        "RDKAFKA_BUILD_STATIC=ON",
+        "RDKAFKA_BUILD_EXAMPLES=OFF",
+        "RDKAFKA_BUILD_TESTS=OFF",
+        "WITH_SSL=OFF",
+        "WITH_SASL=OFF",
+        "WITH_CURL=OFF",
+        "WITH_ZLIB=OFF",
+        "WITH_ZSTD=OFF",
+        "ENABLE_LZ4_EXT=OFF"
+      ],
+      "generated_only_workaround": "WITH_OAUTHBEARER_OIDC0 macro undef, same existing tools/codec-fixtures/generate.py workaround; no serializer/source modification."
+    },
+    "current_discovery_test_artifact": {
+      "path": "target/debug/deps/kascada-82444c51b09d77ad",
+      "sha256": "a09349b0c2d9d47c34fca654aa0c193348df68f89ec4203689eef783039541b2"
+    }
+  },
+  "initial_failures_and_repairs": [
+    "Initial all-target check101: missing new tests module + four typed ConfigVersion/LeaderEpoch conversions; subsequent test-only borrowed temporary errors repaired. Initial attempts were narrow/incomplete, not a passing full inventory.",
+    "Initial discovery fixture Conflict because boot[1;16] reused internal topic operation[1;16]; use distinct existing fixture boot10, preserving conflict refusal.",
+    "Initial final partial-socket assertion demanded EOF, but legitimate ConnectionReset occurred; terminal assertion accepts EOF/reset only, retaining drain/zero-budget assertions.",
+    "Coordinator architecture spot review identified launch-before-final-bind; fixed8-entry bind-all then await-free launch-all and occupied-second-listener regression. Response-wide availability replaced by precharged per-route bits and mixed-availability schema oracle."
+  ],
+  "limitations": [
+    "Native production pinned clients and four Native-aware focused cases passed. Connection-quota fixture explicitly selects Polling; its pass is not Native evidence. Startup policy Fail prevents fallback.",
+    "Host listener advertises localhost and binds IPv4; librdkafka logged nonfatal IPv6 ::1 refusal before successful IPv4 fallback on final fresh/restart checks. No client address-family setting changed.",
+    "Java source-launch uses installed Java25 compiler module with pinned Kafka3.4 JAR; missing javac does not replace client artifact. SLF4J no-binding warning is recorded; no failure.",
+    "No Arcstream application/serializer/client settings or sibling checkout changed. Full pipeline/Produce/Fetch/idempotence/groups/admin/security/transactions remain outside this ticket; no broad compatibility or performance/power-loss claim.",
+    "Mock/isolated codec oracle is field/error evidence only; real durable owner and pinned production clients provide compatibility evidence.",
+    "No in-scope deferrals. Review/PR/current-head hosted CI pending coordinator workflow."
+  ],
+  "primary_references": [
+    "https://github.com/apache/kafka/tree/3.4.0/clients/src/main/resources/common/message",
+    "https://github.com/apache/kafka/blob/3.4.0/core/src/main/scala/kafka/security/authorizer/AclEntry.scala",
+    "https://github.com/apache/kafka/blob/3.4.0/core/src/main/scala/kafka/server/AuthHelper.scala"
+  ],
+  "native_qualification": {
+    "ticket": "KAS-55",
+    "reviewed_staged_tree_unchanged": "21c269139deed935415c15a5d976eb09c2f65248",
+    "test_command": "KASCADA_TEST_DRIVER=native target/debug/deps/kascada-82444c51b09d77ad kafka_discovery --test-threads=1",
+    "test_artifact_sha256": "b7a65c2a59781952339bf44bcbae5899384e7a16b00a484ff81e976881a617e5",
+    "test_exit": 0,
+    "test_passed": 5,
+    "native_cases": 4,
+    "polling_only_case": "kafka_discovery_connection_quota_stops_accept_and_releases_after_disconnect hardcodes Polling; not counted as Native evidence.",
+    "native_cases_names": [
+      "kafka_discovery_bind_failure_refuses_promptly_and_releases_root",
+      "kafka_discovery_partition_availability_and_authorization_fields_are_exact",
+      "kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect",
+      "kafka_discovery_slow_reader_pipelines_keep_one_admitted_response"
+    ],
+    "startup_policy": "Fail for helper workers and CLI: native unavailable cannot silently fall back.",
+    "broker_artifact_sha256": "b3554329a0e6e4ba620fb90547ceb21b11ee5ea583a30cb15a10839602962497",
+    "client_harness_derivation": "Temporary external copy of tools/discovery/run.py; sole replacement: literal [polling,2] -> [native,2] in Popen invocation. Discovery.java symlink references immutable original. Same artifact paths/arguments as checked-in evidence. Temporary copy removed after exit.",
+    "external_runner_sha256": "1a2fa934aaed74067c872c665b1ef804ea110e1afb7900754dc624a01ac14115",
+    "client_harness_exit": 0,
+    "java_3_4_runs_passed": 4,
+    "librdkafka_2_12_1_runs_passed": 4,
+    "broker_native_runs": 2,
+    "broker_shutdown_exits": [
+      0,
+      0
+    ],
+    "client_scenarios": "Both listener-correct127.0.0.1/internal and localhost/host endpoints; fresh format plus same-root restart, two actual owners,4 total configured partitions, broker9,2 event partitions, ISR1. Incarnation2 ->3.",
+    "warnings": "Same nonfatal localhost ::1 refusal/IPv4 fallback and SLF4J missing-binding warnings as polling; no address-family/client settings changed.",
+    "staged_edits": false,
+    "pending_processes": false
+  },
+  "review_repair": {
+    "prior_staged_tree": "21c269139deed935415c15a5d976eb09c2f65248",
+    "finding": "Remove new #[allow(unreachable_code)] and unreachable successful tail in connection loop.",
+    "change": "Explicit Result<(),WorkerError> async result annotation; remove suppression and unreachable Ok tail. No executable semantics changed.",
+    "focused_checks": [
+      {
+        "command": "scripts/dev-build cargo fmt --all -- --check",
+        "exit": 0
+      },
+      {
+        "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+        "exit": 0
+      },
+      {
+        "command": "scripts/preflight-clippy.sh -p kascada",
+        "exit": 0
+      },
+      {
+        "command": "scripts/dev-build cargo build --locked -p kascada --bin kascada",
+        "exit": 0
+      },
+      {
+        "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib kafka_discovery -- --test-threads=1",
+        "exit": 0,
+        "passed": 5,
+        "driver": "Polling"
+      },
+      {
+        "command": "KASCADA_TEST_DRIVER=native target/debug/deps/kascada-82444c51b09d77ad kafka_discovery --test-threads=1",
+        "exit": 0,
+        "passed": 5,
+        "native_cases": 4,
+        "polling_only_cases": 1
+      }
+    ],
+    "status": "Finding repaired; fresh independent final staged review remains coordinator gate. No deferrals."
+  }
+}

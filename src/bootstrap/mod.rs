@@ -1,6 +1,8 @@
 //! General local provisioning through the sole catalog and canonical owners.
-//! Storage Serving does not advertise Kafka handlers; listeners are inputs to
-//! the protocol slice. Mutable partition state stays on its assigned shard.
+//! Provisioning completes the storage barrier; serve additionally binds every
+//! listener and activates the narrow discovery registry. Mutable partition
+//! state stays on its assigned shard.
+mod network;
 mod owner;
 #[cfg(test)]
 mod tests;
@@ -161,10 +163,25 @@ pub struct Broker {
     serving: Serving,
 }
 impl Broker {
+    pub fn serve(
+        workers: ValidatedWorkers,
+        definition: Definition,
+        timeout: Duration,
+    ) -> Result<Self, WorkerError> {
+        Self::start_mode(workers, definition, timeout, true)
+    }
     pub fn start(
         workers: ValidatedWorkers,
         definition: Definition,
         timeout: Duration,
+    ) -> Result<Self, WorkerError> {
+        Self::start_mode(workers, definition, timeout, false)
+    }
+    fn start_mode(
+        workers: ValidatedWorkers,
+        definition: Definition,
+        timeout: Duration,
+        network: bool,
     ) -> Result<Self, WorkerError> {
         definition.validate(workers.config())?;
         // Two fixed control cells and one immutable input are startup factory
@@ -181,7 +198,7 @@ impl Broker {
             let hub = hub.clone();
             let definition = definition.clone();
             let tx = tx.clone();
-            async move { run(ctx.clone(), hub, definition, tx).await }
+            async move { run(ctx.clone(), hub, definition, tx, network).await }
         })?;
         match rx.recv_timeout(timeout) {
             Ok(Ok(serving)) => Ok(Self {
@@ -203,7 +220,7 @@ impl Broker {
         }
     }
     /// Current runtime availability after the exact storage startup barrier.
-    /// Kafka protocol readiness remains a separate contract.
+    /// A successful serve construction also confirms all discovery listeners bound.
     pub fn is_serving(&self) -> bool {
         let state = self.foundation.snapshot();
         state.runtime_ready && state.admission_open && !state.failure_present
@@ -232,6 +249,7 @@ struct Hub {
     state: Mutex<HubState>,
 }
 struct Slot {
+    token: crate::runtime::OwnerToken,
     state: Mutex<SlotState>,
 }
 struct SlotState {
@@ -244,6 +262,9 @@ struct SlotState {
 // The single admitted cell funds every variant before cross-owner dispatch.
 #[allow(clippy::large_enum_variant)]
 enum Request {
+    Discover {
+        binding: crate::routing::Binding,
+    },
     Prepare {
         receipt: catalog::CommittedCreation,
         config: catalog::TopicConfig,
@@ -260,6 +281,7 @@ enum Request {
 }
 #[allow(clippy::large_enum_variant)]
 enum Response {
+    Discovered,
     Prepared(PreparedStorage),
     Ready(StartupStorage),
 }
@@ -268,6 +290,7 @@ impl Slot {
         LeasedArc::try_new(
             ctx.memory().pool(Pool::Catalog),
             Self {
+                token: ctx.token(),
                 state: Mutex::new(SlotState {
                     request: None,
                     response: None,
@@ -346,6 +369,7 @@ async fn run(
     hub: Arc<Hub>,
     definition: Arc<Definition>,
     tx: mpsc::SyncSender<Result<Serving, WorkerError>>,
+    network: bool,
 ) -> Result<(), WorkerError> {
     let slot = Slot::new(&ctx)?;
     let _guard = SlotGuard(slot.try_clone().map_err(error)?);
@@ -437,9 +461,36 @@ async fn run(
     )
     .await;
     match result {
-        Ok(serving) => {
+        Ok((serving, discovery)) => {
+            if network {
+                let started = network::start(
+                    &ctx,
+                    &serving.listeners,
+                    discovery,
+                    [
+                        Some(slot.try_clone().map_err(error)?),
+                        remote
+                            .as_ref()
+                            .map(|s| s.try_clone())
+                            .transpose()
+                            .map_err(error)?,
+                    ],
+                )
+                .await;
+                if let Err(e) = started {
+                    tx.try_send(Err(e.clone())).map_err(error)?;
+                    catalog.close();
+                    return Err(e);
+                }
+            }
             tx.try_send(Ok(serving)).map_err(error)?;
-            ctx.stop()?.await;
+            while let Some(request) = slot.get().next(&ctx).await? {
+                let response = match owner.execute(request) {
+                    Ok(future) => future.await,
+                    Err(e) => Err(e),
+                };
+                slot.get().complete(response);
+            }
         }
         Err(e) => {
             let message = e.clone();
@@ -509,7 +560,7 @@ async fn coordinate(
     mut current: CatalogView,
     owner: &mut owner::Owner,
     remote: Option<&LeasedArc<Slot>>,
-) -> Result<Serving, WorkerError> {
+) -> Result<(Serving, crate::protocol::Discovery), WorkerError> {
     // The deployment definition is the complete immutable topic set; omissions
     // and changed configs/UUIDs do not silently alter durable authority.
     if current.internal_topic() != d.internal_topic {
@@ -548,9 +599,33 @@ async fn coordinate(
     }
     #[cfg(test)]
     tests::pause(ctx, "preparing").await?;
+    let route_credit = ctx
+        .memory()
+        .pool(Pool::Catalog)
+        .try_reserve(Capacity::new(
+            (size_of::<crate::protocol::Discovery>()
+                + 32
+                + d.topics.len() * size_of::<crate::protocol::Topic>()
+                + d.topics
+                    .iter()
+                    .map(|t| {
+                        t.name.len() + t.partitions as usize * size_of::<crate::routing::Binding>()
+                    })
+                    .sum::<usize>()) as u64,
+            1,
+        ))
+        .map_err(error)?;
+    let mut discovered = Vec::new();
+    discovered
+        .try_reserve_exact(d.topics.len())
+        .map_err(error)?;
     let mut ordinal = 0usize;
     let mut owner_partitions = [0u64; 2];
     for t in &d.topics {
+        let mut routes = Vec::new();
+        routes
+            .try_reserve_exact(t.partitions as usize)
+            .map_err(error)?;
         let active = current
             .topics()
             .iter()
@@ -674,6 +749,21 @@ async fn coordinate(
             };
             #[cfg(test)]
             tests::pause(ctx, "epoch").await?;
+            routes.push(crate::routing::Binding {
+                partition: evidence.identity.partition,
+                owner: if evidence.shard == 0 {
+                    ctx.token()
+                } else {
+                    remote
+                        .ok_or_else(|| error("missing remote discovery owner"))?
+                        .get()
+                        .token
+                        .clone()
+                },
+                assignment: crate::identity::AssignmentGeneration::new(1).map_err(error)?,
+                config: crate::identity::ConfigVersion::new(evidence.config).map_err(error)?,
+                epoch: crate::identity::LeaderEpoch::new(evidence.epoch).map_err(error)?,
+            });
             owner_partitions[evidence.shard] += 1;
             current = change(
                 catalog,
@@ -687,6 +777,13 @@ async fn coordinate(
             #[cfg(test)]
             tests::pause(ctx, "ready").await?;
         }
+        discovered.push(crate::protocol::Topic {
+            name: t.name.clone(),
+            id: t.id,
+            internal: t.id == d.internal_topic,
+            routes,
+            route_start: ordinal,
+        });
         ordinal += t.partitions as usize;
     }
     let p = current.preconditions();
@@ -705,10 +802,20 @@ async fn coordinate(
     if current.is_bootstrapping() {
         return Err(error("bootstrap remains nonserving"));
     }
-    Ok(Serving {
-        catalog: current.preconditions(),
-        partitions: ordinal as u64,
-        owner_partitions,
-        listeners: d.listeners.clone(),
-    })
+    let identity = current.preconditions().identity;
+    let discovery = crate::protocol::Discovery {
+        broker: identity.broker_id,
+        cluster: format!("{:032x}", identity.cluster.get()),
+        topics: discovered,
+        _credit: route_credit,
+    };
+    Ok((
+        Serving {
+            catalog: current.preconditions(),
+            partitions: ordinal as u64,
+            owner_partitions,
+            listeners: d.listeners.clone(),
+        },
+        discovery,
+    ))
 }
