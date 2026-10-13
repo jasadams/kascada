@@ -1,5 +1,8 @@
 # KAS-52 receipt runner / KAS-20 acceptance map
 
+Current KAS-20 capability/acceptance map: [qualification.md](qualification.md).
+The remainder preserves KAS-52 historical observations and repair evidence.
+
 Base: c53a085eff397492c35686c9f14fb7c24304cd47. Instructions: AGENTS.md,
 CLAUDE.md, .claude/{team,build-test}.md, implementation role, coding standards,
 goals/architecture/MVP, canonical backlog-fast skill and current L2 ledger.

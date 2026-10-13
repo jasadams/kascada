@@ -11,6 +11,17 @@ use std::rc::Rc;
 
 pub(crate) const NAME: &str = ".qualification-append.authority";
 const TEMP: &str = ".qualification-append.authority.new";
+fn names(owner: &PartitionOwner) -> (String, String) {
+    let partition = owner.identity().partition.index();
+    if partition == 0 {
+        (TEMP.into(), NAME.into())
+    } else {
+        (
+            format!(".qualification-append-{partition:08}.authority.new"),
+            format!(".qualification-append-{partition:08}.authority"),
+        )
+    }
+}
 pub(crate) const LENGTH: usize = 192;
 fn error(e: impl ToString) -> WorkerError {
     WorkerError(e.to_string())
@@ -75,7 +86,8 @@ async fn read_back(
     owner: &PartitionOwner,
     expected: &[u8; LENGTH],
 ) -> Result<(FileHandle, [u8; 32]), WorkerError> {
-    let receipt = io.open_at(owner.root(), NAME, false).map_err(error)?;
+    let (_, name) = names(owner);
+    let receipt = io.open_at(owner.root(), &name, false).map_err(error)?;
     let file = receipt
         .wait()
         .map_err(error)?
@@ -102,7 +114,7 @@ async fn read_back(
         .map_err(error)?;
     drop(receipt);
     let receipt = io
-        .synchronize_existing_file(&directory, NAME, &file)
+        .synchronize_existing_file(&directory, &name, &file)
         .map_err(error)?;
     let witness = receipt
         .wait()
@@ -124,6 +136,7 @@ pub(crate) async fn issue(
     last: i64,
     recover: bool,
 ) -> Result<(EpochGrant, KnownProducerAuthority), WorkerError> {
+    let (temp, name) = names(owner);
     let expected = encode(owner, first, last)?;
     // Both grant representations and execution/root pins precede publication.
     let epoch_binding = AuthorityBinding::capture(owner, size_of::<EpochGrant>()).map_err(error)?;
@@ -175,8 +188,8 @@ pub(crate) async fn issue(
         .prepare_publication(
             &directory,
             &[],
-            TEMP,
-            NAME,
+            &temp,
+            &name,
             PublicationPolicy::NewGeneration,
             output,
         )

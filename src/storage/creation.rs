@@ -626,6 +626,60 @@ pub(crate) mod tests {
             + 'static,
         U: Future<Output = Result<(), WorkerError>> + 'static,
     {
+        check_on_partition(path, fixture, config, 0, check);
+    }
+    pub(crate) fn check_on_partition<F, U>(
+        path: &Path,
+        fixture: FixtureOwner,
+        config: BrokerConfig,
+        partition: u32,
+        check: F,
+    ) where
+        F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+            + Send
+            + Sync
+            + 'static,
+        U: Future<Output = Result<(), WorkerError>> + 'static,
+    {
+        check_owner_set(path, fixture, config, false, partition, check);
+    }
+    /// Both owners run concurrently in one Foundation with distinct partitions and a shared broker root.
+    pub(crate) fn check_on_owners<F, U>(path: &Path, config: BrokerConfig, check: F)
+    where
+        F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+            + Send
+            + Sync
+            + 'static,
+        U: Future<Output = Result<(), WorkerError>> + 'static,
+    {
+        check_owner_set(
+            path,
+            FixtureOwner {
+                boot: 1,
+                epoch: 7,
+                assignment: 1,
+                shard: 0,
+            },
+            config,
+            true,
+            0,
+            check,
+        );
+    }
+    fn check_owner_set<F, U>(
+        path: &Path,
+        fixture: FixtureOwner,
+        config: BrokerConfig,
+        all: bool,
+        partition: u32,
+        check: F,
+    ) where
+        F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+            + Send
+            + Sync
+            + 'static,
+        U: Future<Output = Result<(), WorkerError>> + 'static,
+    {
         let FixtureOwner {
             boot,
             epoch,
@@ -633,6 +687,9 @@ pub(crate) mod tests {
             shard,
         } = fixture;
         assert!(u64::try_from(shard).unwrap() < config.shards);
+        if all {
+            assert_eq!(config.shards, 2);
+        }
         let config = config.validate().unwrap();
         let driver = match std::env::var("KASCADA_TEST_DRIVER").as_deref() {
             Ok("native") => DriverMode::Native,
@@ -649,21 +706,56 @@ pub(crate) mod tests {
         .unwrap();
         let path = path.to_path_buf();
         let check = Arc::new(check);
-        let (tx, rx) = mpsc::sync_channel(1);
+        let expected = if all { config.raw().shards as usize } else { 1 };
+        let (tx, rx) = mpsc::sync_channel(expected);
+        let (root_tx, root_rx) = mpsc::sync_channel::<RootLease>(1);
+        let root_rx = Arc::new(std::sync::Mutex::new(root_rx));
         let mut f = Foundation::start(workers, move |ctx| {
+            let (root_tx, root_rx) = (root_tx.clone(), root_rx.clone());
             let (path, check, tx) = (path.clone(), check.clone(), tx.clone());
             async move {
-                if ctx.shard() == shard {
+                if all || ctx.shard() == shard {
                     let io = IoAdapter::new(&ctx).map_err(error)?;
-                    let r = RootLease::acquire(&ctx, &io, &path).map_err(error)?;
-                    let root = r
-                        .wait()
-                        .map_err(error)?
-                        .await
-                        .map_err(error)?
-                        .map_err(error)?;
-                    drop(r);
-                    let intent = definition();
+                    let root = if all && ctx.shard() != 0 {
+                        let deadline = std::time::Instant::now() + WAIT;
+                        loop {
+                            let result = root_rx.lock().unwrap().try_recv();
+                            match result {
+                                Ok(root) => break root,
+                                Err(mpsc::TryRecvError::Empty) => {
+                                    if std::time::Instant::now() >= deadline {
+                                        return Err(error("root handoff timed out"));
+                                    }
+                                    compio::time::sleep(Duration::from_millis(1)).await;
+                                }
+                                Err(e) => return Err(error(e)),
+                            }
+                        }
+                    } else {
+                        let r = RootLease::acquire(&ctx, &io, &path).map_err(error)?;
+                        let root = r
+                            .wait()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?
+                            .map_err(error)?;
+                        drop(r);
+                        if all {
+                            root_tx
+                                .try_send(root.try_clone().map_err(error)?)
+                                .map_err(error)?;
+                        }
+                        root
+                    };
+                    let mut intent = definition();
+                    let index = if all { ctx.shard() as u32 } else { partition };
+                    intent.identity.partition = PartitionId::new(
+                        intent.identity.partition.cluster(),
+                        intent.identity.partition.topic(),
+                        i32::try_from(index).map_err(error)?,
+                    )
+                    .map_err(error)?;
+                    intent.operation[0] = 5 + index as u8;
                     let binding = Binding {
                         partition: intent.identity.partition,
                         owner: ctx.token(),
@@ -705,10 +797,13 @@ pub(crate) mod tests {
             }
         })
         .unwrap();
-        let done = rx.recv_timeout(WAIT);
+        let done: Vec<_> = (0..expected).map(|_| rx.recv_timeout(WAIT)).collect();
         let report = f.drain(WAIT).unwrap();
         assert!(report.failure.is_none(), "{:?}", report.failure);
-        done.unwrap();
+        for result in done {
+            result.unwrap();
+        }
+        assert!(f.snapshot().threads_joined);
         for p in Pool::ALL {
             assert_eq!(f.memory().pool(p).used(), Capacity::ZERO, "{p:?}");
         }
