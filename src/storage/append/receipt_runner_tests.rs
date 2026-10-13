@@ -8,7 +8,7 @@ use crate::{
     runtime::WorkerError,
     storage::{
         authority::qualification,
-        creation::tests::{FixtureOwner, check_on_shard},
+        creation::tests::{FixtureOwner, check_on_partition},
     },
 };
 use sha2::{Digest, Sha256};
@@ -21,7 +21,6 @@ macro_rules! event {
         format!("{{{}}}", fields.join(","))
     }};
 }
-const DIRECTORY: &str = "topic-02020202020202020202020202020202-partition-0000000000";
 fn error(e: impl std::fmt::Debug) -> WorkerError {
     WorkerError(format!("{e:?}"))
 }
@@ -42,6 +41,49 @@ fn batch(codec: &str, sequence: i32) -> Vec<u8> {
     bytes[17..21].copy_from_slice(&crc.to_be_bytes());
     bytes
 }
+async fn retained_metadata(
+    io: &std::rc::Rc<IoAdapter>,
+    root: &crate::storage::root::RootLease,
+    directory: &str,
+    generation: u64,
+) -> Result<crate::io::FileMetadata, WorkerError> {
+    let r = io.root_directory(root).map_err(error)?;
+    let rd = r
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    drop(r);
+    let r = io
+        .open_descendant_directory(&rd, &[directory])
+        .map_err(error)?;
+    let dir = r
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    drop(r);
+    let name = format!("segment-{generation:016}.log");
+    let r = io.open_directory_file(&dir, &name).map_err(error)?;
+    let file = r
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    drop(r);
+    let r = io.named_file_metadata(&dir, &file, &name).map_err(error)?;
+    let metadata = r
+        .wait()
+        .map_err(error)?
+        .await
+        .map_err(error)?
+        .map_err(error)?;
+    drop(r);
+    Ok(metadata)
+}
 #[test]
 fn receipt_runner_child() {
     let Some(root) = std::env::var_os("KASCADA_RECEIPT_ROOT") else {
@@ -50,6 +92,11 @@ fn receipt_runner_child() {
     let phase = std::env::var("KASCADA_RECEIPT_PHASE").unwrap();
     let case = std::env::var("KASCADA_RECEIPT_CASE").unwrap();
     let codec = std::env::var("KASCADA_RECEIPT_CODEC").unwrap();
+    if case == "concurrent" {
+        assert_eq!(phase, "write");
+        concurrent_child(PathBuf::from(root), codec);
+        return;
+    }
     let shard = std::env::var("KASCADA_RECEIPT_SHARD")
         .unwrap()
         .parse()
@@ -65,6 +112,8 @@ fn receipt_runner_child() {
             | "pressure"
             | "write-error"
             | "unsealed"
+            | "ordinary"
+            | "emergency"
     ));
     // All blocking stdout lives on this bounded host notifier, never the shard.
     let (sender, receiver) = mpsc::sync_channel::<String>(8);
@@ -80,7 +129,12 @@ fn receipt_runner_child() {
         panic!("receipt adapter failed to complete");
     });
     let completed = sender.clone();
-    check_on_shard(
+    let partition: u32 = std::env::var("KASCADA_RECEIPT_PARTITION")
+        .unwrap_or_else(|_| "0".into())
+        .parse()
+        .unwrap();
+    let directory = format!("topic-02020202020202020202020202020202-partition-{partition:010}");
+    check_on_partition(
         &PathBuf::from(root),
         FixtureOwner {
             boot: 1,
@@ -92,9 +146,11 @@ fn receipt_runner_child() {
             shards: 2,
             ..Default::default()
         },
+        partition,
         move |ctx, io, root, owner, intent| {
             let (phase, case, codec, sender) =
                 (phase.clone(), case.clone(), codec.clone(), sender.clone());
+            let directory = directory.clone();
             let task_ctx = ctx.clone();
             async move {
                 let work = async move {
@@ -105,6 +161,36 @@ fn receipt_runner_child() {
                     let grants =
                         qualification::issue(&ctx, &io, &owner, 42, 46, phase != "write").await?;
                     let binding = owner.binding().clone();
+                    let mut emergency = Vec::new();
+                    if case == "emergency" {
+                        let limits = ctx.config().disk_limits();
+                        let before = ctx.disk().emergency_used();
+                        assert_eq!(before, Capacity::ZERO);
+                        emergency.push(
+                            ctx.disk()
+                                .try_reserve_emergency(limits.emergency_bytes)
+                                .map_err(error)?,
+                        );
+                        assert!(ctx.disk().try_reserve_emergency(1).is_err());
+                        assert_eq!(ctx.disk().emergency_used().bytes, limits.emergency_bytes);
+                        drop(emergency.pop());
+                        assert_eq!(ctx.disk().emergency_used(), Capacity::ZERO);
+                        for _ in 0..limits.emergency_objects {
+                            emergency.push(ctx.disk().try_reserve_emergency(0).map_err(error)?);
+                        }
+                        let full = ctx.disk().ordinary_used();
+                        assert!(ctx.disk().try_reserve_emergency(1).is_err());
+                        assert_eq!(ctx.disk().ordinary_used(), full);
+                        assert_eq!(ctx.disk().emergency_used(), Capacity::ZERO);
+                        drop(emergency.pop());
+                        emergency.push(
+                            ctx.disk()
+                                .try_reserve_emergency(limits.emergency_bytes)
+                                .map_err(error)?,
+                        );
+                        assert_eq!(ctx.disk().ordinary_used(), full);
+                        sender.try_send(event!({"kind":"reserve_exhaustion", "stage":phase,"pool":"emergency","bytes":limits.emergency_bytes,"objects":limits.emergency_objects,"mechanism":"synthetic-pending-unused-reservations","funded_mutation":"unavailable-no-storage-consumer"})).map_err(error)?;
+                    }
                     let mut sync_gate = None;
                     let handle = if phase != "write" {
                         let r = io.root_directory(&root).map_err(error)?;
@@ -116,7 +202,7 @@ fn receipt_runner_child() {
                             .map_err(error)?;
                         drop(r);
                         let r = io
-                            .open_descendant_directory(&rd, &[DIRECTORY])
+                            .open_descendant_directory(&rd, &[&directory])
                             .map_err(error)?;
                         let dir = r
                             .wait()
@@ -129,7 +215,7 @@ fn receipt_runner_child() {
                             owner,
                             io.clone(),
                             &rd,
-                            &[DIRECTORY],
+                            &[&directory],
                             &dir,
                             RecoveryOrigin {
                                 epoch: 7,
@@ -255,6 +341,56 @@ fn receipt_runner_child() {
                         sender.try_send(event!({"kind":"recovered", "restored_c":restored,"c":c,"checkpoint":checkpoint_generation})).map_err(error)?;
                     } else {
                         let source = batch(&codec, 2147483646);
+                        if case == "ordinary" {
+                            use crate::disk::DiskClass;
+                            let before = handle.frontiers();
+                            let retained = ctx.disk().category_used(DiskClass::Log);
+                            let available = ctx.config().disk_limits().log_bytes - retained;
+                            let held = ctx
+                                .disk()
+                                .try_reserve_class(DiskClass::Log, available)
+                                .map_err(error)?;
+                            let proof = actor_native(&ctx, &handle, &source).await?;
+                            let rejected = handle
+                                .submit(
+                                    proof,
+                                    binding.clone(),
+                                    Instant::now() + Duration::from_secs(5),
+                                )
+                                .map_err(|(_, e)| error(e))?
+                                .await
+                                .unwrap_err();
+                            assert!(matches!(rejected.error, AppendError::Pressure));
+                            assert!(rejected.native.is_some());
+                            drop(rejected);
+                            assert_eq!(handle.frontiers(), before);
+                            assert_eq!(
+                                ctx.disk().category_used(DiskClass::Log),
+                                ctx.config().disk_limits().log_bytes
+                            );
+                            assert_eq!(ctx.disk().emergency_used(), Capacity::ZERO);
+                            drop(held);
+                            assert_eq!(ctx.disk().category_used(DiskClass::Log), retained);
+                            let temporary = ctx.disk().category_used(DiskClass::Temporary);
+                            let held = ctx
+                                .disk()
+                                .try_reserve_class(
+                                    DiskClass::Temporary,
+                                    ctx.config().disk_limits().temporary_bytes - temporary,
+                                )
+                                .map_err(error)?;
+                            assert!(matches!(
+                                handle.checkpoint([90; 16]).map_err(error)?.await,
+                                Err(AppendError::Pressure)
+                            ));
+
+                            assert_eq!(handle.frontiers(), before);
+                            assert_eq!(ctx.disk().category_used(DiskClass::Log), retained);
+                            assert_eq!(ctx.disk().emergency_used(), Capacity::ZERO);
+                            drop(held);
+                            assert_eq!(ctx.disk().category_used(DiskClass::Temporary), temporary);
+                            sender.try_send(event!({"kind":"reserve_exhaustion","pool":"ordinary-Log-and-Temporary","mechanism":"synthetic-pending-unused-reservations","outcome":"prewrite-Pressure-native-returned","source_generation":before.source_generation,"a":before.a,"c":before.c,"retained_log_bytes":retained})).map_err(error)?;
+                        }
                         let proof = actor_native(&ctx, &handle, &source).await?;
                         let ticket = handle
                             .submit(
@@ -297,7 +433,7 @@ fn receipt_runner_child() {
                                 drop(ticket);
                                 gate.release();
                                 handle.flush().map_err(error)?.await.map_err(error)?;
-                                assert_eq!(handle.frontiers().c, 3);
+                                assert_eq!((handle.frontiers().d, handle.frontiers().c), (3, 3));
                                 sender.try_send(event!({"kind":"unknown", "operation":"append-0", "mechanism":"dropped-ticket-flushed"})).map_err(error)?;
                             } else {
                                 gate.release();
@@ -311,6 +447,79 @@ fn receipt_runner_child() {
                         } else {
                             let receipt = ticket.await.map_err(|e| error(e.error))?;
                             sender.try_send(event!({"kind":"receipt", "operation":"append-0", "base":receipt.base_offset,"last":receipt.last_offset,"content_sha256":hash(&source[61..]),"image_sha256":receipt.image_sha256,"group_sequence":receipt.group_sequence,"source_generation":handle.frontiers().source_generation})).map_err(error)?;
+                        }
+                        if case == "ordinary" {
+                            use crate::disk::DiskClass;
+                            let before = handle.frontiers();
+                            let physical =
+                                retained_metadata(&io, &root, &directory, before.source_generation)
+                                    .await?;
+                            let original =
+                                handle.readback(0).map_err(error)?.await.map_err(error)?;
+                            let content = hash(
+                                original
+                                    .native()
+                                    .ok_or_else(|| error("committed prefix missing"))?,
+                            );
+                            drop(original);
+                            let retained = ctx.disk().category_used(DiskClass::Log);
+                            let held = ctx
+                                .disk()
+                                .try_reserve_class(
+                                    DiskClass::Log,
+                                    ctx.config().disk_limits().log_bytes - retained,
+                                )
+                                .map_err(error)?;
+                            let next = batch(&codec, 1);
+                            let proof = actor_native(&ctx, &handle, &next).await?;
+                            let rejected = handle
+                                .submit(
+                                    proof,
+                                    binding.clone(),
+                                    Instant::now() + Duration::from_secs(5),
+                                )
+                                .map_err(|(_, e)| error(e))?
+                                .await
+                                .unwrap_err();
+                            assert!(
+                                matches!(rejected.error, AppendError::Pressure)
+                                    && rejected.native.is_some()
+                            );
+                            drop(rejected);
+                            assert_eq!(handle.frontiers(), before);
+                            drop(held);
+                            assert_eq!(ctx.disk().category_used(DiskClass::Log), retained);
+                            let temporary = ctx.disk().category_used(DiskClass::Temporary);
+                            let held = ctx
+                                .disk()
+                                .try_reserve_class(
+                                    DiskClass::Temporary,
+                                    ctx.config().disk_limits().temporary_bytes - temporary,
+                                )
+                                .map_err(error)?;
+                            assert!(matches!(
+                                handle.roll([88; 16]).map_err(error)?.await,
+                                Err(AppendError::Pressure)
+                            ));
+                            assert_eq!(handle.frontiers(), before);
+                            drop(held);
+                            assert_eq!(ctx.disk().category_used(DiskClass::Temporary), temporary);
+                            let original =
+                                handle.readback(0).map_err(error)?.await.map_err(error)?;
+                            assert_eq!(
+                                hash(
+                                    original
+                                        .native()
+                                        .ok_or_else(|| error("prefix lost after refusal"))?
+                                ),
+                                content
+                            );
+                            assert_eq!(
+                                retained_metadata(&io, &root, &directory, before.source_generation)
+                                    .await?,
+                                physical
+                            );
+                            sender.try_send(event!({"kind":"retained_prefix","c":before.c,"source_generation":before.source_generation,"content_sha256":content,"root_device":root.identity().device(),"root_inode":root.identity().inode(),"retained_log_bytes":retained,"file_device":physical.device,"file_inode":physical.inode,"file_bytes":physical.length,"file_links":physical.links})).map_err(error)?;
                         }
                         if case == "kill" {
                             sender.try_send(event!({"kind":"kill_gate", "mechanism":"actual-SIGKILL-after-receipt"})).map_err(error)?;
@@ -366,6 +575,15 @@ fn receipt_runner_child() {
                         }
                     }
                     drop(handle);
+                    if case == "emergency" {
+                        assert_eq!(
+                            ctx.disk().emergency_used().bytes,
+                            ctx.config().disk_limits().emergency_bytes
+                        );
+                        drop(emergency);
+                        assert_eq!(ctx.disk().emergency_used(), Capacity::ZERO);
+                        sender.try_send(event!({"kind":"reserve_refund","pool":"emergency","bytes":0,"ordinary_mutation":"completed-without-emergency-borrowing"})).map_err(error)?;
+                    }
                     Ok(())
                 };
                 wait_test(launch_test(&ctx, work)?).await
@@ -375,6 +593,215 @@ fn receipt_runner_child() {
     // This event follows actual Foundation drain and zero count/byte lease checks.
     // The host ledger does not infer receipts from this success event.
     // The closure's sender is gone; use a separate stdout only after shard join.
+    completed.try_send(event!({"kind":"done"})).unwrap();
+    notifier.join().unwrap();
+}
+
+/// Cross-owner coordination contains flags only, never partition state or receipts.
+struct ReleaseSync<'a>(&'a crate::io::append_parts::qualification::SyncGate);
+impl Drop for ReleaseSync<'_> {
+    fn drop(&mut self) {
+        self.0.release();
+    }
+}
+fn concurrent_child(root: PathBuf, codec: String) {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicUsize, Ordering},
+    };
+    let progress = Arc::new(AtomicUsize::new(0));
+    let (sender, receiver) = mpsc::sync_channel::<String>(128);
+    let notifier = std::thread::spawn(move || {
+        while let Ok(event) = receiver.recv_timeout(Duration::from_secs(30)) {
+            let mut out = std::io::stdout().lock();
+            writeln!(out, "KASCADA_RECEIPT_EVENT {event}").unwrap();
+            out.flush().unwrap();
+            if event == "{\"kind\":\"done\"}" {
+                return;
+            }
+        }
+        panic!("concurrent adapter incomplete");
+    });
+    let completed = sender.clone();
+    crate::storage::creation::tests::check_on_owners(
+        &root,
+        BrokerConfig {
+            shards: 2,
+            ..Default::default()
+        },
+        move |ctx, io, root, owner, intent| {
+            let (codec, sender, progress) = (codec.clone(), sender.clone(), progress.clone());
+            let task_ctx = ctx.clone();
+            async move {
+                let task_progress = progress.clone();
+                let failed_progress = progress.clone();
+                let failed_sender = sender.clone();
+                let work = async move {
+                    let ctx = task_ctx;
+                    let shard = ctx.shard();
+                    sender
+                        .try_send(event!({"kind":"owner", "shard":shard}))
+                        .map_err(error)?;
+                    let (_, known) = qualification::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                    let binding = owner.binding().clone();
+                    let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                    let gate = crate::io::append_parts::qualification::SyncGate::prepare(&ctx)
+                        .map_err(error)?;
+                    let _release = ReleaseSync(&gate);
+                    let handle = AppendHandle::start_sync_fixture(
+                        partition,
+                        io.clone(),
+                        Some(known),
+                        2,
+                        gate.try_clone().map_err(error)?,
+                        None,
+                    )
+                    .await
+                    .map_err(error)?;
+                    handle.ready().await.map_err(error)?;
+                    let source = batch(&codec, 2147483646);
+                    let proof = actor_native(&ctx, &handle, &source).await?;
+                    if shard == 1 {
+                        let deadline = Instant::now() + Duration::from_secs(5);
+                        while task_progress.load(Ordering::Acquire) < 1 {
+                            assert!(Instant::now() < deadline, "hot pressure never reached");
+                            compio::time::sleep(Duration::from_millis(1)).await;
+                        }
+                        gate.release();
+                        let receipt = handle
+                            .submit(proof, binding, Instant::now() + Duration::from_secs(5))
+                            .map_err(|(_, e)| error(e))?
+                            .await
+                            .map_err(|e| error(e.error))?;
+                        assert_eq!(task_progress.load(Ordering::Acquire), 1);
+                        sender.try_send(event!({"kind":"receipt", "shard":shard,"operation":"cold-0", "base":receipt.base_offset,"last":receipt.last_offset,"content_sha256":hash(&source[61..]),"image_sha256":receipt.image_sha256,"group_sequence":receipt.group_sequence,"source_generation":handle.frontiers().source_generation})).map_err(error)?;
+                        sender.try_send(event!({"kind":"cold_progress", "shard":shard,"hot_pending":true,"committed":handle.frontiers().c,"deadline_ms":5000})).map_err(error)?;
+                        sender.try_send(event!({"kind":"timings", "shard":shard,"queue_write_hold_sync_ns":gate.timings_ns(),"group":"unavailable-no-collector-hook"})).map_err(error)?;
+                        task_progress.store(2, Ordering::Release);
+                        ctx.stop()?.await;
+                    } else {
+                        let first = handle
+                            .submit(
+                                proof,
+                                binding.clone(),
+                                Instant::now() + Duration::from_secs(5),
+                            )
+                            .map_err(|(_, e)| error(e))?;
+                        let deadline = Instant::now() + Duration::from_secs(5);
+                        while !gate.is_entered() {
+                            assert!(Instant::now() < deadline, "hot completion hold not reached");
+                            compio::time::sleep(Duration::from_millis(1)).await;
+                        }
+                        let mut tickets = Vec::with_capacity(32);
+                        tickets.push(first);
+                        let mut refused = 0;
+                        // Exactly 40 attempts; every queued operation owns its source and slot.
+                        for _ in 0..40 {
+                            let proof = actor_native(&ctx, &handle, &source).await?;
+                            match handle.submit(
+                                proof,
+                                binding.clone(),
+                                Instant::now() + Duration::from_secs(5),
+                            ) {
+                                Ok(ticket) => tickets.push(ticket),
+                                Err((proof, AppendError::Pressure)) => {
+                                    drop(proof);
+                                    refused += 1;
+                                }
+                                Err((_, e)) => return Err(error(e)),
+                            }
+                        }
+                        assert!(refused > 0 && tickets.len() <= 32);
+                        assert_eq!((handle.frontiers().a, handle.frontiers().c), (3, 0));
+                        sender.try_send(event!({"kind":"hot_pressure", "shard":shard,"accepted":tickets.len(),"preaccept_refusals":refused,"attempts":41,"mechanism":"bounded-mailbox-with-injected-presync-hold"})).map_err(error)?;
+                        task_progress.store(1, Ordering::Release);
+                        ctx.stop()?.await;
+                        assert_eq!(task_progress.load(Ordering::Acquire), 2);
+                        let native = ctx.memory().pool(crate::resources::Pool::Native).used();
+                        let jobs = ctx
+                            .counts()
+                            .budget(crate::resources::Count::FileJobs)
+                            .used();
+                        assert!(native.bytes > 0 && jobs.items > 0);
+                        assert!(ctx.is_closing() && ctx.validate(&ctx.token()).is_err());
+                        assert_eq!(io.snapshot().sync_active, 1);
+                        assert!(
+                            std::future::Future::poll(
+                                std::pin::Pin::new(tickets.first_mut().unwrap()),
+                                &mut std::task::Context::from_waker(std::task::Waker::noop())
+                            )
+                            .is_pending()
+                        );
+                        compio::time::sleep(Duration::from_millis(10)).await;
+                        assert_eq!((handle.frontiers().a, handle.frontiers().c), (3, 0));
+                        assert!(gate.is_entered() && gate.failure_code().is_none());
+                        assert_eq!(handle.frontiers().d, 0);
+                        let local_io = io.snapshot();
+                        assert_eq!((local_io.sync_active, local_io.lane_running), (1, 1));
+                        assert!(
+                            local_io.jobs.current.bytes >= source.len() as u64
+                                && local_io.jobs.current.items >= 1
+                        );
+                        assert!(
+                            ctx.memory()
+                                .pool(crate::resources::Pool::Native)
+                                .used()
+                                .bytes
+                                >= local_io.jobs.current.bytes
+                        );
+                        assert!(
+                            ctx.memory()
+                                .pool(crate::resources::Pool::Ingress)
+                                .used()
+                                .bytes
+                                >= source.len() as u64
+                        );
+                        assert!(
+                            std::future::Future::poll(
+                                std::pin::Pin::new(tickets.first_mut().unwrap()),
+                                &mut std::task::Context::from_waker(std::task::Waker::noop())
+                            )
+                            .is_pending()
+                        );
+                        assert!(matches!(handle.flush(), Err(AppendError::Closed)));
+                        sender.try_send(event!({"kind":"closing_stall", "shard":shard,"a":3,"c":0,"native_bytes":native.bytes,"file_jobs":jobs.items,"local_io_bytes":local_io.jobs.current.bytes,"injected_hold_ms":10})).map_err(error)?;
+                        gate.release();
+                        for (operation, ticket) in tickets.into_iter().enumerate() {
+                            let receipt = ticket.await.map_err(|e| error(e.error))?;
+                            sender.try_send(event!({"kind":"receipt", "shard":shard,"operation":format!("hot-{operation}"), "base":receipt.base_offset,"last":receipt.last_offset,"content_sha256":hash(&source[61..]),"image_sha256":receipt.image_sha256,"group_sequence":receipt.group_sequence,"source_generation":handle.frontiers().source_generation})).map_err(error)?;
+                        }
+                        assert_eq!((handle.frontiers().d, handle.frontiers().c), (3, 3));
+                        sender.try_send(event!({"kind":"timings", "shard":shard,"queue_write_hold_sync_ns":gate.timings_ns(),"group":"unavailable-no-collector-hook"})).map_err(error)?;
+                    }
+                    drop(handle);
+                    Ok(())
+                };
+                // The factory returns with hot accepted custody held; the helper then
+                // actually closes/drains this same Foundation and joins both owners.
+                let monitored = async move {
+                    let result = work.await;
+                    if let Err(ref failure) = result {
+                        let _ = failed_sender.try_send(event!({"kind":"qualification_failure", "error":format!("{failure:?}")}));
+                        failed_progress.store(usize::MAX, Ordering::Release);
+                    }
+                    result
+                };
+                ctx.reserve_task(size_of_val(&monitored))
+                    .map_err(error)?
+                    .launch(monitored)
+                    .map_err(|(_, _, e)| error(e))?;
+                let deadline = Instant::now() + Duration::from_secs(5);
+                while progress.load(Ordering::Acquire) < 2 {
+                    assert!(Instant::now() < deadline, "cold progress bound exceeded");
+                    compio::time::sleep(Duration::from_millis(1)).await;
+                }
+                Ok(())
+            }
+        },
+    );
+    completed
+        .try_send(event!({"kind":"joined", "owners":2,"volatile_count_bytes_zero":true}))
+        .unwrap();
     completed.try_send(event!({"kind":"done"})).unwrap();
     notifier.join().unwrap();
 }

@@ -130,6 +130,10 @@ impl IoAdapter {
                         .queued_high_water
                         .set(job.adapter.lanes.queued_high_water.get().max(queue.len()));
                 }
+                #[cfg(test)]
+                if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
+                    gate.boundary(0);
+                }
                 let _lane = lane(job.adapter.lanes.clone(), job.slot).await;
                 let _sync_lane = SyncLane::acquire(job.adapter.clone());
                 let done = run_parts(
@@ -384,6 +388,10 @@ async fn run_parts(
         start,
         ..
     } = binding;
+    #[cfg(test)]
+    if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
+        gate.boundary(1);
+    }
     let mut view = ReadonlyGroup { group, piece: 0 };
     let mut completed = 0;
     loop {
@@ -428,8 +436,10 @@ async fn run_parts(
         pause.wait().await;
     }
     #[cfg(test)]
-    if let Some(gate) = hooks.as_mut().and_then(|h| h.sync_gate.take()) {
+    if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
+        gate.boundary(2);
         gate.wait_release().await;
+        gate.boundary(3);
     }
     #[cfg(test)]
     let result = match hooks.as_mut().and_then(|h| h.sync_error.take()) {
@@ -438,6 +448,10 @@ async fn run_parts(
     };
     #[cfg(not(test))]
     let result = sync_owned(&handle, true, &mut waiter).await;
+    #[cfg(test)]
+    if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
+        gate.boundary(4);
+    }
     let failed_stage = result
         .as_ref()
         .err()

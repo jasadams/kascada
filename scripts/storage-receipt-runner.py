@@ -23,7 +23,7 @@ import checkpoint_oracle as checkpoint_oracle
 
 TEST = "storage::append::receipt_runner_tests::receipt_runner_child"
 DIRECTORY = "topic-02020202020202020202020202020202-partition-0000000000"
-CASES = ("clean", "kill", "interrupted", "lost", "publication", "pressure", "write-error", "unsealed")
+CASES = ("clean", "kill", "interrupted", "lost", "publication", "pressure", "write-error", "unsealed", "concurrent", "ordinary", "emergency")
 
 
 def sha(data):
@@ -39,15 +39,16 @@ def persist(path, value):
         os.fsync(out.fileno())
 
 
-def child(binary, directory, phase, codec, shard, case, driver, timeout):
-    env = dict(os.environ, KASCADA_RECEIPT_ROOT=str(directory / "broker"),
+def child(binary, directory, phase, codec, shard, case, driver, timeout, partition=0):
+    env = dict(os.environ, KASCADA_RECEIPT_ROOT=str((directory / "broker").resolve(strict=True)),
                KASCADA_RECEIPT_PHASE=phase, KASCADA_RECEIPT_CODEC=codec,
                KASCADA_RECEIPT_SHARD=str(shard), KASCADA_RECEIPT_CASE=case,
-               KASCADA_TEST_DRIVER=driver)
+               KASCADA_TEST_DRIVER=driver, KASCADA_RECEIPT_PARTITION=str(partition))
     events = []
     killed = False
     deadline = time.monotonic() + timeout
     log = directory / f"{phase}.log"
+    concurrent = case == "concurrent" and phase == "write"
     saved_exit = False
     with log.open("wb") as output:
         proc = subprocess.Popen([str(binary), "--exact", TEST, "--nocapture", "--test-threads=1"],
@@ -79,7 +80,8 @@ def child(binary, directory, phase, codec, shard, case, driver, timeout):
                         events.append(event)
                         persist(directory / "events.jsonl", dict(phase=phase, **event))
                         if event["kind"] == "receipt":
-                            persist(directory / "receipts.jsonl", dict(codec=codec, shard=shard, **event))
+                            target = directory / f"owner-{event['shard']}" if concurrent else directory
+                            persist(target / "receipts.jsonl", {"codec":codec, "shard":shard, **event})
                         if event["kind"] == "kill_gate":
                             assert phase == "write" and case in ("kill", "interrupted", "unsealed")
                             proc.kill()  # exact owned Popen child; actual SIGKILL
@@ -88,8 +90,13 @@ def child(binary, directory, phase, codec, shard, case, driver, timeout):
             persist(directory / "exits.jsonl", dict(phase=phase, exit=code, killed=killed))
             saved_exit = True
             assert code == (-signal.SIGKILL if killed else 0), f"{phase} exit {code}; see {log}"
-            assert any(e["kind"] == "owner" and e["shard"] == shard for e in events)
+            if concurrent:
+                validate_concurrent(events)
+            else:
+                assert any(e["kind"] == "owner" and e["shard"] == shard for e in events)
             assert killed or any(e["kind"] == "done" for e in events), "missing drained completion"
+            if case == "emergency" or (case == "ordinary" and phase == "write"):
+                validate_reserve(events, case)
             return events
         finally:
             selector.close()
@@ -112,10 +119,10 @@ def compare_observations(receipts, retained, reads, group_hashes):
         assert group_hashes.get((receipt["source_generation"], receipt["group_sequence"])) == bytes(receipt["image_sha256"]).hex(), "observed committed image hash missing/corrupt"
 
 
-def verify(directory, codec, recovery_events, readback_events=None):
+def verify(directory, codec, recovery_events, readback_events=None, partition=0):
     if readback_events is None:
         readback_events = recovery_events
-    root = directory / "broker" / DIRECTORY
+    root = directory / "broker" / (DIRECTORY[:-10] + f"{partition:010}")
     original = (REPO / f"tools/codec-fixtures/vectors/java-{codec}.batch").read_bytes()
     evidence = json.loads((REPO / "tools/codec-fixtures/vectors/java-decoder-evidence.json").read_text())
     # This original is pinned to independent Java decode evidence. Only assigned
@@ -196,9 +203,80 @@ def verify(directory, codec, recovery_events, readback_events=None):
     else:
         raise AssertionError("corrupted retained source accepted")
     return dict(negative_controls=2, observed_receipts=len(receipts), retained_ranges=len(retained),
-                unknown_ranges=len(retained) - len(receipts), c=reduced["c"],
+                unknown_ranges=len(set(retained) - {(r["base"], r["last"]) for r in receipts}), c=reduced["c"],
                 independent_reducer=reduced, state=state)
 
+
+
+
+def validate_reserve(events, case):
+    pressure = [e for e in events if e["kind"] == "reserve_exhaustion"]
+    assert len(pressure) == 1, "missing reserve exhaustion observation"
+    if case == "ordinary":
+        assert pressure[0]["outcome"] == "prewrite-Pressure-native-returned"
+        assert pressure[0]["a"] == pressure[0]["c"] == 0
+        prefix = next(e for e in events if e["kind"] == "retained_prefix")
+        assert prefix["c"] == 3 and prefix["retained_log_bytes"] > 0
+        assert prefix["root_inode"] > 0 and len(prefix["content_sha256"]) == 64
+    else:
+        assert pressure[0]["bytes"] > 0 and pressure[0]["objects"] > 0
+        assert pressure[0]["funded_mutation"] == "unavailable-no-storage-consumer"
+        refunds = [e for e in events if e["kind"] == "reserve_refund"]
+        assert len(refunds) == 1 and refunds[0]["bytes"] == 0, "missing exact pending reserve refund"
+
+def validate_concurrent(events):
+    """Observer rejects absence/reordering/fabricated completion of required boundaries."""
+    assert {e["shard"] for e in events if e["kind"] == "owner"} == {0, 1}, "missing concurrent owner"
+    kinds = [e["kind"] for e in events]
+    hot = next(e for e in events if e["kind"] == "hot_pressure")
+    assert hot["shard"] == 0 and 0 < hot["accepted"] <= 32
+    assert hot["preaccept_refusals"] > 0 and hot["accepted"] + hot["preaccept_refusals"] == hot["attempts"]
+    cold = next(e for e in events if e["kind"] == "cold_progress")
+    assert cold["shard"] == 1 and cold["hot_pending"] and cold["committed"] == 3, "missing cold committed progress"
+    assert kinds.index("hot_pressure") < kinds.index("cold_progress") < kinds.index("closing_stall") < kinds.index("joined"), "invalid concurrent boundary order"
+    stall = next(e for e in events if e["kind"] == "closing_stall")
+    assert stall["a"] == 3 and stall["c"] == 0 and stall["native_bytes"] > 0 and stall["file_jobs"] > 0
+    joined = next(e for e in events if e["kind"] == "joined")
+    assert joined["owners"] == 2 and joined["volatile_count_bytes_zero"], "missing aggregate join reconciliation"
+    receipts = [e for e in events if e["kind"] == "receipt"]
+    assert sum(e["shard"] == 0 for e in receipts) == hot["accepted"], "hot terminal receipts missing"
+    assert sum(e["shard"] == 1 for e in receipts) == 1
+    assert all(e["shard"] != 0 for e in events[:kinds.index("closing_stall")] if e["kind"] == "receipt"), "hot acknowledged during hold"
+    assert {e["shard"] for e in events if e["kind"] == "timings"} == {0, 1}
+    for observation in (e for e in events if e["kind"] == "timings"):
+        assert len(observation["queue_write_hold_sync_ns"]) == 4
+        assert all(isinstance(n, int) and n >= 0 for n in observation["queue_write_hold_sync_ns"])
+        assert observation["group"] == "unavailable-no-collector-hook"
+
+
+def concurrent(binary, output, codec, driver, timeout):
+    directory = output / f"{codec}-concurrent"
+    directory.mkdir()
+    (directory / "broker").mkdir()
+    for shard in (0, 1):
+        (directory / f"owner-{shard}").mkdir()
+    result = dict(codec=codec, case="concurrent", shards=[0, 1])
+    try:
+        writes = child(binary, directory, "write", codec, 0, "concurrent", driver, timeout)
+        result["concurrent_events"] = writes
+        result["owners"] = []
+        for shard in (0, 1):
+            owner = directory / f"owner-{shard}"
+            # Ledger stays outside broker roots; recovery is a new actual process.
+            (owner / "broker").symlink_to(directory / "broker", target_is_directory=True)
+            events = child(binary, owner, "recover", codec, shard, "clean", driver, timeout, partition=shard)
+            observed = verify(owner, codec, events, partition=shard)
+            second = child(binary, owner, "verify", codec, shard, "clean", driver, timeout, partition=shard)
+            again = verify(owner, codec, events, second, partition=shard)
+            assert again["independent_reducer"] == observed["independent_reducer"]
+            assert again["state"] == observed["state"]
+            assert next(e["restored_c"] for e in second if e["kind"] == "recovered") == observed["c"]
+            result["owners"].append(dict(shard=shard, second_actual_reopen=True, **observed))
+        result["passed"] = True
+    except Exception as error:
+        result.update(passed=False, error=f"{type(error).__name__}: {error}")
+    print(json.dumps({k:v for k,v in result.items() if k not in ("owners", "concurrent_events")}), flush=True)
+    return [result]
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -214,13 +292,17 @@ def main():
     source = {str(p.relative_to(REPO)): sha(p.read_bytes()) for p in sorted((REPO / "src").rglob("*.rs"))}
     provenance = dict(binary=str(binary), binary_sha256=sha(binary.read_bytes()), source_sha256=source,
                       driver=args.driver, command=sys.argv, base=subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=REPO, text=True).strip(),
-                      scope="supplied-authority engine fixture; process crash, not physical power loss; sequential distinct shard owners, not fairness")
+                      scope="supplied-authority engine fixture; process crash, not physical power loss; sequential cases plus explicit concurrent shared-Foundation case")
     provenance["runner_sha256"] = sha(Path(__file__).read_bytes())
     (args.output / "provenance.json").write_text(json.dumps(provenance, sort_keys=True, indent=2) + "\n")
     results = []
     for codec in ("none", "lz4"):
         for shard in (0, 1):
             for case in args.cases:
+                if case == "concurrent":
+                    if shard == 0:
+                        results.extend(concurrent(binary, args.output, codec, args.driver, args.timeout))
+                    continue
                 directory = args.output / f"{codec}-owner-{shard}-{case}"
                 directory.mkdir()
                 (directory / "broker").mkdir()

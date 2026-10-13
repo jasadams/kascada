@@ -9,6 +9,7 @@ use std::{
     future::poll_fn,
     sync::Mutex,
     task::{Poll, Waker},
+    time::Instant,
 };
 struct State {
     entered: bool,
@@ -18,6 +19,7 @@ struct State {
     error: Option<i32>,
     first_write: Option<super::super::transfer_tests::Script>,
     trace: Option<super::super::transfer_tests::Trace>,
+    boundaries: [Option<Instant>; 5],
 }
 pub(crate) struct SyncGate(LeasedArc<Mutex<State>>);
 impl SyncGate {
@@ -34,6 +36,7 @@ impl SyncGate {
                 error: None,
                 first_write: None,
                 trace: None,
+                boundaries: [None; 5],
             }),
         )
         .map(Self)
@@ -95,7 +98,23 @@ impl SyncGate {
             wake.wake();
         }
     }
-    pub(super) async fn wait_release(self) {
+    pub(super) fn boundary(&self, index: usize) {
+        self.0.get().lock().unwrap().boundaries[index] = Some(Instant::now());
+    }
+    /// Ready-to-lane, piece writes, injected hold, actual fdatasync; nanoseconds.
+    pub(crate) fn timings_ns(&self) -> [u64; 4] {
+        let state = self.0.get().lock().unwrap();
+        std::array::from_fn(|i| {
+            u64::try_from(
+                state.boundaries[i + 1]
+                    .unwrap()
+                    .duration_since(state.boundaries[i].unwrap())
+                    .as_nanos(),
+            )
+            .unwrap()
+        })
+    }
+    pub(super) async fn wait_release(&self) {
         let wake = {
             let mut state = self.0.get().lock().unwrap();
             state.entered = true;
