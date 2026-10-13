@@ -1,0 +1,10 @@
+Initial ad hoc CLI qualification attempt: exit 1.
+Actual polling format succeeded, then evidence inspection failed:
+Traceback (most recent call last):
+  File "<stdin>", line 24, in <module>
+sqlite3.OperationalError: no such table: identity
+
+The evidence harness assumed an identity table; current schema uses authority.
+Its isolated TemporaryDirectory was cleaned on exception. No production failure
+or product repair is inferred. The committed runner uses the actual table and
+independently checks stable identities/configuration/intents across reopen/refusal.
