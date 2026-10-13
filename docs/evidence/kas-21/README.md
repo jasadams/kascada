@@ -72,7 +72,7 @@ run and are not persistent deployment paths.
 
 ## Failure inventory and limits
 
-No selected product check failed. [harness-error.log](harness-error.log) retains
+No selected scoped product check failed. [harness-error.log](harness-error.log) retains
 one initial ad hoc evidence inspection failure after successful format: the
 harness queried `identity` instead of the actual `authority` table. The evidence
 runner was corrected and the complete 13-case inventory then passed. No broker
@@ -80,10 +80,46 @@ behavior or assertion was weakened. No deliberate capability deferrals.
 
 Child maps retain historical default-parallel/Native intermittent failures and
 their unresolved causes; these scoped serial results neither erase those failures
-nor establish their cause. Full-package default-parallel/one-CPU constrained
-storage matrices were not repeated: KAS-20 owns constrained storage qualification,
-and executable broker source is unchanged here. Serial selection is a test-resource
-configuration, not a change to broker guarantees.
+nor establish their cause. The default-parallel all-target inventory below was
+added after hosted CI failed; one-CPU constrained storage matrices were not repeated:
+KAS-20 owns constrained storage qualification, and executable broker source is
+unchanged here. Serial selection is a test-resource configuration, not a change
+to broker guarantees.
+
+### First hosted failure and bounded diagnosis
+
+PR head `bcf2cd4e93a68efd5598c820d1f21afd03a4db9d`, hosted run
+`38379042399`, failed Rust tests (exit 101): 442 library tests passed, 1 failed,
+1 explicit subprocess child ignored. Workflow tooling passed. Cargo failfast
+prevented later test executables from running in that hosted attempt. The failure
+was `storage::reconciliation_custody::tests::sealed_preaccept_pressure_wrong_key_and_alias_return_original_custody`,
+reported by the generic fixture at `src/storage/creation.rs:891:9` as
+`Some(WorkerError("Cpu(Pressure)"))`. This failed attempt remains failure evidence.
+
+[ci-diagnosis.log](ci-diagnosis.log) records exact commands, all result groups,
+base/PR source parity and hashes/paths of complete original logs. Existing source,
+Cargo manifests/lock, vendor, scripts and CI workflow have identical Git object
+IDs on fetched base and PR head; only this evidence directory changed. Therefore
+the current worktree/compiled executable inputs are a verified byte-identical
+base comparison, without an unnecessary duplicate cold build.
+
+- CI command with complete inventory:
+  `KASCADA_TEST_DRIVER=polling scripts/dev-build cargo test --locked --all-targets --no-fail-fast`
+  exited 0: 633 passed, 0 failed, 1 ignored across 29 result groups.
+- Same all-target command filtered to the exact failed test with `-- --exact --nocapture`
+  exited 0: 1 passed, 0 failed; all other tests filtered out.
+
+`Cpu(Pressure)` denotes a bounded CPU admission refusal. The fixture's diagnostic
+does not identify the particular reservation/submission stage. Snapshot inspection
+contains several such admission points; the log does not establish which one
+refused or why. Host contention, helper retirement timing and other causes remain
+unproven. The source path predates this documentation-only change, but successful
+local inventory and isolated retry do **not** establish a blanket baseline
+exemption or resolve production/test behavior. No source or unrelated fixture was
+edited. One new hosted run after this evidence update is justified as bounded
+diagnostic verification; any success would establish that run's delivery checks,
+not the cause of the first failure. Repeated failure requires concrete prerequisite
+diagnosis, rather than assertion weakening or indefinite reruns.
 
 This establishes local durable catalog/bootstrap **storage Serving**, not Kafka
 listeners, wire API/client compatibility, producer/coordinator/group serving,

@@ -59,6 +59,22 @@
       "command": "scripts/preflight-clippy.sh -p kascada",
       "exit": 0,
       "log": "clippy.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling scripts/dev-build cargo test --locked --all-targets --no-fail-fast",
+      "exit": 0,
+      "passed": 633,
+      "failed": 0,
+      "ignored": 1,
+      "result_groups": 29,
+      "full_log": "/tmp/kas21-ci-local-inventory.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling scripts/dev-build cargo test --locked --all-targets storage::reconciliation_custody::tests::sealed_preaccept_pressure_wrong_key_and_alias_return_original_custody -- --exact --nocapture",
+      "exit": 0,
+      "passed": 1,
+      "failed": 0,
+      "full_log": "/tmp/kas21-ci-named-retry.log"
     }
   ],
   "python_syntax_compile_exit": 0,
@@ -82,7 +98,7 @@
     "src/config.rs": "e205d9ba04941ff9532c72cead001fa67f3b4129c7ed7d7b7993810f1a6000d7"
   },
   "artifacts_sha256": {
-    "README.md": "f3679ca538527da92fe99b0a8638894482b169933d2c992506cfad21d8369c1b",
+    "README.md": "3fdaa9f3fa01db6fe8c9046967ab7046a3c451984bf7415effb112ba886bad2f",
     "binary-build-confirmed.log": "7dfa7e315149fc38f66a5e530998ce617626977985bc4f1bcb28c4a060711dd5",
     "binary-build.log": "289d39d31031d25b6afdf1a5407b009b37fe5a049be56ba52ee498acde738919",
     "bootstrap-native.log": "439793f1679e549f7de38bc478dcf521f6438af2e8cb43c2711c1279ca3768f5",
@@ -90,6 +106,7 @@
     "catalog-native.log": "f3b4efb5bdfd78dda8c3d0660b2eac33b1a3d9ccc2917ced7ae38dc446084946",
     "catalog-polling.log": "311773cc0701e57f03f29b8f532263e173b2f7a504a81ac1023863c860af0246",
     "check.log": "2076c76596a9f88eddc200842c29c6077ff03397c68aba15230cc5688f055093",
+    "ci-diagnosis.log": "ff28d4a6e5d8fb9854d2e2f66b96ae152aaac5df9e0ee2a95f5690bbf4e29ab2",
     "cli-qualification.log": "252b411003fed84801967c38279305d6f2c1e3bbc862da14aa7a323f4159a9fe",
     "cli-results.json": "75b54e539f23391641063fdc1fa312ac86fb712d27882481b4ba9c6a8cbd0f80",
     "clippy.log": "a50085b8445042701bd804824e0501d77c03a702e2a16be3ac4fe4fc98f450e2",
@@ -110,5 +127,18 @@
     "clippy.log": "a50085b8445042701bd804824e0501d77c03a702e2a16be3ac4fe4fc98f450e2",
     "fmt.log": "14d02493bddd0ecd53e7e076bfea9c2479bbabef495bacd8b50a04d44e5d7891",
     "harness-error.log": "3b33f896bfeeef94cb2af790f3820325113422285f2e1f10c8e472151c3f4af1"
+  },
+  "ci_diagnosis": {
+    "head": "bcf2cd4e93a68efd5598c820d1f21afd03a4db9d",
+    "failed_run": 38379042399,
+    "rust_exit": 101,
+    "library_passed": 442,
+    "library_failed": 1,
+    "library_ignored": 1,
+    "failure": "storage::reconciliation_custody::tests::sealed_preaccept_pressure_wrong_key_and_alias_return_original_custody",
+    "error": "Some(WorkerError(\"Cpu(Pressure)\"))",
+    "cause": "unresolved",
+    "artifact": "ci-diagnosis.log",
+    "base_executable_inputs_identical": true
   }
 }
