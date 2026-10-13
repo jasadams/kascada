@@ -1,16 +1,24 @@
 # KAS-20 current storage qualification
 
-Status: KAS-69 implementation qualified; parent KAS-20 final acceptance and
-delivery remain pending. Base/source revision
-`51a7300d1509cd7aad97ad379668db897d1c1fb2` (fetched `origin/main`, KAS-52 merged).
+Status: KAS-20 final local engine qualification passed under the conditional
+process-crash/stable-storage contract. Independent final staged review and PR
+delivery remain pending. Fetched default base
+`51a7300d1509cd7aad97ad379668db897d1c1fb2` (KAS-52 merged); qualified source
+`756dc06224a9d595272cd5830729b02888d13996` is the approved KAS-69 child.
+[PR #25](https://github.com/jasadams/kascada/pull/25) remains open; both required
+checks passed on that source-only head. Final KAS-20 documentation will join PR25
+as a combined KAS-69/KAS-20 delivery. Updated-head CI must pass after publication;
+the source-only CI does not qualify that later head. Both tickets await atomic
+merge. Neither this local qualification nor the child CI claims merged/Done status.
 The [KAS-52 history](README.md) remains historical evidence; this document is the
 current KAS-20 capability map. Instructions: AGENTS.md, CLAUDE.md,
 .claude/{team,build-test}.md, implementation role, docs/CODING_STANDARDS.md,
 goals/architecture/MVP/planning, current L2 ledger and canonical backlog-fast.
 
-Authorized outcome: qualify existing canonical storage mechanisms and record
-honest evidence boundaries. Owned files are this map, compact qualification
-results and the historical map's pointer. KAS-69 extends the existing runner and test-only fixtures; production broker code is unchanged. KAS-19 and KAS-52 are completed prerequisites. Refusal is distinct from
+Authorized outcome: reconcile approved KAS-69 qualification evidence against the
+existing canonical storage contract. This final validation owns only this map and
+compact evidence; it changes no broker, runner or tooling code. KAS-69 extends
+the existing runner and test-only fixtures; production broker code is unchanged. KAS-19 and KAS-52 are completed prerequisites. Refusal is distinct from
 unknown admitted work; missing externally persisted ledger entries never become
 successful receipts after replay. Completion requires every acceptance row and
 independent review; successful partial checks cannot close this ticket.
@@ -99,9 +107,9 @@ process tree after all child exits. ENOSPC used the owned 2MiB container tmpfs;
 all four cleanup removals exited zero and container-existence checks exited one
 (absent). One CPU means quota rather than fixed CPU affinity.
 
-The canonical KAS-69 scenarios are qualified on this frozen artifact. This child
-result does not itself close parent KAS-20: final independent staged review,
-acceptance reconciliation and canonical delivery remain required. Collector
+The final KAS-20 reconciliation accepts every implemented-contract row above
+on this exact frozen artifact. Final independent staged review and canonical
+delivery remain required. Collector
 formation timing and an emergency-funded storage mutation remain explicitly
 unavailable within the implemented contract boundaries below.
 
@@ -156,11 +164,10 @@ a storage fixture or current user-partition receipt.
 
 ## KAS-69 bounded qualification composition
 
-KAS-69 is authorized and supplies the missing scenarios; KAS-20 owns final
-integrated acceptance after independent review and current matrix reconciliation.
-This map retains existing passing results above as their exact historical
-snapshot until the new evidence is attached. It does not declare the new cases
-passed merely because they exist.
+KAS-69 is authorized and supplies the previously missing scenarios. KAS-20 has
+reconciled the completed current matrix and actual artifacts against the final
+engine acceptance contract. Historical observations retain their original source
+and limitations; current acceptance uses the frozen child evidence below.
 
 Each owner uses a dedicated shard executor, IoAdapter, nontransferable token,
 PartitionOwner and canonical AppendHandle. The runtime permits one broker root;
@@ -247,3 +254,36 @@ not recur after these fixture repairs; its first cause was not conclusively
 identified. It remains recorded rather than presented as a proved scheduler
 defect or a resolved performance claim; all constrained profiles must exercise
 the final fixture.
+
+## Final KAS-20 acceptance audit
+
+`python3 /tmp/kas20-final-audit.py` exited 0: 5582 source/artifact/raw-file hash
+bindings, 176 independent retained-source/checkpoint reprojections, 536 observed
+ledger entries compared with exact native content and committed image hashes,
+and both real recovery/readback phases. It checked all 520 actual child exits
+(including 48 SIGKILLs), eight concurrent cases and 32 ordinary/emergency reserve
+cases. Every concurrent case has hot 32 accepted tickets/9 preaccept refusals,
+cold commitment while hot remains pending, ordered Closing/custody observations
+and actual joined aggregate-zero counts/bytes. Four ENOSPC source/artifact/limit/
+cleanup records and two focused 65-test logs match their manifest hashes. The
+18-test observer suite's recorded workflow log is retained and hash-bound.
+
+The audit recomputes source chains and checkpoint projection from retained files
+using hash-bound independently Java-decoded original/restart references; it
+starts no broker or Java process and mutates no fixture. JSON serialization
+normalizes the oracle's tuple/list representations for comparisons. The audit
+script, SHA256, counts and exact claim limits are included in compact evidence.
+Current KAS-20 source matches all 455 qualification source entries and each
+profile's Rust source/runner hashes; the archived executable bytes match the
+frozen build and every profile. Execution paths from the retired KAS-69 worktree
+remain unchanged historical provenance. The live replay artifact is
+`/tmp/kas69-final-qualification/binary/kascada-ab67a82179cf06ba`.
+
+No rebuild or repeated integrated matrix is needed for this documentation-only
+reconciliation of unchanged executable source. JSON parsing, current source/
+archived-binary/raw-artifact bindings, local document links and staged diff checks
+pass. Initial child failures and the unexplained first native watchdog remain
+recorded above; final accepted matrix has zero failures. No deferrals. Final
+review, combined PR25 publication and updated-head CI remain delivery gates. Both
+tickets then remain In Review awaiting atomic merge; this worker does not merge
+or mark Done.
