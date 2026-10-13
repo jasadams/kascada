@@ -1,0 +1,45 @@
+test catalog::tests::process_kill_before_commit_hot_journal_and_after_commit_lost_response ... FAILED
+test catalog::tests::creation_grant_requires_exact_current_owner_and_feeds_canonical_preparer ... FAILED
+test catalog::tests::compiled_sqlite_settings_schema_identity_and_exact_intents_reopen ... FAILED
+test catalog::tests::lost_reply_recovers_same_committed_identity_and_bounds_live_views ... FAILED
+test catalog::tests::row_and_byte_limits_refuse_before_mutation_and_receipts_fence_on_boot_or_close ... FAILED
+test catalog::tests::actual_transaction_rollback_fences_and_reopen_observes_no_guessed_commit ... FAILED
+test catalog::tests::pending_commands_are_bounded_and_abandoned_owner_keeps_root_until_join ... FAILED
+test catalog::tests::stale_wrong_identity_conflicting_intent_and_pid_no_reuse ... FAILED
+test catalog::tests::schema_foreign_identity_missing_catalog_and_nonempty_format_fail_closed ... FAILED
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/29/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/22/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/24/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/13/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/31/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/26/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/35/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/10/catalog.sqlite\")))"))
+Some(WorkerError("catalog: Sql(SqliteFailure(Error { code: CannotOpen, extended_code: 1550 }, Some(\"unable to open database file: /proc/self/fd/11/catalog.sqlite\")))"))
+test result: FAILED. 419 passed; 9 failed; 1 ignored; 0 measured; 0 filtered out; finished in 5.46s
+test result: ok. 14 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.19s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.04s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.23s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.47s
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.41s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.09s

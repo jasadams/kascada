@@ -14,7 +14,7 @@ use std::{
     rc::Rc,
     sync::{
         Mutex, OnceLock,
-        atomic::{AtomicUsize, Ordering},
+        atomic::{AtomicBool, AtomicUsize, Ordering},
     },
     task::{Context, Poll, Waker},
 };
@@ -46,6 +46,7 @@ pub(crate) struct RootControl {
     pub origin: OwnerToken,
     pub descriptor: OnceLock<Descriptor>,
     pins: AtomicUsize,
+    pub(crate) catalog_claimed: AtomicBool,
     waiter: Mutex<Option<Waker>>,
 }
 /// Send immutable pin; the descriptor remains owned by a tracked owner lifetime task.
@@ -87,6 +88,7 @@ impl RootLease {
                 origin: ctx.token(),
                 descriptor: OnceLock::new(),
                 pins: AtomicUsize::new(0),
+                catalog_claimed: AtomicBool::new(false),
                 waiter: Mutex::new(None),
             },
         )

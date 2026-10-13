@@ -5,6 +5,7 @@
 //! and complete broker recovery/bootstrap remain future work.
 #![deny(unsafe_op_in_unsafe_fn)]
 pub mod buffer;
+pub mod catalog;
 pub mod codec;
 pub mod config;
 pub mod cpu;

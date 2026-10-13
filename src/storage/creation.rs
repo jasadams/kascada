@@ -76,10 +76,91 @@ pub struct CreationGrant {
     authority: AuthorityInput,
     intent_sha256: [u8; 32],
     _representation: Lease,
+    catalog: Option<crate::catalog::CommittedCreation>,
     #[cfg(test)]
-    _fixture_disk: crate::disk::PhysicalDisk,
+    _fixture_disk: Option<crate::disk::PhysicalDisk>,
 }
 impl CreationGrant {
+    /// Issue only from an actual catalog commit/recovery, under the exact current
+    /// nonserving owner/root/boot binding. A structural intent cannot call this.
+    // Return the owned charged receipt on refusal; no fallible rollback box.
+    #[allow(clippy::result_large_err)]
+    pub fn from_catalog(
+        ctx: &ShardContext,
+        owner: &super::PartitionOwner,
+        receipt: crate::catalog::CommittedCreation,
+    ) -> Result<Self, (crate::catalog::CommittedCreation, CreationError)> {
+        let intent = *receipt.intent();
+        let valid = owner.verify_storage().is_ok()
+            && receipt.current()
+            && receipt.boot == owner.authority().broker_incarnation()
+            && receipt.root.same_root(owner.root())
+            && receipt.root.identity() == owner.root().identity()
+            && owner.phase() == super::Phase::Nonserving
+            && owner.identity() == intent.identity
+            && owner.authority_revision() == intent.catalog_revision
+            && owner.binding().config == intent.config_revision
+            && owner.binding().epoch == intent.creation_epoch
+            && owner.authority().operation() == intent.operation
+            && owner.authority().lifecycle() == AuthorityLifecycle::Preparing
+            && ctx.validate(&owner.binding().owner).is_ok()
+            && receipt.root.validate(ctx).is_ok();
+        if !valid {
+            return Err((receipt, CreationError::Binding));
+        }
+        let representation = match ctx
+            .memory()
+            .pool(crate::resources::Pool::Native)
+            .try_reserve(crate::resources::Capacity::new(
+                std::mem::size_of::<Self>() as u64,
+                1,
+            )) {
+            Ok(l) => l,
+            Err(e) => return Err((receipt, CreationError::Pressure(e))),
+        };
+        let root = match receipt.root.try_clone() {
+            Ok(r) => r,
+            Err(e) => return Err((receipt, CreationError::Pressure(e))),
+        };
+        use sha2::{Digest, Sha256};
+        let mut hash = Sha256::new();
+        hash.update(b"KASCADA-CATALOG-CREATION-V1");
+        for id in [
+            intent.identity.partition.cluster().as_bytes(),
+            intent.identity.partition.topic().as_bytes(),
+            intent.identity.broker.as_bytes(),
+            intent.identity.directory.as_bytes(),
+        ] {
+            hash.update(id);
+        }
+        hash.update(intent.identity.partition.index().to_le_bytes());
+        hash.update(intent.operation);
+        for n in [
+            intent.catalog_revision,
+            intent.config_revision.get(),
+            intent.creation_epoch.get() as u64,
+            intent.creation_broker_incarnation,
+            intent.segment_generation,
+            intent.checkpoint_generation,
+            intent.generation_high_water,
+            intent.checkpoint_revision,
+            intent.state_revision,
+            intent.broker_time as u64,
+        ] {
+            hash.update(n.to_le_bytes());
+        }
+        Ok(Self {
+            intent,
+            root,
+            binding: owner.binding().clone(),
+            authority: owner.authority(),
+            intent_sha256: hash.finalize().into(),
+            _representation: representation,
+            catalog: Some(receipt),
+            #[cfg(test)]
+            _fixture_disk: None,
+        })
+    }
     pub(crate) fn intent(&self) -> &CreationIntent {
         &self.intent
     }
@@ -97,6 +178,13 @@ impl CreationGrant {
     }
     pub(crate) fn validate(&self, ctx: &ShardContext) -> Result<(), CreationError> {
         self.intent.validate()?;
+        if self
+            .catalog
+            .as_ref()
+            .is_some_and(|receipt| !receipt.current())
+        {
+            return Err(CreationError::Binding);
+        }
         ctx.validate(&self.binding.owner)
             .map_err(|_| CreationError::Binding)?;
         self.root
@@ -409,7 +497,8 @@ pub(crate) mod qualification {
             authority: draft.authority,
             intent_sha256: sha,
             _representation: draft.representation,
-            _fixture_disk: disk,
+            catalog: None,
+            _fixture_disk: Some(disk),
         };
         grant.validate(ctx)?;
         Ok(grant)
