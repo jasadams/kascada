@@ -812,10 +812,11 @@ impl<P: PreflightView> Core<P> {
             .map_err(|(_, e)| AppendError::Io(e))?;
         let growth = match predecessor {
             Some(p) => p.preclaim_following(ctx.disk(), 104),
-            None => self
-                .partition
-                .writer_disk()
-                .preclaim_owned_growth(ctx.disk(), 104),
+            None => self.partition.writer_disk().preclaim_owned_growth(
+                ctx.disk(),
+                context.previous_seal_end,
+                104,
+            ),
         }
         .map_err(|_| AppendError::Pressure)?;
         if growth.start() != context.previous_seal_end {
@@ -1606,3 +1607,6 @@ mod roll_crash_tests;
 
 #[cfg(test)]
 mod recovered_tests;
+
+#[cfg(test)]
+mod receipt_runner_tests;
