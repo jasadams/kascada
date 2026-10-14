@@ -1,0 +1,10 @@
+
+running 6 tests
+test resources::observation_tests::cumulative_observation_counter_saturates_without_wrapping ... ok
+test resources::observation_tests::forfeiture_strands_live_capacity_but_releases_dynamic_budget_backing ... ok
+test resources::observation_tests::fixed_reservation_forfeiture_preserves_all_counters_and_retires_backings ... ok
+test resources::observation_tests::merging_linear_leases_preserves_accounting_and_returns_foreign_donor ... ok
+test io::publication::tests::accepted_cancellation_does_not_cancel_publication_or_release_live_resources ... ok
+test cpu::retirement_tests::contended_dispatch_close_wakes_owned_job_and_retires_original_resources ... ok
+
+test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.01s

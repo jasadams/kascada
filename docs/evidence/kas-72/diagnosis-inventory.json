@@ -1,0 +1,54 @@
+{
+  "binary": "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+  "sha256": "575e2b26076b9fb71b2425045580d56b959d470d5c4c0ff4c1dcb2c634c228e8",
+  "rows": [
+    {
+      "backend": "polling",
+      "attempt": 0,
+      "exit": -6,
+      "log": "docs/evidence/kas-72/polling-diagnosis-0.log"
+    },
+    {
+      "backend": "polling",
+      "attempt": 1,
+      "exit": -6,
+      "log": "docs/evidence/kas-72/polling-diagnosis-1.log"
+    },
+    {
+      "backend": "polling",
+      "attempt": 2,
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-diagnosis-2.log"
+    },
+    {
+      "backend": "polling",
+      "attempt": 3,
+      "exit": -6,
+      "log": "docs/evidence/kas-72/polling-diagnosis-3.log"
+    },
+    {
+      "backend": "native",
+      "attempt": 0,
+      "exit": -6,
+      "log": "docs/evidence/kas-72/native-diagnosis-0.log"
+    },
+    {
+      "backend": "native",
+      "attempt": 1,
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-diagnosis-1.log"
+    },
+    {
+      "backend": "native",
+      "attempt": 2,
+      "exit": -6,
+      "log": "docs/evidence/kas-72/native-diagnosis-2.log"
+    },
+    {
+      "backend": "native",
+      "attempt": 3,
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-diagnosis-3.log"
+    }
+  ]
+}

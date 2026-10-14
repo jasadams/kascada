@@ -1,0 +1,11 @@
+# KAS-72 bounded Fetch pressure
+
+Base origin/main 0d6b820b76ba364ad0a2ba72a4d9497563c1e3af. Read instructions: AGENTS.md, CLAUDE.md, .claude/team.md, .claude/build-test.md, .claude/agents/feature-implementation-engineer.md, docs/CODING_STANDARDS.md, goals/architecture/MVP, canonical kyomi-private backlog-fast skill, current l2 remaining-work-plan.json, committed-readback/committed-position-queries/kas-58-fetch designs.
+
+Outcome: four pinned Java read sessions across two owners, public seek/reconnect and both nontransactional isolation modes complete without unexpected pressure errors. Owned files: tools/fetch/Fetch.java, src/bootstrap/{fetch.rs,fetch_tests.rs,owner.rs,mod.rs}, canonical src/storage/append/{driver.rs,readback.rs} as exact diagnosis requires, focused tests, this design/evidence map. Metadata9 is separate KAS-71; no modification here.
+
+Invariants: sole actor owns partition state and captured committed L/C/HW; immutable bindings cross shards. Read/response/task/source/transport credits stay paid until actual retirement. No capacity change, client override, hidden retry, fabricated success or rewritten pressure error. Accepted work remains bounded by existing mailbox and configured resources. Storage damage fences; stale routes/epochs remain explicit refusal. Future distribution preserves owner admission and committed read boundary.
+
+Diagnosis first classifies concrete owner lane/read reservation/source retirement refusal. Execute every independent Fetch wire/wait/delay/slow/nonreader/exact-zero scenario and readback regression on both Native/Polling against one initial revision before repairing. Then smallest sound canonical correction, deterministic failure regression and same matrix plus static fmt/check/Clippy. Independent final architecture/failure review is coordinator-owned. Completion requires every four-session read criterion per backend and truthful pressure/retirement evidence; combined KAS-22 epoch qualification stays missing until KAS-71 and final qualification.
+
+Fixture provenance: copied immutable reviewed KAS-22 Java SHA3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca, changed client label and separated read-session assertions from explicitly printed known Metadata9 automatic OFL gate. Original source/evidence remains immutable; no combined qualification claim.

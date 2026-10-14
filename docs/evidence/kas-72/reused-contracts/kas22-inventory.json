@@ -1,0 +1,182 @@
+[
+  {
+    "backend": "polling",
+    "scenario": "bootstrap",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "bootstrap::",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 101,
+    "seconds": 111.536,
+    "log": "docs/evidence/kas-22/polling-bootstrap-qualification.log",
+    "log_sha256": "e5c27ef4f1a70b546f93e70219336a0a87e193c89d527dc336382fd47f0caff0"
+  },
+  {
+    "backend": "polling",
+    "scenario": "protocol",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "protocol::",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 0.445,
+    "log": "docs/evidence/kas-22/polling-protocol-qualification.log",
+    "log_sha256": "5536cd78d30cb132022673d63ee6cd69c8ba2510e203a6c1a3b8290d9de2aafd"
+  },
+  {
+    "backend": "polling",
+    "scenario": "readback",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "readback",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 0.448,
+    "log": "docs/evidence/kas-22/polling-readback-qualification.log",
+    "log_sha256": "cdf083c403ae2f50262535fec5b4a8967054c32f9afedfd54613bb2699ef8bd1"
+  },
+  {
+    "backend": "polling",
+    "scenario": "contracts",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--test",
+      "transport_contract",
+      "--test",
+      "replies_contract",
+      "--test",
+      "resource_contract",
+      "--test",
+      "routing_contract",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 26.99,
+    "log": "docs/evidence/kas-22/polling-contracts-qualification.log",
+    "log_sha256": "0e675fb23a9d12c950ebeda22032fc68abb85c6ea20eb3e92a90d18c3c771c18"
+  },
+  {
+    "backend": "native",
+    "scenario": "bootstrap",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "bootstrap::",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 1,
+    "seconds": 0.351,
+    "log": "docs/evidence/kas-22/native-bootstrap-qualification.log",
+    "log_sha256": "e61d326c3c4dff39a84562b8950913bbd61713a4d7974629911917c679bd73eb"
+  },
+  {
+    "backend": "native",
+    "scenario": "protocol",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "protocol::",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 1,
+    "seconds": 0.539,
+    "log": "docs/evidence/kas-22/native-protocol-qualification.log",
+    "log_sha256": "aa6c1d6fca44c24325dc454dc02bd6f5ddcc56b07ee538b70e971e6a98ceed64"
+  },
+  {
+    "backend": "native",
+    "scenario": "readback",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "readback",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 1,
+    "seconds": 0.194,
+    "log": "docs/evidence/kas-22/native-readback-qualification.log",
+    "log_sha256": "3b12666a3059da018779de58fb7e1fa701e997b7c6f8ccad03714fc13e282102"
+  },
+  {
+    "backend": "native",
+    "scenario": "contracts",
+    "command": [
+      "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--test",
+      "transport_contract",
+      "--test",
+      "replies_contract",
+      "--test",
+      "resource_contract",
+      "--test",
+      "routing_contract",
+      "--",
+      "--nocapture"
+    ],
+    "exit": 1,
+    "seconds": 0.15,
+    "log": "docs/evidence/kas-22/native-contracts-qualification.log",
+    "log_sha256": "24c23834db9e5a537b6de765e38495524b76f6a3093b06ac1af69934b4793d11"
+  }
+]

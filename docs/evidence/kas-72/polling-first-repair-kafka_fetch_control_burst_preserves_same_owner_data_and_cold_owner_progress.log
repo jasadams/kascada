@@ -1,0 +1,6 @@
+
+running 1 test
+
+thread 'bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress' (2575107) panicked at src/bootstrap/tests.rs:472:5:
+assertion failed: (4..65536).contains(&size)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

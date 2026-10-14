@@ -1,0 +1,995 @@
+{
+  "base": "0d6b820b76ba364ad0a2ba72a4d9497563c1e3af",
+  "source": {
+    "src/bootstrap/mod.rs": "868160c8b293ba80d9e5a8f385f2d0b5945954f3f02489ae10d6f406dcbaa485",
+    "src/bootstrap/fetch_tests.rs": "3d992b1d964dfa8518a9da8e2f09f7228c3d1677a134d5c1b652f14eeb7331d3",
+    "tools/fetch/Fetch.java": "66a6595ef2e60ec612e91a4ea32990101c2b31487529d064fd537ba1f6934664",
+    "Cargo.toml": "2bc95236a289cd3f3d72827828eb37b708a0816ec7671959e5b1b481f6428c2a",
+    "Cargo.lock": "7e05877931fa2690f9ac90bdc4ffe245bdb929260b1b9c94a04d6ab61c0e1fc7",
+    "tests/fixtures/kas-56/java-none.batch": "b606bd558ac774e2241d6b022ffbec77ac6b4c14cadf22ed99b9194661379f28",
+    "tests/fixtures/kas-56/java-lz4.batch": "49d61f1ed8bf0832756093056a87aedf2f9ab8714615f5d826c3595c22ed4a55",
+    "tests/fixtures/kas-56/java-large.batch": "f039f3c25504bede47828d475c7a95433484b673a969d0061f1a2201a5d569e0",
+    "tools/produce/java-artifacts.sha256": "9ef7afab20901148f6e16ea16af9aef3f2d3d45be7a7ce7865759ac53df52aa5"
+  },
+  "artifact": {
+    "path": "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+    "sha256": "4a89248149251c396fbecaf740d4304864f86272e61687b2612d5ea8e8d42faa",
+    "producer": "foreground scripts/dev-build cargo test --locked -p kascada --lib fetch --no-fail-fast -- --nocapture",
+    "successful_build_log": "polling-final-fetch-repair.log"
+  },
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)",
+  "java": "openjdk version \"25.0.3\" 2026-04-21\nOpenJDK Runtime Environment (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9)\nOpenJDK 64-Bit Server VM (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9, mixed mode, sharing)",
+  "logs": {
+    "polling-initial-fetch.log": {
+      "sha256": "751d55b9c1eb2c1070470ca539c4f5dd1ef508e990a563a503c600d75eb298db",
+      "completed_test_lines": 8,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "native-initial-fetch.log": {
+      "sha256": "90c7647cca9da0a5aa20c438754aaea732a097bce1b3657f557704990e7485ec",
+      "completed_test_lines": 9,
+      "summary": [
+        "test result: ok. 9 passed; 0 failed; 0 ignored; 0 measured; 479 filtered out; finished in 5.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-initial-readback.log": {
+      "sha256": "96444f2b078af8d83b5eb6a001cabb7d19f28c7f9e53451cb5a5206b0b5d8ca1",
+      "completed_test_lines": 3,
+      "summary": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.07s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-initial-readback.log": {
+      "sha256": "babb376cef474aa3b34ba1885ac6bd9f59a3278d8ca42c26f107ad93d93e21d3",
+      "completed_test_lines": 3,
+      "summary": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.06s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-diagnosis.log": {
+      "sha256": "ceaaf5b0594a93afd812f4e88effe24239a93fc399e86d195ff9f51478d56857",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 4.92s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-diagnosis-0.log": {
+      "sha256": "dc44a34628e3e79bebbbc0b7165e017959c5da975c52e02df5846a82a975419f",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "polling-diagnosis-1.log": {
+      "sha256": "d2f021f851ba83c990d0571bd75bf698aa6185bfe633a541619391de383a578b",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "polling-diagnosis-2.log": {
+      "sha256": "c986628f021509f3e4b4e76f5d1c2d79183606695aa961aaf0cfe3235fea0ab7",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 4.96s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-diagnosis-3.log": {
+      "sha256": "d4ebd7cba25e80c7615361827dea11d74b15636ae4bd21707aa39e72a252c545",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "native-diagnosis-0.log": {
+      "sha256": "5ba205cde098b3a9d89b1b26fef47269f9bb99d665b2c1ac4d1093f573282492",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "native-diagnosis-1.log": {
+      "sha256": "c7f5b985c11493ae53ba97fc3ec347273e0e6c5a0992262661f2daf74039ca36",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 5.60s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-diagnosis-2.log": {
+      "sha256": "595ce5fccf1878620b1ae26b3b342b3a4445eea6a0142d8d8d7da95236ac8364",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "native-diagnosis-3.log": {
+      "sha256": "3f79d6f24507010b2edd202a2039767fa3c430cd282403113d4213d5276de45e",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 5.54s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-exact-diagnosis.log": {
+      "sha256": "e392c9fc46d0c86e767672219c34a9f54177928541393b2ff0ff6bd64cd98eb0",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 3,
+      "known_metadata_gates": 4
+    },
+    "polling-initial-kafka_discovery.log": {
+      "sha256": "16f04f1eedd81552cd15f3624ccacc66e2429f1373d7b0064a8ef3a50e8d0ef5",
+      "completed_test_lines": 5,
+      "summary": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 483 filtered out; finished in 0.62s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-initial-kafka_positions.log": {
+      "sha256": "1d9c32b572a9c285419e432ecd3b64f1e15b2d09621615372998b4eadc5e9712",
+      "completed_test_lines": 4,
+      "summary": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 484 filtered out; finished in 4.92s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-initial-protocol.log": {
+      "sha256": "d87567e2caf6144060fcc1c9a4d07c707afc89c3971e083ae7c583f322f81263",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 478 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-initial-kafka_discovery.log": {
+      "sha256": "7c89485465b40e95bb6c544eaa1b4ee4abfbaa9dc3ca1f29b67aeb6d136a5eca",
+      "completed_test_lines": 5,
+      "summary": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 483 filtered out; finished in 0.49s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-initial-kafka_positions.log": {
+      "sha256": "4fda80e41e7c2a75ebbd61189518db821472770df53ee05cd760115bc0b778d1",
+      "completed_test_lines": 4,
+      "summary": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 484 filtered out; finished in 6.64s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-initial-protocol.log": {
+      "sha256": "269438dfc22b08835d31e3b1ec59f5ec9840976d6fbd7e8c4b60ba66c8f9f045",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 478 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-fifo.log": {
+      "sha256": "d4df4dd1d7b3ed76fe6d7578c63adce11ed96dba7b8ffe92fc59fb5d4473ea9c",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 488 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-fetch.log": {
+      "sha256": "39fb82520792b65c2b2f6f1d875ea5870e2c6be7c6e41154b728c4f05102ce53",
+      "completed_test_lines": 8,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log": {
+      "sha256": "92c8c8249b71d8ad2b4295c2ad26de745e4824dddb577601e34855a8865895e4",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log": {
+      "sha256": "5b04dab2474eee27a30594e89b4e5280f884c98f1693dd5c0ae11b6912c54f14",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log": {
+      "sha256": "b2d03baa6fed267c27741feb3505d9268f66fcc6ad842285a55e994e078d1b4a",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 6.05s"
+      ],
+      "read_sessions": 4,
+      "known_metadata_gates": 4
+    },
+    "polling-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log": {
+      "sha256": "a581bc7333163d06b8882a8208491f5a60339fd0db2f6c8bf1643a7de2276811",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log": {
+      "sha256": "f78f37d7594b106202e340360887cbdd482fb11625621abb9634d8dad5cb4680",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.07s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log": {
+      "sha256": "fafec8b0eb8c913dba3d5a2e5554f8a28551fc819961610ee86a09e2962c09ca",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress.log": {
+      "sha256": "b04a416c205093f40a9970b2999db65c22dda465b77a7fc5476ce14afe56633b",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log": {
+      "sha256": "cd044c88f171ccc88e93081ea36fec64ce200c4a2947c574c18315daf92e10aa",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.29s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log": {
+      "sha256": "f715982227b1a10ab1fbc461e2b09deee741b41c1f7a13ed2605444127624118",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.11s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log": {
+      "sha256": "5f4dda28f14693ce68419e88fc537ec567cd3f6db7fdc5f8c388e7e20198c3fd",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.09s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log": {
+      "sha256": "05d7b537d766bc365c8c44534cea7c5515778a4381986dc68e009b20229955fb",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.54s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-first-repair-impossible_native_and_fetch_plans_are_rejected.log": {
+      "sha256": "a1e0d3c54e613b460693ad4c61a4718328561dc54a8b0b62949e614cee6cef21",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log": {
+      "sha256": "92c8c8249b71d8ad2b4295c2ad26de745e4824dddb577601e34855a8865895e4",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log": {
+      "sha256": "5b04dab2474eee27a30594e89b4e5280f884c98f1693dd5c0ae11b6912c54f14",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log": {
+      "sha256": "a9b4b54546d8ebc1faa30654abee16c6d74c29a9ef04a7866805aa27faec671c",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 6.68s"
+      ],
+      "read_sessions": 4,
+      "known_metadata_gates": 4
+    },
+    "native-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log": {
+      "sha256": "f3a7cbd397ad88e75fb5ee0a9811743c1521f6db7bf4363e449639b27f86d613",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log": {
+      "sha256": "ce207e08b491b4f8b9083566b9cb82ea2f28959a621e19a0f4d74a04d7f4be00",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.09s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log": {
+      "sha256": "fafec8b0eb8c913dba3d5a2e5554f8a28551fc819961610ee86a09e2962c09ca",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress.log": {
+      "sha256": "c00968910fa5bbfb13f50dbb979b12c7d56ed3028f345d97dfa5fedb278dc628",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log": {
+      "sha256": "61d141b864044cc8b0d79157bcb3a0a51326c69d5f96c54088da9f784be1696b",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.34s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log": {
+      "sha256": "a9e151d27d4046eab4dc3e73802d86e7747fc4855565130d72873ff14970b1da",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.14s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log": {
+      "sha256": "c63f05cf72f385c4902517f5e49c6ce6b6a5eb9cca5a1a0ee13ed3b8c7173494",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.08s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log": {
+      "sha256": "b5229544f643cf1c36bd482a69cd841069e5d5f4729dff780c9560a1565b2a9a",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.53s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-first-repair-impossible_native_and_fetch_plans_are_rejected.log": {
+      "sha256": "a1e0d3c54e613b460693ad4c61a4718328561dc54a8b0b62949e614cee6cef21",
+      "completed_test_lines": 1,
+      "summary": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-fetch-repair.log": {
+      "sha256": "bba3c6ccec5e6c724f2a6e8c067abf9e1a6867da1ccb3c62ee37d5c4146bf271",
+      "completed_test_lines": 12,
+      "summary": [
+        "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 479 filtered out; finished in 7.18s"
+      ],
+      "read_sessions": 4,
+      "known_metadata_gates": 4
+    },
+    "fmt.log": {
+      "sha256": "0fc40f421fd1a4f24c158e5b49e237f16e380eeed5925d485ddabe5fa79bb0ba",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-fetch.log": {
+      "sha256": "37c0c02fe981a3d46a8f4e4a44d0a5e7007d8d0d24973b6078ea86bf3d0ac55f",
+      "completed_test_lines": 12,
+      "summary": [
+        "test result: ok. 12 passed; 0 failed; 0 ignored; 0 measured; 479 filtered out; finished in 8.23s"
+      ],
+      "read_sessions": 4,
+      "known_metadata_gates": 4
+    },
+    "check.log": {
+      "sha256": "43458e8538b83ac737a698c2fbcbbbcf814be3a051c3ceb44bbbaaab2dfbaa76",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-kafka_discovery.log": {
+      "sha256": "cb06862aa4098aef42e154bfc43cdc61bc6f0268cad91414342862f83109f982",
+      "completed_test_lines": 5,
+      "summary": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.81s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-kafka_positions.log": {
+      "sha256": "a8fdbf54e3aa3984d5c556798d74ebe3bca070c8e886f981e5a4b5f7e294d51c",
+      "completed_test_lines": 4,
+      "summary": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 8.42s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-protocol.log": {
+      "sha256": "fa597ac127c04a7776686c8654b85474f0fdf49edcccdd2780af7952f2b1a053",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 481 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-readback.log": {
+      "sha256": "10474cbe759fbb43e1cd64f4234214d57e5e751ab08826148593945442dfbe70",
+      "completed_test_lines": 3,
+      "summary": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 488 filtered out; finished in 0.11s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-resources.log": {
+      "sha256": "4f8d8c837680fe97a63e9c0c153940c252920372f4c9072d5dba61cf3926dc73",
+      "completed_test_lines": 6,
+      "summary": [
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-replies.log": {
+      "sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "completed_test_lines": 0,
+      "summary": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 491 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-routing.log": {
+      "sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "completed_test_lines": 0,
+      "summary": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 491 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-kafka_discovery.log": {
+      "sha256": "5de1712a38f7bbdeacce4769a5a7c869465764e24ba31c57c13edb0cacdd25ae",
+      "completed_test_lines": 5,
+      "summary": [
+        "test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.63s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-kafka_positions.log": {
+      "sha256": "dcb8734090b02861d0bb60302099fb0feb40e2dbb321cc8f675ef8d13cd0c29b",
+      "completed_test_lines": 4,
+      "summary": [
+        "test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 12.81s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "clippy.log": {
+      "sha256": "5bbd42f377c006e4141fd23658c191083e56859209bbdbb58bad11e5926e950f",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-protocol.log": {
+      "sha256": "1a7c7d84b4b4b3fe70200bbb4cd9191a727a0d817a8445ace83e0f4979727969",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 481 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-readback.log": {
+      "sha256": "73fada353e04d54cfd057075cbe09c327c566b8c329ff2c4a511ba5b64d2d7e7",
+      "completed_test_lines": 3,
+      "summary": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 488 filtered out; finished in 0.15s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-resources.log": {
+      "sha256": "291c4c09f5546559a525b5abc801fea2a934f557687449f59480aa8b2d9f6a23",
+      "completed_test_lines": 6,
+      "summary": [
+        "test result: ok. 6 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-replies.log": {
+      "sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "completed_test_lines": 0,
+      "summary": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 491 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "native-final-routing.log": {
+      "sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "completed_test_lines": 0,
+      "summary": [
+        "test result: ok. 0 passed; 0 failed; 0 ignored; 0 measured; 491 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-contracts.log": {
+      "sha256": "5087dec9080556a75eb489f75b2a66ddfa41e53d8b9a707b8aab4ef0f838ca59",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "polling-final-contracts-retry.log": {
+      "sha256": "035a64544288f8d0d8d2d2e1d36f238b9ade19c3e6fa03faadd88913b002ad41",
+      "completed_test_lines": 0,
+      "summary": [],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "reused-contracts/polling-contracts-qualification.log": {
+      "sha256": "d1ed50953d0f8dd5f3c05044f0150d9bafa62cb6970c4c357cc435b3a7662a1b",
+      "completed_test_lines": 51,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "reused-contracts/native-transport-direct-initial.log": {
+      "sha256": "8124d85952c12858d1bf76d401eed54514c60f4f64bdeb5b5a799c6ad284d2dd",
+      "completed_test_lines": 11,
+      "summary": [
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "reused-contracts/native-resource-direct-initial.log": {
+      "sha256": "1370bed4b7eef5c9e577cc4976e2d184106080cbb2a63644ae1c189166221c1c",
+      "completed_test_lines": 20,
+      "summary": [
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "reused-contracts/native-replies-direct-initial.log": {
+      "sha256": "ff9427da262afe8c01d50c673d65c179261ebf987097523215d1085d134eb6bf",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    },
+    "reused-contracts/native-routing-direct-initial.log": {
+      "sha256": "82c8cb9fd051845a5e2ba72b53092e7912d55b2df0eadf32e5e7a22313cfd58d",
+      "completed_test_lines": 10,
+      "summary": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s"
+      ],
+      "read_sessions": 0,
+      "known_metadata_gates": 0
+    }
+  },
+  "static_gates": [
+    {
+      "command": "scripts/dev-build cargo fmt --all -- --check",
+      "exit": 0,
+      "log": "fmt.log"
+    },
+    {
+      "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "log": "check.log"
+    },
+    {
+      "command": "scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "log": "clippy.log"
+    }
+  ],
+  "diagnostic_patch_sha256": "63ae0ed85b371dcdb96d29d307e9ed0d782fa4002de6de56d3f431bdde348bae",
+  "diagnostic_artifact": "7358036f80a8615a533449d6319f9d478899e4bc0d51da96c2f37f59992cc375",
+  "current_matrix_exits": {
+    "polling": 0,
+    "native": 0
+  },
+  "extra_contract_attempts": [
+    {
+      "log": "polling-final-contracts.log",
+      "exit": 1,
+      "executed": false
+    },
+    {
+      "log": "polling-final-contracts-retry.log",
+      "exit": 1,
+      "executed": false
+    }
+  ],
+  "unchanged_contract_inputs": "unchanged-contract-inputs.json",
+  "log_normalization": {
+    "native-initial-fetch.log": {
+      "raw_sha256": "9d1d68c6a138baaa153f43b10a9230db638b145c0dcc73dd321cb59760c6d3fe",
+      "stored_sha256": "90c7647cca9da0a5aa20c438754aaea732a097bce1b3657f557704990e7485ec",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-initial-readback.log": {
+      "raw_sha256": "64e7b7f8801d8b21e09590a89dcec5cda04c84ca4bb4269c66628fde47f8940e",
+      "stored_sha256": "96444f2b078af8d83b5eb6a001cabb7d19f28c7f9e53451cb5a5206b0b5d8ca1",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-initial-readback.log": {
+      "raw_sha256": "130e02cb646849cc24913f0a18ca924a241f74de03d39b77b97a5f7c4e392f47",
+      "stored_sha256": "babb376cef474aa3b34ba1885ac6bd9f59a3278d8ca42c26f107ad93d93e21d3",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-diagnosis.log": {
+      "raw_sha256": "e0438d6d938a2fee68dec753c09ed9c8f99f561064d26fe4c38d5f60ad5961d8",
+      "stored_sha256": "ceaaf5b0594a93afd812f4e88effe24239a93fc399e86d195ff9f51478d56857",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-diagnosis-2.log": {
+      "raw_sha256": "aeae2d6aae939f9682f949d0f554b0536cd3b699935227048a248b7e565ab6c4",
+      "stored_sha256": "c986628f021509f3e4b4e76f5d1c2d79183606695aa961aaf0cfe3235fea0ab7",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-diagnosis-1.log": {
+      "raw_sha256": "f1ebe50d4de57bffb85677b2093ad61c3bb3064dc3f290b25ec788a0c3638d35",
+      "stored_sha256": "c7f5b985c11493ae53ba97fc3ec347273e0e6c5a0992262661f2daf74039ca36",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-diagnosis-3.log": {
+      "raw_sha256": "4354f3a662d74d33228acf053749f3b0bb5267e51b756b7237c6d73ea2cd22c4",
+      "stored_sha256": "3f79d6f24507010b2edd202a2039767fa3c430cd282403113d4213d5276de45e",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-initial-kafka_discovery.log": {
+      "raw_sha256": "1a59cefbb20a2d02f675a49b80a1fdf9e50a7432a993a9604e975b7f6f56841e",
+      "stored_sha256": "16f04f1eedd81552cd15f3624ccacc66e2429f1373d7b0064a8ef3a50e8d0ef5",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-initial-kafka_positions.log": {
+      "raw_sha256": "d523a7db7ee4df8a99c384b0e8d1f8d6ef70c1242ff85eb6f4a50756d65eade7",
+      "stored_sha256": "1d9c32b572a9c285419e432ecd3b64f1e15b2d09621615372998b4eadc5e9712",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-initial-protocol.log": {
+      "raw_sha256": "a823782c66200cd7ff2f6b795b0ae05701a9fa19e58307b4329cf86e6e9a67b4",
+      "stored_sha256": "d87567e2caf6144060fcc1c9a4d07c707afc89c3971e083ae7c583f322f81263",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-initial-kafka_discovery.log": {
+      "raw_sha256": "7aef1bfde803693c1686ca1ad25f395dac30f22ba7fca05d44b8037b2febf66d",
+      "stored_sha256": "7c89485465b40e95bb6c544eaa1b4ee4abfbaa9dc3ca1f29b67aeb6d136a5eca",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-initial-kafka_positions.log": {
+      "raw_sha256": "26d84cd77b715d9dc5db2cf6eb4b0051928982df1c1ddf7670beeba88856d41d",
+      "stored_sha256": "4fda80e41e7c2a75ebbd61189518db821472770df53ee05cd760115bc0b778d1",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-initial-protocol.log": {
+      "raw_sha256": "6aa009012a8b69b25a1da1a1d6639ec3a8da66b1d7901d62f0437220e21b4e6f",
+      "stored_sha256": "269438dfc22b08835d31e3b1ec59f5ec9840976d6fbd7e8c4b60ba66c8f9f045",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-fifo.log": {
+      "raw_sha256": "49c7a4775dfd8e53112b7aba8a126e7c36cbf3320eabff235f6faeaf4bb6171b",
+      "stored_sha256": "d4df4dd1d7b3ed76fe6d7578c63adce11ed96dba7b8ffe92fc59fb5d4473ea9c",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log": {
+      "raw_sha256": "5ca879723546a2ce03e72f7a62dd1c63f475080c9826e8689abd5bfee8b73864",
+      "stored_sha256": "92c8c8249b71d8ad2b4295c2ad26de745e4824dddb577601e34855a8865895e4",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log": {
+      "raw_sha256": "32454b97e0fe41959c7efd176c680d193527a792a0e718b4350d5f1991e28f33",
+      "stored_sha256": "5b04dab2474eee27a30594e89b4e5280f884c98f1693dd5c0ae11b6912c54f14",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log": {
+      "raw_sha256": "4b6afc618ed5b90980c62f4c527569b5806e0e1230024da3ff59f0a99dc134d1",
+      "stored_sha256": "b2d03baa6fed267c27741feb3505d9268f66fcc6ad842285a55e994e078d1b4a",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log": {
+      "raw_sha256": "08a3547c8414854dbea77713fb917e8e7d8e1eff3cbeebb05a60afba5f99caab",
+      "stored_sha256": "a581bc7333163d06b8882a8208491f5a60339fd0db2f6c8bf1643a7de2276811",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log": {
+      "raw_sha256": "382b7b336727953d968c05f036639d6242274a5167fa260562efb4b076377460",
+      "stored_sha256": "f78f37d7594b106202e340360887cbdd482fb11625621abb9634d8dad5cb4680",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log": {
+      "raw_sha256": "964e91e3cce330ce7323acfcdd3b7bde0feef22a796288ed3371b69c0a8c02fc",
+      "stored_sha256": "fafec8b0eb8c913dba3d5a2e5554f8a28551fc819961610ee86a09e2962c09ca",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log": {
+      "raw_sha256": "ffa2454569e47335d9ab62796a5960a3fd0d7c5c4641d2f279238ddaebbfec56",
+      "stored_sha256": "cd044c88f171ccc88e93081ea36fec64ce200c4a2947c574c18315daf92e10aa",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log": {
+      "raw_sha256": "d8eacaf1ebb53f6649a6815ed735d2dba429293850e8634c976202e9c46993f0",
+      "stored_sha256": "f715982227b1a10ab1fbc461e2b09deee741b41c1f7a13ed2605444127624118",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log": {
+      "raw_sha256": "e638a138b9c81b880197931bfd516cc926946ba4a578c2287e82a380769065e1",
+      "stored_sha256": "5f4dda28f14693ce68419e88fc537ec567cd3f6db7fdc5f8c388e7e20198c3fd",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log": {
+      "raw_sha256": "402129613ec9b0e0732e7735910669b2cb2406fe0c2d94843d403906e6f606f1",
+      "stored_sha256": "05d7b537d766bc365c8c44534cea7c5515778a4381986dc68e009b20229955fb",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-first-repair-impossible_native_and_fetch_plans_are_rejected.log": {
+      "raw_sha256": "d391f38990de1295c683df9349d91f322a8183393c0f1abcff9d2f1402b30587",
+      "stored_sha256": "a1e0d3c54e613b460693ad4c61a4718328561dc54a8b0b62949e614cee6cef21",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log": {
+      "raw_sha256": "5ca879723546a2ce03e72f7a62dd1c63f475080c9826e8689abd5bfee8b73864",
+      "stored_sha256": "92c8c8249b71d8ad2b4295c2ad26de745e4824dddb577601e34855a8865895e4",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log": {
+      "raw_sha256": "32454b97e0fe41959c7efd176c680d193527a792a0e718b4350d5f1991e28f33",
+      "stored_sha256": "5b04dab2474eee27a30594e89b4e5280f884c98f1693dd5c0ae11b6912c54f14",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log": {
+      "raw_sha256": "82e28736c4a21a6f24d5a97dc53c679c0f6f83824514cf8a854011c898294bdc",
+      "stored_sha256": "a9b4b54546d8ebc1faa30654abee16c6d74c29a9ef04a7866805aa27faec671c",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log": {
+      "raw_sha256": "159fd7dd634845017aebe86072ab71156d4208b255c61da67c52f9d67707d515",
+      "stored_sha256": "f3a7cbd397ad88e75fb5ee0a9811743c1521f6db7bf4363e449639b27f86d613",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log": {
+      "raw_sha256": "c6f5869daa43870cec18c9994f3252a1e81eac821de1aef7ad18752bee3c7c51",
+      "stored_sha256": "ce207e08b491b4f8b9083566b9cb82ea2f28959a621e19a0f4d74a04d7f4be00",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log": {
+      "raw_sha256": "964e91e3cce330ce7323acfcdd3b7bde0feef22a796288ed3371b69c0a8c02fc",
+      "stored_sha256": "fafec8b0eb8c913dba3d5a2e5554f8a28551fc819961610ee86a09e2962c09ca",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log": {
+      "raw_sha256": "95f3a94009685e506c29300f17e2612ad6adcb09ead32e98fd5fbee113e3b7db",
+      "stored_sha256": "61d141b864044cc8b0d79157bcb3a0a51326c69d5f96c54088da9f784be1696b",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log": {
+      "raw_sha256": "bba935bc8217792e87463bb1563e0faaa0073452ef6eed5f9a18fe31db49f6a8",
+      "stored_sha256": "a9e151d27d4046eab4dc3e73802d86e7747fc4855565130d72873ff14970b1da",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log": {
+      "raw_sha256": "97f2ef994eef12f4a552f7b8b4df0d0c1ff39aadf221abd5c3d7e87e4ca73f65",
+      "stored_sha256": "c63f05cf72f385c4902517f5e49c6ce6b6a5eb9cca5a1a0ee13ed3b8c7173494",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log": {
+      "raw_sha256": "f823d7b9e309398823ac75c7dbd281c2c605659bd7a6a31e9880bc7ba2678cfc",
+      "stored_sha256": "b5229544f643cf1c36bd482a69cd841069e5d5f4729dff780c9560a1565b2a9a",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-first-repair-impossible_native_and_fetch_plans_are_rejected.log": {
+      "raw_sha256": "d391f38990de1295c683df9349d91f322a8183393c0f1abcff9d2f1402b30587",
+      "stored_sha256": "a1e0d3c54e613b460693ad4c61a4718328561dc54a8b0b62949e614cee6cef21",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-fetch-repair.log": {
+      "raw_sha256": "0b39ce71127fa30d237d231fc20b53590753395bef3e2187e13a4dbe5c757f23",
+      "stored_sha256": "bba3c6ccec5e6c724f2a6e8c067abf9e1a6867da1ccb3c62ee37d5c4146bf271",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-fetch.log": {
+      "raw_sha256": "b288be79310614c4f78318f76738b5fe2b1abbec763a124322bb90b88bc604fa",
+      "stored_sha256": "37c0c02fe981a3d46a8f4e4a44d0a5e7007d8d0d24973b6078ea86bf3d0ac55f",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-kafka_discovery.log": {
+      "raw_sha256": "cf098c830e77ffe4ebe8a75f0f5cfdc433bd4612f3370379146d0240578c5168",
+      "stored_sha256": "cb06862aa4098aef42e154bfc43cdc61bc6f0268cad91414342862f83109f982",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-kafka_positions.log": {
+      "raw_sha256": "99b244e0bd76ab6814af017a18581f0d4ecfe8f8fa420ede5d3e7adcc60e8636",
+      "stored_sha256": "a8fdbf54e3aa3984d5c556798d74ebe3bca070c8e886f981e5a4b5f7e294d51c",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-protocol.log": {
+      "raw_sha256": "003c40e8bdbac3fc8716862cce894129bb528b4cac346042f5922a96bfe7d8b6",
+      "stored_sha256": "fa597ac127c04a7776686c8654b85474f0fdf49edcccdd2780af7952f2b1a053",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-readback.log": {
+      "raw_sha256": "1b1c37ae427149423b3d48c1ce711bff3c52c373df3cc91b035c851f9f05d434",
+      "stored_sha256": "10474cbe759fbb43e1cd64f4234214d57e5e751ab08826148593945442dfbe70",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-resources.log": {
+      "raw_sha256": "23dc73e38fe35986d1659f9b9927c1a8b6d171a1a685321b7d3f93d4f1419bd0",
+      "stored_sha256": "4f8d8c837680fe97a63e9c0c153940c252920372f4c9072d5dba61cf3926dc73",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-replies.log": {
+      "raw_sha256": "d40a39995f54a60a960ee22fb111b7c0681a57d9bbd607e860d2e937c4d0f3e8",
+      "stored_sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "polling-final-routing.log": {
+      "raw_sha256": "d40a39995f54a60a960ee22fb111b7c0681a57d9bbd607e860d2e937c4d0f3e8",
+      "stored_sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-kafka_discovery.log": {
+      "raw_sha256": "e7da1d83be3c05f17aedd3dac2f2ea0f2da1edbd45a02dd8857dcb9343fee0d4",
+      "stored_sha256": "5de1712a38f7bbdeacce4769a5a7c869465764e24ba31c57c13edb0cacdd25ae",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-kafka_positions.log": {
+      "raw_sha256": "e540850984cb01be101c93acfab34a8cabf8a8f65226f63d6bb38a453bcf3c52",
+      "stored_sha256": "dcb8734090b02861d0bb60302099fb0feb40e2dbb321cc8f675ef8d13cd0c29b",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-protocol.log": {
+      "raw_sha256": "5b51385c3847794c6ce11e94f2abdf2544ed21dd3bb2bc067d0e2c6f672a98ae",
+      "stored_sha256": "1a7c7d84b4b4b3fe70200bbb4cd9191a727a0d817a8445ace83e0f4979727969",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-readback.log": {
+      "raw_sha256": "6720518f480f9afb183754b4019f56dc8fd8e9f6309c916ab8eff9c2fdc473da",
+      "stored_sha256": "73fada353e04d54cfd057075cbe09c327c566b8c329ff2c4a511ba5b64d2d7e7",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-resources.log": {
+      "raw_sha256": "d59f66402fc7077352635c8e0ea880689a466d6d31e12825baf9582f464c5cef",
+      "stored_sha256": "291c4c09f5546559a525b5abc801fea2a934f557687449f59480aa8b2d9f6a23",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-replies.log": {
+      "raw_sha256": "d40a39995f54a60a960ee22fb111b7c0681a57d9bbd607e860d2e937c4d0f3e8",
+      "stored_sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    },
+    "native-final-routing.log": {
+      "raw_sha256": "d40a39995f54a60a960ee22fb111b7c0681a57d9bbd607e860d2e937c4d0f3e8",
+      "stored_sha256": "abccac285fcab06319b923bfcee5ed99819288feb1d1b7efc5247daad695218f",
+      "raw_eof_suffix_hex": "0a0a",
+      "reconstruction": "stored bytes without their final newline + bytes.fromhex(raw_eof_suffix_hex)"
+    }
+  }
+}

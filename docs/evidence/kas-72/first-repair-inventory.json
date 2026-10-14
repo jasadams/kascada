@@ -1,0 +1,155 @@
+{
+  "binary": "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+  "sha256": "48e8eee92bcf94b70ccad6105259ba2d21c5b79f82084a524eb05d75649e0d85",
+  "source_hashes": {
+    "src/bootstrap/mod.rs": "868160c8b293ba80d9e5a8f385f2d0b5945954f3f02489ae10d6f406dcbaa485",
+    "src/bootstrap/fetch_tests.rs": "bd30e53a4da207771922bf2cfff257b850eb6768470ead79128df629c298d449",
+    "tools/fetch/Fetch.java": "66a6595ef2e60ec612e91a4ea32990101c2b31487529d064fd537ba1f6934664"
+  },
+  "rows": [
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_control_waiter_preallocation_failure_refunds_exact_credit",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_actual_pinned_java_seek_poll_preservation",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_cancellation_tombstone_and_reset_generation_unit",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_captured_hw_excludes_commit_between_batch_reads",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_codec_prefix_limits_and_invalid_semantics",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress",
+      "exit": -6,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "config::tests::impossible_native_and_fetch_plans_are_rejected",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-first-repair-impossible_native_and_fetch_plans_are_rejected.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_control_waiter_preallocation_failure_refunds_exact_credit",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_control_waiter_preallocation_failure_refunds_exact_credit.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_actual_pinned_java_seek_poll_preservation",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_actual_pinned_java_seek_poll_preservation.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_cancellation_tombstone_and_reset_generation_unit",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_cancellation_tombstone_and_reset_generation_unit.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_captured_hw_excludes_commit_between_batch_reads",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_captured_hw_excludes_commit_between_batch_reads.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_codec_prefix_limits_and_invalid_semantics",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_codec_prefix_limits_and_invalid_semantics.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress",
+      "exit": -6,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "config::tests::impossible_native_and_fetch_plans_are_rejected",
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-first-repair-impossible_native_and_fetch_plans_are_rejected.log"
+    }
+  ]
+}
