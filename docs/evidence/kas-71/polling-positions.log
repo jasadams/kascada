@@ -1,0 +1,11 @@
+Rust build queue: waiting for the machine build slot. [job b72821f98988]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 4 tests
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_semantic_errors_empty_groups_duplicates_and_connection_reuse ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_same_start_epochs_and_missing_routes ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 4.25s

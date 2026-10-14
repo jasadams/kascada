@@ -1,0 +1,4 @@
+Rust build queue: waiting for the machine build slot. [job 8502484aa6a9]
+Waiting for the shared Rust build lock.
+Build in progress; cleanup deferred.
+Disk cleanup failed: Insufficient disk reserve while another build holds the lock.

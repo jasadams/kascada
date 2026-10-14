@@ -1,0 +1,23 @@
+Rust build queue: waiting for the machine build slot. [job 6246073b6bcf]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 1 test
+
+
+thread 'bootstrap::tests::produce_tests::metadata_tests::kafka_metadata9_two_listener_literals_generated_schema_errors_and_restart' (2538175) panicked at src/bootstrap/metadata_tests.rs:13:5:
+Java tools/metadata/Metadata.java: /home/jason/repos/kascada-wt-kas-71-metadata9-20261014/tools/metadata/Metadata.java:14: error: cannot find symbol
+      var topics=new MetadataRequestData.MetadataRequestTopicCollection();
+                                        ^
+  symbol:   class MetadataRequestTopicCollection
+  location: class MetadataRequestData
+1 error
+error: compilation failed
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `-p kascada --lib`
+
+Caused by:
+  process didn't exit successfully: `/home/jason/repos/kascada-wt-kas-71-metadata9-20261014/target/debug/deps/kascada-07c43374dd3a3027 kafka_metadata9_two_listener --nocapture` (signal: 6, SIGABRT: process abort signal)
+error: 1 target failed:
+    `-p kascada --lib`

@@ -138,18 +138,29 @@ pub(crate) fn decode(input: &[u8], max_topics: usize) -> Result<Request<'_>, Err
             r.tags()?;
         }
     } else if key == 3 {
-        let count = r.i32()?;
-        if count < -1 {
-            return Err(Error::Invalid);
-        }
-        if count >= 0 {
-            let count = count as usize;
+        let flexible = version == 9;
+        let count = if flexible {
+            r.tags()?; // RequestHeader2; client_id remains an ordinary nullable string.
+            r.varint()?.checked_sub(1).map(|n| n as usize)
+        } else {
+            match r.i32()? {
+                -1 => None,
+                n if n >= 0 => Some(n as usize),
+                _ => return Err(Error::Invalid),
+            }
+        };
+        if let Some(count) = count {
             if count > max_topics || count > input.len().saturating_sub(r.at) / 2 {
                 return Err(Error::Invalid);
             }
             let start = r.at;
             for _ in 0..count {
-                r.string(false)?;
+                if flexible {
+                    r.compact_string()?;
+                    r.tags()?;
+                } else {
+                    r.string(false)?;
+                }
             }
             request.topics = Some(&input[start..r.at]);
             request.topic_count = count;
@@ -157,6 +168,9 @@ pub(crate) fn decode(input: &[u8], max_topics: usize) -> Result<Request<'_>, Err
         r.bool()?; // Auto-creation remains disabled broker policy.
         request.cluster_ops = r.bool()?;
         request.topic_ops = r.bool()?;
+        if flexible {
+            r.tags()?;
+        }
     }
     if r.at != input.len() {
         return Err(Error::Invalid);
@@ -169,7 +183,15 @@ impl<'a> Request<'a> {
             input: self.topics.unwrap_or(&[]),
             at: 0,
         };
-        (0..self.topic_count).map(move |_| r.string(false).expect("validated topic").unwrap())
+        (0..self.topic_count).map(move |_| {
+            if self.version == 9 {
+                let name = r.compact_string().expect("validated compact topic");
+                r.tags().expect("validated topic tags");
+                name
+            } else {
+                r.string(false).expect("validated topic").unwrap()
+            }
+        })
     }
     pub fn all_topics(self) -> bool {
         self.topics.is_none()
@@ -200,6 +222,26 @@ impl Writer<'_> {
     pub(super) fn string(&mut self, s: &str) -> Result<(), Error> {
         self.i16(i16::try_from(s.len()).map_err(|_| Error::Invalid)?)?;
         self.bytes(s.as_bytes())
+    }
+    fn array(&mut self, count: usize, flexible: bool) -> Result<(), Error> {
+        if flexible {
+            self.varint(
+                u32::try_from(count)
+                    .map_err(|_| Error::Invalid)?
+                    .checked_add(1)
+                    .ok_or(Error::Invalid)?,
+            )
+        } else {
+            self.i32(i32::try_from(count).map_err(|_| Error::Invalid)?)
+        }
+    }
+    fn text(&mut self, text: &str, flexible: bool) -> Result<(), Error> {
+        if flexible {
+            self.array(text.len(), true)?;
+            self.bytes(text.as_bytes())
+        } else {
+            self.string(text)
+        }
     }
     fn varint(&mut self, mut n: u32) -> Result<(), Error> {
         loop {
@@ -245,21 +287,30 @@ pub(crate) fn encode(
             w.varint(0)?;
         }
     } else {
+        let flexible = request.version == 9;
         let m = metadata.ok_or(Error::Invalid)?;
+        if flexible {
+            w.varint(0)?; // ResponseHeader1.
+        }
         w.i32(0)?;
-        w.i32(1)?;
+        w.array(1, flexible)?;
         w.i32(m.discovery.broker)?;
-        w.string(&m.listener.advertised_host)?;
+        w.text(&m.listener.advertised_host, flexible)?;
         w.i32(i32::from(m.listener.advertised_port))?;
-        w.i16(-1)?;
-        w.string(&m.discovery.cluster)?;
+        if flexible {
+            w.varint(0)?; // Null rack.
+            w.varint(0)?; // Broker tags.
+        } else {
+            w.i16(-1)?;
+        }
+        w.text(&m.discovery.cluster, flexible)?;
         w.i32(m.discovery.broker)?;
         let count = if request.all_topics() {
             m.discovery.topics.len()
         } else {
             request.topic_count
         };
-        w.i32(i32::try_from(count).map_err(|_| Error::Invalid)?)?;
+        w.array(count, flexible)?;
         let names: &mut dyn Iterator<Item = &str> = if request.all_topics() {
             &mut m.discovery.topics.iter().map(|t| t.name.as_str())
         } else {
@@ -281,9 +332,9 @@ pub(crate) fn encode(
             } else {
                 0
             })?;
-            w.string(name)?;
+            w.text(name, flexible)?;
             w.bytes(&[u8::from(topic.is_some_and(|t| t.internal))])?;
-            w.i32(topic.map_or(0, |t| t.routes.len() as i32))?;
+            w.array(topic.map_or(0, |t| t.routes.len()), flexible)?;
             if let Some(t) = topic {
                 for (index, route) in t.routes.iter().enumerate() {
                     let available = m.availability.is_none_or(|bits| {
@@ -293,15 +344,18 @@ pub(crate) fn encode(
                     w.i32(route.partition.index())?;
                     w.i32(if available { m.discovery.broker } else { -1 })?;
                     w.i32(route.epoch.get())?;
-                    w.i32(1)?;
+                    w.array(1, flexible)?;
                     w.i32(m.discovery.broker)?;
-                    w.i32(if available { 1 } else { 0 })?;
+                    w.array(usize::from(available), flexible)?;
                     if available {
                         w.i32(m.discovery.broker)?;
                     }
-                    w.i32(if available { 0 } else { 1 })?;
+                    w.array(usize::from(!available), flexible)?;
                     if !available {
                         w.i32(m.discovery.broker)?;
+                    }
+                    if flexible {
+                        w.varint(0)?; // Partition tags.
                     }
                 }
             }
@@ -311,12 +365,18 @@ pub(crate) fn encode(
             } else {
                 i32::MIN
             })?;
+            if flexible {
+                w.varint(0)?; // Topic tags.
+            }
         }
         w.i32(if request.cluster_ops {
             0x1fa0
         } else {
             i32::MIN
         })?;
+        if flexible {
+            w.varint(0)?; // Response body tags.
+        }
     }
     let length = i32::try_from(w.at - 4).map_err(|_| Error::Invalid)?;
     if let Some(output) = w.output {
