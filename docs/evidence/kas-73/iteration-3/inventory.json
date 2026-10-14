@@ -1,0 +1,176 @@
+[
+  {
+    "name": "fmt",
+    "argv": [
+      "scripts/dev-build",
+      "cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 3.245,
+    "log": "docs/evidence/kas-73/fmt.log"
+  },
+  {
+    "name": "check",
+    "argv": [
+      "scripts/dev-build",
+      "cargo",
+      "check",
+      "--locked",
+      "--all-targets",
+      "-p",
+      "kascada"
+    ],
+    "exit": 0,
+    "seconds": 21.984,
+    "log": "docs/evidence/kas-73/check.log"
+  },
+  {
+    "name": "clippy",
+    "argv": [
+      "scripts/preflight-clippy.sh",
+      "-p",
+      "kascada"
+    ],
+    "exit": 0,
+    "seconds": 25.924,
+    "log": "docs/evidence/kas-73/clippy.log"
+  },
+  {
+    "name": "test-build",
+    "argv": [
+      "scripts/dev-build",
+      "cargo",
+      "test",
+      "--locked",
+      "--no-fail-fast",
+      "-p",
+      "kascada",
+      "--lib",
+      "--no-run"
+    ],
+    "exit": 0,
+    "seconds": 78.102,
+    "log": "docs/evidence/kas-73/test-build.log"
+  },
+  {
+    "name": "tools",
+    "argv": [
+      "python3",
+      "-m",
+      "unittest",
+      "discover",
+      "-s",
+      "tools/produce",
+      "-v"
+    ],
+    "exit": 0,
+    "seconds": 0.274,
+    "log": "docs/evidence/kas-73/tools.log"
+  },
+  {
+    "name": "polling-recovery",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "storage::recovery::",
+      "--nocapture"
+    ],
+    "exit": 101,
+    "seconds": 3.446,
+    "log": "docs/evidence/kas-73/polling-recovery.log"
+  },
+  {
+    "name": "polling-roll",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "roll",
+      "--nocapture"
+    ],
+    "exit": 101,
+    "seconds": 5.502,
+    "log": "docs/evidence/kas-73/polling-roll.log"
+  },
+  {
+    "name": "polling-bootstrap",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "bootstrap::",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 24.636,
+    "log": "docs/evidence/kas-73/polling-bootstrap.log"
+  },
+  {
+    "name": "polling-java",
+    "argv": [
+      "python3",
+      "tools/produce/qualify_faults.py",
+      "--test-binary",
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "--jars",
+      "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "--driver",
+      "polling",
+      "--output",
+      "/tmp/kas73-current-polling"
+    ],
+    "exit": 1,
+    "seconds": 0.207,
+    "log": "docs/evidence/kas-73/polling-java.log"
+  },
+  {
+    "name": "native-recovery",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "storage::recovery::",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 2.422,
+    "log": "docs/evidence/kas-73/native-recovery.log"
+  },
+  {
+    "name": "native-roll",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "roll",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 4.673,
+    "log": "docs/evidence/kas-73/native-roll.log"
+  },
+  {
+    "name": "native-bootstrap",
+    "argv": [
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "bootstrap::",
+      "--nocapture"
+    ],
+    "exit": 0,
+    "seconds": 23.674,
+    "log": "docs/evidence/kas-73/native-bootstrap.log"
+  },
+  {
+    "name": "native-java",
+    "argv": [
+      "python3",
+      "tools/produce/qualify_faults.py",
+      "--test-binary",
+      "/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+      "--jars",
+      "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "--driver",
+      "native",
+      "--output",
+      "/tmp/kas73-current-native"
+    ],
+    "exit": 1,
+    "seconds": 0.191,
+    "log": "docs/evidence/kas-73/native-java.log"
+  }
+]

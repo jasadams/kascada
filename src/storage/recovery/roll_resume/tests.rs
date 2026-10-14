@@ -1374,3 +1374,410 @@ fn interrupted_absent_header_publication_resumes_existing_exact_operation() {
         active_image(&before)
     );
 }
+
+#[test]
+fn ordinary_broker_resume_promotes_exact_pairs_history_and_active_framing_without_double_charge() {
+    for codec in ["none", "lz4"] {
+        for existing in [false, true] {
+            let f = if existing {
+                existing_fixture_for(codec)
+            } else {
+                pending_fixture_for(codec)
+            };
+            let before = std::fs::read(f.0.join("partition.state")).unwrap();
+            let expected_state = active_image(&before);
+            let expected_log: u64 = std::fs::read_dir(&f.0)
+                .unwrap()
+                .map(|p| p.unwrap().path())
+                .filter(|p| {
+                    p.file_name()
+                        .unwrap()
+                        .to_string_lossy()
+                        .starts_with("segment-")
+                })
+                .map(|p| std::fs::metadata(p).unwrap().len())
+                .sum::<u64>()
+                + if existing { 0 } else { 160 };
+            check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let stable = recover_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+                assert_eq!(stable.durable(), 12);
+                assert_eq!(stable.owner().binding().epoch.get(), 8);
+                assert!(stable.replay().history.is_some());
+                let facts = stable.replay().active_facts.unwrap();
+                assert_eq!(
+                    (
+                        facts.2.anchor.generation,
+                        facts.2.anchor.c,
+                        facts.2.last_seal_end
+                    ),
+                    (8, 12, 160)
+                );
+                assert_eq!(
+                    ctx.disk().category_used(DiskClass::Log),
+                    expected_log,
+                    "resumed files must not be imported/charged twice"
+                );
+                assert!(stable.replay().accounted());
+                Ok(())
+            });
+            assert_eq!(
+                std::fs::read(f.0.join("partition.state")).unwrap(),
+                expected_state
+            );
+        }
+    }
+}
+
+#[test]
+fn ordinary_broker_selector_refuses_missing_active_and_foreign_or_malformed_intent_without_mutation()
+ {
+    for mutation in 0..4 {
+        let f = if mutation == 0 {
+            active_group_fixture_for("none").0
+        } else {
+            pending_fixture()
+        };
+        if mutation == 0 {
+            std::fs::remove_file(f.0.join("segment-0000000000000006.log")).unwrap();
+        } else {
+            let state = std::fs::read(f.0.join("partition.state")).unwrap();
+            let changed = match mutation {
+                1 => rewrite(&state, 6, &[0x55; 16]),
+                2 => {
+                    let mut pending = field(&state, 8).to_vec();
+                    pending[16..24].copy_from_slice(&5u64.to_le_bytes());
+                    rewrite(&state, 8, &pending)
+                }
+                3 => {
+                    let mut rows = field(&state, 4).to_vec();
+                    let n = rows.len();
+                    rows[n - 32..n - 24].copy_from_slice(&2u64.to_le_bytes());
+                    rewrite(&state, 4, &rows)
+                }
+                _ => unreachable!(),
+            };
+            std::fs::write(f.0.join("partition.state"), changed).unwrap();
+        }
+        let before = std::fs::read(f.0.join("partition.state")).unwrap();
+        let had_successor = f.0.join("segment-0000000000000008.log").exists();
+        check(&f.0, 2, 8, 2, |ctx, io, root, owner, _| async move {
+            let dir = directory(&ctx, &io, &root).await?;
+            assert!(
+                recover_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0
+                    }
+                )
+                .map_err(error)?
+                .await
+                .is_err()
+            );
+            Ok(())
+        });
+        assert_eq!(std::fs::read(f.0.join("partition.state")).unwrap(), before);
+        assert_eq!(
+            f.0.join("segment-0000000000000008.log").exists(),
+            had_successor
+        );
+        if mutation == 0 {
+            assert!(!f.0.join("segment-0000000000000006.log").exists());
+        }
+    }
+}
+
+#[test]
+fn ordinary_resume_postpublication_cancel_and_pressure_fence_and_preserve_retryable_pairs() {
+    for pressure in [false, true] {
+        for existing in [false, true] {
+            let f = if existing {
+                existing_fixture()
+            } else {
+                pending_fixture()
+            };
+            let before = std::fs::read(f.0.join("partition.state")).unwrap();
+            let expected = active_image(&before);
+            check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let scope = owner.admit_storage(0).map_err(error)?;
+                let gate = Gate::new();
+                FIXTURE.with(|cell| {
+                    *cell.borrow_mut() = Some(super::Fixture {
+                        before_promotion: Some(gate.clone()),
+                        ..super::Fixture::default()
+                    })
+                });
+                let mut future = Box::pin(
+                    recover_and_resynchronize_stable(
+                        owner,
+                        io,
+                        &dir,
+                        &[],
+                        &dir,
+                        Origin {
+                            epoch: 7,
+                            broker_time: 0,
+                        },
+                    )
+                    .map_err(error)?,
+                );
+                let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+                std::future::poll_fn(|cx| {
+                    assert!(
+                        std::time::Instant::now() < deadline,
+                        "promotion gate deadline"
+                    );
+                    if gate.entered() {
+                        return std::task::Poll::Ready(());
+                    }
+                    assert!(
+                        future.as_mut().poll(cx).is_pending(),
+                        "recovery completed before promotion hold"
+                    );
+                    cx.waker().wake_by_ref();
+                    std::task::Poll::Pending
+                })
+                .await;
+                let physical = ctx.disk().ordinary_used();
+                if pressure {
+                    let pool = ctx.memory().pool(Pool::Checkpoint);
+                    let used = pool.used();
+                    let capacity = pool.limit();
+                    let held = pool
+                        .try_reserve(Capacity::new(
+                            capacity.bytes - used.bytes,
+                            capacity.items - used.items,
+                        ))
+                        .map_err(error)?;
+                    gate.release();
+                    assert!(
+                        matches!(
+                            future.as_mut().await,
+                            Err(RecoveryError::Snapshot(
+                                crate::storage::snapshot_inspection::InspectionError::Pressure(_)
+                            ))
+                        ),
+                        "exhausted promotion must report snapshot admission pressure"
+                    );
+                    drop(held);
+                }
+                drop(future);
+                assert!(
+                    scope.validate_accepted(&ctx).is_err(),
+                    "failed promotion must fence this incarnation"
+                );
+                for _ in 0..8 {
+                    turn().await;
+                    ctx.reap_bounded().map_err(error)?;
+                }
+                assert_eq!(
+                    ctx.disk().ordinary_used(),
+                    physical,
+                    "dropping custody is not disk refund"
+                );
+                Ok(())
+            });
+            assert_eq!(
+                std::fs::read(f.0.join("partition.state")).unwrap(),
+                expected
+            );
+            check(&f.0, 3, 9, 3, |ctx, io, root, owner, _| async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let stable = recover_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+                assert_eq!(stable.durable(), 12);
+                Ok(())
+            });
+        }
+    }
+}
+
+#[test]
+fn ordinary_resume_partial_opaque_suffix_shift_cancellation_preserves_disk_and_fresh_restart() {
+    let f = pending_fixture();
+    for n in 0..32 {
+        std::fs::write(f.0.join(format!("opaque-{n:03}")), [n as u8; 7]).unwrap();
+    }
+    let expected = active_image(&std::fs::read(f.0.join("partition.state")).unwrap());
+    check(&f.0, 2, 8, 2, |ctx, io, root, owner, _| async move {
+        let dir = directory(&ctx, &io, &root).await?;
+        let scope = owner.admit_storage(0).map_err(error)?;
+        let gate = Gate::new();
+        FIXTURE.with(|cell| {
+            *cell.borrow_mut() = Some(super::Fixture {
+                install_pause: Some(gate.clone()),
+                ..super::Fixture::default()
+            })
+        });
+        let mut future = Box::pin(
+            recover_and_resynchronize_stable(
+                owner,
+                io,
+                &dir,
+                &[],
+                &dir,
+                Origin {
+                    epoch: 7,
+                    broker_time: 0,
+                },
+            )
+            .map_err(error)?,
+        );
+        let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+        std::future::poll_fn(|cx| {
+            assert!(
+                std::time::Instant::now() < deadline,
+                "partial insertion deadline"
+            );
+            if gate.entered() {
+                return std::task::Poll::Ready(());
+            }
+            assert!(future.as_mut().poll(cx).is_pending());
+            cx.waker().wake_by_ref();
+            std::task::Poll::Pending
+        })
+        .await;
+        let physical = ctx.disk().ordinary_used();
+        drop(future);
+        assert!(scope.validate_accepted(&ctx).is_err());
+        for _ in 0..8 {
+            turn().await;
+            ctx.reap_bounded().map_err(error)?;
+        }
+        assert_eq!(
+            ctx.disk().ordinary_used(),
+            physical,
+            "partial movement cannot refund namespace bytes"
+        );
+        Ok(())
+    });
+    assert_eq!(
+        std::fs::read(f.0.join("partition.state")).unwrap(),
+        expected
+    );
+    for boot in [3, 4] {
+        check(
+            &f.0,
+            boot,
+            7 + boot as i32,
+            boot,
+            |ctx, io, root, owner, _| async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let stable = recover_and_resynchronize_stable(
+                    owner,
+                    io,
+                    &dir,
+                    &[],
+                    &dir,
+                    Origin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                )
+                .map_err(error)?
+                .await
+                .map_err(error)?;
+                assert_eq!(stable.durable(), 12);
+                assert_eq!(stable.replay().artifact_count(), 32);
+                Ok(())
+            },
+        );
+    }
+}
+
+#[test]
+fn ordinary_resume_postpublication_corruption_or_named_inode_replacement_never_exposes_recovery() {
+    for replace in [false, true] {
+        let f = pending_fixture();
+        let state = f.0.join("partition.state");
+        let gate = Gate::new();
+        let host_gate = gate.clone();
+        let host = std::thread::spawn(move || {
+            let deadline = std::time::Instant::now() + std::time::Duration::from_secs(10);
+            while !host_gate.entered() {
+                assert!(std::time::Instant::now() < deadline);
+                std::thread::sleep(std::time::Duration::from_millis(1));
+            }
+            let bytes = std::fs::read(&state).unwrap();
+            if replace {
+                let replacement = state.with_extension("replacement");
+                std::fs::write(&replacement, &bytes).unwrap();
+                std::fs::rename(replacement, &state).unwrap();
+            } else {
+                let mut corrupt = bytes;
+                *corrupt.last_mut().unwrap() ^= 1;
+                std::fs::write(&state, corrupt).unwrap();
+            }
+            host_gate.release();
+        });
+        check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| {
+            let gate = gate.clone();
+            async move {
+                let dir = directory(&ctx, &io, &root).await?;
+                let scope = owner.admit_storage(0).map_err(error)?;
+                FIXTURE.with(|cell| {
+                    *cell.borrow_mut() = Some(super::Fixture {
+                        before_promotion: Some(gate),
+                        ..super::Fixture::default()
+                    })
+                });
+                assert!(
+                    recover_and_resynchronize_stable(
+                        owner,
+                        io,
+                        &dir,
+                        &[],
+                        &dir,
+                        Origin {
+                            epoch: 7,
+                            broker_time: 0
+                        }
+                    )
+                    .map_err(error)?
+                    .await
+                    .is_err()
+                );
+                assert!(scope.validate_accepted(&ctx).is_err());
+                Ok(())
+            }
+        });
+        host.join().unwrap();
+        assert_eq!(
+            std::fs::metadata(f.0.join("segment-0000000000000008.log"))
+                .unwrap()
+                .len(),
+            160
+        );
+    }
+}

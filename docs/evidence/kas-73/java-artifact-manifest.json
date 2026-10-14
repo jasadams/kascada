@@ -1,0 +1,1012 @@
+[
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/inventory.json",
+    "bytes": 481,
+    "sha256": "f0c1d870514c7baf9a00e894d9ec54100b332bec6146fb2dd0ae76d347ee8424"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6.batch",
+    "bytes": 142,
+    "sha256": "30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "5f367e587dafd222243a143cd99422d7db44e42f05026e25f5fbc4e5f5e59ba4"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "a40dfe2e5a77b1caa401f020f42105b89141cdcc1fb4c7dc424dfab54c68c219"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 598,
+    "sha256": "cfc6921fc834447989659b3d7c7c321ad1aa7a49aef56cedbb7f7448e63d9fb6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 598,
+    "sha256": "275d032dd7038154d30d958407dc3a9782436b8ecabab8082b3a16866163a16c"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 1036,
+    "sha256": "61da5f1df0ebe86384d7b05d6936dd0e5aa954e6d7b0adf27764884eac346020"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/clients.jsonl",
+    "bytes": 2584,
+    "sha256": "4ac3198f707145850c4124890947b113bf510fd85f7f33074744f2b53bc0b3be"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/commands.jsonl",
+    "bytes": 730,
+    "sha256": "600879ad0460cb8f032f6ca58fdf9d3652a8b583ae84aafbf9b18cd4d9e28a86"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8.batch",
+    "bytes": 142,
+    "sha256": "d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/decoders.jsonl",
+    "bytes": 1474,
+    "sha256": "b7d9b23d538a972c1cd8de4d1c74e213b1ab55a80b06e985b99540657dd5beb1"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/definition.txt",
+    "bytes": 527,
+    "sha256": "54740c0a94a4f31d5e5164c5afdd89cda0774f735dac21ae04f3130940ab45ad"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/exits.jsonl",
+    "bytes": 364,
+    "sha256": "0322ad0f00c49706597a9306302eb107017f417cb0a39b6c5409cb88167f7f9c"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/readbacks.jsonl",
+    "bytes": 2187,
+    "sha256": "c48f656ea277b1fb6f031ed0d2c8a613f3fea0d57f05bdfb74fa2c5fefabb962"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/receipts.jsonl",
+    "bytes": 2284,
+    "sha256": "c368ee0da50b0f4b9d58eacbe7464ff7b5851a0b16b88cdcec7f7a474159c913"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-0/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6.batch",
+    "bytes": 142,
+    "sha256": "30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "f2aeee70b92f1a99c4ff8d65180f1c82330255aaaf60bfc54e329fca747db451"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "a40dfe2e5a77b1caa401f020f42105b89141cdcc1fb4c7dc424dfab54c68c219"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 598,
+    "sha256": "cfc6921fc834447989659b3d7c7c321ad1aa7a49aef56cedbb7f7448e63d9fb6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 598,
+    "sha256": "275d032dd7038154d30d958407dc3a9782436b8ecabab8082b3a16866163a16c"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 1036,
+    "sha256": "61da5f1df0ebe86384d7b05d6936dd0e5aa954e6d7b0adf27764884eac346020"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/clients.jsonl",
+    "bytes": 2584,
+    "sha256": "b064d8ff9c05269c126ed4949cf9dc58cba13841b0acfe86e22fb1db17ff5d69"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/commands.jsonl",
+    "bytes": 730,
+    "sha256": "17cc245e45d5c6a47e5dda33722dff4b2305ed8e1d4d3bf3612d15914c07dfad"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8.batch",
+    "bytes": 142,
+    "sha256": "d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/decoders.jsonl",
+    "bytes": 1474,
+    "sha256": "b7d9b23d538a972c1cd8de4d1c74e213b1ab55a80b06e985b99540657dd5beb1"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/definition.txt",
+    "bytes": 527,
+    "sha256": "c45e6324b7564c38e84a907c00e79838bbcfbf8b115f9f21398b7019f5666f7f"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/exits.jsonl",
+    "bytes": 364,
+    "sha256": "35168fa661c51e357e4ad457907ad0f50ee09c1962a93665c86ea911fb1d5dbd"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/readbacks.jsonl",
+    "bytes": 2187,
+    "sha256": "c9c4807f9f7c423d653d0c64d1122c9a39e20c21433051b4e3ed36d18c82f2ac"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/receipts.jsonl",
+    "bytes": 2284,
+    "sha256": "c368ee0da50b0f4b9d58eacbe7464ff7b5851a0b16b88cdcec7f7a474159c913"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/lz4-roll-1/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585.batch",
+    "bytes": 2170,
+    "sha256": "a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "e3a63eeaaa3ff8ff72af887d5dea76e33a0e2f218ee8727917cebd39214c2a85"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "0035b2acdfa636d5d995e66c2eb5195414607d1a2551839ca8c66cf910441fc0"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 2626,
+    "sha256": "6c1683d9d9e44a45069ec85ed27edad6734c9935f168beff937e19e6d22955e8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 2626,
+    "sha256": "0449c5fa66f0848b6240af7537e9ceefcf41143dc2101a9852d12c8e0f0d69e3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 5092,
+    "sha256": "eb0f51959486263c0414759a8dbcea4fdf62cd8cff18f16bece6c5585e8111f3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/clients.jsonl",
+    "bytes": 1764,
+    "sha256": "c7e76b9bf84954ffc1bd4e2092ea6fce5d9e35f2b21974f68305fe72cc4cf007"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/commands.jsonl",
+    "bytes": 732,
+    "sha256": "390842537da4cdf89b764c8439474d3acb8df6688f521d1d46694294eddf5727"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/decoders.jsonl",
+    "bytes": 652,
+    "sha256": "9da1c4d986f3b05f422725c88791cf90fd970cc9d5a9284664779185389527db"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/definition.txt",
+    "bytes": 528,
+    "sha256": "2efbb3381434786c555f69691ec5d1d7acc3a52569e50c60120cb35add0b5afd"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125.batch",
+    "bytes": 2170,
+    "sha256": "e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/exits.jsonl",
+    "bytes": 364,
+    "sha256": "515ccb026e36850416e54e82f60f1a2e03a233723d1334fc0e96c6262d53b4f1"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/readbacks.jsonl",
+    "bytes": 1365,
+    "sha256": "210b9fd79a18cf8e40f73bfc4811b0ff1b9832715f51b80b4e35b95f9ab53c69"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/receipts.jsonl",
+    "bytes": 2292,
+    "sha256": "a5db79102aff656c6846a275b674eafcba03a8531147d43654ab5b48950a2849"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-0/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585.batch",
+    "bytes": 2170,
+    "sha256": "a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "45157bafd3668f463174af40ab42e856fac509b366f58b72302d44e28ab09bad"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "0035b2acdfa636d5d995e66c2eb5195414607d1a2551839ca8c66cf910441fc0"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 2626,
+    "sha256": "6c1683d9d9e44a45069ec85ed27edad6734c9935f168beff937e19e6d22955e8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 2626,
+    "sha256": "0449c5fa66f0848b6240af7537e9ceefcf41143dc2101a9852d12c8e0f0d69e3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 5092,
+    "sha256": "eb0f51959486263c0414759a8dbcea4fdf62cd8cff18f16bece6c5585e8111f3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/clients.jsonl",
+    "bytes": 1764,
+    "sha256": "4788044761bcfb311aabd1aa2e7cbe5ee6e4bfd39d66f553321833527bacda96"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/commands.jsonl",
+    "bytes": 732,
+    "sha256": "646400cbf7c2a114a48495e4fa2a7468b2da364fda5aa575eaa864a1d00873a2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/decoders.jsonl",
+    "bytes": 652,
+    "sha256": "9da1c4d986f3b05f422725c88791cf90fd970cc9d5a9284664779185389527db"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/definition.txt",
+    "bytes": 528,
+    "sha256": "f9bcf6c880907810c48218503af15f10a234da23f255580420dd2e8498aad611"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125.batch",
+    "bytes": 2170,
+    "sha256": "e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/exits.jsonl",
+    "bytes": 364,
+    "sha256": "d69ae447d18da89bcaef109a0688dd50b3167f7fd0a23506a0641fb207ed2657"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/readbacks.jsonl",
+    "bytes": 1365,
+    "sha256": "8cc051e55b8a567d4ef901aba7677326d00dc42012b0f296b20314edd6d7007a"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/receipts.jsonl",
+    "bytes": 2292,
+    "sha256": "a5db79102aff656c6846a275b674eafcba03a8531147d43654ab5b48950a2849"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-polling/none-roll-1/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/inventory.json",
+    "bytes": 481,
+    "sha256": "f0c1d870514c7baf9a00e894d9ec54100b332bec6146fb2dd0ae76d347ee8424"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6.batch",
+    "bytes": 142,
+    "sha256": "30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "c4445aabf682127cf2c731333f9f46f37cbb10595bfffd3341be7be7e1b55040"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "a40dfe2e5a77b1caa401f020f42105b89141cdcc1fb4c7dc424dfab54c68c219"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 598,
+    "sha256": "cfc6921fc834447989659b3d7c7c321ad1aa7a49aef56cedbb7f7448e63d9fb6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 598,
+    "sha256": "275d032dd7038154d30d958407dc3a9782436b8ecabab8082b3a16866163a16c"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 1036,
+    "sha256": "61da5f1df0ebe86384d7b05d6936dd0e5aa954e6d7b0adf27764884eac346020"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/clients.jsonl",
+    "bytes": 2584,
+    "sha256": "97752c267953a6cd5ae6968eba9dd3df5614514743890962becbb72ab7868fee"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/commands.jsonl",
+    "bytes": 726,
+    "sha256": "1d03ab525254d9572252e51069ab273057871e3462c52ec510a202f908cc328b"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8.batch",
+    "bytes": 142,
+    "sha256": "d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/decoders.jsonl",
+    "bytes": 1474,
+    "sha256": "b7d9b23d538a972c1cd8de4d1c74e213b1ab55a80b06e985b99540657dd5beb1"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/definition.txt",
+    "bytes": 526,
+    "sha256": "6f8c83e4e80e5b0143890b36d142a99ab909953aaea5a69e10a7a246caf9a0b5"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/exits.jsonl",
+    "bytes": 364,
+    "sha256": "cbee3eccec79ba1612cb3c71319ba02ef1241d0b84a4b4863a110abcf5954367"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/readbacks.jsonl",
+    "bytes": 2187,
+    "sha256": "d08a75939edd76fcdb80097e75d753d092eb00e2981c0f4124a4b9f6973f1e2f"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/receipts.jsonl",
+    "bytes": 2284,
+    "sha256": "c368ee0da50b0f4b9d58eacbe7464ff7b5851a0b16b88cdcec7f7a474159c913"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-0/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6.batch",
+    "bytes": 142,
+    "sha256": "30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "d743b0165326415c62d7f12e14750e0c5c2fb9a0810456424c37fc83dfd38dc9"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "a40dfe2e5a77b1caa401f020f42105b89141cdcc1fb4c7dc424dfab54c68c219"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 598,
+    "sha256": "cfc6921fc834447989659b3d7c7c321ad1aa7a49aef56cedbb7f7448e63d9fb6"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 598,
+    "sha256": "275d032dd7038154d30d958407dc3a9782436b8ecabab8082b3a16866163a16c"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 1036,
+    "sha256": "61da5f1df0ebe86384d7b05d6936dd0e5aa954e6d7b0adf27764884eac346020"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/clients.jsonl",
+    "bytes": 2584,
+    "sha256": "0df356aaaf065ce9a40642a4b4244aa40af3c86a905394a708fde2a08c5450b9"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/commands.jsonl",
+    "bytes": 726,
+    "sha256": "ff164416f7e9073d2b155594a10d75204795d66baece619267c67114b901ba54"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8.batch",
+    "bytes": 142,
+    "sha256": "d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/decoders.jsonl",
+    "bytes": 1474,
+    "sha256": "b7d9b23d538a972c1cd8de4d1c74e213b1ab55a80b06e985b99540657dd5beb1"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/definition.txt",
+    "bytes": 526,
+    "sha256": "399fbcb5cf087c85d98e0ff969d4df0a2e0b08c89070b8cd935fb738f31a04b7"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/exits.jsonl",
+    "bytes": 364,
+    "sha256": "b2d46b75a28270148f40c922f84a7dd2a6a57922ec4983342aff89d00ff46c6d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/readbacks.jsonl",
+    "bytes": 2187,
+    "sha256": "2ef219b2575b83dfc30cefc0f97bdafb6652a8834ecb12a64f7f4dc9e2a26ed3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/receipts.jsonl",
+    "bytes": 2284,
+    "sha256": "c368ee0da50b0f4b9d58eacbe7464ff7b5851a0b16b88cdcec7f7a474159c913"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/lz4-roll-1/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585.batch",
+    "bytes": 2170,
+    "sha256": "a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "8c936325d9def284858b64398b961326ec460464f7adbdac4d30534f4fb4d050"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "0035b2acdfa636d5d995e66c2eb5195414607d1a2551839ca8c66cf910441fc0"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 2626,
+    "sha256": "6c1683d9d9e44a45069ec85ed27edad6734c9935f168beff937e19e6d22955e8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 2626,
+    "sha256": "0449c5fa66f0848b6240af7537e9ceefcf41143dc2101a9852d12c8e0f0d69e3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 5092,
+    "sha256": "eb0f51959486263c0414759a8dbcea4fdf62cd8cff18f16bece6c5585e8111f3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/clients.jsonl",
+    "bytes": 1764,
+    "sha256": "96607a3623e9904a10b5e8365e982a44c8f75604c09cb7d061e0a4296eb66555"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/commands.jsonl",
+    "bytes": 728,
+    "sha256": "29ad1f4622201f3df531b21c7f4558c598b5db67995a25033349fc1e7690804a"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/decoders.jsonl",
+    "bytes": 652,
+    "sha256": "9da1c4d986f3b05f422725c88791cf90fd970cc9d5a9284664779185389527db"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/definition.txt",
+    "bytes": 527,
+    "sha256": "08f9a6a554982838ad205d2c54d5eac37d5a958b5fd7bfbdda881578e236e22b"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125.batch",
+    "bytes": 2170,
+    "sha256": "e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/exits.jsonl",
+    "bytes": 364,
+    "sha256": "86bcb942201f094f4db060a1a260c0524a9282ccb752738aa9ad40675461e699"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/readbacks.jsonl",
+    "bytes": 1365,
+    "sha256": "46ca429a7e24a3c2b47950d1314f75979e9feb537beeb1e425ea6830d7eb9622"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/receipts.jsonl",
+    "bytes": 2292,
+    "sha256": "a5db79102aff656c6846a275b674eafcba03a8531147d43654ab5b48950a2849"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-0/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585.batch",
+    "bytes": 2170,
+    "sha256": "a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/catalog.sqlite",
+    "bytes": 57344,
+    "sha256": "aff9058174cb714086d839f2303b3b3baac978bce37a7367b44200dfed16a4c4"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+    "bytes": 340,
+    "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "f4a9e76cd8d4c8ad7a3e44fc8073d5bb4fa3f75568b7294cb67c8594e0895188"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 480,
+    "sha256": "36bd08f36bb6c4dd844af4862c0fd26297e25a3aa46d1a788071b72d7b5b8dd3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+    "bytes": 388,
+    "sha256": "0035b2acdfa636d5d995e66c2eb5195414607d1a2551839ca8c66cf910441fc0"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+    "bytes": 2626,
+    "sha256": "6c1683d9d9e44a45069ec85ed27edad6734c9935f168beff937e19e6d22955e8"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+    "bytes": 2626,
+    "sha256": "0449c5fa66f0848b6240af7537e9ceefcf41143dc2101a9852d12c8e0f0d69e3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+    "bytes": 224,
+    "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+    "bytes": 340,
+    "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/broker/topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+    "bytes": 5092,
+    "sha256": "eb0f51959486263c0414759a8dbcea4fdf62cd8cff18f16bece6c5585e8111f3"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/child-events.jsonl",
+    "bytes": 442,
+    "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/clients.jsonl",
+    "bytes": 1764,
+    "sha256": "0a70b0acab89754e4a38eb253a1b9bc2ffd1ff46d30a729173977b6834be9099"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/commands.jsonl",
+    "bytes": 728,
+    "sha256": "d8028c1c0139c2a25a8c98256f71b021cad98316c5a4e6d15a89769fbcdaa935"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/decoders.jsonl",
+    "bytes": 652,
+    "sha256": "9da1c4d986f3b05f422725c88791cf90fd970cc9d5a9284664779185389527db"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/definition.txt",
+    "bytes": 527,
+    "sha256": "46574924e6ed1810b29e078cefb21d9b0dd3f599e0e9cfe20d75c1290cd27857"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125.batch",
+    "bytes": 2170,
+    "sha256": "e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/exits.jsonl",
+    "bytes": 364,
+    "sha256": "e9dd766ffea702c333b9d8b0af2605b88cfac7184087f11af5348898e2feee17"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/readbacks.jsonl",
+    "bytes": 1365,
+    "sha256": "4efb9b6ff87262c02fa0e9a8a073aed6866079c74063af64624f3ff7e7f28094"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/receipts.jsonl",
+    "bytes": 2292,
+    "sha256": "a5db79102aff656c6846a275b674eafcba03a8531147d43654ab5b48950a2849"
+  },
+  {
+    "path": "/tmp/kas73-current-1792017595215433733-native/none-roll-1/verification.jsonl",
+    "bytes": 91,
+    "sha256": "96932339b28eb8d2f191d1ffd0b1e0bdfc2d79408523ba94fd2aeddb5307c018"
+  }
+]

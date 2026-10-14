@@ -354,6 +354,7 @@ pub(super) async fn native_fixture(
     binding: &crate::routing::Binding,
     recovered: bool,
 ) -> Result<(), WorkerError> {
+    readback_tests::maintenance(ctx, handle, binding)?;
     if std::env::var("KASCADA_BOOTSTRAP_NATIVE_SOURCE").as_deref() != Ok("yes")
         || binding.partition.topic() != TopicId::new(55).unwrap()
         || binding.partition.index() != 0
@@ -933,3 +934,6 @@ fn kafka_discovery_partition_availability_and_authorization_fields_are_exact() {
 
 #[path = "produce_tests.rs"]
 pub(super) mod produce_tests;
+
+#[path = "readback_tests.rs"]
+pub(super) mod readback_tests;

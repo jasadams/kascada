@@ -1,0 +1,30 @@
+[
+  {
+    "name": "roll-0",
+    "codec": "none",
+    "observed_batches": 4,
+    "retained_offsets": 6,
+    "exit": 0
+  },
+  {
+    "name": "roll-1",
+    "codec": "none",
+    "observed_batches": 4,
+    "retained_offsets": 6,
+    "exit": 0
+  },
+  {
+    "name": "roll-0",
+    "codec": "lz4",
+    "observed_batches": 4,
+    "retained_offsets": 6,
+    "exit": 0
+  },
+  {
+    "name": "roll-1",
+    "codec": "lz4",
+    "observed_batches": 4,
+    "retained_offsets": 6,
+    "exit": 0
+  }
+]

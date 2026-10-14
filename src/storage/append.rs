@@ -1613,3 +1613,6 @@ mod recovered_tests;
 
 #[cfg(test)]
 mod receipt_runner_tests;
+
+#[cfg(test)]
+pub(crate) use checkpoint::PublicationFixture as CheckpointPublicationFixture;

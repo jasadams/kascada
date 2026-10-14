@@ -1,0 +1,40 @@
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-73-roll-recovery-20261015)
+error[E0507]: cannot move out of `gate`, a captured variable in an `Fn` closure
+    --> src/storage/recovery/roll_resume/tests.rs:1739:61
+     |
+1719 |         let gate = Gate::new();
+     |             ----   ----------- move occurs because `gate` has type `io::publication::FixturePublicationGate`, which does not implement the `Copy` trait
+     |             |
+     |             captured outer variable
+...
+1739 |         check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| async move {
+     |                              ------------------------------ ^^^^^^^^^^ `gate` is moved here
+     |                              |
+     |                              captured by this `Fn` closure
+...
+1744 |                     before_promotion: Some(gate),
+     |                                            ---- variable moved due to use in coroutine
+     |
+help: `Fn` and `FnMut` closures require captured values to be able to be consumed multiple times, but `FnOnce` closures may consume them only once
+    --> src/storage/creation.rs:655:12
+     |
+ 655 |         F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+     |            ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+help: consider cloning the value before moving it into the closure
+     |
+1739 ~         check(&f.0, 2, 8, 2, move |ctx, io, root, owner, _| {
+1740 +         let value = gate.clone();
+1741 ~         async move {
+1742 |             let dir = directory(&ctx, &io, &root).await?;
+ ...
+1745 |                 *cell.borrow_mut() = Some(super::Fixture {
+1746 ~                     before_promotion: Some(value),
+1747 |                     ..super::Fixture::default()
+ ...
+1767 |             Ok(())
+1768 ~         }
+1769 ~         });
+     |
+
+For more information about this error, try `rustc --explain E0507`.
+error: could not compile `kascada` (lib test) due to 1 previous error

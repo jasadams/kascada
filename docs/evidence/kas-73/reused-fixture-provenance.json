@@ -1,0 +1,56 @@
+{
+  "base": "ff6217bac232757666730bcba580f287789b7572",
+  "scope": "Read-only copies of reviewed narrow KAS-23 fixture/observer; historical docs/index/raw roots untouched",
+  "files": [
+    {
+      "path": "src/bootstrap/owner.rs",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/src/bootstrap/owner.rs",
+      "sha256": "fb30630493a08a743e90b9161ea62dcffaa47092fac5d563dc4f32d942be7c84"
+    },
+    {
+      "path": "src/bootstrap/produce_tests.rs",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/src/bootstrap/produce_tests.rs",
+      "sha256": "580da45a2e1a16a3cd236f91d154aa4b3d7f12adcd0c4b34bbcc752c3be15a1b"
+    },
+    {
+      "path": "src/bootstrap/tests.rs",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/src/bootstrap/tests.rs",
+      "sha256": "83b9860675436f9e4ef659cbc78cc226e36d63018e5afd4b0280f9175bc1d7b7"
+    },
+    {
+      "path": "src/bootstrap/readback_tests.rs",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/src/bootstrap/readback_tests.rs",
+      "sha256": "8b53880bedb053c41f6c8b089b789d16d916a92f9f3617ba4774d1ca87cbd259"
+    },
+    {
+      "path": "src/storage/append.rs",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/src/storage/append.rs",
+      "sha256": "3e44bd884c7674ac3e5fa74aa58cbc19a6e59a2eb8cfc8a3a51aea39ea3e410a"
+    },
+    {
+      "path": "tools/produce/Produce.java",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java",
+      "sha256": "e1bce9d630caaf2b301dff3d11becdf8ae867c5dd52c6a41bf700b6cd3cca49d"
+    },
+    {
+      "path": "tools/produce/Readback.java",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java",
+      "sha256": "d39c8fa536cacffe64322fcb3eda2e7e43f93ebaaa71b4f19c3cef65b2d4fc3e"
+    },
+    {
+      "path": "tools/produce/run.py",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/run.py",
+      "sha256": "ab1123f5f2be5493d45e47ff8436d47bf59060f93e29989b0e707f1ae98db1e9"
+    },
+    {
+      "path": "tools/produce/qualify_faults.py",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/qualify_faults.py",
+      "sha256": "ccf0f40d6ef2d797beef5cf221000a37c9d3966bbd9a06c5aaebb36e9a359379"
+    },
+    {
+      "path": "tools/produce/test_observer.py",
+      "original_path": "/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/test_observer.py",
+      "sha256": "00306996ab8ab067c6201cc7592cffcefdfc053441c2dcc87f6386bf28eb25fe"
+    }
+  ]
+}

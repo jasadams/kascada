@@ -1,0 +1,89 @@
+{
+  "entries": [
+    {
+      "job": "dc777ebcc733",
+      "check": "fmt",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Shared build guard refused before Cargo: insufficient disk reserve while another build holds the lock; cleanup deferred. No current artifact produced.",
+      "provenance": "Actual tool output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "b22c20b55946",
+      "check": "test-build",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Shared build guard refused before Cargo: insufficient disk reserve while another build holds the lock; cleanup deferred. No current artifact produced.",
+      "provenance": "Actual tool output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "a592e79ab4ea",
+      "check": "fmt",
+      "exit": 0,
+      "status": "passed-earlier-source"
+    },
+    {
+      "job": "71e6ef356fec",
+      "check": "test-build",
+      "exit": 101,
+      "status": "compile-failed",
+      "diagnosis": "Three E0560/E0599/E0308 errors at roll_resume/tests.rs:1524\u20131526: creation Fixture shadowed roll_resume Fixture. Corrected to super::Fixture; rerun refused, correction unverified.",
+      "provenance": "Actual compiler output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "ff322f9a1451",
+      "check": "fmt",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Shared build guard refused before Cargo: insufficient disk reserve while another build holds the lock; cleanup deferred. No current artifact produced.",
+      "provenance": "Actual tool output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "65ef21bf11f7",
+      "check": "test-build",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Shared build guard refused before Cargo: insufficient disk reserve while another build holds the lock; cleanup deferred. No current artifact produced.",
+      "provenance": "Actual tool output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "d4e98a8a34ec",
+      "check": "qualification outer reservation",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Shared build guard refused before Cargo: insufficient disk reserve while another build holds the lock; cleanup deferred. No current artifact produced.",
+      "provenance": "Actual tool output retained in agent transcript; no raw log file was emitted"
+    },
+    {
+      "job": "90375010651e",
+      "check": "narrow diagnostic test",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Insufficient disk reserve while another build holds lock; temporary cfg diagnostic never executed and subsequently removed",
+      "provenance": "Actual tool output retained in agent transcript"
+    },
+    {
+      "job": "eea4714918de",
+      "check": "fmt after exact-boundary repair",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Insufficient disk reserve while another build holds lock; cleanup deferred",
+      "provenance": "Actual tool output retained in agent transcript"
+    },
+    {
+      "job": "d185517cdfdf",
+      "check": "full qualifier retry before approved narrowing",
+      "exit": 1,
+      "status": "refused-before-execution",
+      "reason": "Insufficient disk reserve while another build holds lock; no Python/Cargo ran",
+      "provenance": "Actual tool output retained in agent transcript"
+    }
+  ],
+  "final_status": "historical failures preserved; selected current acceptance passed",
+  "required_unrun": [],
+  "earlier_check": {
+    "job": "ae1a0691588b",
+    "exit": 0,
+    "limitation": "Predates added controls; not final current check"
+  }
+}

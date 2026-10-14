@@ -109,8 +109,10 @@ def response(body, correlation):
 
 class Proxy:
     """At most16 live/32 lifetime connections/256 frames/128 native batches; no wire rewrites."""
-    def __init__(self, backend):
+    def __init__(self, backend, max_frames=256):
+        assert max_frames in (256, 512)
         self.backend = backend
+        self.max_frames = max_frames
         self.socket = socket.socket()
         self.socket.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
         self.socket.bind(("127.0.0.1", 0))
@@ -122,8 +124,15 @@ class Proxy:
         self.slots = threading.BoundedSemaphore(16)
         self.threads, self.sockets, self.captured, self.errors = [], [], [], []
         self.frames = 0
+        self.drop_produce_reply = False
         self.thread = threading.Thread(target=self.accept)
         self.thread.start()
+
+    def count_frame(self):
+        with self.lock:
+            if self.frames >= self.max_frames:
+                raise ValueError("capture request bound")
+            self.frames += 1
 
     def accept(self):
         while not self.stop.is_set():
@@ -158,10 +167,7 @@ class Proxy:
             while not self.stop.is_set():
                 prefix, body = frame(front)
                 api, version, correlation, acks, parts = request(body)
-                with self.lock:
-                    self.frames += 1
-                    if self.frames > 256:
-                        raise ValueError("capture request bound")
+                self.count_frame()
                 back.sendall(prefix + body)
                 prefix, body = frame(back)
                 if api == 0:
@@ -172,6 +178,8 @@ class Proxy:
                                 raise ValueError("capture native bound")
                             code, base = results[(topic, partition)]
                             self.captured.append(dict(topic=topic, partition=partition, native=native, error=code, base=base, acks=acks))
+                if api == 0 and self.drop_produce_reply:
+                    break
                 front.sendall(prefix + body)
         except (EOFError, ConnectionResetError, BrokenPipeError):
             pass
@@ -238,12 +246,13 @@ def decode(args, source, output):
     assert result.returncode == 0, result.stderr
     value = json.loads(result.stdout)
     assert value["producer_id"] == value["producer_epoch"] == value["base_sequence"] == -1
-    assert value["max_timestamp"] == 1010
     records = value["records"]
     assert len(records) == 3
-    assert [r["timestamp"] for r in records] == [1000, 995, 1010]
+    first = records[0]["timestamp"]
+    assert [r["timestamp"] for r in records] == [first, first - 5, first + 10]
+    assert value["max_timestamp"] == first + 10
     assert [r["key_hex"] for r in records] == ["6b6579", None, ""]
-    assert [r["value_bytes"] for r in records] == [5, -1, 2048]
+    assert [r["value_bytes"] for r in records] == [5, -1, args.payload_bytes]
     assert all(r["headers"] == [["647570", None], ["647570", ""]] for r in records)
     return dict(source_sha256=sha(source), decoded_original=value)
 
@@ -284,8 +293,8 @@ def record_observations(output, operation, client, codec, acks, captured, observ
     """
     qualification_errors = []
     for partition in (0, 1):
-        callbacks = [row for row in observed if row["partition"] == partition]
-        offsets = [row["offset"] for row in callbacks]
+        partition_callbacks = [row for row in observed if row["partition"] == partition]
+        offsets = [row["offset"] for row in partition_callbacks]
         captures = [row for row in captured if row["partition"] == partition]
         if not captures:
             qualification_errors.append(f"partition{partition}: missing captured wire response")
@@ -299,6 +308,10 @@ def record_observations(output, operation, client, codec, acks, captured, observ
             source = capture["native"]
             sources[sha(source)] = source
             base = capture["base"]
+            last_delta = struct.unpack_from(">i", source, 23)[0] if len(source) >= 61 else -1
+            callbacks = (partition_callbacks if len(captures) == 1 else
+                         [row for row in partition_callbacks if base <= row["offset"] <= base + last_delta])
+            offsets = [row["offset"] for row in callbacks]
             magic = source[16] if len(source) >= 61 else None
             attributes = struct.unpack_from(">h", source, 21)[0] if magic == 2 else None
             actual_codec = ({0: "none", 1: "gzip", 2: "snappy", 3: "lz4", 4: "zstd"}.get(attributes & 7, "unknown")
@@ -325,7 +338,7 @@ def record_observations(output, operation, client, codec, acks, captured, observ
                 continue
             entry = dict(
                 kind="wire_ack", observation="successful-client-delivery-callback-and-wire-response",
-                operation=f"{operation}-p{partition}", client=client, codec=actual_codec,
+                operation=f"{operation}-p{partition}-base{base}", client=client, codec=actual_codec,
                 requested_codec=codec, magic=magic, attributes=attributes,
                 content_hash_scope="native-payload" if magic == 2 else "complete-wire-source",
                 shard=partition, partition=partition, base=base, last=last,
@@ -336,6 +349,19 @@ def record_observations(output, operation, client, codec, acks, captured, observ
     return qualification_errors
 
 
+def verify_client(args, proxy, expected, phase):
+    command = ["java", "-cp", args.jars, str(Path(__file__).with_name("Readback.java")),
+               f"127.0.0.1:{proxy.port}", str(expected), str(args.payload_bytes)]
+    if getattr(args, "current_epoch", None) is not None:
+        command += [str(args.current_epoch), str(args.continued_from)]
+    result = subprocess.run(command, capture_output=True, text=True, timeout=60)
+    persist(args.output / "readbacks.jsonl", dict(phase=phase, command=command,
+            exit=result.returncode, stdout=result.stdout, stderr=result.stderr))
+    assert result.returncode == 0, result.stderr
+    assert result.stdout.count("READBACK_OK ") == 2
+    print(phase, "actual Java readback passed", flush=True)
+
+
 def main():
     p = argparse.ArgumentParser()
     p.add_argument("--broker", required=True)
@@ -344,14 +370,21 @@ def main():
     p.add_argument("--clients", choices=("java", "both"), default="both")
     p.add_argument("--output", type=Path, required=True)
     p.add_argument("--driver", choices=("polling", "native"), default="polling")
+    p.add_argument("--readback", action="store_true", help="actual Java full retained readback and public seeks")
+    p.add_argument("--rounds", type=int, choices=range(1, 9), default=1)
+    p.add_argument("--payload-bytes", type=int, default=2048)
     args = p.parse_args()
+    assert 2048 <= args.payload_bytes <= 700000
+    assert args.clients == "java" or (args.rounds == 1 and args.payload_bytes == 2048), "rolling profile is actual Java only"
     args.output.mkdir(parents=True, exist_ok=False)
     root = args.output / "broker"
     root.mkdir()
     ledger, sources, failures = [], {}, []
+    batch_index = 0
     for phase in ("fresh", "restart"):
+        phase_rounds = 1 if args.readback and phase == "restart" else args.rounds
         backend = free_port()
-        proxy = Proxy(backend)
+        proxy = Proxy(backend, 512 if args.readback else 256)
         definition = args.output / "definition.txt"
         definition.write_text(f"""mode {'format' if phase == 'fresh' else 'existing'}
 root {root.resolve()}
@@ -364,13 +397,16 @@ listener produce 127.0.0.1:{backend} 127.0.0.1 {proxy.port}
         broker = None
         try:
             broker = start(args, definition, phase)
+            if phase == "restart" and args.readback:
+                verify_client(args, proxy, batch_index * 3, "after-kill-before-append")
             for client in (("java",) if args.clients == "java" else ("java", "librdkafka")):
                 for codec in ("none", "lz4"):
                     for acks in ("1", "all"):
                         before = len(proxy.captured)
                         operation = f"{phase}-{client}-{codec}-{acks}"
                         endpoint = f"127.0.0.1:{proxy.port}"
-                        command = (["java", "-cp", args.jars, str(Path(__file__).with_name("Produce.java")), endpoint, codec, acks] if client == "java" else [args.librdkafka_client, endpoint, codec, acks])
+                        command = (["java", "-cp", args.jars, str(Path(__file__).with_name("Produce.java")), endpoint, codec, acks, str(phase_rounds), str(args.payload_bytes), str(1000 + batch_index * 1000)] if client == "java" else [args.librdkafka_client, endpoint, codec, acks])
+                        batch_index += phase_rounds
                         try:
                             result = subprocess.run(command, capture_output=True, text=True, timeout=25)
                             persist(args.output / "clients.jsonl", dict(operation=operation, command=command, exit=result.returncode, stdout=result.stdout, stderr=result.stderr))
@@ -379,9 +415,9 @@ listener produce 127.0.0.1:{backend} 127.0.0.1 {proxy.port}
                             qualification_errors = record_observations(args.output, operation, client, codec, acks, captured, observed, ledger, sources)
                             assert not qualification_errors, qualification_errors
                             assert len({(r["partition"], r["offset"]) for r in observed}) == len(observed)
-                            assert len(captured) == 2, "one real client batch per partition required"
+                            assert len(captured) == 2 * phase_rounds, "one real client batch per partition required"
                             assert result.returncode == 0, result.stderr
-                            assert len(observed) == 6
+                            assert len(observed) == 6 * phase_rounds
                             print(operation, "passed", flush=True)
                         except Exception as error:
                             failure=dict(operation=operation,error=repr(error))
@@ -392,6 +428,8 @@ listener produce 127.0.0.1:{backend} 127.0.0.1 {proxy.port}
                             for capture in proxy.captured[before:]:
                                 source=capture["native"]
                                 sources[sha(source)]=source
+            if args.readback:
+                verify_client(args, proxy, batch_index * 3, phase)
             # Every successful receipt is externally fsynced before this actual kill.
             broker.kill() if phase == "fresh" else broker.send_signal(signal.SIGTERM)
             output, error = broker.communicate(timeout=30)
@@ -405,7 +443,7 @@ listener produce 127.0.0.1:{backend} 127.0.0.1 {proxy.port}
             proxy.close()
         if phase == "restart":
             verify(args, root, ledger, sources, args.output)
-    persist(args.output / "summary.jsonl", dict(status="failed" if failures else "passed", clients=args.clients, driver=args.driver, client_runs=8 if args.clients == "java" else 16, acknowledged_batches=len(ledger), broker_sha256=sha(Path(args.broker).read_bytes()), librdkafka_client_sha256=sha(Path(args.librdkafka_client).read_bytes()), unknown_policy="No callback or ledger fsync: unknown; engine receipts never upgrade wire evidence", power_loss="Not qualified: SIGKILL leaves kernel cache alive"))
+    persist(args.output / "summary.jsonl", dict(status="failed" if failures else "passed", clients=args.clients, driver=args.driver, client_runs=8 if args.clients == "java" else 16, fresh_rounds=args.rounds, restart_rounds=1 if args.readback else args.rounds, payload_bytes=args.payload_bytes, acknowledged_batches=len(ledger), broker_sha256=sha(Path(args.broker).read_bytes()), librdkafka_client_sha256=sha(Path(args.librdkafka_client).read_bytes()), unknown_policy="No callback or ledger fsync: unknown; engine receipts never upgrade wire evidence", power_loss="Not qualified: SIGKILL leaves kernel cache alive"))
 
     assert not failures, failures
 

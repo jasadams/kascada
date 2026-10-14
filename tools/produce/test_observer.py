@@ -4,6 +4,7 @@ import json
 from pathlib import Path
 import struct
 import tempfile
+import threading
 import unittest
 
 spec = importlib.util.spec_from_file_location("produce_observer", Path(__file__).with_name("run.py"))
@@ -37,6 +38,32 @@ class ObserverBookkeeping(unittest.TestCase):
             persisted = rows("receipts.jsonl")
             self.assertEqual(ledger, persisted)
             return persisted, rows("unknown.jsonl")
+
+    def test_explicit_finite_frame_caps_refuse_without_consuming_another_slot(self):
+        for cap in (256, 512):
+            proxy=object.__new__(observer.Proxy)
+            proxy.lock=threading.Lock();proxy.frames=0;proxy.max_frames=cap
+            for _ in range(cap):proxy.count_frame()
+            with self.assertRaisesRegex(ValueError,"capture request bound"):proxy.count_frame()
+            self.assertEqual(proxy.frames,cap)
+
+    def test_multiple_batches_bind_callbacks_to_each_exact_wire_range(self):
+        first, second = capture(0), capture(0)
+        second["base"] = 3
+        observed = callbacks(0) + [dict(partition=0, offset=3+i, record=i) for i in range(3)]
+        receipts, unknown = self.collect([first, second, capture(1)], observed + callbacks(1))
+        self.assertEqual([(r["partition"], r["base"], r["last"]) for r in receipts], [(0, 0, 2), (0, 3, 5), (1, 3, 5)])
+        self.assertEqual(len({r["operation"] for r in receipts}), 3)
+        self.assertEqual(self.qualification_errors, [])
+        self.assertEqual(unknown, [])
+
+    def test_multiple_batches_preserve_success_beside_missing_callbacks(self):
+        first, second = capture(0), capture(0)
+        second["base"] = 3
+        receipts, unknown = self.collect([first, second, capture(1)], callbacks(0) + callbacks(1))
+        self.assertEqual([(r["partition"], r["base"]) for r in receipts], [(0, 0), (1, 3)])
+        self.assertEqual(len(unknown), 1)
+        self.assertEqual(len(self.qualification_errors), 1)
 
     def test_complete_successes_persist_assigned_ranges_and_payload_hashes(self):
         receipts, unknown = self.collect([capture(0), capture(1)], callbacks(0) + callbacks(1))

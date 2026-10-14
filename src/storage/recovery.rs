@@ -238,7 +238,7 @@ pub(crate) fn replay_stable<'a>(
     origin: Origin,
 ) -> Result<impl Future<Output = Result<NonservingReplay>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
-    let work = run(owner, io, directory, origin, None, false, false);
+    let work = run(owner, io, directory, origin, None, ReplayMode::Ordinary);
     let credit = pool
         .try_reserve(Capacity::new(
             (size_of_val(&work) + size_of::<Lease>()) as u64,
@@ -260,27 +260,98 @@ pub(crate) fn replay_and_resynchronize_stable<'a>(
     directory: &'a DirectoryHandle,
     origin: Origin,
 ) -> Result<impl Future<Output = Result<StableRecovery>> + use<'a>> {
+    resynchronize(
+        owner,
+        io,
+        root,
+        ancestors,
+        directory,
+        origin,
+        ReplayMode::Ordinary,
+    )
+}
+/// Ordinary broker recovery selects only a fully qualified pending-roll intent.
+/// Generic damage/refusal never selects a second repair/replay attempt.
+pub(crate) fn recover_and_resynchronize_stable<'a>(
+    owner: PartitionOwner,
+    io: Rc<IoAdapter>,
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
+    directory: &'a DirectoryHandle,
+    origin: Origin,
+) -> Result<impl Future<Output = Result<StableRecovery>> + use<'a>> {
+    resynchronize(
+        owner,
+        io,
+        root,
+        ancestors,
+        directory,
+        origin,
+        ReplayMode::Broker,
+    )
+}
+#[derive(Clone, Copy)]
+enum ReplayMode {
+    Ordinary,
+    Pending { existing: bool },
+    Broker,
+}
+fn resynchronize<'a>(
+    owner: PartitionOwner,
+    io: Rc<IoAdapter>,
+    root: &'a DirectoryHandle,
+    ancestors: &'a [&'a str],
+    directory: &'a DirectoryHandle,
+    origin: Origin,
+    mode: ReplayMode,
+) -> Result<impl Future<Output = Result<StableRecovery>> + use<'a>> {
     let pool = owner.context().memory().pool(Pool::Checkpoint).clone();
     let work = async move {
         let replay = run(
             owner,
-            io,
+            io.clone(),
             directory,
             origin,
             Some(SyncPath { root, ancestors }),
-            false,
-            false,
+            mode,
         )
         .await?;
-        let durable = replay.workspace.anchor()?.c;
-        Ok(StableRecovery { replay, durable })
+        if let Some(facts) = replay.resume.as_ref() {
+            let existing = facts.existing;
+            // Acquired before publication; cancellation/failure through custody
+            // promotion never leaves this incarnation with mutation authority.
+            let ctx = replay.custody.owner().context().clone();
+            let scope = replay.custody.owner().admit_storage(0).map_err(|e| {
+                RecoveryError::Import(super::reconciliation_custody::ImportError::Owner(e))
+            })?;
+            let mut guard = roll_resume::MutationGuard {
+                ctx,
+                scope,
+                armed: true,
+            };
+            let resumed = roll_resume::complete_replayed(
+                replay,
+                io.clone(),
+                root,
+                ancestors,
+                directory,
+                existing,
+            )
+            .await?;
+            let stable = resumed.into_stable(io, root, ancestors).await?;
+            guard.armed = false;
+            Ok(stable)
+        } else {
+            let durable = replay.workspace.anchor()?.c;
+            Ok(StableRecovery { replay, durable })
+        }
     };
     let credit = pool.try_reserve(Capacity::new(
-        (size_of_val(&work) + size_of::<Lease>()) as u64,
+        (size_of_val(&work) + size_of::<Pin<Box<()>>>() + size_of::<Lease>()) as u64,
         1,
     ))?;
     Ok(PaidRun {
-        work,
+        work: Box::pin(work),
         _credit: credit,
     })
 }
@@ -292,8 +363,7 @@ async fn run(
     directory: &DirectoryHandle,
     origin: Origin,
     sync: Option<SyncPath<'_>>,
-    resume_absent: bool,
-    existing_successor: bool,
+    mode: ReplayMode,
 ) -> Result<NonservingReplay> {
     let ctx = owner.context().clone();
     let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 645)
@@ -322,6 +392,12 @@ async fn run(
     }
     let view = projection.finish().map_err(refused)?;
     let fields = view.fields().map_err(refused)?;
+    let resume_absent = match mode {
+        ReplayMode::Ordinary => false,
+        ReplayMode::Pending { .. } => true,
+        ReplayMode::Broker => fields.pending.is_some(),
+    };
+    let mut existing_successor = matches!(mode, ReplayMode::Pending { existing: true });
     if (fields.pending.is_some() != resume_absent)
         || (fields.active_generation == 0) != resume_absent
         || fields.format_revision != 1
@@ -380,7 +456,31 @@ async fn run(
         turn().await;
     }
     if resume_absent {
-        roll_resume::validate_intent(pending.ok_or(RecoveryError::Refused)?, high_water, &rows)?;
+        let pending = pending.ok_or(RecoveryError::Refused)?;
+        roll_resume::validate_intent(pending, high_water, &rows)?;
+        if matches!(mode, ReplayMode::Broker) {
+            // Presence selects a remaining plan, never intent/generation authority.
+            let name = Name::new(pending.new_generation, false);
+            let probe = io.open_directory_file(directory, name.as_str())?;
+            let result = probe.wait()?.await?;
+            probe.validate_owner(&ctx)?;
+            drop(probe);
+            existing_successor = match result {
+                Ok(file) => {
+                    let close = file.observe_close()?;
+                    drop(file);
+                    close.wait().await?;
+                    true
+                }
+                Err(crate::io::IoError::System(e)) if e.kind() == std::io::ErrorKind::NotFound => {
+                    false
+                }
+                Err(e) => return Err(RecoveryError::Io(e)),
+            };
+            if existing_successor {
+                names.push(name);
+            }
+        }
     }
     let reference = fields.checkpoint;
     let l = fields.l;
@@ -470,8 +570,10 @@ async fn run(
     )
     .map_err(refused)?;
     // Only Stable synchronization opts into the declared append-crash model.
-    if sync.is_some() && !resume_absent {
-        replay.allow_crash_tail();
+    if sync.is_some() {
+        if !resume_absent {
+            replay.allow_crash_tail();
+        }
         replay.capture_writer_history().map_err(refused)?;
     }
     for row in rows.iter().filter(|r| r.status != 1) {
@@ -551,6 +653,7 @@ async fn run(
         history,
         resume: pending.map(|pending| roll_resume::ResumeFacts {
             pending,
+            existing: existing_successor,
             rows,
             high_water,
             l,

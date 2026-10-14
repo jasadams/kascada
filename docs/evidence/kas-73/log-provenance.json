@@ -1,0 +1,500 @@
+[
+  {
+    "path": "docs/evidence/kas-73/baseline-native-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-native-bootstrap.log",
+    "raw_sha256": "d22962dad3b10a58cc57d30575d9100cc38d526f1f03a02bd20a14779030051a",
+    "normalized_sha256": "ac46aa220143c58a08ad8fd5213865ca7d193307de2b681737e8922b97f90459",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-native-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-native-java.log",
+    "raw_sha256": "248d374ae94497b9038e65513d09dc2c400b827a7226e6dfc0adfee6ebdf6c44",
+    "normalized_sha256": "248d374ae94497b9038e65513d09dc2c400b827a7226e6dfc0adfee6ebdf6c44",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-native-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-native-recovery.log",
+    "raw_sha256": "52507f693d70e069328008a0ce52f417c5ab3f9d7a6f99334a76b6a6ff40d81b",
+    "normalized_sha256": "716007eff7529acd9de3906e51d5f0f2ea69b360359ed5010cc2c41a11928787",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-native-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-native-roll.log",
+    "raw_sha256": "e37f30b3cbc70bd97463e260e7d7e11430d6f79a1e6cedf8b392014d24748f63",
+    "normalized_sha256": "853aada36e392d0b7d533ab7a0c8251b4361cb615b29ccf1dcb59a5cefaf2654",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-polling-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-polling-bootstrap.log",
+    "raw_sha256": "d5ad97608b852b9fd5ac77833b3f8e8304970d08524168ebda7939e6962c3946",
+    "normalized_sha256": "6c05975386f869cbfd9977dfe06cda7e950b142cb03c657a9dd3a63daefdb7b3",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-polling-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-polling-java.log",
+    "raw_sha256": "391348d3b48e112879d66e82ced6f4ccbfe9df12ba3cda79c134199cc11f7c57",
+    "normalized_sha256": "391348d3b48e112879d66e82ced6f4ccbfe9df12ba3cda79c134199cc11f7c57",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-polling-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-polling-recovery.log",
+    "raw_sha256": "e737d7f07c9f490f12d31673f98e7619965a8401ddd618b0e62e2021bd844192",
+    "normalized_sha256": "1dc6de04fca6b3dea45bcdfc53f79f494e51a67c87b4594c2a8a0d6a80a67b17",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/baseline-polling-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/baseline-polling-roll.log",
+    "raw_sha256": "d77ed3a72e6439bb45c09803651793885f38fdc9e539973b8c1c7399d3bc673d",
+    "normalized_sha256": "4c2e0daf595e3cee644dd66fd59dfd52c0dee70776c57724a04b6aae9b65a6b9",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/check.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5.log",
+    "raw_sha256": "5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5",
+    "normalized_sha256": "5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/clippy.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466.log",
+    "raw_sha256": "195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466",
+    "normalized_sha256": "195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/fmt.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "normalized_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "original_terminal_suffix_base64": "",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-1/check.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-1/check.log",
+    "raw_sha256": "fc95f479e431f8ddb098f5353c8b11344018eb879f841e82ee8fdf2050e864fa",
+    "normalized_sha256": "fc95f479e431f8ddb098f5353c8b11344018eb879f841e82ee8fdf2050e864fa",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-1/clippy.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-1/clippy.log",
+    "raw_sha256": "fc95f479e431f8ddb098f5353c8b11344018eb879f841e82ee8fdf2050e864fa",
+    "normalized_sha256": "fc95f479e431f8ddb098f5353c8b11344018eb879f841e82ee8fdf2050e864fa",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-1/fmt.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-1/fmt.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "normalized_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "original_terminal_suffix_base64": "",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-1/test-build.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-1/test-build.log",
+    "raw_sha256": "ecfa82695ab7214e41be84a16368f222953b108039f448b1239497f392d1bc70",
+    "normalized_sha256": "ecfa82695ab7214e41be84a16368f222953b108039f448b1239497f392d1bc70",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-1/tools.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-1/tools.log",
+    "raw_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "normalized_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/check.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/check.log",
+    "raw_sha256": "1cf7a7c22660fd9a1f481646b8043aaf6746fad8d99e93394b4f4d6dafc07d3c",
+    "normalized_sha256": "1cf7a7c22660fd9a1f481646b8043aaf6746fad8d99e93394b4f4d6dafc07d3c",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/clippy.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/clippy.log",
+    "raw_sha256": "f3d48b942f92c6c4ecc72cd64d75e2a11d5021a3e5cc4206a77d3fa8cb5c234a",
+    "normalized_sha256": "f3d48b942f92c6c4ecc72cd64d75e2a11d5021a3e5cc4206a77d3fa8cb5c234a",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/fmt.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/fmt.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "normalized_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "original_terminal_suffix_base64": "",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/native-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/native-bootstrap.log",
+    "raw_sha256": "ee4fbc274d4453c801676736c1747101945ef4f1c886893c4c8f01ee02cc6805",
+    "normalized_sha256": "67b00772da9a3e400e019260ec1bcef1a31f765576217f8bcc230711dd2d2b6d",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/native-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/native-java.log",
+    "raw_sha256": "c92512b41079e241027ae89a531d7f8bbf6de9a690b7476c2ca2d20f6ce2f176",
+    "normalized_sha256": "c92512b41079e241027ae89a531d7f8bbf6de9a690b7476c2ca2d20f6ce2f176",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/native-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/native-recovery.log",
+    "raw_sha256": "fa192d361e566ef0d2ab1a423c6be99aa5ace85a0d8ef82dd4a04ffd3674bb30",
+    "normalized_sha256": "1f50749c08b44634cdfc7bd3839ffe1d0cc488f6c7fab69b220f08bf0141cb82",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/native-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/native-roll.log",
+    "raw_sha256": "2d7c250cf97c7b2496b7bb591fb3272d37ef6637f2a2fd962f14a4164835c457",
+    "normalized_sha256": "71c2e00503ef77ead939480740826f7d87d297e17bb296ff95f7223583a7da74",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/polling-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/polling-bootstrap.log",
+    "raw_sha256": "e3d8bba5f20261ed6a289b383b257807093d84753996826b46c35faae2a04004",
+    "normalized_sha256": "34fc5a620f8c5baa6be07a1d925a34c6dfc7d5cad3f20a2617ab20c2e2b99108",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/polling-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/polling-java.log",
+    "raw_sha256": "0cc3ca9827c92e5d8415c028cdaf816484c482e2e4b8ee8bf01ca2f541c3d31f",
+    "normalized_sha256": "0cc3ca9827c92e5d8415c028cdaf816484c482e2e4b8ee8bf01ca2f541c3d31f",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/polling-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/polling-recovery.log",
+    "raw_sha256": "fe811735698049a328b1aee1f1c99af30c1009c493d1ebc40fe55a6ac5fc9fa5",
+    "normalized_sha256": "2ebaadf26d1e43bdcb618d788f1b9c99f5608b0100b1008cb768bc82d8605154",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/polling-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/polling-roll.log",
+    "raw_sha256": "be81f4bba95c5a7086139b0ef7af2ceebb3ddeb2283af1b77bb1632115c54a0a",
+    "normalized_sha256": "6e0fcda948572af6ea35cb7c17c12e440c22519dc49ca391328ccb9475c86bb4",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/test-build.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/test-build.log",
+    "raw_sha256": "f9dab6441820a8326bdf6705593da0848911eee72dd9ac9ab50b03f67f2806d1",
+    "normalized_sha256": "f9dab6441820a8326bdf6705593da0848911eee72dd9ac9ab50b03f67f2806d1",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-2/tools.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/iteration-2/tools.log",
+    "raw_sha256": "415e67174e566c68b674b33e928a4736d9ba8ad8c7369bd06dba72a6555d37bb",
+    "normalized_sha256": "415e67174e566c68b674b33e928a4736d9ba8ad8c7369bd06dba72a6555d37bb",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/native-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/4cb23173cdf2c3a2db53e75420162422d2e1da2729f8dbbc83156ce867c5ef8f.log",
+    "raw_sha256": "4cb23173cdf2c3a2db53e75420162422d2e1da2729f8dbbc83156ce867c5ef8f",
+    "normalized_sha256": "638b34688f8159332c462b1e6b75320304a778b547773d448d42e1b853f878b6",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/native-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3.log",
+    "raw_sha256": "f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3",
+    "normalized_sha256": "f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/native-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/24b470a3228947b4e691b7504f8ed9870e9493fedbdaf68a219a04750bdb64a4.log",
+    "raw_sha256": "24b470a3228947b4e691b7504f8ed9870e9493fedbdaf68a219a04750bdb64a4",
+    "normalized_sha256": "12f43ae6df74f6776b47d0ebe59c44f34c81556552c2d2ac83e89285332d68e7",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/native-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/e159d0b555e165ffe8532aa10d23ec8ffe09d8f7fa2f9fec508dd230d5300997.log",
+    "raw_sha256": "e159d0b555e165ffe8532aa10d23ec8ffe09d8f7fa2f9fec508dd230d5300997",
+    "normalized_sha256": "d39f0d2a4805a4c7627f54c59f4fe30aa3158fa23f03c045a060881d0b857f2c",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/polling-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/137f63be05fbfc6780dc12a54bef97b4e8d61003504817d468b387a8d3cf32d1.log",
+    "raw_sha256": "137f63be05fbfc6780dc12a54bef97b4e8d61003504817d468b387a8d3cf32d1",
+    "normalized_sha256": "7c2d27e3f297fd7fc7212922f1f8cd1e269a1ffcfbe2cef0382f90ea485dd11d",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/polling-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e.log",
+    "raw_sha256": "3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e",
+    "normalized_sha256": "3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/polling-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/f59ee6fffb9e1f23a83566cdcb951e7d477626bcd94d1ee374657806bd473968.log",
+    "raw_sha256": "f59ee6fffb9e1f23a83566cdcb951e7d477626bcd94d1ee374657806bd473968",
+    "normalized_sha256": "c55e6032f9b22a3189cf76ded537b8b7c4e2b81c92aafaf5bf76f9e83b8deba1",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/polling-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/84d51ad7af066d17db45e3307a86ecb56abe3a3d4ab0b7bb3c4b06fdadf8b161.log",
+    "raw_sha256": "84d51ad7af066d17db45e3307a86ecb56abe3a3d4ab0b7bb3c4b06fdadf8b161",
+    "normalized_sha256": "eb6d35072f7bd4787f4fca04cc81b99864893d80454e215dbcd26a60129d15c6",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/test-build.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09.log",
+    "raw_sha256": "bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09",
+    "normalized_sha256": "bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/tools.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9.log",
+    "raw_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "normalized_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/check.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5.log",
+    "raw_sha256": "5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5",
+    "normalized_sha256": "5f2e95e7933c4a1ed6be9955d63d9dc52187c04b90c4763851443fff7879d5f5",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/clippy.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466.log",
+    "raw_sha256": "195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466",
+    "normalized_sha256": "195e2ff4e919f2890d6c8647faa825efde319f1d3da5181d62a5996780256466",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/fmt.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+    "normalized_sha256": "01ba4719c80b6fe911b091a7c05124b64eeece964e09c058ef8f9805daca546b",
+    "original_terminal_suffix_base64": "",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/native-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/4cb23173cdf2c3a2db53e75420162422d2e1da2729f8dbbc83156ce867c5ef8f.log",
+    "raw_sha256": "4cb23173cdf2c3a2db53e75420162422d2e1da2729f8dbbc83156ce867c5ef8f",
+    "normalized_sha256": "638b34688f8159332c462b1e6b75320304a778b547773d448d42e1b853f878b6",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/native-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3.log",
+    "raw_sha256": "f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3",
+    "normalized_sha256": "f3eba8b744d613334bda9a91f5b7ae8d6580bd8533d325360836b338806657f3",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/native-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/24b470a3228947b4e691b7504f8ed9870e9493fedbdaf68a219a04750bdb64a4.log",
+    "raw_sha256": "24b470a3228947b4e691b7504f8ed9870e9493fedbdaf68a219a04750bdb64a4",
+    "normalized_sha256": "12f43ae6df74f6776b47d0ebe59c44f34c81556552c2d2ac83e89285332d68e7",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/native-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/e159d0b555e165ffe8532aa10d23ec8ffe09d8f7fa2f9fec508dd230d5300997.log",
+    "raw_sha256": "e159d0b555e165ffe8532aa10d23ec8ffe09d8f7fa2f9fec508dd230d5300997",
+    "normalized_sha256": "d39f0d2a4805a4c7627f54c59f4fe30aa3158fa23f03c045a060881d0b857f2c",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/polling-bootstrap.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/137f63be05fbfc6780dc12a54bef97b4e8d61003504817d468b387a8d3cf32d1.log",
+    "raw_sha256": "137f63be05fbfc6780dc12a54bef97b4e8d61003504817d468b387a8d3cf32d1",
+    "normalized_sha256": "7c2d27e3f297fd7fc7212922f1f8cd1e269a1ffcfbe2cef0382f90ea485dd11d",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/polling-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e.log",
+    "raw_sha256": "3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e",
+    "normalized_sha256": "3e6e931aff14b023625a1b90ee95241d52a9de71bc32b89407253161ab2aa13e",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/polling-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/f59ee6fffb9e1f23a83566cdcb951e7d477626bcd94d1ee374657806bd473968.log",
+    "raw_sha256": "f59ee6fffb9e1f23a83566cdcb951e7d477626bcd94d1ee374657806bd473968",
+    "normalized_sha256": "c55e6032f9b22a3189cf76ded537b8b7c4e2b81c92aafaf5bf76f9e83b8deba1",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/polling-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/84d51ad7af066d17db45e3307a86ecb56abe3a3d4ab0b7bb3c4b06fdadf8b161.log",
+    "raw_sha256": "84d51ad7af066d17db45e3307a86ecb56abe3a3d4ab0b7bb3c4b06fdadf8b161",
+    "normalized_sha256": "eb6d35072f7bd4787f4fca04cc81b99864893d80454e215dbcd26a60129d15c6",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/test-build.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09.log",
+    "raw_sha256": "bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09",
+    "normalized_sha256": "bf95e86fda7e6d34a5a5573292d79f02c8ed76a563562e44d487c233d4c5ad09",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/iteration-3/tools.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9.log",
+    "raw_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "normalized_sha256": "5ce2c51d5931152ca7b6ed6bf0894032374e6ddc9cfb86b04229cf9ce1ec21a9",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/rerun-iteration3/native-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/9a778525e22e7bd66873855b191c0523beed3660d152386088c8a515f9ff140e.log",
+    "raw_sha256": "9a778525e22e7bd66873855b191c0523beed3660d152386088c8a515f9ff140e",
+    "normalized_sha256": "61f82c8b64f22d8da9f4343e9fded6c417296bb69bc33d86983017c02d6c04d7",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF; restore decoded line_trailing_whitespace suffixes on numbered lines, join with LF, append decoded original_terminal_suffix_base64",
+    "line_trailing_whitespace": [
+      {
+        "line": 3,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 6,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 9,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 12,
+        "suffix_base64": "IA=="
+      }
+    ]
+  },
+  {
+    "path": "docs/evidence/kas-73/rerun-iteration3/polling-java.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/b93cb1c3240a363e48d69934f1ace050d4cb5e22e911fb300a93cb0b5fb36d20.log",
+    "raw_sha256": "b93cb1c3240a363e48d69934f1ace050d4cb5e22e911fb300a93cb0b5fb36d20",
+    "normalized_sha256": "551a852c90810dcfb10329defb3f19fa537561b80c0c3c9a84abe8eec80e1746",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF; restore decoded line_trailing_whitespace suffixes on numbered lines, join with LF, append decoded original_terminal_suffix_base64",
+    "line_trailing_whitespace": [
+      {
+        "line": 3,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 6,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 9,
+        "suffix_base64": "IA=="
+      },
+      {
+        "line": 12,
+        "suffix_base64": "IA=="
+      }
+    ]
+  },
+  {
+    "path": "docs/evidence/kas-73/rerun-iteration3/polling-recovery.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/02aa71d8468de4d3775bf6e7378cb047b73a77785ed11d78bc642adad46df90c.log",
+    "raw_sha256": "02aa71d8468de4d3775bf6e7378cb047b73a77785ed11d78bc642adad46df90c",
+    "normalized_sha256": "d7cfd381758d63beaca2bb7e7a4aee1e107ae3614c38207a6bc97ecb2f4cfe34",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  },
+  {
+    "path": "docs/evidence/kas-73/rerun-iteration3/polling-roll.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/ea0c01991e240362d5771456b436102b0144f73717b911ccf1a5a8cf5b14a35a.log",
+    "raw_sha256": "ea0c01991e240362d5771456b436102b0144f73717b911ccf1a5a8cf5b14a35a",
+    "normalized_sha256": "c6739d16ed933901588260d95871cd0141725a4fdc0af7fb96a338ecc0fcc594",
+    "original_terminal_suffix_base64": "Cgo=",
+    "reconstruction": "Strip normalized terminal LF; restore decoded line_trailing_whitespace suffixes on numbered lines, join with LF, append decoded original_terminal_suffix_base64",
+    "line_trailing_whitespace": [
+      {
+        "line": 13,
+        "suffix_base64": "IA=="
+      }
+    ]
+  },
+  {
+    "path": "docs/evidence/kas-73/rerun-iteration3/tools.log",
+    "exact_raw_path": "/tmp/kas73-exact-repository-logs/by-sha/fa6ffd0cd338ce3adf99ec5eb393adebb6da073749b1b00f42811d7aca37984d.log",
+    "raw_sha256": "fa6ffd0cd338ce3adf99ec5eb393adebb6da073749b1b00f42811d7aca37984d",
+    "normalized_sha256": "fa6ffd0cd338ce3adf99ec5eb393adebb6da073749b1b00f42811d7aca37984d",
+    "original_terminal_suffix_base64": "Cg==",
+    "reconstruction": "Strip normalized terminal LF then append decoded original_terminal_suffix_base64"
+  }
+]

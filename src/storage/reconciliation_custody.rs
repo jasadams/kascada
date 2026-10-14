@@ -313,6 +313,191 @@ impl ReconciliationCustody {
             .and_then(|e| e.stored.take())
             .ok_or(ImportError::Invalid)
     }
+    /// Consume published pairs without reopening/reimporting their physical charge.
+    /// Sealed keys retain their indices; only the opaque artifact suffix shifts.
+    pub(super) async fn install_resumed(
+        &mut self,
+        snapshot: &QualifiedSnapshot,
+        state: StoredFile,
+        successor_name: &str,
+        successor: StoredFile,
+        existing: bool,
+        #[cfg(test)] install_pause: Option<crate::io::publication::FixturePublicationGate>,
+    ) -> Result<ImportedKey, ImportError> {
+        if !self.accounted()
+            || !self.artifacts_reconciled
+            || !valid(successor_name)
+            || self.entries()[0].stored.is_some()
+            || self.entries()[0].retained.is_some()
+        {
+            return Err(ImportError::Invalid);
+        }
+        snapshot
+            .validate(self.owner())
+            .map_err(|_| ImportError::Invalid)?;
+        if snapshot.header().kind != crate::codec::envelope::SnapshotKind::State
+            || !snapshot.matches_file(state.file())
+        {
+            return Err(ImportError::Invalid);
+        }
+        let state_metadata = self
+            .published_metadata(&state, "partition.state", DiskClass::Checkpoint)
+            .await?;
+        let successor_metadata = self
+            .published_metadata(&successor, successor_name, DiskClass::Log)
+            .await?;
+        if state_metadata != snapshot.metadata() || successor_metadata.length != 160 {
+            return Err(ImportError::Invalid);
+        }
+        let index = if existing {
+            let index = self
+                .authoritative
+                .checked_sub(1)
+                .ok_or(ImportError::Invalid)?;
+            let entry = &self.entries()[index];
+            if entry.name() != successor_name
+                || entry.class != DiskClass::Log
+                || entry.stored.is_some()
+                || entry.retained.is_some()
+                || entry.metadata != Some(successor_metadata)
+            {
+                return Err(ImportError::Invalid);
+            }
+            index
+        } else {
+            // Qualified reader: at most512 rows + State/CP +128 opaque
+            // objects =642 slots after insertion, inside its645 preclaim.
+            // Full backing is an invalid custody layout, never a quota waiver.
+            if self.entries().len()
+                == self
+                    .backing
+                    .as_ref()
+                    .expect("live backing")
+                    .entries
+                    .capacity()
+            {
+                return Err(ImportError::Invalid);
+            }
+            for begin in (0..self.entries().len()).step_by(16) {
+                if self.entries()[begin..(begin + 16).min(self.entries().len())]
+                    .iter()
+                    .any(|e| e.name() == successor_name)
+                {
+                    return Err(ImportError::Invalid);
+                }
+                turn().await;
+            }
+
+            self.authoritative
+        };
+        for begin in (0..self.entries().len()).step_by(16) {
+            for (offset, entry) in self.entries()[begin..(begin + 16).min(self.entries().len())]
+                .iter()
+                .enumerate()
+            {
+                let at = begin + offset;
+                if at == 0 || (existing && at == index) {
+                    continue;
+                }
+                if entry.metadata.is_some_and(|m| {
+                    (m.device == state_metadata.device && m.inode == state_metadata.inode)
+                        || (m.device == successor_metadata.device
+                            && m.inode == successor_metadata.inode)
+                }) {
+                    return Err(ImportError::Invalid);
+                }
+            }
+            turn().await;
+        }
+        if state_metadata.device == successor_metadata.device
+            && state_metadata.inode == successor_metadata.inode
+        {
+            return Err(ImportError::Invalid);
+        }
+        self.failed = true;
+        if existing {
+            self.entries_mut()[index].stored = Some(successor);
+        } else {
+            let mut entry = Entry::new(successor_name, DiskClass::Log);
+            entry.metadata = Some(successor_metadata);
+            entry.stored = Some(successor);
+            self.entries_mut().push(entry);
+            let end = self.entries().len() - 1;
+            // At most128 opaque artifact entries; move at most16 each turn.
+            for (step, at) in (index..end).rev().enumerate() {
+                self.entries_mut().swap(at, at + 1);
+                if step % 16 == 15 {
+                    #[cfg(test)]
+                    if step == 15
+                        && let Some(gate) = install_pause.as_ref()
+                    {
+                        gate.owner_wait()
+                            .await
+                            .map_err(|e| ImportError::Io(IoError::System(e)))?;
+                    }
+                    turn().await;
+                }
+            }
+            self.authoritative += 1;
+            self.next += 1;
+        }
+        self.entries_mut()[0].metadata = Some(state_metadata);
+        self.entries_mut()[0].stored = Some(state);
+        self.owner().verify_storage().map_err(ImportError::Owner)?;
+        self.failed = false;
+        Ok(ImportedKey {
+            custody: self.nonce,
+            index,
+        })
+    }
+    async fn published_metadata(
+        &self,
+        stored: &StoredFile,
+        name: &str,
+        class: DiskClass,
+    ) -> Result<FileMetadata, ImportError> {
+        let identity = stored.file().identity().map_err(ImportError::Io)?;
+        identity
+            .validate_owner(self.owner().context())
+            .map_err(ImportError::Io)?;
+        if identity.root() != Some(self.owner().root().identity())
+            || stored.disk().class() != Some(class)
+            || !stored
+                .disk()
+                .file_identity()
+                .is_some_and(|id| id.matches(&identity))
+        {
+            return Err(ImportError::Invalid);
+        }
+        let receipt = self
+            .io
+            .named_file_metadata(self.directory(), stored.file(), name)
+            .map_err(ImportError::Io)?;
+        let metadata = receipt
+            .wait()
+            .map_err(ImportError::Io)?
+            .await
+            .map_err(ImportError::Io)?
+            .map_err(ImportError::Io)?;
+        receipt
+            .validate_owner(self.owner().context())
+            .map_err(ImportError::Io)?;
+        if metadata.links != 1 || metadata.length != stored.disk().charge().bytes {
+            return Err(ImportError::Invalid);
+        }
+        Ok(metadata)
+    }
+    pub(super) fn sealed_proof(
+        &self,
+        key: ImportedKey,
+    ) -> Option<&super::source_replay::SealedSource> {
+        if key.custody != self.nonce || !self.accounted() {
+            return None;
+        }
+        let entry = self.entries().get(key.index)?;
+        entry.retained.as_ref()?;
+        entry.replay_proof.as_ref()
+    }
     /// Used only after full recovered actor preflight, preserving opaque accounting.
     pub(super) fn transfer_owner(&mut self) -> (PartitionOwner, DirectoryHandle) {
         (

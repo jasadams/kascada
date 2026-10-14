@@ -218,6 +218,60 @@ impl<'w> SourceReplay<'w> {
             _representation: representation,
         })
     }
+    /// Continue only the exact qualified Sealed predecessor and existing reducer
+    /// lineage. The successor still goes through canonical framing/EOF checks.
+    pub(super) fn after_sealed(
+        owner: &PartitionOwner,
+        io: Rc<IoAdapter>,
+        workspace: &'w mut ReplayWorkspace,
+        proof: &SealedSource,
+        history: Option<Box<super::append::RecoveredHistory>>,
+    ) -> Result<Self> {
+        owner.verify_storage().map_err(ReplayError::Ownership)?;
+        let ctx = owner.context().clone();
+        proof
+            .identity
+            .validate_owner(&ctx)
+            .map_err(ReplayError::Io)?;
+        let anchor = workspace.anchor().map_err(ReplayError::Reducer)?;
+        if proof.identity.root() != Some(owner.root().identity())
+            || proof.expected.status != 3
+            || proof.terminal.unsealed_frames != 0
+            || proof.terminal.anchor.c != anchor.c
+            || proof.terminal.anchor.leader_epoch != anchor.leader_epoch
+            || history.is_none()
+        {
+            return Err(ReplayError::Damage);
+        }
+        let representation = ctx
+            .memory()
+            .pool(Pool::Checkpoint)
+            .try_reserve(Capacity::new(
+                (size_of::<Self>() + ReplayWorkspace::operand_bytes()) as u64,
+                1,
+            ))
+            .map_err(ReplayError::Pressure)?;
+        Ok(Self {
+            scope: owner.admit_storage(0).map_err(ReplayError::Ownership)?,
+            ctx,
+            io,
+            workspace,
+            source: None,
+            previous: Some(proof.terminal),
+            sealed: None,
+            failed: false,
+            terminal: false,
+            checkpoint: None,
+            historical_anchor: None,
+            cropped: false,
+            crash_tail: false,
+            tail: None,
+            writer_history: history,
+            active_facts: None,
+            historical_group: None,
+            _representation: representation,
+        })
+    }
     pub(super) fn allow_crash_tail(&mut self) {
         self.crash_tail = true;
     }

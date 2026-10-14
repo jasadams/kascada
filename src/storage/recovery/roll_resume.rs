@@ -13,6 +13,7 @@ use crate::{
 
 pub(super) struct ResumeFacts {
     pub(super) pending: PendingRoll,
+    pub(super) existing: bool,
     pub(super) rows: Vec<InventoryEntry>,
     pub(super) high_water: u64,
     pub(super) l: i64,
@@ -31,6 +32,164 @@ pub(crate) struct ResumedRoll {
     pub(crate) operation: [u8; 16],
     // Last: its result-layout credit must outlive both returned file/ledger pairs.
     pub(crate) intent_replay: NonservingReplay,
+    #[cfg(test)]
+    before_promotion: Option<crate::io::publication::FixturePublicationGate>,
+    #[cfg(test)]
+    install_pause: Option<crate::io::publication::FixturePublicationGate>,
+}
+impl ResumedRoll {
+    /// Qualify already-published owned pairs in the original replay custody. No
+    /// fabricated active facts, second physical import or actor/Serving authority.
+    pub(super) async fn into_stable(
+        self,
+        io: Rc<IoAdapter>,
+        root: &DirectoryHandle,
+        ancestors: &[&str],
+    ) -> Result<StableRecovery> {
+        let Self {
+            successor,
+            active_state,
+            generation,
+            state_revision,
+            operation,
+            mut intent_replay,
+            #[cfg(test)]
+            before_promotion,
+            #[cfg(test)]
+            install_pause,
+        } = self;
+        #[cfg(test)]
+        if let Some(gate) = before_promotion {
+            gate.owner_wait()
+                .await
+                .map_err(|e| RecoveryError::Io(crate::io::IoError::System(e)))?;
+        }
+        let facts = intent_replay.resume.take().ok_or(RecoveryError::Refused)?;
+        if facts.pending.new_generation != generation || facts.pending.operation != operation {
+            return Err(RecoveryError::Refused);
+        }
+        let state = SnapshotInspection::prepare(
+            intent_replay.custody.owner(),
+            io.clone(),
+            active_state.file(),
+            SnapshotKind::State,
+        )?
+        .inspect()
+        .await?;
+        let mut projection = StateProjection::prepare(&state, intent_replay.custody.owner())?;
+        while !projection.step(128)? {
+            turn().await;
+        }
+        let view = projection.finish()?;
+        let fields = view.fields()?;
+        if state.header().revision != state_revision
+            || fields.pending.is_some()
+            || fields.active_generation != generation
+            || fields.high_water != facts.high_water
+            || fields.l != facts.l
+            || fields.checkpoint != facts.reference
+            || fields.lifecycle_operation != facts.lifecycle
+            || fields.format_revision != facts.format_revision
+            || fields.inventory.count as usize != facts.rows.len()
+        {
+            return Err(RecoveryError::Refused);
+        }
+        for (index, item) in fields.inventory.iter().enumerate() {
+            let ArrayItem::Inventory(row) = item? else {
+                return Err(RecoveryError::Refused);
+            };
+            let mut expected = facts.rows[index];
+            if index + 1 == facts.rows.len() {
+                expected.status = 2;
+            }
+            if row != expected {
+                return Err(RecoveryError::Refused);
+            }
+            turn().await;
+        }
+        drop(view);
+        let predecessor_key = intent_replay
+            .custody
+            .key_at(facts.rows.len())
+            .ok_or(RecoveryError::Refused)?;
+        let successor_name = Name::new(generation, false);
+        let key = intent_replay
+            .custody
+            .install_resumed(
+                &state,
+                active_state,
+                successor_name.as_str(),
+                successor,
+                facts.existing,
+                #[cfg(test)]
+                install_pause,
+            )
+            .await?;
+        intent_replay.state = state;
+        let proof = intent_replay
+            .custody
+            .sealed_proof(predecessor_key)
+            .ok_or(RecoveryError::Refused)?;
+        let mut reader = SourceReplay::after_sealed(
+            intent_replay.custody.owner(),
+            io,
+            &mut intent_replay.workspace,
+            proof,
+            intent_replay.history.take(),
+        )?;
+        let mut active = *facts.rows.last().ok_or(RecoveryError::Refused)?;
+        active.status = 2;
+        reader.begin_source(
+            intent_replay
+                .custody
+                .file(key)
+                .ok_or(RecoveryError::Refused)?,
+            active,
+        )?;
+        let header_boundary = SourcePosition {
+            generation,
+            group_sequence: proof.terminal.anchor.group_sequence,
+            byte_position: 160,
+        };
+        if reader.next_boundary()?.await? != Some(header_boundary)
+            || reader.next_boundary()?.await?.is_some()
+        {
+            return Err(RecoveryError::Refused);
+        }
+        reader.workspace()?;
+        let active_facts = reader.take_active_facts().ok_or(RecoveryError::Refused)?;
+        let history = reader.take_writer_history().ok_or(RecoveryError::Refused)?;
+        drop(reader);
+        intent_replay
+            .custody
+            .resynchronize_open(key, root, ancestors)
+            .await?;
+        let state_key = intent_replay
+            .custody
+            .state_key()
+            .ok_or(RecoveryError::Refused)?;
+        intent_replay
+            .custody
+            .resynchronize_open(state_key, root, ancestors)
+            .await?;
+        intent_replay
+            .custody
+            .owner()
+            .verify_storage()
+            .map_err(|e| {
+                RecoveryError::Import(super::super::reconciliation_custody::ImportError::Owner(e))
+            })?;
+        let durable = intent_replay.workspace.anchor()?.c;
+        if durable != facts.pending.predecessor_c || active_facts.2.anchor.c != durable {
+            return Err(RecoveryError::Refused);
+        }
+        intent_replay.active_facts = Some(active_facts);
+        intent_replay.history = Some(history);
+        Ok(StableRecovery {
+            replay: intent_replay,
+            durable,
+        })
+    }
 }
 pub(super) fn validate_intent(p: PendingRoll, high: u64, rows: &[InventoryEntry]) -> Result<()> {
     let [.., old, new] = rows else {
@@ -107,16 +266,58 @@ async fn resume(
 ) -> Result<ResumedRoll> {
     #[cfg(test)]
     let fixture = FIXTURE.with(|f| f.borrow_mut().take());
-    let mut replay = run(
+    let replay = run(
         owner,
         io.clone(),
         directory,
         origin,
         Some(SyncPath { root, ancestors }),
-        true,
-        existing,
+        ReplayMode::Pending { existing },
     )
     .await?;
+    complete(
+        replay,
+        io,
+        root,
+        ancestors,
+        directory,
+        existing,
+        #[cfg(test)]
+        fixture,
+    )
+    .await
+}
+pub(super) async fn complete_replayed(
+    replay: NonservingReplay,
+    io: Rc<IoAdapter>,
+    root: &DirectoryHandle,
+    ancestors: &[&str],
+    directory: &DirectoryHandle,
+    existing: bool,
+) -> Result<ResumedRoll> {
+    #[cfg(test)]
+    let fixture = FIXTURE.with(|f| f.borrow_mut().take());
+    complete(
+        replay,
+        io,
+        root,
+        ancestors,
+        directory,
+        existing,
+        #[cfg(test)]
+        fixture,
+    )
+    .await
+}
+async fn complete(
+    mut replay: NonservingReplay,
+    io: Rc<IoAdapter>,
+    root: &DirectoryHandle,
+    ancestors: &[&str],
+    directory: &DirectoryHandle,
+    existing: bool,
+    #[cfg(test)] fixture: Option<Fixture>,
+) -> Result<ResumedRoll> {
     #[cfg(test)]
     if let Some(gate) = fixture.as_ref().and_then(|f| f.after_replay.as_ref()) {
         gate.owner_wait()
@@ -408,13 +609,17 @@ async fn resume(
         generation,
         state_revision,
         operation: pending.operation,
+        #[cfg(test)]
+        before_promotion: fixture.as_ref().and_then(|f| f.before_promotion.clone()),
+        #[cfg(test)]
+        install_pause: fixture.as_ref().and_then(|f| f.install_pause.clone()),
     })
 }
 
-struct MutationGuard {
-    ctx: crate::runtime::ShardContext,
-    scope: crate::storage::AdmissionScope,
-    armed: bool,
+pub(super) struct MutationGuard {
+    pub(super) ctx: crate::runtime::ShardContext,
+    pub(super) scope: crate::storage::AdmissionScope,
+    pub(super) armed: bool,
 }
 impl Drop for MutationGuard {
     fn drop(&mut self) {
@@ -456,6 +661,9 @@ mod tests;
 #[cfg(test)]
 #[derive(Default)]
 struct Fixture {
+    before_promotion: Option<crate::io::publication::FixturePublicationGate>,
+    #[cfg(test)]
+    install_pause: Option<crate::io::publication::FixturePublicationGate>,
     after_replay: Option<crate::io::publication::FixturePublicationGate>,
     after_header: Option<crate::io::publication::FixturePublicationGate>,
     pause: Option<(
