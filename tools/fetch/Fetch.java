@@ -135,7 +135,7 @@ public class Fetch {
       for(int reconnect=0;reconnect<2;reconnect++) {
         Properties p=new Properties();p.put("bootstrap.servers",args[0]);
         p.put("key.deserializer",ByteArrayDeserializer.class.getName());p.put("value.deserializer",ByteArrayDeserializer.class.getName());
-        p.put("isolation.level",isolation);p.put("client.id","kas72-fetch-"+isolation+"-"+reconnect);
+        p.put("isolation.level",isolation);p.put("client.id","kas22-fetch-"+isolation+"-"+reconnect);
         try(KafkaConsumer<byte[],byte[]> c=new KafkaConsumer<>(p)) {
           var observed=trace(c);var counts=observed.counts;var parts=List.of(new TopicPartition(TOPIC,0),new TopicPartition(TOPIC,1));
           String session="isolation="+isolation+" reconnect="+reconnect;
@@ -151,6 +151,9 @@ public class Fetch {
             require(found!=null && found.offset()==2 && found.timestamp()==1010 && found.leaderEpoch().isPresent(),"timestamp lookup");
           }
           c.assign(parts);for(var tp:parts)c.seek(tp,1);read(c,parts,1);
+          require(observed.pendingEpochs.isEmpty(),"unfinished initial epoch requests");
+          observed.validated.clear();counts.remove(ApiKeys.OFFSET_FOR_LEADER_EPOCH);
+          System.out.println("EPOCH_SEEK_BEGIN "+session);
           // Public epoch-bearing seek requests automatic broker validation during poll.
           for(var tp:parts)c.seek(tp,new OffsetAndMetadata(2,Optional.of(0),""));
           read(c,parts,2);
@@ -165,14 +168,14 @@ public class Fetch {
           }
           if(counts.getOrDefault(ApiKeys.OFFSET_FOR_LEADER_EPOCH,0)==0 || !observed.validated.equals(new HashSet<>(parts)) || !observed.errors.isEmpty()) {
             String failure=session+" automatic OFL3 success missing: sends="+counts.getOrDefault(ApiKeys.OFFSET_FOR_LEADER_EPOCH,0)+" validated="+observed.validated+" responseErrors="+observed.errors;
-            System.out.println("KNOWN_METADATA9_GATE "+failure);
+            failures.add(failure);System.out.println("SESSION_FAILURE "+failure);
           } else System.out.println("EPOCH_SESSION_OK "+session+" validated="+observed.validated);
         }
       }
 
     }
-    // This independent KAS-72 read-session criterion excludes the known Metadata9 gate.
-    // Original KAS-22 keeps automatic OFL as a required combined qualification criterion.
+    // Qualification requires actual automatic client validation in every session.
+    // Never substitute explicit generated-codec traffic for this send.
     require(failures.isEmpty(),"qualification failures: "+failures);
     for(String isolation:List.of("read_uncommitted","read_committed"))System.out.println("FETCH_OK "+isolation);
   }

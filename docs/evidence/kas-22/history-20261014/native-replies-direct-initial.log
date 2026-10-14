@@ -1,0 +1,14 @@
+
+running 10 tests
+test canceled_accepted_ticket_retains_request_credit_until_real_terminal_drop ... ok
+test abandoned_dispatch_and_incomplete_ticket_fail_closed ... ok
+test completed_replies_are_ordered_counted_and_correlation_ids_may_repeat ... ok
+test no_response_slots_skip_only_after_success_and_errors_close ... ok
+test failed_construction_and_impossible_wire_capacity_release_all_credits ... ok
+test pending_requests_count_before_reply_or_body_and_local_cap_includes_writes ... ok
+test shared_global_request_limit_rolls_back_without_ordinal_consumption ... ok
+test only_connection_owner_dispatches_and_encodes_but_completion_ticket_is_send ... ok
+test dropped_write_closes_and_preserves_its_credits_until_actual_terminal_drop ... ok
+test wrong_thread_dispatch_guard_finish_fails_closed ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

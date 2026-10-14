@@ -1,0 +1,12 @@
+Rust build queue: waiting for the machine build slot. [job a2bdd2ffb37c]
+fmt: exit 0
+check: exit 0
+clippy: exit 0
+polling bootstrap: exit 0
+polling protocol: exit 0
+polling readback: exit 0
+polling contracts: exit 0
+native bootstrap: exit 0
+native protocol: exit 0
+native readback: exit 0
+native contracts: exit 0
