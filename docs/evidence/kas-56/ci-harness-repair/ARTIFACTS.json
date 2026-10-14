@@ -1,0 +1,14 @@
+{
+  "failed-ci-head86d981.log": "7fcc6f2ec252b395c97b5fcc69fd213e30c0c5408ab7ebfb6ba18b0d0ae0055f",
+  "final-check.log": "1e3005568cc3b98ee7ed435953280294ac5048025c97a9b8d1dfd1b9c6a64124",
+  "final-ci-exact-parallel-alltargets.log": "3a90d03c39f98607a8da2e7f6c25f920e3485128ef4451bda98b5a18d01d7a9c",
+  "final-clippy.log": "24ca611151c4b45244f95f73dd54e5ea2185e89c684edc9a1eacee49ea7cd476",
+  "final-native-produce-parallel.log": "aebd3b03f64940aec5e0398d57322513fd548d96c867006b934d63107ab27f6a",
+  "first-repair-check-inventory.log": "66fcb0915ba4a1d6c996f45abe5e2ae2774af9a6ee8dc92f7afa94859bed3f61",
+  "first-repair-clippy-inventory.log": "468848279b405362ad063dfc98fc4f204fc325533fa256f857604ff34d117b98",
+  "first-repair-compile-inventory.log": "5c08a1338509911a8f25f6508512507df97ddd19a9b24f86f4253c8d592b10d2",
+  "missing-java-artifacts.log": "02666b99d0f3678d9b319f6331360775fabac51c8fc444e6b09e5d6ecd0ed5d6",
+  "repaired-parallel-alltargets.log": "2dbc7593d9942d7a0f98a371c57e917d79a41945ff6ff967bcb0ee7b9638f4c6",
+  "same-head-alltargets-inventory.log": "e54c7b41b3b95f49c8117f3eee5431ad1c648a143128d13be2d052a26e481447",
+  "same-head-parallel-lib-diagnostic.log": "d6e31eb5d0a957f34ed8974d0aa42763f444841ac58c530cbbed8e73b5c3b816"
+}

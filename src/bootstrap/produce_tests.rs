@@ -51,7 +51,18 @@ fn produce_results(stream: &mut std::net::TcpStream, correlation: i32) -> Vec<(i
     assert_eq!(&b[at..], &0i32.to_be_bytes());
     out
 }
-struct ProduceBroker(Option<Broker>);
+struct ProduceBroker(Option<Broker>, (u64, u64));
+impl ProduceBroker {
+    fn serve(workers: ValidatedWorkers, definition: Definition) -> Self {
+        use std::os::unix::fs::MetadataExt;
+        let stat = std::fs::metadata(&definition.root).unwrap();
+        let root = (stat.dev(), stat.ino());
+        Self(
+            Some(Broker::serve(workers, definition, WAIT).unwrap()),
+            root,
+        )
+    }
+}
 impl std::ops::Deref for ProduceBroker {
     type Target = Broker;
     fn deref(&self) -> &Broker {
@@ -60,10 +71,12 @@ impl std::ops::Deref for ProduceBroker {
 }
 impl Drop for ProduceBroker {
     fn drop(&mut self) {
-        if let Some(f) = PRODUCE_SYNC
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .as_ref()
+        if self.0.is_some()
+            && let Some(f) = PRODUCE_SYNC
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .as_ref()
+            && f.root == self.1
         {
             if let Some(gate) = &f.gate {
                 gate.release();
@@ -101,7 +114,7 @@ fn kafka_produce_real_wire_two_owner_none_lz4_offsets_refusals_and_restart() {
     let f = Fixture::new();
     let d = produce_definition(&f, true, 10);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     assert_eq!(broker.serving().owner_partitions, [2, 2]);
     let mut stream = discovery_connect(port);
     let batches: [&[u8]; 4] = [
@@ -171,7 +184,7 @@ fn kafka_produce_real_wire_two_owner_none_lz4_offsets_refusals_and_restart() {
     produce_shutdown(broker);
     let d = produce_definition(&f, false, 12);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let mut stream = discovery_connect(port);
     stream
         .write_all(&produce_wire_request(
@@ -194,7 +207,7 @@ fn kafka_produce_acks_zero_preserves_order_and_rejects_without_response() {
     let f = Fixture::new();
     let d = produce_definition(&f, true, 10);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let batch = include_bytes!("../../tests/fixtures/kas-56/java-none.batch");
     let mut stream = discovery_connect(port);
     let mut pipe = produce_wire_request(40, 0, 5000, &[(0, batch)]);
@@ -363,7 +376,7 @@ fn kafka_produce_real_sync_no_early_ack_all_modes_two_owner_progress_and_retirem
         let control = ProduceSyncControl::install_stage(&f, stage);
         let d = produce_definition(&f, true, 10);
         let port = d.listeners[0].advertised_port;
-        let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+        let broker = ProduceBroker::serve(workers(), d);
         let batch = include_bytes!("../../tests/fixtures/kas-56/java-lz4.batch");
         let mut stream = discovery_connect(port);
         let mut wire = produce_wire_request(50, acks, 5000, &[(0, batch)]);
@@ -420,7 +433,7 @@ fn kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_cred
     let control = ProduceSyncControl::install(&f);
     let d = produce_definition(&f, true, 10);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let batch = include_bytes!("../../tools/codec-fixtures/vectors/librdkafka-lz4.batch");
     let mut stream = discovery_connect(port);
     stream
@@ -462,7 +475,7 @@ fn kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_cred
     produce_shutdown(broker);
     let d = produce_definition(&f, false, 12);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let mut stream = discovery_connect(port);
     stream
         .write_all(&produce_wire_request(62, -1, 5000, &[(0, batch)]))
@@ -472,20 +485,63 @@ fn kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_cred
     produce_shutdown(broker);
 }
 
+// Required explicit inputs are validated on the test thread before any broker
+// or tracked shard/helper obligation exists. CI prepares these exact hashes.
+fn pinned_java_classpath() -> String {
+    use sha2::{Digest, Sha256};
+    let value = std::env::var("KASCADA_KAFKA_CLIENT_CLASSPATH").expect("set KASCADA_KAFKA_CLIENT_CLASSPATH from tools/produce/prepare_java.py --output DIRECTORY; real Java qualification is required");
+    let mut paths = std::env::split_paths(&value);
+    for line in include_str!("../../tools/produce/java-artifacts.sha256").lines() {
+        let (digest, artifact) = line.split_once(' ').expect("pinned artifact manifest");
+        let name = std::path::Path::new(artifact).file_name().unwrap();
+        let path = paths
+            .next()
+            .expect("all three pinned Java dependencies required");
+        assert_eq!(path.file_name().unwrap(), name);
+        assert!(
+            std::fs::metadata(&path)
+                .expect("required pinned Java dependency unavailable")
+                .len()
+                <= 16 * 1024 * 1024
+        );
+        let bytes = std::fs::read(&path).expect("required pinned Java dependency unreadable");
+        assert_eq!(
+            Sha256::digest(&bytes)
+                .iter()
+                .map(|byte| format!("{byte:02x}"))
+                .collect::<String>(),
+            digest,
+            "pinned Java dependency hash mismatch"
+        );
+    }
+    assert!(
+        paths.next().is_none(),
+        "only the three pinned client dependencies permitted"
+    );
+    let java = std::process::Command::new("java")
+        .arg("-version")
+        .output()
+        .expect("required Java runtime unavailable before broker startup");
+    assert!(
+        java.status.success(),
+        "required Java runtime refused startup"
+    );
+    value
+}
 #[test]
 fn kafka_produce_real_java_default_budget_diagnosis() {
+    let classpath = pinned_java_classpath();
     let f = Fixture::new();
     let mut d = produce_definition(&f, true, 10);
     d.topics[1].name = "produce-events".into();
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let repo = PathBuf::from(env!("CARGO_MANIFEST_DIR"));
-    let classpath = "/home/jason/.m2/repository/org/apache/kafka/kafka-clients/3.4.0/kafka-clients-3.4.0.jar:/home/jason/.m2/repository/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/jason/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar";
     let mut failures = Vec::new();
     for codec in ["none", "lz4"] {
         for acks in ["1", "all"] {
             let output = std::process::Command::new("java")
-                .args(["-cp", classpath])
+                .args(["-cp", classpath.as_str()])
                 .arg(repo.join("tools/produce/Produce.java"))
                 .args([format!("127.0.0.1:{port}"), codec.into(), acks.into()])
                 .output()
@@ -522,7 +578,7 @@ fn kafka_produce_delayed_first_validation_preserves_same_partition_order_across_
         let control = ProduceSyncControl::install_stage(&f, ProduceHoldStage::Validation);
         let d = produce_definition(&f, true, 10);
         let port = d.listeners[0].advertised_port;
-        let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+        let broker = ProduceBroker::serve(workers(), d);
         let batch = include_bytes!("../../tests/fixtures/kas-56/java-none.batch");
         let mut first = discovery_connect(port);
         first
@@ -590,17 +646,15 @@ fn kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_di
         .lock()
         .unwrap_or_else(|e| e.into_inner());
     let f = Fixture::new();
-    let source_fixture = Fixture::new();
-    let output = std::process::Command::new("java").args([
-        "-cp", "/home/jason/.m2/repository/org/apache/kafka/kafka-clients/3.4.0/kafka-clients-3.4.0.jar:/home/jason/.m2/repository/org/lz4/lz4-java/1.8.0/lz4-java-1.8.0.jar:/home/jason/.m2/repository/org/slf4j/slf4j-api/1.7.36/slf4j-api-1.7.36.jar",
-        "tools/produce/Generate.java", source_fixture.0.to_str().unwrap(), "large",
-    ]).output().unwrap();
-    assert!(
-        output.status.success(),
-        "pinned Java batch generation: {}",
-        String::from_utf8_lossy(&output.stderr)
+    let large = include_bytes!("../../tests/fixtures/kas-56/java-large.batch");
+    use sha2::{Digest, Sha256};
+    assert_eq!(
+        Sha256::digest(large)
+            .iter()
+            .map(|byte| format!("{byte:02x}"))
+            .collect::<String>(),
+        "f039f3c25504bede47828d475c7a95433484b673a969d0061f1a2201a5d569e0"
     );
-    let large = std::fs::read(source_fixture.0.join("java-large.batch")).unwrap();
     let control = ProduceSyncControl::install_stage(&f, ProduceHoldStage::Namespace);
     let mut raw = BrokerConfig {
         shards: 2,
@@ -629,10 +683,10 @@ fn kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_di
         internal_topic.config.segment_bytes = 1048576;
     }
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(options, d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(options, d);
     let mut stream = discovery_connect(port);
     stream
-        .write_all(&produce_wire_request(100, -1, 5000, &[(0, &large)]))
+        .write_all(&produce_wire_request(100, -1, 5000, &[(0, large)]))
         .unwrap();
     assert_eq!(produce_results(&mut stream, 100), vec![(0, 0, 0)]);
     produce_wait_gate(&control);
@@ -671,7 +725,7 @@ fn kafka_produce_invalid_required_acks_refuse_all_partitions_and_preserve_same_c
     let f = Fixture::new();
     let d = produce_definition(&f, true, 10);
     let port = d.listeners[0].advertised_port;
-    let broker = ProduceBroker(Some(Broker::serve(workers(), d, WAIT).unwrap()));
+    let broker = ProduceBroker::serve(workers(), d);
     let batch = include_bytes!("../../tests/fixtures/kas-56/java-none.batch");
     let mut stream = discovery_connect(port);
     for (correlation, acks) in [(110, 2), (111, -2)] {
@@ -722,5 +776,49 @@ fn kafka_produce_invalid_required_acks_refuse_all_partitions_and_preserve_same_c
         vec![(0, 0, 3), (1, 0, 3)]
     );
     drop(stream);
+    produce_shutdown(broker);
+}
+
+#[test]
+fn kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold() {
+    use std::io::{Read, Write};
+    let _serial = PRODUCE_SYNC_SERIAL
+        .lock()
+        .unwrap_or_else(|e| e.into_inner());
+    let target = Fixture::new();
+    let control = ProduceSyncControl::install(&target);
+    let definition = produce_definition(&target, true, 10);
+    let port = definition.listeners[0].advertised_port;
+    let broker = ProduceBroker::serve(workers(), definition);
+    let batch = include_bytes!("../../tests/fixtures/kas-56/java-none.batch");
+    let mut stream = discovery_connect(port);
+    stream
+        .write_all(&produce_wire_request(120, 1, 5000, &[(0, batch)]))
+        .unwrap();
+    produce_wait_gate(&control);
+    let unrelated = Fixture::new();
+    produce_shutdown(ProduceBroker::serve(
+        workers(),
+        produce_definition(&unrelated, true, 10),
+    ));
+    drop(ProduceBroker::serve(
+        workers(),
+        produce_definition(&unrelated, false, 12),
+    ));
+    stream
+        .set_read_timeout(Some(Duration::from_millis(100)))
+        .unwrap();
+    let mut one = [0];
+    assert!(
+        matches!(stream.read(&mut one), Err(ref e) if matches!(e.kind(), std::io::ErrorKind::WouldBlock | std::io::ErrorKind::TimedOut)),
+        "unrelated normal/Drop cleanup released a foreign physical-root gate"
+    );
+    control.release();
+    stream
+        .set_read_timeout(Some(Duration::from_secs(5)))
+        .unwrap();
+    assert_eq!(produce_results(&mut stream, 120), vec![(0, 0, 0)]);
+    drop(stream);
+    control.retire();
     produce_shutdown(broker);
 }

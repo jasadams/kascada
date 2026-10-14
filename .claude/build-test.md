@@ -60,6 +60,24 @@ that report is not a passing gate. Wait for every required sub-agent to finish.
 Fix only the ticket: unrelated failures are evidence to report, not permission
 to edit another subsystem.
 
+## Required Java test inputs
+
+Ordinary all-targets tests include the actual non-idempotent Kafka3.4 producer;
+prepare its exact dependencies before running tests on either backend:
+
+```sh
+export KASCADA_KAFKA_CLIENT_CLASSPATH="$(python3 tools/produce/prepare_java.py --output /tmp/kascada-java3.4)"
+KASCADA_TEST_DRIVER=polling scripts/dev-build cargo test --locked --no-fail-fast --all-targets
+```
+
+Java17 or newer is required; CI explicitly installs Java17. The helper downloads
+three artifacts from Maven Central and checks the shared
+`tools/produce/java-artifacts.sha256` pins, reusing only verified cached bytes.
+Rust checks those same hashes and runtime availability before starting a broker.
+Missing inputs fail clearly; the Java test is required and never silently skipped.
+The namespace hold uses the checked-in SHA-verified Java-generated large batch;
+its provenance identifies the unmodified builder and exact source/dependencies.
+
 ## Build Commands
 
 From the ticket worktree, the pre-PR local gates are:

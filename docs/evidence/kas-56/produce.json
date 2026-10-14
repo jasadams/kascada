@@ -11,7 +11,7 @@
     "src/bootstrap/mod.rs": "a46bb8b3da64ff18b699a30a0820a0594b77a7725329a2f5681b4ac8143be7c5",
     "src/bootstrap/network.rs": "c5a0f487dd0bd12af8881f496fc3914503e8998a4d65465a709abc88381bae40",
     "src/bootstrap/owner.rs": "586a19c9d11758aa476013efc9eaa51160f4bd4392ff8a7a9b4fa52935e2ff71",
-    "src/bootstrap/produce_tests.rs": "b4a79712a80a690d6bdddd88d479a7b0418774eb4284730d8fa1785c88c07dfb",
+    "src/bootstrap/produce_tests.rs": "fca8d1d8ed3c5b4b00cfe85af2a4e417b160f8b34be8b4a44cf4e4b6e16c51d7",
     "src/bootstrap/tests.rs": "fe025a68d66045f7267287038fabc5f17ccbe9657965bb6c3006dcd4dbdec611",
     "src/cpu.rs": "88148725675d2d25f127642d5a64076edf9d6862a52f4527dbd270a1d68baacb",
     "src/cpu/dispatch.rs": "b2da9f65c1ec1592c50ae830d0218b50fc56c29ba682c90e31de8566a74d9e88",
@@ -32,9 +32,15 @@
     "tools/produce/Produce.java": "ea15a8e3d86491f27e15145d412972fbb9708c0ed129ed170546eafa459ee97b",
     "tools/produce/produce.c": "000d4e45b5c6bd4a35cc71032ff613cb4eccab79c7fa0b701253b6e7b64eb32e",
     "tools/produce/run.py": "bccf2448e6ad87d455cfee2b161752f6196ca4f2ae06ec3e11311ce4bd000eed",
-    "tools/produce/test_observer.py": "c01e8af6d1213aaac57587f33db77f0013326212343b2de5a25f2cdadf316e00"
+    "tools/produce/test_observer.py": "c01e8af6d1213aaac57587f33db77f0013326212343b2de5a25f2cdadf316e00",
+    ".github/workflows/ci.yml": "60a7bd8231de9518c5e6fc18f2fbbf369e76d60c140d02be39c10ace50ea56f4",
+    ".claude/build-test.md": "0adb5ebc3beff90055c621af6128b95671e1ce509de7792bfe51ed3397f59095",
+    "tools/produce/prepare_java.py": "7bf1cae752a84026d7d4ade4f180a2b6314273d96e668af9dac90bcbf89187e4",
+    "tools/produce/test_prepare_java.py": "bb6b0eb2d421c7357adcd8c6d48158b060806ccd942389584e4a788dd0629a4b",
+    "tools/produce/java-artifacts.sha256": "9ef7afab20901148f6e16ea16af9aef3f2d3d45be7a7ce7865759ac53df52aa5",
+    "tests/fixtures/kas-56/java-large.provenance.json": "b83a8a3a9496bd9021ba1025bbccf2da14c23cc1dd009af4c370572b742ed047"
   },
-  "test_binary_sha256": "762aa00fb725a36fb8aadba4ccf4bb4d4f4eaf80874ae93baf4530230c2e934c",
+  "test_binary_sha256": "03635e3eb5790f72b65d685e60090cc307e2ebaf1dc1ef7b694f6b0834298bab",
   "production_binary_sha256": "afaef3494a30f18bfe06d7825104e9a8fbff13ae908873067a5e58d48f51d6fe",
   "checks": [
     {
@@ -107,6 +113,64 @@
       "exit": 0,
       "passed": 9,
       "source_relation": "Append-parts source unchanged by subsequent CPU lint/diagnostic removal."
+    },
+    {
+      "command": "python3 tools/produce/test_prepare_java.py",
+      "exit": 0,
+      "passed": 4,
+      "scope": "Mock artifact-bootstrap bookkeeping only; no client acceptance claim"
+    },
+    {
+      "command": "python3 -m py_compile tools/produce/prepare_java.py tools/produce/test_prepare_java.py",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo fmt --all -- --check",
+      "exit": 0,
+      "phase": "CI harness repair"
+    },
+    {
+      "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "phase": "CI harness repair",
+      "log": "ci-harness-repair/final-check.log"
+    },
+    {
+      "command": "scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "phase": "CI harness repair",
+      "log": "ci-harness-repair/final-clippy.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS scripts/dev-build cargo test --locked --no-fail-fast --all-targets",
+      "exit": 0,
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1,
+      "parallel": "default harness; no test-threads override",
+      "log": "ci-harness-repair/repaired-parallel-alltargets.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS scripts/dev-build cargo test --locked --all-targets",
+      "exit": 0,
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1,
+      "parallel": "exact CI default harness; no test-threads override",
+      "log": "ci-harness-repair/final-ci-exact-parallel-alltargets.log",
+      "ignored_entry": "catalog::tests::crash_child: existing explicit crash-harness subprocess entry only"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=native KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS target/debug/deps/kascada-07c43374dd3a3027 kafka_produce_",
+      "exit": 0,
+      "targets": 1,
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0,
+      "parallel": "default harness; no test-threads override",
+      "log": "ci-harness-repair/final-native-produce-parallel.log"
     }
   ],
   "acceptance_map": [
@@ -450,5 +514,50 @@
       "java_ledger": "Existing actual16-case/32-batch Native/Polling ledgers retain original qualifiedbinaryda44 hash and are reused only for unchanged accepted-acks scope. They are not claimed as new runs on rebuilt binary. Updated fullProduce8 tests, including actual Java automatic-producer4 cases perdriver, pass on current testartifact."
     },
     "checks": "fmt/check/Clippy/protocol7 and fullProduce8 bothdrivers passed; production executable rebuilt. CPU/append/contract proofs intentionally reused unchanged; observer11 source unchanged. Fresh material-diff review remains coordinator gate."
+  },
+  "ci_harness_repair": {
+    "failed_head": "86d9810d49a311b5927253bbd1fd248b613e8df6",
+    "failed_ci": "https://github.com/jasadams/kascada/actions/runs/38492936771",
+    "scope": "Test fixtures, explicit pinned inputs, CI setup and local guidance only; no production CPU/protocol/routing/append edits.",
+    "same_revision_inventory": {
+      "exit": 101,
+      "library": "472-test process abortedSIGABRT; captured parallel nocapture panic names delayed-first-validation line544 noearly-wire assertion.",
+      "other_executable_targets": {
+        "targets": 28,
+        "passed": 190,
+        "failed": 0,
+        "ignored": 0
+      },
+      "logs": "ci-harness-repair/same-head-*"
+    },
+    "cause": "ProduceBroker Drop released the sole test control gate without matching that broker physical root, including after brokerOption was already consumed by successful shutdown. Unrelated parallel broker cleanup could release another test hold; legitimate early wire response triggered assertion then abort. Independent CI gap: developer-home hardcoded Java classpaths unavailable on runner.",
+    "correction": "Guard records exact device/inode before Broker startup and releases only its own live broker root. Deterministic normal-shutdown and actual-Drop foreign-root regression retains real hold until controller release. Parallel CI retained. RequiredJava dependencies are explicit portable classpath from one shared SHA-pinned Maven manifest; Rust validates hashes and runtime before starting broker. CI prepares Java17 and all3 artifacts. Namespace uses checked-in pinnedJava-generated legal largeNonebatch+generationprovenance and independent SHA assertion, not ambient generator execution.",
+    "compile_inventory": {
+      "exit": 101,
+      "errors": "Two test-only E0277 LowerHex formatting sites with sha2 0.11 outputArray; check andClippy collected same errors before repair.",
+      "correction": "Format the fixed32 digest bytes individually; no runtime-limit or assertion weakening."
+    },
+    "real_java": "Actual required Java3.4 None/LZ4 x1/all automatic producer runs in the full polling suite and affected Native9-case suite. Previous16-case/32batch external ledger remains unchanged production-source evidence; mocks only validate bootstrap bookkeeping.",
+    "large_batch": {
+      "path": "tests/fixtures/kas-56/java-large.batch",
+      "bytes": 1048472,
+      "sha256": "f039f3c25504bede47828d475c7a95433484b673a969d0061f1a2201a5d569e0",
+      "provenance": "tests/fixtures/kas-56/java-large.provenance.json"
+    },
+    "final": {
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1
+    },
+    "native": {
+      "targets": 1,
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "source_artifact_reuse": "Production sources and binary remain unchanged at afaef3494a30f18bfe06d7825104e9a8fbff13ae908873067a5e58d48f51d6fe. Earlier CPU/append proofs use recorded previous testbinary hashes; current fullparallel suite independently reruns common paths. New current testartifact hash is recorded separately. No external ledger/mock evidence upgraded.",
+    "final_review": "Fresh staged repair review and updated current-head remote CI remain coordinator gates.",
+    "raw_console_whitespace": "Exact captured raw logs/hashes preserved. git diff --cached --check flags original trailing console whitespace and final blank lines in logs only; coordinator explicitly approved preserving raw evidence rather than normalization. Source/config whitespace remains clean; this is not a test/check failure waiver."
   }
 }
