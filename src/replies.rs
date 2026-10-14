@@ -385,6 +385,16 @@ pub struct RequestTicket {
     correlation: i32,
 }
 impl RequestTicket {
+    /// Retained credit witness only; routing owns completion of the original ticket.
+    pub(crate) fn retain(&self) -> Result<Self, ReserveError> {
+        Ok(Self {
+            state: self.state.try_clone()?,
+            _credits: self._credits.try_clone()?,
+            ordinal: self.ordinal,
+            correlation: self.correlation,
+        })
+    }
+
     pub fn ordinal(&self) -> u64 {
         self.ordinal
     }

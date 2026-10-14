@@ -235,7 +235,7 @@ simplification queue retains precedence; recovery children are listed in the
 | [KAS-25](https://trakkt.app/issues/KAS-25) | Validate durable coordinator replay and snapshot lifecycle | Final evidence / integration | KAS-12, KAS-23, KAS-62, KAS-63 |
 | [KAS-26](https://trakkt.app/issues/KAS-26) | Validate subscribed groups and durable assigned/managed offsets | Final evidence / integration | KAS-25, KAS-64, KAS-65, KAS-66 |
 | [KAS-27](https://trakkt.app/issues/KAS-27) | Qualify pinned Fetch interoperability and session bounds | Final evidence / integration | KAS-22, KAS-24, KAS-26 |
-| [KAS-28](https://trakkt.app/issues/KAS-28) | Run the pinned Arcstream client compatibility matrix | Final evidence / integration | KAS-24, KAS-26, KAS-27 |
+| [KAS-28](https://trakkt.app/issues/KAS-28) | Run the pinned Arcstream client compatibility matrix | Final evidence / integration | KAS-24, KAS-26, KAS-27, KAS-56, KAS-58, KAS-64 |
 | [KAS-29](https://trakkt.app/issues/KAS-29) | Run isolated unchanged Arcstream through Kascada end to end | Final evidence / integration | KAS-28 |
 | [KAS-30](https://trakkt.app/issues/KAS-30) | Qualify Arcstream backfill, restart and replay | Final evidence / integration | KAS-13, KAS-29 |
 | [KAS-31](https://trakkt.app/issues/KAS-31) | Qualify Arcstream failure, footprint and matched performance | Final evidence / integration | KAS-30 |
@@ -261,6 +261,30 @@ recovery and evidence tasks. [remaining-work-tracker.json](evidence/l2/remaining
 records the historical ticket-creation snapshot and is not the current queue.
 Historical F1–F5/L1/L2.1–L2.7/L3–L5/C1–C5/A1–A4 slice names remain traceability
 references; they do not override these approved tasks or redefine L2 completion.
+
+## Approved implementation and final-client sequencing — 2026-10-14
+
+Jason approved the independently reviewed allocation across existing tickets.
+No implementation acceptance was waived and the dependency graph remains acyclic.
+KAS-64 stays gated by KAS-25; downstream coordinator work is not absorbed here.
+
+| Criterion owner | Required acceptance |
+| --- | --- |
+| [KAS-56](https://trakkt.app/issues/KAS-56) | Produce7 implementation, actual Java3.4 non-idempotent None/LZ4, exact native preservation/refusal/two-owner/acks/timeouts/lost replies, delayed validation/write/sync/namespace, resource retirement and Native/Polling observed-wire ACK ledger |
+| [KAS-22](https://trakkt.app/issues/KAS-22) | Complete supported schema/errors/sessions, Java produce/fetch, write/sync/namespace delays, cancellation/order/HW/resources, seek/reconnect/epoch evidence |
+| [KAS-23](https://trakkt.app/issues/KAS-23) | Full actual Java ACK/readback/failure/resource qualification consuming KAS-56's independent wire ledger |
+| [KAS-24](https://trakkt.app/issues/KAS-24) | Unchanged default Java idempotence, five in-flight retries, duplicate/wrap/fencing, allocator and durable producer lifecycle |
+| [KAS-58](https://trakkt.app/issues/KAS-58) | Every Fetch11 implementation semantic, byte/wait/min-bytes/session/visibility/error/resource/failure requirement |
+| [KAS-27](https://trakkt.app/issues/KAS-27) | Full automatic pinned Java/librdkafka Fetch/session/offset/pressure/slow-reader/reconnect/exact-retirement matrix after coordinator readiness |
+| [KAS-28](https://trakkt.app/issues/KAS-28) | Automatic pinned librdkafka Produce/producer variants transferred intact from KAS-56/KAS-22/KAS-24, plus full application matrix and reused KAS-27 Fetch evidence |
+
+KAS-28 now explicitly names KAS-56/KAS-58/KAS-64 as inputs in addition to existing
+KAS-24/KAS-26/KAS-27 dependencies. These inputs were already transitive. All
+None/LZ4/preservation/routing/ACK/error/delay/lost-reply/refusal/retirement/restart
+criteria remain mandatory. Requested compression alone, engine receipts or mock
+counters are never real-client qualification. Advertise Fetch/FindCoordinator only
+when genuine supported implementations exist; no feature inference override or
+Arcstream code/serializer/client-setting change is authorized.
 
 ## Implementation slices
 

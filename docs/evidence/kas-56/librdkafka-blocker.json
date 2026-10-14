@@ -1,0 +1,41 @@
+{
+  "ticket": "KAS-56",
+  "pinned_version": "2.12.1",
+  "status": "Historical compatibility blocker evidence preserved; approved2026-10-14 sequencing moves automatic producer qualification intact to existingKAS28, after genuineFetch/FindCoordinator; not an implemented compatibility claim.",
+  "source_root": "/home/jason/.cargo/registry/src/index.crates.io-1949cf8c6b5b557f/rdkafka-sys-4.10.0+2.12.1/librdkafka/src",
+  "source_sha256": {
+    "rdkafka_feature.c": "7905d821c02f60166dccf3526160af023da1994127fff44cb19f92a782e7fe4d",
+    "rdkafka_msgset_writer.c": "a750d031c3eb06f986b86b6ab3e783f4992b7414d8d8bc2f1a5528dbe386b842"
+  },
+  "feature_dependencies": {
+    "MSGVER2": [
+      "Produce>=3",
+      "Fetch>=4"
+    ],
+    "LZ4": [
+      "FindCoordinator>=0"
+    ]
+  },
+  "actual_registry": [
+    [
+      3,
+      8,
+      8
+    ],
+    [
+      18,
+      0,
+      3
+    ],
+    [
+      0,
+      7,
+      7
+    ]
+  ],
+  "evidence": "/tmp/kascada-kas56-wire-inventory1/clients.jsonl",
+  "observed": "Real librdkafka producer does not infer magic2/LZ4; log reports LZ4 unsupported and transport failure at strict Produce7 capture",
+  "proposal": "Approve moving final automatic librdkafka producer acceptance behind approved Fetch and FindCoordinator children. Do not advertise unsupported APIs or modify client inference. KAS-56 remains incomplete pending scope/dependency sequencing approval.",
+  "historical_status": "required real librdkafka producer evidence blocked by absent truthful Fetch/FindCoordinator support",
+  "approved_owner": "https://trakkt.app/issues/KAS-28"
+}

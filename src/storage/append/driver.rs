@@ -271,6 +271,21 @@ fn recovery_failure(error: super::super::recovery::RecoveryError) -> AppendError
     }
 }
 impl AppendHandle {
+    /// Charged immutable admission/mailbox alias; partition Core remains owner-local.
+    pub(crate) fn try_clone(&self) -> Result<Self, AppendError> {
+        Ok(Self {
+            ctx: self.ctx.clone(),
+            scope: self
+                .scope
+                .handle_clone()
+                .map_err(|_| AppendError::Pressure)?,
+            mailbox: self
+                .mailbox
+                .try_clone()
+                .map_err(|_| AppendError::Pressure)?,
+        })
+    }
+
     /// Strictly replay and resynchronize an existing partition under the supplied
     /// owner and independent durable authority, then consume it into this writer.
     /// This remains below catalog/bootstrap Serving barriers.

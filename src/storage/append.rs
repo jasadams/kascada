@@ -41,6 +41,8 @@ pub use driver::{
     RollTicket, StartupStorage,
 };
 pub use roll::CommittedRoll;
+#[cfg(test)]
+pub(crate) use roll::PublicationFixture;
 
 const HISTORY_GROUPS: usize = 128;
 const MEMBERS: usize = 32;

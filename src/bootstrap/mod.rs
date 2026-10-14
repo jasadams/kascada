@@ -251,6 +251,7 @@ struct Hub {
 struct Slot {
     token: crate::runtime::OwnerToken,
     state: Mutex<SlotState>,
+    data: crate::routing::Sender<128, 32>,
 }
 struct SlotState {
     request: Option<Request>,
@@ -286,11 +287,15 @@ enum Response {
     Ready(StartupStorage),
 }
 impl Slot {
-    fn new(ctx: &ShardContext) -> Result<LeasedArc<Self>, WorkerError> {
+    fn new(
+        ctx: &ShardContext,
+        data: crate::routing::Sender<128, 32>,
+    ) -> Result<LeasedArc<Self>, WorkerError> {
         LeasedArc::try_new(
             ctx.memory().pool(Pool::Catalog),
             Self {
                 token: ctx.token(),
+                data,
                 state: Mutex::new(SlotState {
                     request: None,
                     response: None,
@@ -371,7 +376,8 @@ async fn run(
     tx: mpsc::SyncSender<Result<Serving, WorkerError>>,
     network: bool,
 ) -> Result<(), WorkerError> {
-    let slot = Slot::new(&ctx)?;
+    let (data, mut receiver) = crate::routing::sparse_mailbox::<128, 32>(&ctx).map_err(error)?;
+    let slot = Slot::new(&ctx, data)?;
     let _guard = SlotGuard(slot.try_clone().map_err(error)?);
     let hub_credit = ctx
         .memory()
@@ -387,13 +393,7 @@ async fn run(
     }
     let mut owner = owner::Owner::new(&ctx)?;
     if ctx.shard() != 0 {
-        while let Some(request) = slot.get().next(&ctx).await? {
-            let response = match owner.execute(request) {
-                Ok(future) => future.await,
-                Err(e) => Err(e),
-            };
-            slot.get().complete(response);
-        }
+        owner.serve(slot.get(), &mut receiver).await?;
         drop(owner);
         drop(hub_credit);
         hub.state.lock().unwrap_or_else(|e| e.into_inner()).slots[ctx.shard()].take();
@@ -484,13 +484,7 @@ async fn run(
                 }
             }
             tx.try_send(Ok(serving)).map_err(error)?;
-            while let Some(request) = slot.get().next(&ctx).await? {
-                let response = match owner.execute(request) {
-                    Ok(future) => future.await,
-                    Err(e) => Err(e),
-                };
-                slot.get().complete(response);
-            }
+            owner.serve(slot.get(), &mut receiver).await?;
         }
         Err(e) => {
             let message = e.clone();

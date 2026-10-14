@@ -110,5 +110,23 @@
       ],
       "title": "Arcstream failure, footprint and matched performance acceptance"
     }
-  ]
+  ],
+  "acceptance_reconciliation_2026_10_14": {
+    "historical_rows": "Ticket creation rows retained as historical snapshot, not current acceptance or queue.",
+    "current_owner_map": "remaining-work-plan.json acceptance_sequencing_2026_10_14",
+    "current_trakkt_descriptions": [
+      "KAS-56",
+      "KAS-22",
+      "KAS-24",
+      "KAS-58",
+      "KAS-27",
+      "KAS-28"
+    ],
+    "explicit_added_edges": [
+      "KAS-56 -> KAS-28",
+      "KAS-58 -> KAS-28",
+      "KAS-64 -> KAS-28"
+    ],
+    "criteria": "Transferred automatic librdkafka criteria remain mandatory; all Java implementation/failure/resource/delay criteria retained; no cycles or new implementation scopes."
+  }
 }

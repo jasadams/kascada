@@ -15,13 +15,12 @@ fn api_versions3_literal_header0_and_flexible_body() {
     let n = encode(r, None, None).unwrap();
     let mut out = vec![0; n];
     encode(r, None, Some(&mut out)).unwrap();
-    // Prefix, correlation, error, compact array; each ApiVersion has empty tags,
-    // followed by throttle and top-level tags. No response-header tags.
+    // Primary schema oracle, including newly activated Produce7 range.
+    assert_eq!(&out[..11], &[0, 0, 0, 33, 0, 0, 0, 123, 0, 0, 4]);
     assert_eq!(
-        out,
-        vec![
-            0, 0, 0, 26, 0, 0, 0, 123, 0, 0, 3, 0, 3, 0, 8, 0, 8, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0,
-            0, 0
+        &out[11..],
+        &[
+            0, 3, 0, 8, 0, 8, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 0, 0, 0, 0
         ]
     );
 }
@@ -31,7 +30,7 @@ fn api_versions_legacy_and_unknown_version_negotiation() {
         let bytes = header(18, version);
         let r = decode(&bytes, 10).unwrap();
         let n = encode(r, None, None).unwrap();
-        assert_eq!(n, if version == 0 { 26 } else { 30 });
+        assert_eq!(n, if version == 0 { 32 } else { 36 });
     }
     let bytes = header(18, 99);
     let r = decode(&bytes, 10).unwrap();
@@ -78,6 +77,6 @@ fn metadata_null_empty_counts_and_booleans() {
     assert!(decode(&b, 10).is_err());
 }
 #[test]
-fn registry_contains_only_discovery() {
-    assert_eq!(APIS, &[(3, 8, 8), (18, 0, 3)]);
+fn registry_contains_only_activated_discovery_and_produce() {
+    assert_eq!(APIS, &[(3, 8, 8), (18, 0, 3), (0, 7, 7)]);
 }

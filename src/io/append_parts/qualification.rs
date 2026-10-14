@@ -12,6 +12,7 @@ use std::{
     time::Instant,
 };
 struct State {
+    hold_before_write: bool,
     entered: bool,
     released: bool,
     entry_waiter: Option<Waker>,
@@ -29,6 +30,7 @@ impl SyncGate {
         LeasedArc::try_new(
             ctx.memory().pool(Pool::Native),
             Mutex::new(State {
+                hold_before_write: false,
                 entered: false,
                 released: false,
                 entry_waiter: None,
@@ -41,6 +43,12 @@ impl SyncGate {
         )
         .map(Self)
         .map_err(|(_, e)| e.into())
+    }
+    pub(crate) fn hold_before_write(&self) {
+        self.0.get().lock().unwrap().hold_before_write = true;
+    }
+    pub(super) fn holds_before_write(&self) -> bool {
+        self.0.get().lock().unwrap().hold_before_write
     }
     /// Compose the existing finite transfer fixture before actor admission.
     pub(crate) fn inject_interrupted_short_write_error(&self) {
@@ -114,7 +122,7 @@ impl SyncGate {
             .unwrap()
         })
     }
-    pub(super) async fn wait_release(&self) {
+    pub(crate) async fn wait_release(&self) {
         let wake = {
             let mut state = self.0.get().lock().unwrap();
             state.entered = true;

@@ -18,16 +18,20 @@ use crate::{
     runtime::{OwnerToken, ShardContext, WorkerError},
     shared::LeasedArc,
 };
+#[cfg(test)]
+use std::sync::Condvar;
 use std::{
     future::Future,
     mem::size_of,
     ops::Range,
     panic::{AssertUnwindSafe, catch_unwind},
     pin::Pin,
-    sync::{Arc, Condvar, Mutex},
+    sync::{Arc, Mutex},
     task::{Context, Poll, Waker},
     thread::{self, JoinHandle, ThreadId},
 };
+mod dispatch;
+use dispatch::{DispatchBuilder, WaitCell};
 pub mod checkpoint;
 mod image;
 mod roll;
@@ -875,9 +879,12 @@ impl Job {
         (self.work.take().expect("refused immutable work"), reason)
     }
 }
+// A direct observer used to independently verify the readiness predicate.
+#[cfg(test)]
 struct DrainWatcher {
     completion: LeasedArc<Completion>,
 }
+#[cfg(test)]
 impl Future for DrainWatcher {
     type Output = Result<(), WorkerError>;
     fn poll(self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
@@ -895,6 +902,7 @@ impl Future for DrainWatcher {
         }
     }
 }
+#[cfg(test)]
 impl Drop for DrainWatcher {
     fn drop(&mut self) {
         self.completion
@@ -929,7 +937,10 @@ struct Diagnostic {
 }
 struct Shared {
     queue: Mutex<Queue>,
-    ready: Condvar,
+    worker_thread: std::sync::OnceLock<thread::Thread>,
+    waiters: [WaitCell; MAX_JOBS],
+    closed: std::sync::atomic::AtomicBool,
+    notification_failed: std::sync::atomic::AtomicBool,
     locals: [Option<Budget>; 2],
     validation: Budget,
     jobs: Budget,
@@ -1009,7 +1020,10 @@ impl CpuPool {
                     closed: false,
                     failed: false,
                 }),
-                ready: Condvar::new(),
+                worker_thread: std::sync::OnceLock::new(),
+                waiters: std::array::from_fn(|_| WaitCell::new()),
+                closed: std::sync::atomic::AtomicBool::new(false),
+                notification_failed: std::sync::atomic::AtomicBool::new(false),
                 locals,
                 validation: memory.pool(Pool::Validation).clone(),
                 jobs: counts.budget(Count::ValidationJobs).clone(),
@@ -1065,25 +1079,23 @@ impl CpuPool {
     /// Supervisor only: close admission, drain finite accepted jobs, join worker.
     pub fn close_and_join(&mut self) -> Result<(), WorkerError> {
         {
-            let mut queue = self
-                .shared
-                .get()
-                .queue
-                .lock()
-                .unwrap_or_else(|e| e.into_inner());
+            let mut queue = self.shared.get().queue_lock();
             queue.closed = true;
+            self.shared
+                .get()
+                .closed
+                .store(true, std::sync::atomic::Ordering::Release);
         }
-        self.shared.get().ready.notify_all();
+        self.shared.get().wake_worker();
         if let Some(worker) = self.worker.take() {
             self.failure |= worker.join().is_err();
         }
+        self.failure |= self.shared.get().queue_lock().failed;
         self.failure |= self
             .shared
             .get()
-            .queue
-            .lock()
-            .unwrap_or_else(|e| e.into_inner())
-            .failed;
+            .notification_failed
+            .load(std::sync::atomic::Ordering::Acquire);
         if self.failure {
             Err(WorkerError(
                 "CPU worker panicked; accepted jobs terminal and worker joined".into(),
@@ -1099,18 +1111,46 @@ impl Drop for CpuPool {
     }
 }
 fn worker_loop(shared: LeasedArc<Shared>) {
+    shared
+        .get()
+        .worker_thread
+        .set(thread::current())
+        .expect("one CPU worker");
     loop {
+        if shared
+            .get()
+            .notification_failed
+            .load(std::sync::atomic::Ordering::Acquire)
+        {
+            fail_worker(&shared);
+            return;
+        }
         let job = {
-            let mut queue = shared.get().queue.lock().unwrap_or_else(|e| e.into_inner());
-            while queue.len == 0 && !queue.closed {
-                queue = shared
-                    .get()
-                    .ready
-                    .wait(queue)
-                    .unwrap_or_else(|e| e.into_inner());
+            let mut queue = shared.get().queue_lock();
+            if shared
+                .get()
+                .notification_failed
+                .load(std::sync::atomic::Ordering::Acquire)
+            {
+                drop(queue);
+                fail_worker(&shared);
+                return;
             }
             if queue.len == 0 {
-                return;
+                let closed = queue.closed;
+                drop(queue); // Notify only after the actual mutex release.
+                if closed {
+                    if shared
+                        .get()
+                        .notification_failed
+                        .load(std::sync::atomic::Ordering::Acquire)
+                    {
+                        fail_worker(&shared);
+                    }
+                    return;
+                }
+                thread::park(); // unpark token closes check-empty/park race.
+                continue;
             }
             let head = queue.head;
             queue.head = (head + 1) % MAX_JOBS;
@@ -1173,7 +1213,7 @@ fn worker_loop(shared: LeasedArc<Shared>) {
         }
         let completion = job.retire();
         {
-            let mut queue = shared.get().queue.lock().unwrap_or_else(|e| e.into_inner());
+            let mut queue = shared.get().queue_lock();
             queue.running -= 1;
         }
         let notified = completion.get().retire_execution();
@@ -1187,9 +1227,13 @@ fn worker_loop(shared: LeasedArc<Shared>) {
 // Reentrant wakers may inspect/submit without acquiring a held queue mutex.
 fn fail_worker(shared: &LeasedArc<Shared>) {
     let queued = {
-        let mut queue = shared.get().queue.lock().unwrap_or_else(|e| e.into_inner());
+        let mut queue = shared.get().queue_lock();
         queue.failed = true;
         queue.closed = true;
+        shared
+            .get()
+            .closed
+            .store(true, std::sync::atomic::Ordering::Release);
         queue.len = 0;
         queue.head = 0;
         std::mem::replace(&mut queue.jobs, std::array::from_fn(|_| None))
@@ -1199,7 +1243,7 @@ fn fail_worker(shared: &LeasedArc<Shared>) {
         let completion = job.retire();
         let _ = completion.get().retire_execution();
     }
-    shared.get().ready.notify_all();
+    shared.get().wake_worker();
     let hook = shared
         .get()
         .failure_hook
@@ -1213,7 +1257,7 @@ fn fail_worker(shared: &LeasedArc<Shared>) {
 impl CpuHandle {
     pub fn snapshot(&self) -> CpuSnapshot {
         let shared = self.shared.get();
-        let q = shared.queue.lock().unwrap_or_else(|e| e.into_inner());
+        let q = shared.queue_lock();
         CpuSnapshot {
             queued: q.len,
             running: q.running,
@@ -1606,63 +1650,36 @@ impl CpuHandle {
             },
         ))
     }
-    fn launch_watcher(ctx: &ShardContext, job: &Job) -> Result<(), CpuFailure> {
-        let reference = job
-            .completion
-            .try_clone()
-            .map_err(|_| CpuFailure::Pressure)?;
-        let permit = ctx
-            .reserve_task(size_of::<DrainWatcher>())
-            .map_err(|_| CpuFailure::Pressure)?;
-        permit
-            .launch(DrainWatcher {
-                completion: reference,
-            })
-            .map_err(|_| CpuFailure::Pressure)
-    }
-    /// No allocation, execution or owner-side waiting after the bounded queue gate.
-    /// Refusal returns the original immutable work, suitable for an explicit retry.
+    /// All dispatch custody is prepared before acceptance. Temporary mutex
+    /// contention parks the owned task; it never becomes quota refusal.
     #[allow(clippy::result_large_err)]
     pub fn submit(
         &self,
         ctx: &ShardContext,
         work: CpuWork,
     ) -> Result<CpuReceipt, (CpuWork, CpuFailure)> {
-        let result = self.submit_inner(ctx, work);
+        let result = (|| {
+            let (job, receipt) = self.prepare(ctx, work)?;
+            if ctx.validate(&ctx.token()).is_err()
+                || self
+                    .shared
+                    .get()
+                    .closed
+                    .load(std::sync::atomic::Ordering::Acquire)
+            {
+                return Err(job.refuse(CpuFailure::Closed));
+            }
+            let dispatch = match Self::prepare_dispatch(ctx, &self.shared, &job) {
+                Ok(dispatch) => dispatch,
+                Err(reason) => return Err(job.refuse(reason)),
+            };
+            dispatch.publish(job);
+            Ok(receipt)
+        })();
         if result.is_err() {
             crate::resources::increment(&self.shared.get().refusals);
         }
         result
-    }
-    #[allow(clippy::result_large_err)]
-    fn submit_inner(
-        &self,
-        ctx: &ShardContext,
-        work: CpuWork,
-    ) -> Result<CpuReceipt, (CpuWork, CpuFailure)> {
-        let (job, receipt) = self.prepare(ctx, work)?;
-        if let Err(reason) = Self::launch_watcher(ctx, &job) {
-            return Err(job.refuse(reason));
-        }
-        let mut queue = match self.shared.get().queue.try_lock() {
-            Ok(queue) => queue,
-            Err(_) => return Err(job.refuse(CpuFailure::Pressure)),
-        };
-        if queue.closed || ctx.validate(&ctx.token()).is_err() {
-            drop(queue);
-            return Err(job.refuse(CpuFailure::Closed));
-        }
-        if queue.len >= self.shared.get().job_limit {
-            drop(queue);
-            return Err(job.refuse(CpuFailure::Pressure));
-        }
-        let index = (queue.head + queue.len) % MAX_JOBS;
-        queue.jobs[index] = Some(job);
-        queue.len += 1;
-        queue.queued_high_water = queue.queued_high_water.max(queue.len);
-        drop(queue);
-        self.shared.get().ready.notify_one();
-        Ok(receipt)
     }
     /// Typed small-work helper scheduled as an owned runtime task. Every poll does
     /// at most configured bytes/records; dropping its receipt never cancels it.
@@ -1706,10 +1723,11 @@ impl CpuHandle {
                 ));
             }
         };
-        let closed = match self.shared.get().queue.try_lock() {
-            Ok(queue) => queue.closed,
-            Err(_) => return Err(job.refuse(CpuFailure::Pressure)),
-        };
+        let closed = self
+            .shared
+            .get()
+            .closed
+            .load(std::sync::atomic::Ordering::Acquire);
         if closed {
             return Err(job.refuse(CpuFailure::Closed));
         }
