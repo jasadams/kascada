@@ -66,6 +66,7 @@ struct Results<const N: usize> {
     interest: AtomicBool,
     state: Mutex<ResultState<N>>,
     ticket: Mutex<Option<RequestTicket>>,
+    _retention: RequestTicket,
     frame: SharedBuffer,
     acceptance: [std::sync::atomic::AtomicU8; N],
 }
@@ -100,6 +101,18 @@ impl<const N: usize> Receipt<N> {
         } else {
             None
         }
+    }
+    pub(crate) fn timeout_ticket(&self) -> Option<RequestTicket> {
+        self.results.get().interest.store(false, Ordering::Release);
+        for state in &self.results.get().acceptance {
+            let _ = state.compare_exchange(0, 1, Ordering::AcqRel, Ordering::Acquire);
+        }
+        self.results
+            .get()
+            .ticket
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .take()
     }
     pub fn outcomes(&self) -> [Option<Outcome>; N] {
         self.results
@@ -212,10 +225,19 @@ impl<const N: usize> Drop for Completion<N> {
         });
     }
 }
-struct Envelope<const N: usize> {
-    destination: Destination,
+pub(crate) struct Envelope<const N: usize> {
+    pub(crate) destination: Destination,
     deadline: Instant,
     completion: Completion<N>,
+}
+
+impl<const N: usize> Envelope<N> {
+    pub(crate) fn deadline(&self) -> Instant {
+        self.deadline
+    }
+    pub(crate) fn reject(mut self, reason: NoAdmission) {
+        self.completion.finish(Outcome::Rejected(reason));
+    }
 }
 
 /// Global per-connection routing barrier: all targets settle before the next frame.
@@ -247,10 +269,21 @@ impl<const N: usize> Dispatch<N> {
         destinations: [Destination; N],
         deadline: Instant,
     ) -> Result<(Self, Receipt<N>), LedgerError> {
+        Self::sparse(ticket, ctx, frame, destinations.map(Some), deadline)
+    }
+    /// Inline bounded slots; absent destinations are terminal and never dispatched.
+    pub(crate) fn sparse(
+        ticket: RequestTicket,
+        ctx: &ShardContext,
+        frame: SharedBuffer,
+        destinations: [Option<Destination>; N],
+        deadline: Instant,
+    ) -> Result<(Self, Receipt<N>), LedgerError> {
         if N == 0
-            || N as u64 > ctx.config().raw().limits.partitions
+            || destinations.iter().flatten().count() as u64 > ctx.config().raw().limits.partitions
             || destinations
                 .iter()
+                .flatten()
                 .any(|d| d.range.start > d.range.end || d.range.end > frame.capacity())
         {
             return Err(ReserveError::Impossible.into());
@@ -259,22 +292,34 @@ impl<const N: usize> Dispatch<N> {
         // Fixed scratch is reserved before construction; sorting does not allocate.
         let _identity_scratch =
             budget.try_reserve(Capacity::new(size_of::<[PartitionId; N]>() as u64, 1))?;
-        let mut identities: [PartitionId; N] =
-            std::array::from_fn(|i| destinations[i].binding.partition);
-        identities.sort_unstable();
-        if identities.windows(2).any(|pair| pair[0] == pair[1]) {
-            return Err(ReserveError::Impossible.into());
+        for (i, destination) in destinations.iter().enumerate() {
+            if let Some(d) = destination
+                && destinations[..i]
+                    .iter()
+                    .flatten()
+                    .any(|other| other.binding.partition == d.binding.partition)
+            {
+                return Err(ReserveError::Impossible.into());
+            }
         }
+
         let guard = ticket.begin_dispatch()?;
         let results = LeasedArc::try_new(
             budget,
             Results {
                 interest: AtomicBool::new(true),
                 state: Mutex::new(ResultState {
-                    outcomes: [None; N],
+                    outcomes: std::array::from_fn(|i| {
+                        if destinations[i].is_some() {
+                            None
+                        } else {
+                            Some(Outcome::Completed(0))
+                        }
+                    }),
                     waker: None,
                     waiting: false,
                 }),
+                _retention: ticket.retain()?,
                 ticket: Mutex::new(Some(ticket)),
                 frame,
                 acceptance: std::array::from_fn(|_| std::sync::atomic::AtomicU8::new(0)),
@@ -286,6 +331,9 @@ impl<const N: usize> Dispatch<N> {
         let storage = budget.try_reserve(Capacity::new(size_of::<Dispatch<N>>() as u64, 1))?;
         let mut envelopes: [Option<Envelope<N>>; N] = std::array::from_fn(|_| None);
         for (index, destination) in destinations.into_iter().enumerate() {
+            let Some(destination) = destination else {
+                continue;
+            };
             envelopes[index] = Some(Envelope {
                 destination,
                 deadline,
@@ -387,11 +435,17 @@ pub struct Receiver<const N: usize, const Q: usize> {
 pub fn mailbox<const N: usize, const Q: usize>(
     ctx: &ShardContext,
 ) -> Result<(Sender<N, Q>, Receiver<N, Q>), ReserveError> {
-    if N == 0
-        || Q == 0
-        || N as u64 > ctx.config().raw().limits.partitions
-        || Q as u64 > ctx.config().raw().limits.operations
-    {
+    if N as u64 > ctx.config().raw().limits.partitions {
+        return Err(ReserveError::Impossible);
+    }
+    sparse_mailbox(ctx)
+}
+/// Inline sparse capacity may exceed the number of real destinations. Every
+/// submitted aggregate still enforces the configured real-partition bound.
+pub(crate) fn sparse_mailbox<const N: usize, const Q: usize>(
+    ctx: &ShardContext,
+) -> Result<(Sender<N, Q>, Receiver<N, Q>), ReserveError> {
+    if N == 0 || Q == 0 || Q as u64 > ctx.config().raw().limits.operations {
         return Err(ReserveError::Impossible);
     }
     let budget = ctx.memory().pool(Pool::Ingress);
@@ -482,7 +536,7 @@ impl<const N: usize, const Q: usize> Receiver<N, Q> {
             waker.wake();
         }
     }
-    async fn receive(&mut self) -> Option<Envelope<N>> {
+    pub(crate) async fn receive(&mut self) -> Option<Envelope<N>> {
         poll_fn(|cx| {
             let mut queue = self
                 .queue
@@ -550,6 +604,7 @@ struct Partition {
     active: bool,
 }
 /// Fixed owner-local inventory, no shared mutable partition authority.
+pub(crate) struct PreparedOperation<F>(pub(crate) F);
 pub struct Partitions<const P: usize> {
     slots: [Option<Partition>; P],
     _storage: Lease,
@@ -678,9 +733,43 @@ impl<const P: usize> Partitions<P> {
         F: FnOnce(PartitionId, &[u8]) -> Fut,
         Fut: Future<Output = Result<u64, i32>> + 'static,
     {
-        let Some(mut envelope) = receiver.receive().await else {
+        let Some(envelope) = receiver.receive().await else {
             return Ok(false);
         };
+        self.process_owned(ctx, envelope, move |binding, frame, range| {
+            prepare(binding.partition, &frame.as_slice()[range])
+        })
+        .await?;
+        Ok(true)
+    }
+    pub(crate) async fn process_owned<const N: usize, F, Fut>(
+        &mut self,
+        ctx: &ShardContext,
+        envelope: Envelope<N>,
+        prepare: F,
+    ) -> Result<(), WorkerError>
+    where
+        F: FnOnce(Binding, SharedBuffer, Range<usize>) -> Fut,
+        Fut: Future<Output = Result<u64, i32>> + 'static,
+    {
+        self.process_prepared(ctx, envelope, move |binding, frame, range| {
+            std::future::ready(PreparedOperation(prepare(binding, frame, range)))
+        })
+        .await
+    }
+    /// Sequential bounded preparation reaches canonical append submission before
+    /// the next envelope; only terminal waits run independently.
+    pub(crate) async fn process_prepared<const N: usize, F, Prep, Fut>(
+        &mut self,
+        ctx: &ShardContext,
+        mut envelope: Envelope<N>,
+        prepare: F,
+    ) -> Result<(), WorkerError>
+    where
+        F: FnOnce(Binding, SharedBuffer, Range<usize>) -> Prep,
+        Prep: Future<Output = PreparedOperation<Fut>>,
+        Fut: Future<Output = Result<u64, i32>> + 'static,
+    {
         let reject = if !envelope.completion.interested() {
             Some(NoAdmission::Cancelled)
         } else if Instant::now() >= envelope.deadline {
@@ -692,7 +781,7 @@ impl<const P: usize> Partitions<P> {
         };
         if let Some(reason) = reject {
             envelope.completion.finish(Outcome::Rejected(reason));
-            return Ok(true);
+            return Ok(());
         }
         let binding = &envelope.destination.binding;
         let Some(partition) = self.slots.iter().flatten().find(|p| {
@@ -705,7 +794,7 @@ impl<const P: usize> Partitions<P> {
             envelope
                 .completion
                 .finish(Outcome::Rejected(NoAdmission::StaleBinding));
-            return Ok(true);
+            return Ok(());
         };
         // Retired inventory cannot refund identity/backing while accepted work lives.
         // Reference metadata is reserved before partition/global execution credits.
@@ -715,11 +804,12 @@ impl<const P: usize> Partitions<P> {
                 envelope
                     .completion
                     .finish(Outcome::Rejected(NoAdmission::Pressure));
-                return Ok(true);
+                return Ok(());
             }
         };
         let max = size_of::<Accepted<Fut, N>>()
             .checked_add(size_of::<Fut>())
+            .and_then(|n| n.checked_add(size_of::<Prep>()))
             .ok_or_else(|| WorkerError("routing future size overflow".into()))?;
         let permit = match ctx.reserve_partition_task(
             &authority.get().budget,
@@ -727,11 +817,19 @@ impl<const P: usize> Partitions<P> {
             max,
         ) {
             Ok(p) => p,
-            Err(_) => {
+            Err(error) => {
+                #[cfg(test)]
+                eprintln!(
+                    "Produce source=routing-task error={error:?} partition={:?} native={:?}",
+                    authority.get().budget.used(),
+                    ctx.memory().pool(Pool::Native).used()
+                );
+                #[cfg(not(test))]
+                let _ = error;
                 envelope
                     .completion
                     .finish(Outcome::Rejected(NoAdmission::Pressure));
-                return Ok(true);
+                return Ok(());
             }
         };
         if Instant::now() >= envelope.deadline {
@@ -739,8 +837,17 @@ impl<const P: usize> Partitions<P> {
                 .completion
                 .finish(Outcome::Rejected(NoAdmission::Expired));
             drop(permit);
-            return Ok(true);
+            return Ok(());
         }
+        let frame = match envelope.completion.results.get().frame.try_clone() {
+            Ok(frame) => frame,
+            Err(_) => {
+                envelope
+                    .completion
+                    .finish(Outcome::Rejected(NoAdmission::Pressure));
+                return Ok(());
+            }
+        };
         // The complete quota plan's final runtime gate is the acceptance boundary.
         // Interest cancellation afterward cannot retract this accepted operation.
         if !envelope.completion.interested()
@@ -752,13 +859,12 @@ impl<const P: usize> Partitions<P> {
                 .completion
                 .finish(Outcome::Rejected(NoAdmission::Cancelled));
             drop(permit);
-            return Ok(true);
+            return Ok(());
         }
         envelope.completion.accepted = true;
-        let future = prepare(
-            binding.partition,
-            &envelope.completion.results.get().frame.as_slice()[envelope.destination.range.clone()],
-        );
+        let future = prepare(binding.clone(), frame, envelope.destination.range.clone())
+            .await
+            .0;
         let work = Accepted {
             future: Box::pin(future),
             completion: envelope.completion,
@@ -771,7 +877,7 @@ impl<const P: usize> Partitions<P> {
             drop(permit);
             result?;
         }
-        Ok(true)
+        Ok(())
     }
 }
 struct Accepted<Fut, const N: usize> {

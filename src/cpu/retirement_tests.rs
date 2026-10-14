@@ -379,3 +379,164 @@ fn terminal_result_and_watcher_wait_for_actual_job_retirement_before_direct_reus
         Ok(())
     });
 }
+
+// External qualification thread owns the actual queue mutex. The shard must
+// continue taking executor turns while accepted dispatch tasks wait on it.
+pub(super) async fn held_queue(
+    ctx: &ShardContext,
+    close: bool,
+) -> Result<(mpsc::SyncSender<()>, thread::JoinHandle<()>), WorkerError> {
+    let handle = ctx.cpu().try_clone().map_err(err)?;
+    let (entered_tx, entered_rx) = mpsc::sync_channel(1);
+    let (release_tx, release_rx) = mpsc::sync_channel(1);
+    let holder = thread::spawn(move || {
+        let mut queue = handle.shared.get().queue_lock();
+        entered_tx.try_send(()).unwrap();
+        release_rx.recv_timeout(WAIT).unwrap();
+        if close {
+            queue.closed = true;
+            handle
+                .shared
+                .get()
+                .closed
+                .store(true, std::sync::atomic::Ordering::Release);
+        }
+        drop(queue);
+        handle.shared.get().wake_worker();
+    });
+    let deadline = Instant::now() + WAIT;
+    while entered_rx.try_recv().is_err() {
+        if Instant::now() >= deadline {
+            return Err(err("queue qualification hold deadline"));
+        }
+        compio::time::sleep(Duration::from_millis(1)).await;
+    }
+    Ok((release_tx, holder))
+}
+
+#[test]
+fn contended_dispatch_preserves_two_jobs_receipt_drop_and_shard_progress_without_false_pressure() {
+    check(|ctx| async move {
+        let baseline = ctx.memory().pool(Pool::Ingress).used();
+        let (release, holder) = held_queue(&ctx, false).await?;
+        let first = ctx
+            .cpu()
+            .submit(&ctx, work(&ctx))
+            .map_err(|(_, e)| err(e))?;
+        let second = ctx
+            .cpu()
+            .submit(&ctx, work(&ctx))
+            .map_err(|(_, e)| err(e))?;
+        drop(first);
+        // This owner heartbeat runs while the actual queue remains locked.
+        compio::time::sleep(Duration::from_millis(5)).await;
+        assert_eq!(ctx.counts().budget(Count::ValidationJobs).used().items, 2);
+        assert!(ctx.memory().pool(Pool::Ingress).used().bytes > baseline.bytes);
+        assert_eq!(
+            ctx.cpu()
+                .shared
+                .get()
+                .waiters
+                .iter()
+                .filter(|cell| cell.occupied.load(std::sync::atomic::Ordering::Acquire))
+                .count(),
+            2
+        );
+        let (original, failure) = ctx
+            .cpu()
+            .submit(&ctx, work(&ctx))
+            .err()
+            .expect("actual per-shard quota stays two");
+        assert_eq!(failure, CpuFailure::Pressure);
+        drop(original);
+        release.try_send(()).map_err(err)?;
+        let result = second.await;
+        assert_actual(&result);
+        let _ = result.into_value(&ctx).map_err(err)?;
+        holder.join().map_err(err)?;
+        source_retired(&ctx, baseline).await?;
+        assert!(
+            ctx.cpu()
+                .shared
+                .get()
+                .waiters
+                .iter()
+                .all(|cell| !cell.occupied.load(std::sync::atomic::Ordering::Acquire))
+        );
+        Ok(())
+    });
+}
+
+#[test]
+fn contended_dispatch_close_wakes_owned_job_and_retires_original_resources() {
+    check(|ctx| async move {
+        let baseline = ctx.memory().pool(Pool::Ingress).used();
+        let (release, holder) = held_queue(&ctx, true).await?;
+        let receipt = ctx
+            .cpu()
+            .submit(&ctx, work(&ctx))
+            .map_err(|(_, e)| err(e))?;
+        compio::time::sleep(Duration::from_millis(5)).await;
+        release.try_send(()).map_err(err)?;
+        assert!(matches!(
+            receipt.await.into_value(&ctx).map_err(err)?,
+            CpuValue::Failed(CpuFailure::Closed)
+        ));
+        holder.join().map_err(err)?;
+        source_retired(&ctx, baseline).await?;
+        Ok(())
+    });
+}
+
+#[test]
+fn unpublished_dispatch_cancellation_unregisters_and_keeps_ready_backing_charged_to_last_alias() {
+    check(|ctx| async move {
+        let (job, receipt) = ctx
+            .cpu()
+            .prepare(&ctx, work(&ctx))
+            .map_err(|(_, e)| err(e))?;
+        let dispatch = CpuHandle::prepare_dispatch(&ctx, &ctx.cpu().shared, &job).map_err(err)?;
+        let observer = receipt
+            .completion
+            .as_ref()
+            .unwrap()
+            .try_clone()
+            .map_err(err)?;
+        let layout = dispatch.layout_charge();
+        let ready = dispatch.ready.clone();
+        let charged = ctx.memory().pool(Pool::Native).used();
+        let (original, reason) = job.refuse(CpuFailure::Cancelled);
+        assert_eq!(reason, CpuFailure::Cancelled);
+        drop(original);
+        drop(receipt);
+        drop(dispatch);
+        let deadline = Instant::now() + WAIT;
+        while ctx
+            .cpu()
+            .shared
+            .get()
+            .waiters
+            .iter()
+            .any(|cell| cell.occupied.load(std::sync::atomic::Ordering::Acquire))
+        {
+            if Instant::now() >= deadline {
+                return Err(err("unpublished dispatch cancellation deadline"));
+            }
+            compio::time::sleep(Duration::from_millis(1)).await;
+        }
+        let retained = ctx.memory().pool(Pool::Native).used();
+        assert!(
+            retained.bytes < charged.bytes,
+            "dispatch task/reference retires"
+        );
+        drop(ready);
+        let released = retained.bytes - ctx.memory().pool(Pool::Native).used().bytes;
+        assert_eq!(
+            released,
+            layout.bytes + LeasedArc::<Completion>::reference_charge().bytes,
+            "exact final alias layout and completion reference refund"
+        );
+        drop(observer);
+        Ok(())
+    });
+}

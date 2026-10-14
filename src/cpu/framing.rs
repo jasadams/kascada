@@ -865,6 +865,7 @@ impl GroupMember {
 /// collecting membership, assignment or producer projection may be mutated.
 pub(crate) struct FramingPermit {
     shared: LeasedArc<Shared>,
+    dispatch: Option<DispatchBuilder>,
     job: Option<Job>,
     receipt: Option<CpuReceipt>,
 }
@@ -885,7 +886,7 @@ impl CpuHandle {
     ) -> Result<FramingPermit, (AdmissionScope, CpuFailure)> {
         let input = FrameGroupInput::empty(ctx, scope, context)?;
         let shared = match self.shared.try_clone() {
-            Ok(s) => s,
+            Ok(shared) => shared,
             Err(_) => return Err((input.into_scope(), CpuFailure::Pressure)),
         };
         let (job, receipt) = match self.prepare_core(ctx, CpuWork::FrameGroup { input }, true) {
@@ -893,14 +894,18 @@ impl CpuHandle {
             Err((CpuWork::FrameGroup { input }, e)) => return Err((input.into_scope(), e)),
             Err(_) => unreachable!(),
         };
-        if let Err(reason) = Self::launch_watcher(ctx, &job) {
-            let (CpuWork::FrameGroup { input }, _) = job.refuse(reason) else {
-                unreachable!()
-            };
-            return Err((input.into_scope(), reason));
-        }
+        let dispatch = match Self::prepare_dispatch(ctx, &self.shared, &job) {
+            Ok(dispatch) => dispatch,
+            Err(reason) => {
+                let (CpuWork::FrameGroup { input }, _) = job.refuse(reason) else {
+                    unreachable!()
+                };
+                return Err((input.into_scope(), reason));
+            }
+        };
         Ok(FramingPermit {
             shared,
+            dispatch: Some(dispatch),
             job: Some(job),
             receipt: Some(receipt),
         })
@@ -1037,24 +1042,7 @@ impl FramingPermit {
             job.complete(Some(e), false);
             return self.receipt.take().unwrap();
         }
-        let mut queue = match self.shared.get().queue.try_lock() {
-            Ok(q) => q,
-            Err(_) => {
-                job.complete(Some(CpuFailure::Pressure), false);
-                return self.receipt.take().unwrap();
-            }
-        };
-        if queue.closed || queue.failed || queue.len >= self.shared.get().job_limit {
-            drop(queue);
-            job.complete(Some(CpuFailure::Closed), false);
-            return self.receipt.take().unwrap();
-        }
-        let index = (queue.head + queue.len) % MAX_JOBS;
-        queue.jobs[index] = Some(job);
-        queue.len += 1;
-        queue.queued_high_water = queue.queued_high_water.max(queue.len);
-        drop(queue);
-        self.shared.get().ready.notify_one();
+        self.dispatch.take().unwrap().publish(job);
         self.receipt.take().unwrap()
     }
 }

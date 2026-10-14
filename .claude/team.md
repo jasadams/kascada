@@ -30,6 +30,7 @@
   are bounded investigation/validation tasks. See docs/planning.md and the current
   remaining-work plan for exact dependencies. The earlier 66-ticket proposal
   remains withdrawn; these are separately approved children, not its revival.
+- Approved acceptance sequencing (2026-10-14): KAS-56/KAS-22 retain all Java implementation, failure/delay/resource and observed-wire ACK criteria; KAS-24 retains unchanged default Java producer acceptance. Automatic librdkafka Produce/producer qualification transfers intact to KAS-28 after truthful Fetch and FindCoordinator; full Fetch/session client qualification belongs to KAS-27. Explicit KAS-56/KAS-58/KAS-64 inputs to KAS-28 preserve the existing acyclic DAG; KAS-64 remains gated by KAS-25. See docs/planning.md and the current remaining-work plan; no API fabrication, client override or acceptance waiver.
 - MVP exclusions: KAS-51 records broader administration, deletion/recreation,
   automatic user-log retention and configuration flexibility. KAS-42 is
   documentation only and does not block KAS-43; no whitelist-removal work here.

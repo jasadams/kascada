@@ -1,0 +1,91 @@
+Rust checks and polling tests	Tests (polling backend)	﻿2026-10-14T00:57:23.1834666Z ##[group]Run scripts/dev-build cargo test --locked --all-targets
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.1836087Z ^[[36;1mscripts/dev-build cargo test --locked --all-targets^[[0m
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.1937503Z shell: /usr/bin/bash -e {0}
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.1937790Z env:
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.1938091Z   KASCADA_TEST_DRIVER: polling
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.1939075Z ##[endgroup]
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.3846937Z    Compiling pin-project-lite v0.2.17
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.3849077Z    Compiling bitflags v2.13.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.4256246Z    Compiling cfg-if v1.0.5
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.4506502Z    Compiling libc v0.2.190
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.6001720Z    Compiling slab v0.4.12
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.7075957Z    Compiling futures-io v0.3.34
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.7891178Z    Compiling futures-task v0.3.34
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.8879188Z    Compiling futures-core v0.3.34
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:23.9656405Z    Compiling futures-sink v0.3.34
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:24.0215738Z    Compiling memchr v2.8.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:24.5837293Z    Compiling once_cell v1.21.4
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:24.7173865Z    Compiling tracing-core v0.1.36
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:24.7430459Z    Compiling futures-util v0.3.34
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:25.2276295Z    Compiling event-listener v5.4.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:25.3686210Z    Compiling scopeguard v1.2.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:25.4066606Z    Compiling linux-raw-sys v0.12.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:26.9416249Z    Compiling local-event v0.1.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:27.1505885Z    Compiling rustix v1.1.5
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:27.3156726Z    Compiling synchrony v0.1.9
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:27.5226321Z    Compiling lock_api v0.4.14
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:27.6753492Z    Compiling crossbeam-utils v0.8.23
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:28.0925955Z    Compiling tracing v0.1.44
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:28.2476833Z    Compiling bytes v1.12.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:28.8470764Z    Compiling arrayvec v0.7.8
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:28.9977038Z    Compiling compio-buf v0.8.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.2137174Z    Compiling compio-log v0.2.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.2416823Z    Compiling crossbeam-queue v0.3.14
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.3426989Z    Compiling spin v0.9.9
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.4690096Z    Compiling compio-send-wrapper v0.7.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.5437338Z    Compiling smallvec v1.16.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:29.7157161Z    Compiling slotmap v1.1.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:30.1247257Z    Compiling flume v0.12.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:30.2581350Z    Compiling io-uring v0.7.15
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:31.1077169Z    Compiling polling v3.11.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:31.3065962Z    Compiling thin-cell v0.2.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:31.4416029Z    Compiling socket2 v0.6.5
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:31.9256008Z    Compiling mod_use v0.2.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:31.9506917Z    Compiling typenum v1.20.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:32.1756808Z    Compiling compio-driver v0.12.5 (/home/runner/work/kascada/kascada/vendor/compio-driver)
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:32.8086728Z    Compiling hybrid-array v0.4.14
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:33.3226615Z    Compiling compio-io v0.10.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:34.1986127Z    Compiling compio-executor v0.1.4
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:34.6755865Z    Compiling scoped-tls v1.0.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:34.7206352Z    Compiling compio-runtime v0.12.6 (/home/runner/work/kascada/kascada/vendor/compio-runtime)
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:35.9027219Z    Compiling block-buffer v0.12.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:35.9900385Z    Compiling crypto-common v0.2.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:36.1916113Z    Compiling either v1.18.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:36.3576018Z    Compiling compio-net v0.12.5
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.0736528Z    Compiling digest v0.11.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.1636511Z    Compiling libsqlite3-sys v0.38.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.3146882Z    Compiling compio-fs v0.12.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.5076625Z    Compiling fallible-streaming-iterator v0.1.9
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.5844850Z    Compiling fallible-iterator v0.3.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.8546231Z    Compiling cpufeatures v0.3.1
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.8833594Z    Compiling sha2 v0.11.0
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:37.8922910Z    Compiling rusqlite v0.40.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:38.7406439Z    Compiling compio v0.19.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:38.7726337Z    Compiling crc32c v0.6.8
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:38.8763385Z    Compiling xxhash-rust v0.8.18
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:38.9365991Z    Compiling twox-hash v2.1.3
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:39.0036442Z    Compiling lz4_flex v0.12.2
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:57:39.0486178Z    Compiling kascada v0.1.0 (/home/runner/work/kascada/kascada)
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.3279655Z     Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 57s
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.3400472Z      Running unittests src/lib.rs (target/debug/deps/kascada-5218271d74a2bc3c)
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.3421526Z 
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.3422008Z running 472 tests
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.3453285Z test bootstrap::tests::bootstrap_process_child ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.4482029Z test bootstrap::tests::deployment_uuid_config_and_layout_conflicts_fail_readiness ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.6238499Z test bootstrap::tests::kafka_discovery_bind_failure_refuses_promptly_and_releases_root ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.8211720Z test bootstrap::tests::kafka_discovery_connection_quota_stops_accept_and_releases_after_disconnect ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:20.9017503Z test bootstrap::tests::kafka_discovery_partition_availability_and_authorization_fields_are_exact ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.0076714Z test bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.0870004Z test bootstrap::tests::active_uuid_checkpoint_epoch_and_schema_damage_stay_offline ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.0888688Z test bootstrap::tests::listener_inputs_refuse_invalid_advertisement_before_format ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.3572426Z test bootstrap::tests::missing_active_storage_never_recreates_empty_files ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.3586802Z test bootstrap::tests::native_restart_process_child ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.6498097Z test bootstrap::tests::kafka_discovery_slow_reader_pipelines_keep_one_admitted_response ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:21.7933694Z test bootstrap::tests::produce_tests::kafka_produce_acks_zero_preserves_order_and_rejects_without_response ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.1882783Z test bootstrap::tests::process_kills_resume_exact_preparing_prepared_active_epoch_ready_and_serving ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.2706391Z test bootstrap::tests::produce_tests::kafka_produce_invalid_required_acks_refuse_all_partitions_and_preserve_same_connection_offsets ... ok
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.6365986Z error: test failed, to rerun pass `--lib`
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.6405581Z 
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.6445706Z Caused by:
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.6502398Z   process didn't exit successfully: `/home/runner/work/kascada/kascada/target/debug/deps/kascada-5218271d74a2bc3c` (signal: 6, SIGABRT: process abort signal)
+Rust checks and polling tests	Tests (polling backend)	2026-10-14T00:59:22.6604801Z ##[error]Process completed with exit code 101.

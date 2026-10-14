@@ -1,0 +1,563 @@
+{
+  "ticket": "KAS-56",
+  "base": "6baddeb1a04bfef2215435b5ca03b5a4ebe648f6",
+  "worktree": "/home/jason/repos/kascada-wt-kas-56-produce-recovery-20261014",
+  "branch": "jason/kas-56-produce-recovery-20261014",
+  "status": "Implementation and selected acceptance checks passed; staged handoff awaits coordinator independent final-diff approval, commit/PR/current-head CI. No completed-ticket or successful remote-delivery claim.",
+  "design": "docs/design/kafka-produce.md",
+  "source_sha256": {
+    "Cargo.lock": "7e05877931fa2690f9ac90bdc4ffe245bdb929260b1b9c94a04d6ab61c0e1fc7",
+    "Cargo.toml": "2bc95236a289cd3f3d72827828eb37b708a0816ec7671959e5b1b481f6428c2a",
+    "src/bootstrap/mod.rs": "a46bb8b3da64ff18b699a30a0820a0594b77a7725329a2f5681b4ac8143be7c5",
+    "src/bootstrap/network.rs": "c5a0f487dd0bd12af8881f496fc3914503e8998a4d65465a709abc88381bae40",
+    "src/bootstrap/owner.rs": "586a19c9d11758aa476013efc9eaa51160f4bd4392ff8a7a9b4fa52935e2ff71",
+    "src/bootstrap/produce_tests.rs": "fca8d1d8ed3c5b4b00cfe85af2a4e417b160f8b34be8b4a44cf4e4b6e16c51d7",
+    "src/bootstrap/tests.rs": "fe025a68d66045f7267287038fabc5f17ccbe9657965bb6c3006dcd4dbdec611",
+    "src/cpu.rs": "88148725675d2d25f127642d5a64076edf9d6862a52f4527dbd270a1d68baacb",
+    "src/cpu/dispatch.rs": "b2da9f65c1ec1592c50ae830d0218b50fc56c29ba682c90e31de8566a74d9e88",
+    "src/cpu/framing.rs": "1cc3a2b239b706299a52080c70ea7c0a54fc28c3929fd4cf9e07135b463f86a7",
+    "src/cpu/framing/tests.rs": "90d3f49cd8b245b7c0ce18efa933437393e17f98fe40a6474cf714d67b982029",
+    "src/cpu/retirement_tests.rs": "2613b08bc21cf3a77ae28c74ba496de7456b901cd7be4bec8f376e4cb68270b3",
+    "src/io/append_parts.rs": "5d5c613676250f728bb35a7540e53bf27ef68cf8998ae4d304546f30927769c3",
+    "src/io/append_parts/qualification.rs": "c35a206665f9fc12e3343658b6bc40ab66a9eb7d628d752edd74a2d085d4e927",
+    "src/protocol/codec.rs": "d06cf4f5051d1cd1e7280b91b2c43f36df0bf8af31e41f95b662f62664aa0f3b",
+    "src/protocol/mod.rs": "95d6e1ffe86be4086a6404c52c4eb66a0652cb030d56be91d098d4a0ef924a74",
+    "src/protocol/produce.rs": "4a488d63592c228af4490022f68999ef7050cea1dcdda36fa9b827cbed35734c",
+    "src/protocol/tests.rs": "96a7af4e44fd5e0c4e158913b4a4b0b14632d69b6c68c9abc38223edd1531352",
+    "src/replies.rs": "9b5259db6283e845a5d10101dcc2a17d420fb7b9b3b3010b0d89fcd34a76fbf9",
+    "src/routing.rs": "3725bf7a287b2cde32180179a98e433404905b47facdaa84f14a06532132e853",
+    "src/storage/append.rs": "616290d0850d893443f46ad89b7231f240c57df30228fd77f2d5e6578cf33368",
+    "src/storage/append/driver.rs": "8d460a6e3b01e12702041f73250e7b46c4847d69a858dcb04ed02d860012bfd4",
+    "tools/produce/Generate.java": "bd03a78a2070be0e53ca35c765a018dd60c24dc967c0e28cb0191e73a84b5697",
+    "tools/produce/Produce.java": "ea15a8e3d86491f27e15145d412972fbb9708c0ed129ed170546eafa459ee97b",
+    "tools/produce/produce.c": "000d4e45b5c6bd4a35cc71032ff613cb4eccab79c7fa0b701253b6e7b64eb32e",
+    "tools/produce/run.py": "bccf2448e6ad87d455cfee2b161752f6196ca4f2ae06ec3e11311ce4bd000eed",
+    "tools/produce/test_observer.py": "c01e8af6d1213aaac57587f33db77f0013326212343b2de5a25f2cdadf316e00",
+    ".github/workflows/ci.yml": "60a7bd8231de9518c5e6fc18f2fbbf369e76d60c140d02be39c10ace50ea56f4",
+    ".claude/build-test.md": "0adb5ebc3beff90055c621af6128b95671e1ce509de7792bfe51ed3397f59095",
+    "tools/produce/prepare_java.py": "7bf1cae752a84026d7d4ade4f180a2b6314273d96e668af9dac90bcbf89187e4",
+    "tools/produce/test_prepare_java.py": "bb6b0eb2d421c7357adcd8c6d48158b060806ccd942389584e4a788dd0629a4b",
+    "tools/produce/java-artifacts.sha256": "9ef7afab20901148f6e16ea16af9aef3f2d3d45be7a7ce7865759ac53df52aa5",
+    "tests/fixtures/kas-56/java-large.provenance.json": "b83a8a3a9496bd9021ba1025bbccf2da14c23cc1dd009af4c370572b742ed047"
+  },
+  "test_binary_sha256": "03635e3eb5790f72b65d685e60090cc307e2ebaf1dc1ef7b694f6b0834298bab",
+  "production_binary_sha256": "afaef3494a30f18bfe06d7825104e9a8fbff13ae908873067a5e58d48f51d6fe",
+  "checks": [
+    {
+      "command": "scripts/dev-build cargo fmt --all -- --check",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "seconds": 15.97
+    },
+    {
+      "command": "scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "seconds": 13.91
+    },
+    {
+      "command": "scripts/dev-build cargo build --locked -p kascada --bin kascada",
+      "exit": 0,
+      "seconds": 10.92
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib cpu:: -- --test-threads=1",
+      "exit": 0,
+      "passed": 43,
+      "driver": "polling",
+      "binary_sha256": "0ef7511c77057760f1f1e5bb9f929c93a3f2306fbc6060e31873505b3aa8695a",
+      "source_relation": "Reused unchanged CPU/framing source and prior approved proofs; semantic required_acks repair does not touch those modules."
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=native target/debug/deps/kascada-07c43374dd3a3027 cpu:: --test-threads=1",
+      "exit": 0,
+      "passed": 43,
+      "binary_sha256": "0ef7511c77057760f1f1e5bb9f929c93a3f2306fbc6060e31873505b3aa8695a",
+      "source_relation": "Reused unchanged CPU/framing source and prior approved proofs; semantic required_acks repair does not touch those modules."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib kafka_produce_ -- --test-threads=1",
+      "exit": 0,
+      "passed": 8,
+      "driver": "polling",
+      "binary_sha256": "762aa00fb725a36fb8aadba4ccf4bb4d4f4eaf80874ae93baf4530230c2e934c"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=native target/debug/deps/kascada-07c43374dd3a3027 kafka_produce_ --test-threads=1",
+      "exit": 0,
+      "passed": 8,
+      "binary_sha256": "762aa00fb725a36fb8aadba4ccf4bb4d4f4eaf80874ae93baf4530230c2e934c"
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib protocol:: -- --test-threads=1",
+      "exit": 0,
+      "passed": 7,
+      "source_relation": "Passed7 tests after decoder semantic-value correction; protocol source unchanged by subsequent local reply-ledger dispatch bookkeeping fix."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --test routing_contract --test replies_contract --test transport_contract -- --test-threads=1",
+      "exit": 0,
+      "passed": 30,
+      "source_relation": "Contract source unchanged by subsequent CPU lint and temporary diagnostic removal."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib storage::append:: -- --test-threads=1",
+      "exit": 0,
+      "passed": 49,
+      "source_relation": "Append source unchanged by subsequent CPU lint/diagnostic removal; normal harness, no blanket --ignored invocation. Parent subprocess crash cases run; child entrypoints alone do not establish acceptance."
+    },
+    {
+      "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib io::append_parts:: -- --test-threads=1",
+      "exit": 0,
+      "passed": 9,
+      "source_relation": "Append-parts source unchanged by subsequent CPU lint/diagnostic removal."
+    },
+    {
+      "command": "python3 tools/produce/test_prepare_java.py",
+      "exit": 0,
+      "passed": 4,
+      "scope": "Mock artifact-bootstrap bookkeeping only; no client acceptance claim"
+    },
+    {
+      "command": "python3 -m py_compile tools/produce/prepare_java.py tools/produce/test_prepare_java.py",
+      "exit": 0
+    },
+    {
+      "command": "scripts/dev-build cargo fmt --all -- --check",
+      "exit": 0,
+      "phase": "CI harness repair"
+    },
+    {
+      "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "phase": "CI harness repair",
+      "log": "ci-harness-repair/final-check.log"
+    },
+    {
+      "command": "scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "phase": "CI harness repair",
+      "log": "ci-harness-repair/final-clippy.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS scripts/dev-build cargo test --locked --no-fail-fast --all-targets",
+      "exit": 0,
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1,
+      "parallel": "default harness; no test-threads override",
+      "log": "ci-harness-repair/repaired-parallel-alltargets.log"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=polling KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS scripts/dev-build cargo test --locked --all-targets",
+      "exit": 0,
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1,
+      "parallel": "exact CI default harness; no test-threads override",
+      "log": "ci-harness-repair/final-ci-exact-parallel-alltargets.log",
+      "ignored_entry": "catalog::tests::crash_child: existing explicit crash-harness subprocess entry only"
+    },
+    {
+      "command": "KASCADA_TEST_DRIVER=native KASCADA_KAFKA_CLIENT_CLASSPATH=PREPARED_PINNED_ARTIFACTS target/debug/deps/kascada-07c43374dd3a3027 kafka_produce_",
+      "exit": 0,
+      "targets": 1,
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0,
+      "parallel": "default harness; no test-threads override",
+      "log": "ci-harness-repair/final-native-produce-parallel.log"
+    }
+  ],
+  "acceptance_map": [
+    {
+      "requirement": "Native None/LZ4 keys/nulls/headers/timestamps/order and compressed payload preservation with documented broker header edits",
+      "evidence": "Both external Java automatic-producer matrices: real Produce7, independently decoded original sources, journal replay and observed-range/hash verification after actual SIGKILL/restart. See wire-java-recovery-{polling,native}."
+    },
+    {
+      "requirement": "Real multi-partition/two-owner routing and refusal before append mutation",
+      "evidence": "kafka_produce_real_wire_two_owner_none_lz4_offsets_refusals_and_restart; real external Java sends both partitions. CRC, oversize, control and unissued PID refuse without advancing target offsets while healthy peer partition commits. Transactional IDs rejected in protocol parser before dispatch."
+    },
+    {
+      "requirement": "acks0/1/all, offsets/errors/timeouts use declared boundaries; delayed operations never succeed early",
+      "evidence": "kafka_produce_acks_zero_preserves_order_and_rejects_without_response; sync test covers actual charged pre-write and pre-fdatasync holds for all three ack modes, with other-owner progress. Natural automatic roll holds after generation rename before actual directory sync and withholds next Produce ACK. Timed-out partition returns error7/base-1, unknown after admission."
+    },
+    {
+      "requirement": "Delayed first validation preserves per-partition admission ordering",
+      "evidence": "kafka_produce_delayed_first_validation_preserves_same_partition_order_across_connections holds real preparation before CPU validation, tests pipelined same connection and two separately admitted connections, other-owner progress, then assigned offsets0 and3."
+    },
+    {
+      "requirement": "Lost reply/cancel after admission cannot undo accepted append; resources retire after actual CPU/I/O",
+      "evidence": "kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits plus CPU actual-retirement, pending-dispatch receipt-drop, framing and append/parts physical-retirement checks; broker shutdown asserts all pools/counts zero."
+    },
+    {
+      "requirement": "Genuine quota refusal, bounded nonblocking CPU dispatch, supervision and namespace lifecycle",
+      "evidence": "CPU43 tests cover real queue lock with owner heartbeat/two retained jobs/receipt drop/genuine third-job quota refusal, close wake, poison, release-before-register, wake and destructor panic/slot reuse, final-close failure, projected framing membership and exact last-Rc backing refund. Existing worker/checkpoint/roll/retirement suites retained."
+    },
+    {
+      "requirement": "No fake identity/idempotence/API support",
+      "evidence": "Registry only ApiVersions0..3, Metadata8 and Produce7; PID>=0 returns59, no InitProducerId, Fetch or coordinator APIs activated. KAS24 retains unchanged-default Java idempotence."
+    },
+    {
+      "requirement": "Native and Polling real-client ledger after independent kill/restart readback",
+      "evidence": "Each production executable matrix exits0:8 actual Java client processes,16 independently fsynced successful wire+callback batch observations,48 records,8 retained batches per partition/c24; total32 observations96records across drivers. Engine receipts never supply wire evidence."
+    },
+    {
+      "requirement": "Well-framed invalid required_acks must be a partition semantic refusal, not a framing disconnect",
+      "evidence": "kafka_produce_invalid_required_acks_refuse_all_partitions_and_preserve_same_connection_offsets passes Native/Polling:2 and-2 return21/base-1 for both partitions with exact correlations, zero validation jobs; following valid requests on same connection return originaloffsets0then3. All refused before Destination/Dispatch/mailbox/append. Local reply dispatch guard only advances ordered response bookkeeping. Truncated/count/duplicate framing checks preserved."
+    }
+  ],
+  "approved_sequencing": {
+    "date": "2026-10-14",
+    "criterion_owners": {
+      "56": "https://trakkt.app/issues/KAS-56",
+      "22": "https://trakkt.app/issues/KAS-22",
+      "23": "https://trakkt.app/issues/KAS-23",
+      "24": "https://trakkt.app/issues/KAS-24",
+      "58": "https://trakkt.app/issues/KAS-58",
+      "27": "https://trakkt.app/issues/KAS-27",
+      "28": "https://trakkt.app/issues/KAS-28"
+    },
+    "transferred_only": "Automatic librdkafka Produce/producer qualification transfers intact to KAS28 after truthful Fetch/FindCoordinator. All Java and implementation/failure/delay/resource/Native-Polling criteria stay56; full Fetch/session matrix27, unchanged-default Java24. Explicit56/58/64 inputs28;64 remains gated25. No acceptance waiver."
+  },
+  "cpu_pressure_diagnosis": {
+    "original_observation": "Real ordinary Java None/acks1 refused at queue.try_lock contention while global ValidationJobs2/4, Validation138484bytes/2items; error was Cpu(Pressure), not exhausted execution quota. Other3 cases passed. Initial reproduction exited101.",
+    "correction": "Preclaimed ready-cell and independent owned DispatchWatcher replace DrainWatcher, same bounded one-task/job. MAX_JOBS fixed AtomicWaker cells, register/recheck and post-unlock notification, worker park/unpark and explicit close/poison/panic supervision. Native and framing paths share dispatch; cooperative closes through atomic mirror. No ceilings increased."
+  },
+  "failed_inventory_preserved": [
+    {
+      "phase": "first CPU draft check",
+      "exit": 101,
+      "failures": [
+        "Removed direct retirement observer name",
+        "Missing framing quota Shared alias"
+      ],
+      "resolution": "Retained test-only direct predicate observer and preflight-funded framing Shared alias."
+    },
+    {
+      "phase": "initial Produce inventory",
+      "exit": 101,
+      "signal": "SIGABRT",
+      "failure": "Wrong >=2 admitted-Requests assertion for pipelined same connection, followed by held-gate cleanup abort.",
+      "resolution": "Same connection explicitly admits1 until response; separate connections admit2. Qualification gate released before panic shutdown."
+    },
+    {
+      "phase": "remaining Produce inventory before repair",
+      "exit": 101,
+      "passed": 3,
+      "failed": 3,
+      "failures": [
+        "Namespace format internal-topic copy conflict",
+        "Two cascading serial-mutex poison failures"
+      ],
+      "resolution": "Reconciled cloned Format topic config; mutex poison recovery and release-before-shutdown. Fresh-process existing real cases4/4 passed on same failing revision."
+    },
+    {
+      "phase": "second full Produce inventory",
+      "exit": 101,
+      "passed": 6,
+      "failed": 1,
+      "failure": "Namespace fixture generated source file into otherwise empty broker Format root; catalog correctly returnedConflict.",
+      "resolution": "Generated pinned Java source into distinct isolated fixture directory; full rerun7/7 passed."
+    },
+    {
+      "phase": "first final Clippy",
+      "exit": 101,
+      "failures": [
+        "collapsible_if",
+        "manual_noop_waker"
+      ],
+      "resolution": "Collapsed condition; callback fixture records invocation while independently verifying panic destructor cleanup."
+    },
+    {
+      "phase": "diagnostic-removal Clippy",
+      "exit": 101,
+      "failure": "redundant_closure",
+      "resolution": "Used direct append_error mapping; Clippy finalexit0."
+    },
+    {
+      "phase": "final-review semantic-acks repair initial Produce inventory",
+      "exit": 101,
+      "signal": "SIGABRT after unexpectedEOF panic cleanup",
+      "failure": "Direct reply finish from Prepared violated RequestTicket Stage::Dispatched prerequisite and closed the connection. Targeted raw test confirmed EOF; unaffected Native7-case inventory passed while failed case explicitly excluded.",
+      "resolution": "Complete local ordered reply dispatch guard after all destinations explicitly refused, before encode/finish; no routing/CPU/append admission. Full8-case Produce inventory then passed on both drivers."
+    }
+  ],
+  "observed_wire_artifacts": [
+    "wire-java-recovery-polling/ARTIFACTS.json",
+    "wire-java-recovery-native/ARTIFACTS.json"
+  ],
+  "observer_bookkeeping": {
+    "source_sha256": "bccf2448e6ad87d455cfee2b161752f6196ca4f2ae06ec3e11311ce4bd000eed",
+    "test_source_sha256": "c01e8af6d1213aaac57587f33db77f0013326212343b2de5a25f2cdadf316e00",
+    "tests": 11,
+    "exit": 0,
+    "source_relation": "Previously run final11 bookkeeping tests on byte-identical copied source; observer files unchanged in recovery. Mock fixtures prove bookkeeping only. Historical ledger omissions remain incomplete; new matrices use corrected observer. Java-only selection invokes no librdkafka executable despite unused historical artifact hash in summary."
+  },
+  "unsupported_and_deferrals": [
+    "Automatic librdkafka feature/producer qualification remains unexecuted and owned by KAS28 after genuine Fetch/FindCoordinator. Historical blocker evidence preserved in librdkafka-blocker.json.",
+    "Fetch, coordinators, InitProducerId, idempotence and transactions remain unsupported; no APIs or producer identities fabricated.",
+    "Existing native validator admits one native Kafka batch per partition record_set; concatenated multiple batches are refused, never partially appended.",
+    "SIGKILL leaves kernel cache alive: physical power loss is not qualified.",
+    "Remote PR/CI and fresh independent whole-diff review are coordinator delivery gates, still pending."
+  ],
+  "historical_partial_evidence": {
+    "ticket": "KAS-56",
+    "base": "6baddeb1a04bfef2215435b5ca03b5a4ebe648f6",
+    "status": "INCOMPLETE; preserved staged implementation/evidence, no commit/PR/CI delivery or final architectural approval",
+    "design": "docs/design/kafka-produce.md",
+    "source_sha256": {
+      "src/protocol/mod.rs": "95d6e1ffe86be4086a6404c52c4eb66a0652cb030d56be91d098d4a0ef924a74",
+      "src/protocol/codec.rs": "d06cf4f5051d1cd1e7280b91b2c43f36df0bf8af31e41f95b662f62664aa0f3b",
+      "src/protocol/produce.rs": "d407a3b7766b064332bdc09cdce45270ecce85ad32ffe90442a72b1a2767d485",
+      "src/protocol/tests.rs": "96a7af4e44fd5e0c4e158913b4a4b0b14632d69b6c68c9abc38223edd1531352",
+      "src/bootstrap/mod.rs": "a46bb8b3da64ff18b699a30a0820a0594b77a7725329a2f5681b4ac8143be7c5",
+      "src/bootstrap/network.rs": "897b6958ea8fa30c4e2f43e8e4d3c660e27ed36439ee40a59202cfeb7dd9f520",
+      "src/bootstrap/owner.rs": "1a612be5e0fefa4350f06af4b34425d870cadcfc5b24caa1698744568c66bfb0",
+      "src/bootstrap/tests.rs": "fe025a68d66045f7267287038fabc5f17ccbe9657965bb6c3006dcd4dbdec611",
+      "src/bootstrap/produce_tests.rs": "cda20aa1c3061ee5b92563a048ab5175d4143593b1d04a0042280831dd29fb40",
+      "src/replies.rs": "9b5259db6283e845a5d10101dcc2a17d420fb7b9b3b3010b0d89fcd34a76fbf9",
+      "src/routing.rs": "3725bf7a287b2cde32180179a98e433404905b47facdaa84f14a06532132e853",
+      "src/storage/append/driver.rs": "8d460a6e3b01e12702041f73250e7b46c4847d69a858dcb04ed02d860012bfd4",
+      "tools/produce/Generate.java": "bed4a2df10cc3251ee54d4fee0e815d179765b137af243b17860cac6dc26cfa7",
+      "tools/produce/Produce.java": "ea15a8e3d86491f27e15145d412972fbb9708c0ed129ed170546eafa459ee97b",
+      "tools/produce/produce.c": "000d4e45b5c6bd4a35cc71032ff613cb4eccab79c7fa0b701253b6e7b64eb32e",
+      "tools/produce/run.py": "bccf2448e6ad87d455cfee2b161752f6196ca4f2ae06ec3e11311ce4bd000eed",
+      "tools/produce/test_observer.py": "c01e8af6d1213aaac57587f33db77f0013326212343b2de5a25f2cdadf316e00"
+    },
+    "checks": [
+      {
+        "command": "scripts/dev-build cargo fmt --all -- --check",
+        "exit": 0
+      },
+      {
+        "command": "scripts/dev-build cargo check --locked --all-targets -p kascada",
+        "exit": 0
+      },
+      {
+        "command": "scripts/preflight-clippy.sh -p kascada",
+        "exit": 0
+      },
+      {
+        "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib protocol -- --test-threads=1",
+        "exit": 0,
+        "passed": 7,
+        "source_relation": "Passed before final pressure19->89 mapping and diagnostic/test-cleanup patch; protocol source unchanged."
+      },
+      {
+        "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --test routing_contract --test replies_contract --test transport_contract -- --test-threads=1",
+        "exit": 0,
+        "passed": 30,
+        "source_relation": "Passed after public mailbox bound repair, before pressure-mapping diagnostic/test-cleanup patch; no routing admission semantics changed by that patch."
+      },
+      {
+        "command": "scripts/dev-build cargo test --locked --no-fail-fast -p kascada --lib kafka_ -- --nocapture --test-threads=1",
+        "exit": 0,
+        "passed": 10,
+        "source_relation": "Current production source including quota89, guarded test cleanup and pressure-source diagnostics."
+      },
+      {
+        "command": "scripts/dev-build cargo build --locked -p kascada --bin kascada",
+        "exit": 0,
+        "source_relation": "Client-observed production artifact before pressure19->89 mapping; accepted-success behavior unchanged, no final artifact qualification claim."
+      },
+      {
+        "command": "python3 -m py_compile tools/produce/run.py",
+        "exit": 0
+      },
+      {
+        "command": "python3 -m unittest discover -s tools/produce -p test_observer.py -v",
+        "exit": 0,
+        "passed": 10,
+        "scope": "Synthetic observer bookkeeping only; no Kafka client, transport or durability acceptance claim."
+      },
+      {
+        "command": "python3 -m py_compile tools/produce/run.py tools/produce/test_observer.py",
+        "exit": 0
+      },
+      {
+        "command": "python3 -m unittest discover -s tools/produce -p test_observer.py -v",
+        "exit": 0,
+        "passed": 11,
+        "scope": "Final Python observer follow-up only; wrong-wire-range valid-cardinality case rejects false qualification after preserving independent successes. No real-client/Rust rerun."
+      }
+    ],
+    "acceptance_map": [
+      {
+        "requirement": "Produce7 None/LZ4 sole canonical append, offsets/refusal and two actual owners",
+        "evidence": "Current kafka_produce_real_wire_two_owner_none_lz4_offsets_refusals_and_restart passes four pinned-source native bodies, both owners, invalid CRC, valid unissued PID, unsupported control, configured oversize, zero timeout and same-root restart."
+      },
+      {
+        "requirement": "acks0/1/all never succeed before actual segment sync; two-owner progress; terminal credit retirement",
+        "evidence": "Current kafka_produce_real_sync_no_early_ack_all_modes_two_owner_progress_and_retirement passes existing charged SyncGate on actual append chain; withheld wire/ordinal through sync hold, other owner progresses, all budgets zero at actual drain."
+      },
+      {
+        "requirement": "Timeout/lost reply after admission preserves append and retained request/source resources",
+        "evidence": "Current kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits passes wire7 after deadline, Requests credit retained after timeout reply, disconnect before sync release, later offset3 and same-root restart offset6."
+      },
+      {
+        "requirement": "No-response ordering and errors",
+        "evidence": "Current kafka_produce_acks_zero_preserves_order_and_rejects_without_response passes pipeline ordinal, no fake response and corrupt no-response close."
+      },
+      {
+        "requirement": "Keys/nulls/headers/timestamps/order and compressed bytes independently decoded after process kill/restart",
+        "evidence": "wire-java2/verification.jsonl independently verifies actual recovered journals against pinned Java decoder sources, including six externally fsynced observed successful wire+client-callback batch receipts; process SIGKILL leaves kernel cache intact."
+      },
+      {
+        "requirement": "Complete pinned automatic Java/librdkafka producer acceptance",
+        "evidence": "NOT COMPLETE. Java-only eight-case inventory exits1: three cases successful, five pressured with old19 mapping. Six complete batch receipts externally fsynced and independently matched after actual kill/restart. Failed inventory and all client stdout/stderr retained. librdkafka blocked by absent Fetch>=4 and FindCoordinator>=0 feature prerequisites; see librdkafka-blocker.json."
+      },
+      {
+        "requirement": "Delayed write/namespace and delayed-first-validation ordering integrated scenarios",
+        "evidence": "NOT RUN for Produce integration. Canonical underlying write/publication paths unchanged, but this does not establish the required wire integrated acceptance; no waiver or completion claim."
+      }
+    ],
+    "initial_failure_inventory": [
+      {
+        "command": "protocol",
+        "exit": 101,
+        "passed": 5,
+        "failed": [
+          "new response oracle arithmetic75 vs schema79",
+          "old discovery-only registry assertion"
+        ],
+        "repair": "Correct field-size oracle and explicit activated Produce7 registry."
+      },
+      {
+        "command": "routing/replies/transport",
+        "exit": 101,
+        "passed": 29,
+        "failed": [
+          "public mailbox N129 limit regression"
+        ],
+        "repair": "Restored public configured bound; separate crate-private sparse factory retains configured real-destination aggregate bound."
+      },
+      {
+        "command": "kafka_ inventories",
+        "exit": 101,
+        "passed_before_abort": 8,
+        "failed": [
+          "non-idempotent source/PID-fixture defects and intermittent valid-batch pressure19"
+        ],
+        "repair": "Separate pinned non-idempotent Java literals, valid unissued PID epoch/sequence/CRC; malformed CPU admission2, unsupported attributes43; quota pressure89; shutdown guard avoids test-process abort. Final10 tests pass once; earlier pressure not erased."
+      },
+      {
+        "command": "real wire full client inventory",
+        "exit": 1,
+        "attempted_fresh_cases": 8,
+        "blocked_restart": true,
+        "failed": [
+          "four Java fixture generic header compile errors",
+          "four librdkafka feature inference/legacy record and no-LZ4 failures"
+        ],
+        "repair": "Java fixture header type fixed. No fake API advertisement or pinned-client feature override."
+      },
+      {
+        "command": "Java-only wire inventory",
+        "exit": 1,
+        "cases": 8,
+        "successful_cases": 3,
+        "observed_complete_batches": 6,
+        "verification": "Actual recovered segment chain validates all6 complete persisted observations; failed process cases remain failed."
+      }
+    ],
+    "remaining_findings": [
+      "Required librdkafka producer acceptance has approved-child feature prerequisites absent; scope/dependency sequencing needs explicit approval.",
+      "Intermittent normal two-owner/Java producer pressure occurred. Current focused run passed, so exact failing quota/source remains unidentified; final diagnostic printed only expected oversize Config refusal: Native8666065 bytes/195 items, Validation0/jobs0.",
+      "No delayed-first-validation integration test, actual delayed write or namespace wire test, or Native-driver Produce qualification ran.",
+      "Observer originally omitted successful partition callbacks when the client process failed for another partition; final code preserves complete successful callback+wire batch observations independently of process exit and records partial/unobserved cases unknown, The three observer review repairs now have 11 passing synthetic bookkeeping tests, not real-client qualification. The prior six-row ledger is conservative/incomplete, not complete ACK inventory.",
+      "Independent final partial review and hosted CI not performed; no completion/handoff claim."
+    ],
+    "pinned_sources": {
+      "java": "Kafka3.4.0 jar SHA48f38dede69bf2ed3709e270afb6b72fac869651fc258997727dba350333ac64",
+      "librdkafka": "2.12.1 unmodified registry source + existing static artifact, see blocker manifest"
+    },
+    "unsupported": [
+      "InitProducerId/idempotence",
+      "transactions/control batches",
+      "Fetch",
+      "coordinator/group APIs",
+      "broader Produce versions",
+      "physical power-loss qualification"
+    ],
+    "deferrals": "No new scope-expansion tickets created. Remaining acceptance stays owned by incomplete KAS-56; coordinator routes scope blocker and preserves this tree.",
+    "observer_review_repairs": {
+      "status": "Three observer findings repaired; independent re-review pending",
+      "findings": [
+        "Whole-scenario capture cardinality assertion ran before preserving known successful batch observations.",
+        "Ledger codec followed requested compression instead of inspecting actual captured magic/attributes.",
+        "Valid whole-case cardinalities and exit0 could pass despite unknown/unproven callback-to-wire offset ranges and zero ledger receipts."
+      ],
+      "behavior": "Each complete successful callback+wire-response batch is externally persisted first. Missing captures/callbacks, lost replies, wire errors and partial/duplicate callbacks remain unknown independently of other successes. Actual magic/attributes/codec and requested codec recorded. Compression/magic mismatch preserves truthful ACK observation with explicit hash scope, then fails qualification. Every missing capture or unproven batch also returns a whole-case qualification error, checked after independent successes persist; cardinality cannot substitute for proven observations.",
+      "tests": "11 finite synthetic bookkeeping tests passed, including valid cardinality with one/both wire offset ranges mismatched. No real-client rerun.",
+      "historical_ledger": "Prior six-row ledger remains conservative/incomplete and is not retroactively upgraded."
+    }
+  },
+  "major_review_repair": {
+    "baseline_staged_tree": "4886f35bf2567ea386107dcb6a88cc02598bbcb2",
+    "finding": "Well-framed required_acks2/-2 was treated as malformed framing instead of INVALID_REQUIRED_ACKS21.",
+    "owned_files": [
+      "src/protocol/produce.rs",
+      "src/bootstrap/network.rs",
+      "src/bootstrap/produce_tests.rs",
+      "docs/design/kafka-produce.md",
+      "docs/evidence/kas-56/produce.json"
+    ],
+    "accepted_path_reuse": {
+      "qualified_production_binary_sha256": "da44b42893910a90e2585b3bd6a3d9d5b7988e796dd8651fe1b9991ce0321d26",
+      "current_production_binary_sha256": "afaef3494a30f18bfe06d7825104e9a8fbff13ae908873067a5e58d48f51d6fe",
+      "verified": "git show4886f35:network production source exactly equals current source with only the new invalid-acks refusal branch removed. Production decoder exactly equals prior decoder after removing numeric semantic restriction. Accepted -1/0/1 values consume identical input, create identical destinations and follow identical routing/append/timeout/reply flow. CPU/append/observer/client sources unchanged.",
+      "java_ledger": "Existing actual16-case/32-batch Native/Polling ledgers retain original qualifiedbinaryda44 hash and are reused only for unchanged accepted-acks scope. They are not claimed as new runs on rebuilt binary. Updated fullProduce8 tests, including actual Java automatic-producer4 cases perdriver, pass on current testartifact."
+    },
+    "checks": "fmt/check/Clippy/protocol7 and fullProduce8 bothdrivers passed; production executable rebuilt. CPU/append/contract proofs intentionally reused unchanged; observer11 source unchanged. Fresh material-diff review remains coordinator gate."
+  },
+  "ci_harness_repair": {
+    "failed_head": "86d9810d49a311b5927253bbd1fd248b613e8df6",
+    "failed_ci": "https://github.com/jasadams/kascada/actions/runs/38492936771",
+    "scope": "Test fixtures, explicit pinned inputs, CI setup and local guidance only; no production CPU/protocol/routing/append edits.",
+    "same_revision_inventory": {
+      "exit": 101,
+      "library": "472-test process abortedSIGABRT; captured parallel nocapture panic names delayed-first-validation line544 noearly-wire assertion.",
+      "other_executable_targets": {
+        "targets": 28,
+        "passed": 190,
+        "failed": 0,
+        "ignored": 0
+      },
+      "logs": "ci-harness-repair/same-head-*"
+    },
+    "cause": "ProduceBroker Drop released the sole test control gate without matching that broker physical root, including after brokerOption was already consumed by successful shutdown. Unrelated parallel broker cleanup could release another test hold; legitimate early wire response triggered assertion then abort. Independent CI gap: developer-home hardcoded Java classpaths unavailable on runner.",
+    "correction": "Guard records exact device/inode before Broker startup and releases only its own live broker root. Deterministic normal-shutdown and actual-Drop foreign-root regression retains real hold until controller release. Parallel CI retained. RequiredJava dependencies are explicit portable classpath from one shared SHA-pinned Maven manifest; Rust validates hashes and runtime before starting broker. CI prepares Java17 and all3 artifacts. Namespace uses checked-in pinnedJava-generated legal largeNonebatch+generationprovenance and independent SHA assertion, not ambient generator execution.",
+    "compile_inventory": {
+      "exit": 101,
+      "errors": "Two test-only E0277 LowerHex formatting sites with sha2 0.11 outputArray; check andClippy collected same errors before repair.",
+      "correction": "Format the fixed32 digest bytes individually; no runtime-limit or assertion weakening."
+    },
+    "real_java": "Actual required Java3.4 None/LZ4 x1/all automatic producer runs in the full polling suite and affected Native9-case suite. Previous16-case/32batch external ledger remains unchanged production-source evidence; mocks only validate bootstrap bookkeeping.",
+    "large_batch": {
+      "path": "tests/fixtures/kas-56/java-large.batch",
+      "bytes": 1048472,
+      "sha256": "f039f3c25504bede47828d475c7a95433484b673a969d0061f1a2201a5d569e0",
+      "provenance": "tests/fixtures/kas-56/java-large.provenance.json"
+    },
+    "final": {
+      "targets": 29,
+      "passed": 662,
+      "failed": 0,
+      "ignored": 1
+    },
+    "native": {
+      "targets": 1,
+      "passed": 9,
+      "failed": 0,
+      "ignored": 0
+    },
+    "source_artifact_reuse": "Production sources and binary remain unchanged at afaef3494a30f18bfe06d7825104e9a8fbff13ae908873067a5e58d48f51d6fe. Earlier CPU/append proofs use recorded previous testbinary hashes; current fullparallel suite independently reruns common paths. New current testartifact hash is recorded separately. No external ledger/mock evidence upgraded.",
+    "final_review": "Fresh staged repair review and updated current-head remote CI remain coordinator gates.",
+    "raw_console_whitespace": "Exact captured raw logs/hashes preserved. git diff --cached --check flags original trailing console whitespace and final blank lines in logs only; coordinator explicitly approved preserving raw evidence rather than normalization. Source/config whitespace remains clean; this is not a test/check failure waiver."
+  }
+}

@@ -1,0 +1,3 @@
+Rust build queue: waiting for the machine build slot. [job e0443604bc41]
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-56-produce-recovery-20261014)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 13.55s

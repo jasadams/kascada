@@ -16,21 +16,21 @@ pub(crate) struct Request<'a> {
     cluster_ops: bool,
     topic_ops: bool,
 }
-struct Reader<'a> {
-    input: &'a [u8],
-    at: usize,
+pub(super) struct Reader<'a> {
+    pub(super) input: &'a [u8],
+    pub(super) at: usize,
 }
 impl<'a> Reader<'a> {
-    fn take(&mut self, n: usize) -> Result<&'a [u8], Error> {
+    pub(super) fn take(&mut self, n: usize) -> Result<&'a [u8], Error> {
         let end = self.at.checked_add(n).ok_or(Error::Invalid)?;
         let bytes = self.input.get(self.at..end).ok_or(Error::Truncated)?;
         self.at = end;
         Ok(bytes)
     }
-    fn i16(&mut self) -> Result<i16, Error> {
+    pub(super) fn i16(&mut self) -> Result<i16, Error> {
         Ok(i16::from_be_bytes(self.take(2)?.try_into().unwrap()))
     }
-    fn i32(&mut self) -> Result<i32, Error> {
+    pub(super) fn i32(&mut self) -> Result<i32, Error> {
         Ok(i32::from_be_bytes(self.take(4)?.try_into().unwrap()))
     }
     fn bool(&mut self) -> Result<bool, Error> {
@@ -40,7 +40,7 @@ impl<'a> Reader<'a> {
             _ => Err(Error::Invalid),
         }
     }
-    fn string(&mut self, nullable: bool) -> Result<Option<&'a str>, Error> {
+    pub(super) fn string(&mut self, nullable: bool) -> Result<Option<&'a str>, Error> {
         let n = self.i16()?;
         if n == -1 && nullable {
             return Ok(None);
@@ -116,6 +116,9 @@ pub(crate) fn decode(input: &[u8], max_topics: usize) -> Result<Request<'_>, Err
     {
         return Err(Error::Unsupported);
     }
+    if key == 0 {
+        return Err(Error::Unsupported);
+    }
     r.string(true)?;
     let mut request = Request {
         key,
@@ -134,7 +137,7 @@ pub(crate) fn decode(input: &[u8], max_topics: usize) -> Result<Request<'_>, Err
             }
             r.tags()?;
         }
-    } else {
+    } else if key == 3 {
         let count = r.i32()?;
         if count < -1 {
             return Err(Error::Invalid);
@@ -172,12 +175,12 @@ impl<'a> Request<'a> {
         self.topics.is_none()
     }
 }
-struct Writer<'a> {
-    output: Option<&'a mut [u8]>,
-    at: usize,
+pub(super) struct Writer<'a> {
+    pub(super) output: Option<&'a mut [u8]>,
+    pub(super) at: usize,
 }
 impl Writer<'_> {
-    fn bytes(&mut self, bytes: &[u8]) -> Result<(), Error> {
+    pub(super) fn bytes(&mut self, bytes: &[u8]) -> Result<(), Error> {
         let end = self.at.checked_add(bytes.len()).ok_or(Error::Invalid)?;
         if let Some(output) = self.output.as_mut() {
             output
@@ -188,13 +191,13 @@ impl Writer<'_> {
         self.at = end;
         Ok(())
     }
-    fn i16(&mut self, n: i16) -> Result<(), Error> {
+    pub(super) fn i16(&mut self, n: i16) -> Result<(), Error> {
         self.bytes(&n.to_be_bytes())
     }
-    fn i32(&mut self, n: i32) -> Result<(), Error> {
+    pub(super) fn i32(&mut self, n: i32) -> Result<(), Error> {
         self.bytes(&n.to_be_bytes())
     }
-    fn string(&mut self, s: &str) -> Result<(), Error> {
+    pub(super) fn string(&mut self, s: &str) -> Result<(), Error> {
         self.i16(i16::try_from(s.len()).map_err(|_| Error::Invalid)?)?;
         self.bytes(s.as_bytes())
     }
@@ -221,7 +224,7 @@ pub(crate) fn encode(
         let unsupported = request.version > 3;
         let version = if unsupported { 0 } else { request.version };
         w.i16(if unsupported { 35 } else { 0 })?;
-        let apis = if unsupported { &APIS[1..] } else { APIS };
+        let apis = if unsupported { &[(18, 0, 3)][..] } else { APIS };
         if version == 3 {
             w.varint(apis.len() as u32 + 1)?;
         } else {

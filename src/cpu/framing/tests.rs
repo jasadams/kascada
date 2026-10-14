@@ -937,3 +937,43 @@ fn preaccepted_epoch_command_matches_independent_literal_without_native_source()
         Ok(())
     });
 }
+
+#[test]
+fn accepted_framing_membership_waits_for_real_contended_queue_without_fencing_or_new_admission() {
+    let fixture = Fixture::new();
+    check(&fixture.0, 1, 7, 1, |ctx, _, _, owner, _| async move {
+        let native = proof(
+            &ctx,
+            &owner,
+            include_bytes!("../../../tools/codec-fixtures/vectors/java-lz4.batch"),
+        )
+        .await?;
+        let mut permit = preaccepted(&ctx, &owner).await?;
+        permit
+            .reserve_member(&ctx, member(native, 0, 0))
+            .map_err(|(_, e)| error(e))?
+            .commit();
+        assert_eq!(permit.context().next_c, 3);
+        let (release, holder) = crate::cpu::retirement_tests::held_queue(&ctx, false).await?;
+        let receipt = permit.freeze_and_dispatch(&ctx);
+        compio::time::sleep(std::time::Duration::from_millis(5)).await;
+        assert_eq!(
+            ctx.counts()
+                .budget(crate::resources::Count::ValidationJobs)
+                .used()
+                .items,
+            1
+        );
+        assert!(!ctx.is_closing());
+        release.try_send(()).map_err(error)?;
+        let CpuValue::FramedGroup(Ok(group)) = receipt.await.into_value(&ctx).map_err(error)?
+        else {
+            return Err(error("accepted framing contention falsely fenced"));
+        };
+        holder
+            .join()
+            .map_err(|_| error("qualification queue holder panic"))?;
+        assert_image(&group);
+        Ok(())
+    });
+}

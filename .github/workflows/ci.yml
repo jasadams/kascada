@@ -40,5 +40,14 @@ jobs:
         run: scripts/dev-build cargo check --locked --all-targets
       - name: Clippy
         run: scripts/preflight-clippy.sh
+      - name: Prepare Java runtime
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - name: Prepare pinned Kafka producer artifacts
+        run: |
+          classpath=$(python3 tools/produce/prepare_java.py --output "$RUNNER_TEMP/kascada-java3.4")
+          echo "KASCADA_KAFKA_CLIENT_CLASSPATH=$classpath" >> "$GITHUB_ENV"
       - name: Tests (polling backend)
         run: scripts/dev-build cargo test --locked --all-targets

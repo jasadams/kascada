@@ -19,6 +19,8 @@ struct Entry {
     binding: Binding,
     prepared: Option<PreparedPartition>,
     handle: Option<AppendHandle>,
+    #[cfg(test)]
+    validation_gate: Option<crate::io::append_parts::qualification::SyncGate>,
 }
 pub(super) struct Owner {
     ctx: ShardContext,
@@ -45,6 +47,112 @@ impl Owner {
             entries,
             _credit: credit,
         })
+    }
+    pub(super) async fn serve(
+        &mut self,
+        slot: &Slot,
+        receiver: &mut crate::routing::Receiver<128, 32>,
+    ) -> Result<(), WorkerError> {
+        enum Next {
+            Control(Option<Request>),
+            Data(Option<crate::routing::Envelope<128>>),
+        }
+        let mut data_first = false;
+        loop {
+            data_first = !data_first;
+            self.ctx.reap_bounded()?;
+            let next = {
+                let control = slot.next(&self.ctx);
+                let data = receiver.receive();
+                let mut control = std::pin::pin!(control);
+                let mut data = std::pin::pin!(data);
+                poll_fn(|cx| {
+                    use std::future::Future;
+                    if data_first && let Poll::Ready(r) = data.as_mut().poll(cx) {
+                        return Poll::Ready(Ok(Next::Data(r)));
+                    }
+                    if let Poll::Ready(r) = control.as_mut().poll(cx) {
+                        return Poll::Ready(r.map(Next::Control));
+                    }
+                    data.as_mut().poll(cx).map(|r| Ok(Next::Data(r)))
+                })
+                .await?
+            };
+            match next {
+                Next::Control(None) | Next::Data(None) => break,
+                Next::Control(Some(request)) => {
+                    let result = match self.execute(request) {
+                        Ok(future) => future.await,
+                        Err(e) => Err(e),
+                    };
+                    slot.complete(result);
+                }
+                Next::Data(Some(envelope)) => {
+                    let deadline = envelope.deadline();
+                    let Some(entry) = self
+                        .entries
+                        .iter_mut()
+                        .find(|e| e.partition == envelope.destination.binding.partition)
+                    else {
+                        envelope.reject(crate::routing::NoAdmission::StaleBinding);
+                        continue;
+                    };
+                    let handle = entry
+                        .handle
+                        .as_ref()
+                        .ok_or(5)
+                        .and_then(|h| h.try_clone().map_err(append_error));
+                    #[cfg(test)]
+                    let validation_gate = entry.validation_gate.take();
+                    let ctx = self.ctx.clone();
+                    entry
+                        ._route
+                        .process_prepared(
+                            &self.ctx,
+                            envelope,
+                            move |binding, frame, range| async move {
+                                let submitted = async {
+                                    let handle = handle?;
+                                    let bytes = &frame.as_slice()[range.clone()];
+                                    if bytes.len() >= 23
+                                        && ![0i16, 3].contains(&i16::from_be_bytes(
+                                            bytes[21..23].try_into().unwrap(),
+                                        ))
+                                    {
+                                        return Err(43);
+                                    }
+
+                                    #[cfg(test)]
+                                    if let Some(gate) = validation_gate {
+                                        gate.wait_release().await;
+                                    }
+                                    let validation = handle
+                                        .validate_native(frame, range)
+                                        .map_err(|(_, _, e)| storage_error(e))?;
+                                    let value =
+                                        validation.await.into_value(&ctx).map_err(|_| 56)?;
+                                    let crate::cpu::CpuValue::Native(proof) = value else {
+                                        return Err(56);
+                                    };
+                                    let proof = proof.map_err(native_error)?;
+                                    if proof.summary().producer_id() >= 0 {
+                                        return Err(59);
+                                    }
+                                    let appended = handle
+                                        .submit(proof, binding, deadline)
+                                        .map_err(|(_, e)| append_error(e))?;
+                                    Ok::<_, i32>(appended)
+                                }
+                                .await;
+                                crate::routing::PreparedOperation(ProduceTerminal(submitted))
+                            },
+                        )
+                        .await?;
+                }
+            }
+        }
+        receiver.close();
+        Ok(())
     }
     fn bind(
         &self,
@@ -172,6 +280,8 @@ impl Owner {
                     partition: intent.identity.partition,
                     prepared: Some(prepared),
                     handle: None,
+                    #[cfg(test)]
+                    validation_gate: None,
                 });
                 Ok(Response::Prepared(evidence))
             }
@@ -187,6 +297,53 @@ impl Owner {
                     .ok_or_else(|| error("already started owner"))?;
                 #[cfg(test)]
                 let binding = prepared.owner().binding().clone();
+                #[cfg(test)]
+                let fixture =
+                    super::tests::produce_tests::produce_sync_fixture(&self.ctx, &prepared)?;
+                #[cfg(test)]
+                let handle = if let Some(gate) =
+                    super::tests::produce_tests::produce_namespace_fixture(&prepared)
+                {
+                    AppendHandle::start_roll_fixture(
+                        prepared,
+                        self.io.clone(),
+                        None,
+                        crate::storage::append::PublicationFixture {
+                            fault: None,
+                            pause: Some((
+                                1,
+                                crate::io::publication::FixturePublicationBoundary::Rename,
+                                gate,
+                            )),
+                            after_intent: None,
+                        },
+                    )
+                    .await
+                    .map_err(|e| error(e.error))?
+                } else if let Some((stage, gate)) = fixture {
+                    if stage == super::tests::produce_tests::ProduceHoldStage::Validation {
+                        entry.validation_gate = Some(gate);
+                        AppendHandle::start(prepared, self.io.clone())
+                            .await
+                            .map_err(|e| error(e.error))?
+                    } else {
+                        AppendHandle::start_sync_fixture(
+                            prepared,
+                            self.io.clone(),
+                            None,
+                            2,
+                            gate,
+                            None,
+                        )
+                        .await
+                        .map_err(|e| error(e.error))?
+                    }
+                } else {
+                    AppendHandle::start(prepared, self.io.clone())
+                        .await
+                        .map_err(|e| error(e.error))?
+                };
+                #[cfg(not(test))]
                 let handle = AppendHandle::start(prepared, self.io.clone())
                     .await
                     .map_err(|e| error(e.error))?;
@@ -262,6 +419,8 @@ impl Owner {
                     partition: intent.identity.partition,
                     prepared: None,
                     handle: Some(handle),
+                    #[cfg(test)]
+                    validation_gate: None,
                 });
                 Ok(Response::Ready(evidence))
             }
@@ -303,5 +462,53 @@ fn paid_pin<F>(
             _credit: credit,
         });
         Ok(std::pin::Pin::new_unchecked(Box::from_raw(pointer)))
+    }
+}
+
+fn native_error(error: crate::codec::native::NativeError) -> i32 {
+    use crate::codec::native::NativeError;
+    match error {
+        NativeError::Limit => 10,
+        NativeError::Attributes => 43,
+        _ => 2,
+    }
+}
+fn storage_error(error: crate::storage::StorageError) -> i32 {
+    use crate::storage::StorageError;
+    match error {
+        StorageError::Pressure(_) => 89,
+        StorageError::UnknownProducer => 59,
+        StorageError::Closed => 5,
+        StorageError::Config => 10,
+        StorageError::Cpu(crate::cpu::CpuFailure::InvalidInput) => 2,
+        StorageError::Cpu(crate::cpu::CpuFailure::Pressure) => 89,
+        _ => 56,
+    }
+}
+fn append_error(error: crate::storage::append::AppendError) -> i32 {
+    use crate::storage::append::AppendError;
+    match error {
+        AppendError::Expired => 7,
+        AppendError::Pressure => 89,
+        AppendError::NotReady | AppendError::Closed => 5,
+        AppendError::Ownership(e) => storage_error(e),
+        _ => 56,
+    }
+}
+
+struct ProduceTerminal(Result<crate::storage::append::AppendTicket, i32>);
+impl std::future::Future for ProduceTerminal {
+    type Output = Result<u64, i32>;
+    fn poll(
+        mut self: std::pin::Pin<&mut Self>,
+        cx: &mut std::task::Context<'_>,
+    ) -> Poll<Self::Output> {
+        match &mut self.0 {
+            Err(code) => Poll::Ready(Err(*code)),
+            Ok(ticket) => std::pin::Pin::new(ticket).poll(cx).map(|r| {
+                let committed = r.map_err(|e| append_error(e.error))?;
+                u64::try_from(committed.base_offset).map_err(|_| 56)
+            }),
+        }
     }
 }

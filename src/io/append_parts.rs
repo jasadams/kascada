@@ -391,6 +391,9 @@ async fn run_parts(
     #[cfg(test)]
     if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
         gate.boundary(1);
+        if gate.holds_before_write() {
+            gate.wait_release().await;
+        }
     }
     let mut view = ReadonlyGroup { group, piece: 0 };
     let mut completed = 0;

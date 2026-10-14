@@ -190,6 +190,19 @@ async fn connection(
             .ok_or_else(|| error("connection stopped"))?
             .map_err(error)?;
             let (body, pending) = frame;
+            if body.as_slice().get(..4) == Some(&[0, 0, 0, 7]) {
+                produce(ctx, body, pending, discovery, slots, &ledger).await?;
+                if let Some(reply) = ledger.take_ready().map_err(error)? {
+                    until_stop(
+                        ctx,
+                        session.write_reply(reply, Instant::now() + IO_DEADLINE),
+                    )
+                    .await?
+                    .ok_or_else(|| error("connection stopped"))?
+                    .map_err(error)?;
+                }
+                continue;
+            }
             let request = codec::decode(body.as_slice(), ctx.config().raw().limits.topics as usize)
                 .map_err(|e| error(format!("Kafka request: {e:?}")))?;
             let mut metadata = Metadata {
@@ -276,4 +289,175 @@ async fn connection(
     let _ = result;
     ledger.close();
     let _ = session.abort().await;
+}
+
+async fn produce(
+    ctx: &ShardContext,
+    body: crate::buffer::OwnedBuffer,
+    pending: crate::replies::PendingRequest,
+    discovery: &Discovery,
+    slots: &[Option<LeasedArc<Slot>>; 2],
+    _ledger: &ConnectionLedger,
+) -> Result<(), WorkerError> {
+    use crate::protocol::produce::{PARTITIONS, Produce};
+    use crate::routing::{Destination, Dispatch, NoAdmission, Outcome};
+    // Fixed parser, destination, result and binding scratch are charged before construction.
+    let _scratch = ctx
+        .memory()
+        .pool(Pool::Ingress)
+        .try_reserve(Capacity::new(
+            (size_of::<Produce<'_>>()
+                + size_of::<[Option<Destination>; PARTITIONS]>()
+                + size_of::<[(i16, i64); PARTITIONS]>()) as u64,
+            1,
+        ))
+        .map_err(error)?;
+    let body = body
+        .try_share(ctx.memory().pool(Pool::Ingress))
+        .map_err(|(_, e)| error(e))?;
+    let request = Produce::decode(body.as_slice(), ctx.config().raw().limits.topics as usize)
+        .map_err(|e| error(format!("Kafka Produce7: {e:?}")))?;
+    let mut results = [(0i16, -1i64); PARTITIONS];
+    let capacity = request
+        .encode(&results, None)
+        .map_err(|e| error(format!("Produce size: {e:?}")))?;
+    let ticket = pending
+        .prepare_reply(
+            if request.acks == 0 {
+                ReplyMode::NoResponse
+            } else {
+                ReplyMode::Response { capacity }
+            },
+            request.correlation,
+        )
+        .map_err(error)?;
+    // required_acks is a decoded semantic value, not framing. Refuse every
+    // partition before creating routing custody or contacting an append owner.
+    if ![-1, 0, 1].contains(&request.acks) {
+        results[..request.count].fill((21, -1));
+        // Complete the connection's ordered dispatch bookkeeping: every
+        // decoded destination was explicitly refused, with none routed.
+        ticket
+            .begin_dispatch()
+            .map_err(error)?
+            .finish()
+            .map_err(error)?;
+        let len = ticket
+            .with_response(|output| {
+                request
+                    .encode(&results, Some(output))
+                    .map_err(|_| LedgerError::InvalidReplyLength)
+            })
+            .map_err(error)?;
+        ticket.finish(false, len).map_err(error)?;
+        return Ok(());
+    }
+    let mut destinations: [Option<Destination>; PARTITIONS] = std::array::from_fn(|_| None);
+    for (i, partition) in request.partitions.iter().flatten().enumerate() {
+        if request.transactional {
+            results[i].0 = 43;
+            continue;
+        }
+        let Some(topic) = discovery
+            .topics
+            .iter()
+            .find(|t| t.name == partition.topic && !t.internal)
+        else {
+            results[i].0 = 3;
+            continue;
+        };
+        let Some(binding) = topic
+            .routes
+            .iter()
+            .find(|b| b.partition.index() == partition.index)
+        else {
+            results[i].0 = 3;
+            continue;
+        };
+        destinations[i] = Some(Destination {
+            binding: binding.clone(),
+            range: partition.start..partition.end,
+            operation_bytes: 0,
+        });
+    }
+    let deadline = Instant::now() + Duration::from_millis(u64::from(request.timeout));
+    let frame = body.try_clone().map_err(error)?;
+    let (mut dispatch, receipt) =
+        Dispatch::sparse(ticket, ctx, frame, destinations, deadline).map_err(error)?;
+    for (i, partition) in request.partitions.iter().flatten().enumerate() {
+        if results[i].0 != 0 {
+            continue;
+        }
+        let binding = discovery
+            .topics
+            .iter()
+            .find(|t| t.name == partition.topic)
+            .unwrap()
+            .routes
+            .iter()
+            .find(|b| b.partition.index() == partition.index)
+            .unwrap();
+        let Some(slot) = slots.get(binding.owner.shard()).and_then(Option::as_ref) else {
+            dispatch.reject(i, NoAdmission::StaleBinding);
+            continue;
+        };
+        if let Err(e) = dispatch.send(i, &slot.get().data) {
+            let reason = match e {
+                crate::routing::SendError::NoAdmission(reason) => reason,
+                _ => NoAdmission::StaleBinding,
+            };
+            dispatch.reject(i, reason);
+        }
+    }
+    dispatch.finish().map_err(error)?;
+    // A deadline is a wire observation boundary. Dropping the receipt detaches
+    // interest; the routing/append actors keep every already accepted obligation.
+    let outcomes = if request.acks == 0 {
+        Ok(receipt.wait().map_err(error)?.await)
+    } else {
+        compio::time::timeout_at(deadline, receipt.wait().map_err(error)?).await
+    };
+    let timed_out = outcomes.is_err();
+    let outcomes = match outcomes {
+        Ok(results) => results,
+        Err(_) => receipt.outcomes(),
+    };
+    for (i, outcome) in outcomes.iter().enumerate().take(request.count) {
+        if results[i].0 != 0 {
+            continue;
+        }
+        results[i] = match outcome {
+            Some(Outcome::Completed(offset)) => (0, i64::try_from(*offset).map_err(error)?),
+            Some(Outcome::OperationFailed(code)) => (i16::try_from(*code).map_err(error)?, -1),
+            Some(Outcome::Rejected(reason)) => (
+                match reason {
+                    NoAdmission::Expired | NoAdmission::Cancelled => 7,
+                    NoAdmission::StaleBinding | NoAdmission::Closed => 5,
+                    NoAdmission::Busy | NoAdmission::Pressure => 89,
+                },
+                -1,
+            ),
+            _ => (7, -1),
+        };
+    }
+    let ticket = if timed_out {
+        receipt.timeout_ticket()
+    } else {
+        receipt.take_ticket()
+    }
+    .ok_or_else(|| error("missing Produce terminal ticket"))?;
+    let success = results[..request.count].iter().all(|r| r.0 == 0);
+    let len = if request.acks == 0 {
+        0
+    } else {
+        ticket
+            .with_response(|output| {
+                request
+                    .encode(&results, Some(output))
+                    .map_err(|_| LedgerError::InvalidReplyLength)
+            })
+            .map_err(error)?
+    };
+    ticket.finish(success, len).map_err(error)?;
+    Ok(())
 }

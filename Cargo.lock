@@ -436,6 +436,7 @@ version = "0.1.0"
 dependencies = [
  "compio",
  "crc32c",
+ "futures-util",
  "libc",
  "lz4_flex",
  "rusqlite",
