@@ -1,0 +1,79 @@
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.08s
+     Running tests/replies_contract.rs (target/debug/deps/replies_contract-3e001fd154343365)
+
+running 10 tests
+test abandoned_dispatch_and_incomplete_ticket_fail_closed ... ok
+test completed_replies_are_ordered_counted_and_correlation_ids_may_repeat ... ok
+test canceled_accepted_ticket_retains_request_credit_until_real_terminal_drop ... ok
+test dropped_write_closes_and_preserves_its_credits_until_actual_terminal_drop ... ok
+test failed_construction_and_impossible_wire_capacity_release_all_credits ... ok
+test no_response_slots_skip_only_after_success_and_errors_close ... ok
+test only_connection_owner_dispatches_and_encodes_but_completion_ticket_is_send ... ok
+test pending_requests_count_before_reply_or_body_and_local_cap_includes_writes ... ok
+test shared_global_request_limit_rolls_back_without_ordinal_consumption ... ok
+test wrong_thread_dispatch_guard_finish_fails_closed ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resource_contract.rs (target/debug/deps/resource_contract-de31ed73294029e6)
+
+running 20 tests
+test admission_failure_never_leaves_partial_partition_or_completion_credit ... ok
+test copy_growth_preserves_source_and_charges_both_full_live_allocations ... ok
+test count_and_bytes_each_enforce_exact_limits_and_failed_axes_refund ... ok
+test disk_pending_refunds_but_physical_credit_requires_explicit_cleanup ... ok
+test failed_share_conversion_returns_payload_and_refunds_partial_control_reservation ... ok
+test physical_object_cap_is_shared_and_failed_object_acquisition_refunds_bytes ... ok
+test disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes ... ok
+test plan_preflight_rejects_impossible_and_aliased_quotas ... ok
+test impossible_disk_class_is_rejected_without_memory_or_object_side_effects ... ok
+test failed_shared_reference_clone_cannot_damage_backing_or_existing_handle ... ok
+test transaction_rolls_back_at_every_acquisition_index ... ok
+test production_count_factory_has_all_twenty_two_distinct_default_quotas ... ok
+test sync_count_factory_scales_per_owner_and_rolls_back_failed_public_admission ... ok
+test zero_and_maximal_charges_have_no_overflow_or_wraparound ... ok
+test validated_disk_categories_enforce_individual_and_aggregate_byte_bounds ... ok
+test zero_buffer_is_initialized_charged_and_invalid_layout_allocates_nothing ... ok
+test shared_worker_holder_retains_backing_after_original_interest_disappears ... ok
+test simultaneous_last_shared_drops_retire_allocation_credit_exactly_once ... ok
+test concurrent_live_leases_equal_independently_summed_holders_at_barriers ... ok
+test production_ordinary_object_saturation_preserves_emergency_publication_progress ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/routing_contract.rs (target/debug/deps/routing_contract-9e36e682f75783d7)
+
+running 10 tests
+
+thread 'kascada-shard-0' (4064015) panicked at tests/routing_contract.rs:702:29:
+intentional accepted future panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test original_busy_envelope_is_retried_before_acceptance_without_duplicate_preparation ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s
+
+     Running tests/transport_contract.rs (target/debug/deps/transport_contract-1089637fecdd17a9)
+
+running 11 tests
+test incorrect_response_header_is_rejected_before_any_wire_bytes ... ok
+test cancel_caller_then_drop_session_uses_precharged_tracked_drain ... ok
+test cancel_abort_caller_then_drop_keeps_shutdown_and_read_completion_owned ... ok
+test valid_replies_reach_peer_and_release_the_ordered_slot_only_after_write ... ok
+test eof_classes_and_oversize_do_not_allocate_a_body ... ok
+test fragmented_prefix_body_and_pipelined_frames_preserve_exact_bytes ... ok
+test accepted_socket_attaches_after_closing_with_preclaimed_cleanup_and_exact_refunds ... ok
+test partial_read_deadline_shuts_socket_and_reconciles_actual_completion ... ok
+test saturated_helpers_cannot_prevent_socket_deadline_shutdown_and_close ... ok
+test nonreading_peer_forces_real_partial_write_and_deadline_drain ... ok
+test cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drain ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s

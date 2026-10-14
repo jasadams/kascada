@@ -1,0 +1,993 @@
+{
+  "base": "0d6b820b76ba364ad0a2ba72a4d9497563c1e3af",
+  "status": "blocked; every AC not satisfied",
+  "production_diff": [],
+  "runtime": "OpenJDK 25.0.3 2026-04-21; Java17+ required",
+  "classpath": "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+  "static_gates": [
+    {
+      "command": [
+        "scripts/dev-build",
+        "cargo",
+        "fmt",
+        "--all",
+        "--",
+        "--check"
+      ],
+      "exit": 0,
+      "log": "fmt.log"
+    },
+    {
+      "command": [
+        "scripts/dev-build",
+        "cargo",
+        "check",
+        "--locked",
+        "--all-targets",
+        "-p",
+        "kascada"
+      ],
+      "exit": 0,
+      "log": "check.log"
+    },
+    {
+      "command": [
+        "scripts/preflight-clippy.sh",
+        "-p",
+        "kascada"
+      ],
+      "exit": 0,
+      "log": "clippy.log"
+    }
+  ],
+  "source_input_sha256": {
+    "src/buffer.rs": "87d5f0519d62fa18b4eaeeaef6a38d027e0edd1f584a265211ef198b616fea8d",
+    "src/config.rs": "e205d9ba04941ff9532c72cead001fa67f3b4129c7ed7d7b7993810f1a6000d7",
+    "src/cpu.rs": "88148725675d2d25f127642d5a64076edf9d6862a52f4527dbd270a1d68baacb",
+    "src/disk.rs": "09246f8e3eee534cdb2a5f847762206d1e4c1939dcc610c1a7d56a61c71a94e8",
+    "src/identity.rs": "1b9851e08a7c6e2baef55372a02c1107381a3095278e146cc71757cae0cf492c",
+    "src/io.rs": "39d0932278c50d38ff70379d7bc2a47401fbec48d005e86525b5b501ae9c9d09",
+    "src/lib.rs": "7e32244495ef331cf0795d89dce1d137aca447bdfebc3ad6039d003143ed23bf",
+    "src/replies.rs": "9b5259db6283e845a5d10101dcc2a17d420fb7b9b3b3010b0d89fcd34a76fbf9",
+    "src/resources.rs": "651cf695c98159dce98ba126f65da23b4b5ba6a0a9ba06762c2e612adc29d5d1",
+    "src/routing.rs": "3725bf7a287b2cde32180179a98e433404905b47facdaa84f14a06532132e853",
+    "src/runtime.rs": "91b76ced543c273312aca2d3c5bb934c52800943858198863c247d286035b3a6",
+    "src/shared.rs": "98afeed32a0c8b1d3e3900767b0035bbf22daf66e8ff05fb8d962cf591a49d6a",
+    "src/transport.rs": "ada47bee0c10087291121560c63436b4af99199e289d670125d530d11fe81e97",
+    "src/worker_config.rs": "214f0c16363839af34bac55b19c8f0037e9b1d2deefe1359f48851aebecdd1d2",
+    "src/bin/kascada.rs": "48f0214174d73bbb31f15469427ecfb7519370c571c16882f73410362bde87f9",
+    "src/bootstrap/fetch.rs": "827c2d6ba2f9d8d9149e4754f94f6a6005c86a6827361a950594b7e7956e3b09",
+    "src/bootstrap/fetch_tests.rs": "92c053078f3295ab44749101fbcd8043c85a8b0b5cf520dadada53faa8f83624",
+    "src/bootstrap/mod.rs": "e4642816167952469e1a59f3f843f34751c84a3539a58dabc71831f89039d77f",
+    "src/bootstrap/network.rs": "85ca81bde75aa47669426f0710486c63cbc40a488d6b3d75106753754411e030",
+    "src/bootstrap/owner.rs": "3d7aaf723ac32fc31127ffbc87e2458b380b3c0cd5732c8632e13429aba55b55",
+    "src/bootstrap/position_tests.rs": "fc72aa4555dd4456775ee1fae75df073dd65f57cf0fca098559d7038a799281a",
+    "src/bootstrap/produce_tests.rs": "fababb0c0e47e1b1325441af34563b0e16a1212f174d47d3b70bd42e120b592d",
+    "src/bootstrap/tests.rs": "3bee7c79a3d45e479783ab801f831d83bffeb15e013cd1033a22b6cc849fedd5",
+    "src/catalog/mod.rs": "14147c49cb98f16371a65f0e5d9076161a3c91c69dd132962de8047a787a7cf4",
+    "src/catalog/sql.rs": "5d9ac585ffbd531cbfe9baeebd8cf4366982567316e5c5cd3a0c28ae9b53ebda",
+    "src/catalog/tests.rs": "1f213043097a8f659ac4a12390ff263496aeb05442fa9339fac66c48184538d7",
+    "src/codec/coordinator.rs": "73911f746c2f51bb12d6cdcdd7b1a55990c1c4a5a5b2b7171bf74d648f3ce621",
+    "src/codec/envelope.rs": "31be5588212ab666073e44fca5fac844d83ee2a0301c5bf91f644840a907affe",
+    "src/codec/framing_scan.rs": "5c6f2755b3b443f1da65c57c7726c5e03fbd8090c5ea5c8d4312fa51fc0b7e61",
+    "src/codec/mod.rs": "19857e18a4c14f3c214e946c804e9d228592bec27c1a32d8659c80cdda79f2ca",
+    "src/codec/native.rs": "26a52d8f4c725c8136380798d6b9eb34751c5c38e34d136d97a5a3e293be6d11",
+    "src/codec/state.rs": "cadd1b92df6b3510cd03c240c0c84605d86ff783409ec879b01ea6c0c3e8834b",
+    "src/codec/storage_encode.rs": "2996958544595ea81f83df4423db07f76a72a6fa5bf5e96671d593d73a2824e5",
+    "src/cpu/checkpoint.rs": "430f6de289534d807f8ecc3dc76e6e5f926b53d5ce723acc4fa0221ce1b6b51f",
+    "src/cpu/dispatch.rs": "b2da9f65c1ec1592c50ae830d0218b50fc56c29ba682c90e31de8566a74d9e88",
+    "src/cpu/framing.rs": "1cc3a2b239b706299a52080c70ea7c0a54fc28c3929fd4cf9e07135b463f86a7",
+    "src/cpu/image.rs": "0cb622f25aec6e2d063909218a5add7e6a5892207ebb3cac2702e3c3b59f3be1",
+    "src/cpu/retirement_tests.rs": "2613b08bc21cf3a77ae28c74ba496de7456b901cd7be4bec8f376e4cb68270b3",
+    "src/cpu/roll.rs": "7d2316a7140afde59fcdbd9a233678c56f86f12854ab0383deb9ceac3ae25691",
+    "src/io/append_parts.rs": "5d5c613676250f728bb35a7540e53bf27ef68cf8998ae4d304546f30927769c3",
+    "src/io/close_tests.rs": "150e7a8d308f6387d844ed439f3e8b6965b41904b1d093fd7b474958ab538491",
+    "src/io/directory.rs": "1e90c2a2a5acf45d58461814794cecf15c8b1d8c8f92d1fb37098768bf3ff694",
+    "src/io/helper_custody.rs": "fc8195d3928f5c6733793cd5b743c0ec79e9f03ca1559294723c73b9e2908fef",
+    "src/io/inventory.rs": "341f4383bc59f17e2ce7c2d948ad437af4e70c1d2e9a92fdcd39e8cc87e28480",
+    "src/io/publication.rs": "cc95e67c333abcaecbe9b15a83119bd0f82d92ba608ab18d6f1e47c2ed51dc2a",
+    "src/io/read_parts.rs": "0c8dda46057be6d1fac35b8de418c96def89a0845e02b852f356acb753237631",
+    "src/io/reconciliation.rs": "2f7807eb74e117ed2da96fc77707b8ae26794c1f4f8b34c067915b5833c209b0",
+    "src/io/transfer_tests.rs": "f34d93f0108ec334c9a05a0555540022450a3493d86a23e7d04a1f3821a85661",
+    "src/protocol/codec.rs": "d06cf4f5051d1cd1e7280b91b2c43f36df0bf8af31e41f95b662f62664aa0f3b",
+    "src/protocol/fetch.rs": "867b73a336a78ce71c8259f22e3bbacb0c74550f98f4d2cd0ff4ea8c3ef89379",
+    "src/protocol/fetch_session.rs": "e64e2550968b67cd88e4e520ff1d896260fa3101165c5cb46a365fdb92455cef",
+    "src/protocol/mod.rs": "cf849e27c3c707d0f55a7e0e57e4935be53d7d3ea5636865bd1a5a6ec6907b83",
+    "src/protocol/positions.rs": "549f1532d4265343921c883232730e806cff7a3ef4b47da660da41e066715a9c",
+    "src/protocol/produce.rs": "4a488d63592c228af4490022f68999ef7050cea1dcdda36fa9b827cbed35734c",
+    "src/protocol/tests.rs": "77ef4f7696ec794608e049c5fb31df6aa61c44ea7296e7c1b268d515d7453c1b",
+    "src/runtime/helper_tail.rs": "231b967cf2994f2f8ac623a906a1eceadfeabf6f7037ed835aeaa388c49cbd4e",
+    "src/runtime/notification_tests.rs": "4f1908e5a75da22f339511b5c8730551240ad3749a10ec7e00439d25ac5d9783",
+    "src/runtime/reap_tests.rs": "8d2eca160e70de52dccabf8b3aa34a53101796f02cbfb5afa2797b62fc65a1aa",
+    "src/runtime/timer.rs": "3562f3d7859d9524f1c54da0731ec07977dde41541dd823f8ed527de130c1844",
+    "src/storage/append.rs": "7ca6ef82c4f851170cd2320c80f8f2994a8e10e9807750e4081987c82aa26515",
+    "src/storage/authority.rs": "ce7c9a15342fa9b1fa102394ca43cbc8c2906aec444a445fe56d27455a340054",
+    "src/storage/authority_qualification.rs": "92da83a3ce387719a368cf2d97d9b7b9d024120bcd88cf888fd07af839dbbc51",
+    "src/storage/authority_tests.rs": "3c5687d55d6cbbf5a894a96091e7ed6cec00d5dfe0bea60c3a97cb65c77bce3d",
+    "src/storage/creation.rs": "fbda443abfb898659477d6afa10bd49e8883c8665e6dd5d3a2cdfbd202614caa",
+    "src/storage/epoch_owned.rs": "13e84ce91988a8227f8d0804ab5956a19319b2f4d46ac4b171e0eb9c76e9eab2",
+    "src/storage/mod.rs": "dc4480c5bfbcd2c1fdbbd1b7cae67981d095e661404799aac9f4d6f237bf7876",
+    "src/storage/owner.rs": "35d5e21305de09d1d0bc3b2fe749d56c108b5ebd51f20fd895f06546be98939f",
+    "src/storage/preparation.rs": "ff124c2b032eec7d0570909600683eec07df7ebb55f002b5c2d93ee3d36bf558",
+    "src/storage/producer_owned.rs": "84dcf8e28cac4d9778f8f840609222297d6d28d56777f3ffb97613a643806aa9",
+    "src/storage/reconciliation_custody.rs": "7ac4736844f312fdab12c3510442a862d37f8d8e2d33ace1e4138c1dae18796e",
+    "src/storage/reconciliation_state.rs": "eed0ee7d82b914ce4e8b876a51001616c1dd124b8480bf87dc9c2bbc1ef4b7f0",
+    "src/storage/recovery.rs": "1c72f8f309dd1b06433090db11144bda108e93651f16ae85b14aaf0e4c458cd3",
+    "src/storage/reducer.rs": "ee2aa5a6ae2a1ae5f2d75d7a724f25086887bfb640b6d3495ac5b172618ff45a",
+    "src/storage/replay_checkpoint.rs": "c93d31efe033e671ad32c35ef1777203167714a3f221f26f593bcaef83a35cf2",
+    "src/storage/replay_group.rs": "cf6ba86c690acf05e97d92d525ce62c34aaa83c08ec52b66b7100359b9e1c048",
+    "src/storage/replay_workspace.rs": "b30cf816284c244e18bb39af8c377c38dae9d7883d3a72da3c04cad2af42f4f3",
+    "src/storage/retained_object.rs": "0f12b2123f637eccf96ca17ed0dc0e7df49a2940c459359634940908ba587cfa",
+    "src/storage/root.rs": "43f88fb839a5d0cb584df91bec97dd403746b88d40de8ff96270a7d59a2f2559",
+    "src/storage/segment_inventory.rs": "40daaf8f81c1988da5642bd19d9ddb6fb9e8c9847240e75e973a83bf5a1ca4ab",
+    "src/storage/snapshot_inspection.rs": "bb0a37919922b8d3159a8e8025d2e6bccacea2232f73c129781d3739833240f8",
+    "src/storage/source_replay.rs": "a1488d0c9c1ab474d3dfcafc9056a0e659ab3546326a59b96fc4c6b478d92fca",
+    "src/storage/append/checkpoint.rs": "a798b6d3b6e4cbecb5445a7f38649b67bb28932ff7dc2d7d1e478f53ebe9d07c",
+    "src/storage/append/crash_tests.rs": "9c8feda036c257e292eea85e04b259ce4ad33c200e15089fbbb75e8f310a22b8",
+    "src/storage/append/driver.rs": "b833e43dc0beae69b12bc133af42e50e4099a2dfd131c55bea46859571cb1263",
+    "src/storage/append/enospc_tests.rs": "b485ff5425c662d7927cb7bf03b68447247da51de9494d3eeba7d33781785379",
+    "src/storage/append/metadata_chain.rs": "5b962b085aa061cf06ab5994097c647a0459fde003143a243fceb29c29fafa3f",
+    "src/storage/append/readback.rs": "e42faa4b0efc468dce1b268d4edd9e9868e840c16dacdfa2ef9d37b6f045826d",
+    "src/storage/append/receipt_runner_tests.rs": "0577460db63d8887375e20439746372dd6a7dc16f1ef1fab6d33554f4ed8bdc3",
+    "src/storage/append/recovered_tests.rs": "53bceea2de4478a7a51aabced8908222bdac783e2ba4bbd3a70ec49559c5e9c9",
+    "src/storage/append/roll.rs": "956525b7682153d6efad22e67e62a85ec5a77e8db796e5d0e02a0baffb2be408",
+    "src/storage/append/roll_crash_tests.rs": "521050157293a260610132c055d736b5f4c4037ad4901f0a7f4339ede01cf2bc",
+    "src/storage/append/roll_fault_tests.rs": "c3ec8bc0032e9420f522580ccf2909db00449713843d8bb66e88e7f28efcd931",
+    "src/storage/append/roll_tests.rs": "c2f66f0bd3d641a871cb9d44aa58c94e0072f76832d061ae73ff4ca30e4c2acf",
+    "src/storage/append/roll_trigger_tests.rs": "70537a7de8872538d0a1cd888b65db8588a857dec300c78cc9358e7111967e32",
+    "src/storage/append/tests.rs": "6723d79de55c625d28b6d5c498fc07c00a419c2e1f6ba9f2cb1103e95250dd60",
+    "src/storage/epoch_owned/tests.rs": "6abd71dd80d93f66e76a15f17efe0d4d608851bff76af5c63fde580e4044fa12",
+    "src/storage/preparation/crash_tests.rs": "18e913b4370d1cd255c9704ed6c7d90be44c6894b04617d9ba5cb93f8a90b7b0",
+    "src/storage/preparation/namespace_tests.rs": "d9102ded5b71754ec409a9042c86af37deef9f23406250a24424667ac2aefe4c",
+    "src/storage/preparation/tests.rs": "c552580efcf88288ae83268ccfcb1aa95636e729047a4a95b06c538b9ff02b20",
+    "src/storage/producer_owned/tests.rs": "47f738a4820141f5757cd2abe2dda8cb4246a37230fdbb09337baebb4bcd2c44",
+    "src/storage/reconciliation_custody/tests.rs": "ee3792b17284cb636f77aef0796f4c7db2ad64481f6ee649039e57e25087d978",
+    "src/storage/reconciliation_state/tests.rs": "257e84e05b1ec0be1461bdede8ece7ba7661e4bbf1b1e094bfdedd77bce2f773",
+    "src/storage/recovery/artifact_tests.rs": "4769ec8676a1b4140850bfabc9c09e58ad46bab49a652c8a0c59670dfe934499",
+    "src/storage/recovery/roll_resume.rs": "6f54415e53e7c6cb2774b4ea832379fdb48e8347cc06889e0acf0102ca31511c",
+    "src/storage/recovery/tests.rs": "f951ca80945a04166e3b2fbec2e2e6d556e5893dffd501060956fbf125cc4f57",
+    "src/storage/replay_checkpoint/tests.rs": "243159ca44ca543edd667b66e5c59ccf0b827a696e67b97014f1b7e429bdbeb1",
+    "src/storage/replay_workspace/tests.rs": "644444278a1c0777f822e8fc91a355a6bcf9a6cdea814e4c9515cace26bc396f",
+    "src/storage/segment_inventory/tests.rs": "2c50273f9326676ba0929db31f75a675d896074f9eb35a6051bcd0c5b48e3116",
+    "src/storage/snapshot_inspection/tests.rs": "99bd48b6d119800c12c7e04c321d1d2f1ed87659934b904f7f5df38c187402bd",
+    "src/storage/source_replay/failure_tests.rs": "0ee40a7853f5e762c2be4c2c647da40220a0fa712064effd4b5d512b93519c10",
+    "src/storage/source_replay/tests.rs": "b13376a9c85af1ac49e0045c25c48b0c4e7e61b6135737185a226a3ad88e7a40",
+    "src/storage/recovery/roll_resume/tests.rs": "b2e1991b07ce07f7dc82a06a56f5432195fafa7c792729ca83b0b8a0b788de24",
+    "src/storage/append/checkpoint/closing_tests.rs": "41d04a6be95b2d67dda072d5de4a823421521aa7905280aea93c8bcbc544101d",
+    "src/storage/append/checkpoint/crash_tests.rs": "a43d5769ac9ca72140c24fa38750e92aa03d656cad988005aabb27af18e977b9",
+    "src/storage/append/checkpoint/panic_tests.rs": "59a33d2a27bcfca8c2cb69d3dd22402c94d760a8b00a7363e3d6e6c1f5d65915",
+    "src/storage/append/checkpoint/tests.rs": "9d00cb42d132e91380a00b1bc9296486b20bd31f466d66dcfedab2cbfdd7f635",
+    "src/storage/append/driver/tests.rs": "ea37f3a282c810af3acd5774b814fb40f83cd421287d004e0bda151a33a7c83a",
+    "src/storage/append/readback/tests.rs": "db806803784113c62fd5888ddab69353a9a4c72ace959f6660ec65aaca86efee",
+    "src/io/append_parts/qualification.rs": "c35a206665f9fc12e3343658b6bc40ab66a9eb7d628d752edd74a2d085d4e927",
+    "src/io/append_parts/tests.rs": "291e1ba850a1e35bbaa1fa3ee78bdff35e0e178e53a84bddef5e5977cad3d91a",
+    "src/io/inventory/retained_tests.rs": "a9e81ce622e5bdece27dcfdf8aaa9f918f6fb433fd4ff3e0b413e2081637aa2a",
+    "src/io/publication/session.rs": "0488ef563dcef29181054ff65e4aabbf5fb050fc2e0d25597dd73ed0b4ff0399",
+    "src/io/publication/tests.rs": "6bf5e5e69b80bf98767f111c5be2856cd3898dc21777c5866caa23d765e15ec0",
+    "src/io/read_parts/tests.rs": "bec1b9aea6bd07d261e4b916a02fabb23599cc63ba8cd3a8f2ae4795522ece65",
+    "src/io/reconciliation/tests.rs": "b9a8e642020304e193f4b3efd38cacd27a841204f51eb1016e6956c4f873c0a6",
+    "src/io/publication/session/physical.rs": "a6a0fdaab5d1ce1b9514adb4d1167039671137e581b03000ce15bf03f697381c",
+    "src/io/publication/session/remaining_tests.rs": "1be0a86941fc25ac89965f6bb74f08b41a8498e30c73a3c1ba9152a9bd15294a",
+    "src/io/publication/session/tests.rs": "a7f3b8b0e2e63ed8f24e9b54bf0d4ccc1bf7c10a4286a2575cd2171208b215ad",
+    "src/cpu/checkpoint/tests.rs": "d2b6217d39f4f708f9036b86711eba7d2132de077da41889600abbe70b666476",
+    "src/cpu/framing/tests.rs": "90d3f49cd8b245b7c0ce18efa933437393e17f98fe40a6474cf714d67b982029",
+    "src/cpu/roll/tests.rs": "2f779571b5da6060c3c21d843c691c96d68b0ccb6621550d42b5ac7b4e61af0f",
+    "src/codec/framing_scan/tests.rs": "0241fad3f301dd4e0ed1d0bebef383725eccc19ca4dfee02c541bb4acab9fb7f",
+    "vendor/compio-driver/Cargo.lock": "d6e358fb27b15ed0a40001273c348ccbb357638411eecce26480256de695d26b",
+    "vendor/compio-driver/Cargo.toml": "b34c401e70339e944c0ae61c66a84b72913732cf9d564c432a8ca451cd489c6a",
+    "vendor/compio-driver/build.rs": "b7859b223674dbcb31632c001e62cb45f2c174bffb692116b5f45c180efe7f35",
+    "vendor/compio-runtime/Cargo.lock": "de9a3360d392e9d37d5cd5d94866b50fff006297b77bdd7db2a24b7c2d0165d4",
+    "vendor/compio-runtime/Cargo.toml": "bc791c5293cc900f2b0ce27a584139cebf3fdd87827fb3aeeb035ac69d67f313",
+    "vendor/compio-runtime/src/affinity.rs": "4776051faf4ed34d4a9b833750170694d7b954887684ec7d97a1316ae09eeb92",
+    "vendor/compio-runtime/src/attacher.rs": "4e6501fe1bd77990c1e67bd077311ade85fa054208acb8e4fc3e67ca3aecdec3",
+    "vendor/compio-runtime/src/cancel.rs": "6259e17bd70cab61628f0ebcc7691fd861d89d5d9311d8c15def16d46112af61",
+    "vendor/compio-runtime/src/lib.rs": "f2007a1fe9b254782270729c49c33d2efdc61f38d54cde9247bcb2dfb281d53d",
+    "vendor/compio-runtime/tests/custom_loop.rs": "b62be9440adc40b56320ba73c23f9c5d290641d98c51b8b4c6d5589215813cc8",
+    "vendor/compio-runtime/tests/drop.rs": "73cced767f5068d477030c339311745e2baf78b36796adfd46546e6036c35950",
+    "vendor/compio-runtime/tests/event.rs": "32bcbab0e7d50c8b4310130f6f33ca3fabfac9d7b9a7fc9f15dde6a2889b4d25",
+    "vendor/compio-runtime/tests/no_abort.rs": "0f9c8246eb7f152c1d7dee03c48b427ba3d7763ff5c77b11f497b2bb08495e61",
+    "vendor/compio-runtime/tests/panic.rs": "8ef78cf69a1e90289e5da8fedefad89eff5c1a240c482e406c86ab321cdaf35a",
+    "vendor/compio-runtime/src/fd/mod.rs": "3766face431d2bd883b08dee449e181f30b869f784d9a69f7b910ae21c2b0b35",
+    "vendor/compio-runtime/src/future/future.rs": "9de087f7d76988cb8e9374f54c61734211b682ac5fe8599f3e979433a152a5e6",
+    "vendor/compio-runtime/src/future/mod.rs": "8bebd690c97465ce4353b2a3a4af6eb5c403dddbaac18274ae9eed5c866bf37c",
+    "vendor/compio-runtime/src/future/stream.rs": "d12d4b80686e5ccf7bb0aa8ecd34b646eda50c2338f7d309922c40fc4161d4f6",
+    "vendor/compio-runtime/src/time/future.rs": "7d8d12a9a89d3f781f457826d3fb5221ce06dfb2e8c96ef8dde5a918ea3186ac",
+    "vendor/compio-runtime/src/time/mod.rs": "458e8a64f7616e4c59d10f30c4e662df78103a2346e85cf1283140d91dac2dba",
+    "vendor/compio-runtime/src/time/reusable.rs": "cf61fbaee58677c599901082441013acbb696e9e16475d056230f4c76dabaede",
+    "vendor/compio-runtime/src/time/runtime.rs": "422715d5394eae5afd68cce4faecdb176fed12dc54f66a2ac68787ae99da10b8",
+    "vendor/compio-runtime/src/waker/ext.rs": "18cceccd6f3da8eee7147aaf3de2b923ac642cc4997159eb073b810a3f067614",
+    "vendor/compio-runtime/src/waker/mod.rs": "adb58e18ff27080018587240862177ea4fbd681fbae88e9a997d2475c078e5d9",
+    "vendor/compio-runtime/src/future/combinator/cancel.rs": "bb5a0f5c179b2f8fee2cd291e53014a6ba932607ced7384da5a2e5624947399c",
+    "vendor/compio-runtime/src/future/combinator/mod.rs": "ef649b2374717c8a89dc7b158864118d00b26469d0956566b714eb2d7a24bec5",
+    "vendor/compio-runtime/src/future/combinator/personality.rs": "1ccfdf51710a4bf892ff4d0e849f4815764474a2f3e381b808a1438cfaa28951",
+    "vendor/compio-runtime/src/fd/async_fd/mod.rs": "3f00a6dd75ea2984d27823de256598ed4461b8cea2b82dcc79ac30b9888b49f9",
+    "vendor/compio-runtime/src/fd/async_fd/unix.rs": "2612810a6ff4eb7422e5182f3ddb3a83d0917f9dae0099e5acc619eed4ddbcaf",
+    "vendor/compio-runtime/src/fd/async_fd/windows.rs": "f19f9663f48df1c0014d15977649ec869c897e735533592a1a0b5bb25ff96e2a",
+    "vendor/compio-runtime/src/fd/poll_fd/mod.rs": "1360eb3a37ab45e48bf0d048aa313aa981829ab93895d7d112ae66a05fb58bfd",
+    "vendor/compio-runtime/src/fd/poll_fd/unix.rs": "5e41eadec5d295b0dc8e951d22c5198a94f5aee6a4e9bae9136703a03101d84a",
+    "vendor/compio-runtime/src/fd/poll_fd/windows.rs": "f98c921428a30a759cf93bbf1767f3e1c2c434d0a3b35da60f6e3cb62cbea076",
+    "vendor/compio-driver/src/asyncify.rs": "3341d83a64c41a831c2a99da44ff087786e2e54e016c773159ca5e3ff760bfd3",
+    "vendor/compio-driver/src/buffer_pool.rs": "389ebf23a1d4c01ed554d0eeadf375a2edad94ec6be28df9b1371f5fff8848c7",
+    "vendor/compio-driver/src/cancel.rs": "30d9de963ed2b2f0258a589a4f47ae5beac39f819776dfd473cd98e9d7ffcb30",
+    "vendor/compio-driver/src/completion_handoff_tests.rs": "89112b0084849d7fe95c40f006dfd106ac10496bc8bb643755f55e784ed35377",
+    "vendor/compio-driver/src/control.rs": "8331e16147d393289f3bb8bd451d83fb8ff603f8edb1727bc818b0bebe08e4dc",
+    "vendor/compio-driver/src/driver_type.rs": "62a8702676057f31ecf185c3ed7586133ca0ad85b8fd8fb2ceb9cb52f764f24c",
+    "vendor/compio-driver/src/fd.rs": "e00dabfc2abc11f72d9a64bcff7ab528a35e0fa37e55004b7a3d45c93f5b159b",
+    "vendor/compio-driver/src/key.rs": "2edb4a058a49daaa60d7ea3e8c55e6a1b378eaff8d12adfb9bce327aa9d25224",
+    "vendor/compio-driver/src/lib.rs": "aef517a015d2af70a104f58ec30aea0de65a4304ca9b46b41775aa4c7a5195bc",
+    "vendor/compio-driver/src/macros.rs": "8d07938455ad9b23b7ac3f7179af45180f278275821cc572c0181f81624a7a88",
+    "vendor/compio-driver/src/panic.rs": "5f89215d6943c357423c171a49c16d410917bd758109e14ac822f1f2d4365852",
+    "vendor/compio-driver/tests/asyncify.rs": "64c9bbb7fc9cb1a7909263857635bf1fb244ffe7f7a86368dc554e51343903d9",
+    "vendor/compio-driver/tests/buffer_pool.rs": "6abfc65b2b54c0c9983244c9b8c34277a790541d7df703c557a7c26248ea4c57",
+    "vendor/compio-driver/tests/op.rs": "2fb7cabc8f9aa08ac85911c04a0ea69b6ab5c55fefdb7fb2564dc4a50e1b92d6",
+    "vendor/compio-driver/tests/personality.rs": "4750d9c4415e47efe2797e8d2cc67c5cc5da9f48e7093553eecee6ad93062023",
+    "vendor/compio-driver/tests/send_zc.rs": "8ff1c94cd74df74c302f5ea8052697e8f488680a9417d0123b59fb3ac7986d68",
+    "vendor/compio-driver/tests/splice.rs": "567f18247f1f733b6b76c7094ef4e06dc98eefd15a1792e06b0b0d0487e01e00",
+    "vendor/compio-driver/src/sys/mod.rs": "6a1eb3b82b063157960f0d07a98113f1f525cd4f11b384250f8b3e2cd9c9565a",
+    "vendor/compio-driver/src/sys/sys_slice.rs": "5439be0c23d1d2c28b437c82dfdc93ed5292fb07322182cf3e0273f46a3e17db",
+    "vendor/compio-driver/src/sys/buffer_pool/fallback.rs": "8c8e8da7bc9fedac1e62637bcc57d280d7295aba45d9632fa3d01b5946c6d305",
+    "vendor/compio-driver/src/sys/buffer_pool/fusion.rs": "5b1cfeaf5c257251266f9a828e8298d8bb3e794e519397ab3607709942611a48",
+    "vendor/compio-driver/src/sys/buffer_pool/iour.rs": "906a6538e60cc0b997278c6bb54499bbc120be6e8056c878709e8fa7c50f0fcd",
+    "vendor/compio-driver/src/sys/buffer_pool/mod.rs": "454e97d6f670f3c1eb3e12310802a73c872e885a0768af40441a5323621fc476",
+    "vendor/compio-driver/src/sys/driver/mod.rs": "f34920a4bc7dc7dbeea4c250adc8d4b6547a48f740cba45065835fbbfc73c6c7",
+    "vendor/compio-driver/src/sys/extra/fusion.rs": "ccef55db2c3b7c72de590e844ce913ae4789f9260eae4052f91996782347937e",
+    "vendor/compio-driver/src/sys/extra/iocp.rs": "b2fe6c1d6e7996b955dc16728b2196fe49a9f53e6cf0b3a3032903a0541070aa",
+    "vendor/compio-driver/src/sys/extra/iour.rs": "8e5439d68e4e26e10dacc4bd6c2f7e2fc3429344082cce0265f794088f02ea8c",
+    "vendor/compio-driver/src/sys/extra/mod.rs": "e18e338b99150e6b3256e27cbb08c380deeb841086d39a8497fec5fdc25bec18",
+    "vendor/compio-driver/src/sys/extra/poll.rs": "1634578fbf1a03f6307d928735b7a318a3eddaf69885864ffa0188152aa5da6f",
+    "vendor/compio-driver/src/sys/extra/stub.rs": "c4b5a9fb2cccd8f25c4b990c543347b9971a42c6c66a55c4852f17adb91445d1",
+    "vendor/compio-driver/src/sys/op/ext.rs": "c84bba4985ce1f1615166e782690fe1a926fff31bbf839236ac8ae69575aa998",
+    "vendor/compio-driver/src/sys/op/flag.rs": "636aa72cd95a53d1dbea0f1161a5c7ba3d6c1e1c6f66c5dbc463ae6b8f400c8c",
+    "vendor/compio-driver/src/sys/op/mod.rs": "611224289f91ae742bfabd48aef6104de78961597590527c0d975df146ad816a",
+    "vendor/compio-driver/src/sys/op/unix.rs": "8db4ebdcf6ca37392a41b846f545c846985971caf1a5afe9dbbe37e4d698c821",
+    "vendor/compio-driver/src/sys/pal/mod.rs": "4edd3b9fec7e86077f8d7868949c40894edd40fcc8542abbc159f9d1b6d89b1d",
+    "vendor/compio-driver/src/sys/pal/iour/mod.rs": "144ed92ae3450a66ac223f778a5bc42a8e5b209e09413eaa9bfb0769d4665f5c",
+    "vendor/compio-driver/src/sys/pal/poll/aio.rs": "4fbe5fe958580f1cbcf975472caff12dba5d833a016813283e1ab48ab9ebbda3",
+    "vendor/compio-driver/src/sys/pal/poll/mod.rs": "68d6081778df7444831f9f364296add6a82ea02bdf20452b67573ebf0e163b30",
+    "vendor/compio-driver/src/sys/pal/stub/mod.rs": "d16cf6b5c876fcd166112f4e994279f1ac14390dbe6656d9443b0b9b39550db0",
+    "vendor/compio-driver/src/sys/pal/unix/mod.rs": "f0cb6a7abc900f1670b51434ae8dfe74d01ab1854f82d3a9e3c52dc8699ac9d6",
+    "vendor/compio-driver/src/sys/pal/unix/socket.rs": "5a8ecd824bbb837f867ed1a0a5d62e44e88021ab3d038a2df16425455e3fe52d",
+    "vendor/compio-driver/src/sys/pal/windows/fd.rs": "644b1d9ad4183636e87855d44206534d835d93ce9ffff3fe2615c207b6f315ee",
+    "vendor/compio-driver/src/sys/pal/windows/mod.rs": "e2b0a151c1d53e25cba013c368ce6cd91bd3bfaf6b712df29971a0cb63113518",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/apple.rs": "68a1238f8cbe5a87e93f22d3bffed0f2f2e1e10910d1d7b376d56a2251efddcb",
+    "vendor/compio-driver/src/sys/pal/unix/pipe/mod.rs": "5a9b16cc90efab9e540473b7f7711119b0ed9ce9e5bb1f817be7ffae94fd95e8",
+    "vendor/compio-driver/src/sys/pal/unix/stat/linux.rs": "1e43d77d5840e627e163ede9d953a5697272fb37b2fb59b728169e94f5de4ac0",
+    "vendor/compio-driver/src/sys/pal/unix/stat/mod.rs": "914d389e31a21fe06ad994f1627a233f92b8aedf49347758051d144c39b7bb7f",
+    "vendor/compio-driver/src/sys/op/asyncify/iocp.rs": "fb501881e678d7572b779d01434e1638cac65f9f7a0dd33fc15b9967bb766e3e",
+    "vendor/compio-driver/src/sys/op/asyncify/iour.rs": "f0138386ac95b4391e60e7a5edee2fb43bce04737de207c3216cb1d95411ec4d",
+    "vendor/compio-driver/src/sys/op/asyncify/mod.rs": "a42da38a53c520fee93cd4ace02d2626d5e9146d3f681f61e9967798a23230a9",
+    "vendor/compio-driver/src/sys/op/asyncify/poll.rs": "2fd08ebb97c033662937061a560c092b91c87f2f18d440913a425ccaa8df2399",
+    "vendor/compio-driver/src/sys/op/asyncify/stub.rs": "67fa472d0a8c163d3a504ef09eb8c9d99f5efd15936fc267c251cb468513f18b",
+    "vendor/compio-driver/src/sys/op/fs/fusion.rs": "93aa38db49a2a502b5aa6eb06c98bce53a5a2c6385803d41d7adc3add7622e52",
+    "vendor/compio-driver/src/sys/op/fs/iocp.rs": "67d5c3c1156e2473653539f1901c4491d9dceec5b58ba6aae187028b9c1d3f98",
+    "vendor/compio-driver/src/sys/op/fs/iour.rs": "7d66eefe3ef65c2b8ed79a433eed07b1c311588fb47a91e08ca34a170f67334b",
+    "vendor/compio-driver/src/sys/op/fs/mod.rs": "88d82281a9a812d20b3e86775e1c4fe7ff24f31da48c45d80c48de55aafde36e",
+    "vendor/compio-driver/src/sys/op/fs/poll.rs": "15e21c92299b382a8224c757e430dd9af2c70efefeaf48f8533692280a007b7f",
+    "vendor/compio-driver/src/sys/op/fs/stub.rs": "7528695b3c7fa365d610c4a792d8a5765d7bada0be1f91e222fa502bee9988f8",
+    "vendor/compio-driver/src/sys/op/general/iocp.rs": "9bf0dc46f5569dccd65ec119e7112aafe292b3a316f2339d7531cdfd89ff1813",
+    "vendor/compio-driver/src/sys/op/general/iour.rs": "23a5e4686da46980f5b4abcf117397a8d349d4aa9b0492ab7a73e0373534e617",
+    "vendor/compio-driver/src/sys/op/general/mod.rs": "107844d28cc8efb8f9bbd16f4fa5e84f8edf305ff15214bfd57d19ccf4170ca6",
+    "vendor/compio-driver/src/sys/op/general/poll.rs": "b1d7b5bda01076c8a173563f31091448fc6673790d361a2668d84a1e55ce85d2",
+    "vendor/compio-driver/src/sys/op/general/stub.rs": "91bbbd37faef4e933e09a6c1a5ed8bf44771c859ff935c3c8c734fbe0739ac50",
+    "vendor/compio-driver/src/sys/op/managed/fallback.rs": "c6cfde306d76354069b71c33f89e5e43c6d8625c73e8b191cd38f0b601da6bc7",
+    "vendor/compio-driver/src/sys/op/managed/fusion.rs": "bf9e5bd6d3860c6305420711ba114b7f1194f6064c8664f23ba350c1e1b28a2c",
+    "vendor/compio-driver/src/sys/op/managed/iocp.rs": "293cc7c6b09f70ecd5ef3a38b78ae544f5001bf9d645933e245e5d474247d620",
+    "vendor/compio-driver/src/sys/op/managed/iour.rs": "90121b5f748d3735d8ce975334793b27edb8d60215cd5282bfb20a7cc4e265db",
+    "vendor/compio-driver/src/sys/op/managed/mod.rs": "5ea4fdefdca2bc885926f9c47ea75f28ad3768e5784e1c01269df7e39b64da9e",
+    "vendor/compio-driver/src/sys/op/managed/poll.rs": "248d95c4452b71bccb96c21d9b254c1e14b28fee78e4a44286b676d92486cd1c",
+    "vendor/compio-driver/src/sys/op/managed/stub.rs": "765fa2a27da0f0c715a80c68136e631f93264349b4ba72e554a052586533beec",
+    "vendor/compio-driver/src/sys/op/multishot/iour.rs": "098859036aeffbb677ab65680ad4bb6adb4ab13cf4a308e25754ec6ed2494d21",
+    "vendor/compio-driver/src/sys/op/multishot/mod.rs": "98e1366b6aeff02432a21b89a44de89f9d9f1e446f003c16baf574c7e030c52b",
+    "vendor/compio-driver/src/sys/op/multishot/poll.rs": "771d16760fc7c774d6cdd9823d732c2d4f6973cfc364961731025ecbb58c70f6",
+    "vendor/compio-driver/src/sys/op/multishot/stub.rs": "6bd523e9638ddb1f4ebc3928cd2e9b138a785ff9b19c8755dcf6be3358afc083",
+    "vendor/compio-driver/src/sys/op/socket/iocp.rs": "1228f7be905a56e5e0625c809773f1f3f717a55dbb6cf1459d57cc5b96366350",
+    "vendor/compio-driver/src/sys/op/socket/iour.rs": "183c51585bfe771934d47dcee4d1aa4fd1ac6fea711f21d8e820cc52e7b42e5f",
+    "vendor/compio-driver/src/sys/op/socket/mod.rs": "b8f76af82e890b5a34c07435ff8f3d792c2cc3bd3823e9dce19facb93e34710f",
+    "vendor/compio-driver/src/sys/op/socket/poll.rs": "5dcdeb20f2cd9c8153dff15505e06de157137c80947ba96269eb5f6f0a56a53c",
+    "vendor/compio-driver/src/sys/op/socket/stub.rs": "b7609e77b2e7984a0895f037434762591ad344a39c17768f9a4e567ac1de1997",
+    "vendor/compio-driver/src/sys/op/socket/unix.rs": "f4a31c3bd5bcf481cf9b5039d5899a5de3129e9362e424e0d60e89b4d175ad78",
+    "vendor/compio-driver/src/sys/op/zerocopy/fallback.rs": "7d0a88aa00a7dcdff42b1017222c79ecff838ee9eba0a857b5774537aeed304d",
+    "vendor/compio-driver/src/sys/op/zerocopy/fusion.rs": "28221347c35e085bb9b4209bac921c60ef5c52bdc42fc02a2f0a3c2594b2ba19",
+    "vendor/compio-driver/src/sys/op/zerocopy/iour.rs": "1842c674bcd2991d54d811279adf2a8013e255f41c86c735d93ee2ca3ea7f837",
+    "vendor/compio-driver/src/sys/op/zerocopy/mod.rs": "44cea33d635c0a9be577bc56b3879bfe223ff8a5292736bac9c5593b8d269136",
+    "vendor/compio-driver/src/sys/driver/fusion/mod.rs": "d775304ab0900ae4878573cdcca63bb3ce8f02f6d209ab943366b0347d571fc0",
+    "vendor/compio-driver/src/sys/driver/fusion/op.rs": "11e96dfad2579d22c5d58583fa1ba207e91ed9ab0384ac144c71f576a3daa08f",
+    "vendor/compio-driver/src/sys/driver/iocp/mod.rs": "c6d16694319a5232e1374571a262462a0ee536a82d2b70d71e9dfc8041da852f",
+    "vendor/compio-driver/src/sys/driver/iocp/op.rs": "de10b58c5c3fc5613957f7b756b895b5d44aa45d3c8fbb5269d1e3d5791e4e02",
+    "vendor/compio-driver/src/sys/driver/iour/mod.rs": "e196313b97bc117263d64f3f5ed179e0b1fc6c7f954d3f2fbc0343db10e9094b",
+    "vendor/compio-driver/src/sys/driver/iour/notify.rs": "123f6d78c841606558d84a8ea2fa3104f3b6718d22f31eb3a62d66d42bd46a74",
+    "vendor/compio-driver/src/sys/driver/iour/op.rs": "6dd837619a46bde10f9c458972fa3c776aace81b73a42d6da8adadd907757f8b",
+    "vendor/compio-driver/src/sys/driver/poll/mod.rs": "21c30926d3a25752276a74aca7e5321871a4992d80e7d84a605641593ce009a5",
+    "vendor/compio-driver/src/sys/driver/poll/op.rs": "6ff0be7452e5179037154984602c33726194a0fae05bd40f801dc1f875637d72",
+    "vendor/compio-driver/src/sys/driver/stub/mod.rs": "ac8a51a457c613dbce081365ffcb5fd710948edd8a52f7a4204533c5ed48d3d7",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/global.rs": "7f54f2dfb480bd424760a3cfe67706a94918e0ac4c5d468779d6ea2ed9a03fb3",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/mod.rs": "a8c7eb269cf2329c4ba94baad8035a374c7888c1e29e98a666071b89ac24a913",
+    "vendor/compio-driver/src/sys/driver/iocp/cp/multi.rs": "943a0fb76b775aaccee757ede588f1bba4823042b11a6b9e6bdaba071f3cce6c",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/mod.rs": "f90da192a358c09173d27ba389a807956107c4fb409feacbf4f976ba70aafe56",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/packet.rs": "0d53663621b4584c69cb9ee7e339c24624b7579a0f71e89dd8709668c206f17d",
+    "vendor/compio-driver/src/sys/driver/iocp/wait/thread_pool.rs": "a31b51ae4c247cb789447c52d30bac33f92a76802fa56bdee64c1919f9c2e040",
+    "tests/cpu_contract.rs": "96832ffd942c5966f6467c1696da924ba9e182d927bd9a64d3c1f320dbb1e304",
+    "tests/disk_publication_ledger.rs": "0e05eb5b762a930ddbcfc8845615b9a4e1541107cd458c82c9958b25fd6932ed",
+    "tests/dynamic_budget_contract.rs": "ebaeb7b36a2386811762636da4fd5346e6374ea33ad1da152735da9156832aae",
+    "tests/foundation_contract.rs": "8e5169d9507856d1279cb69c8425c2006735e867ae7305d35b0805f82348cafc",
+    "tests/helper_capacity_contract.rs": "17e0d3681a7b4f5f8eb19af1f5d541a69b573a6fab2f9c16d93a6e86ecf94dd7",
+    "tests/helper_contract.rs": "cb25c16f69db6515c6c93150c76ada2a6a3dad084974f1f1a99ce8dd2177da21",
+    "tests/io_contract.rs": "486c8b774e38b4b7e2ec542dcb84367e469c9224b9ccacddae19e5b5c7844ca0",
+    "tests/native_codec.rs": "62d898d9e0424de2735c7f86511a3977b7782a97a4db92839d5a01adb1984870",
+    "tests/observability_contract.rs": "0fb4edcd27407d422ac20c9064cf8217672694cfe00f44d9640e9dd3847c9e62",
+    "tests/replies_contract.rs": "58fe13dde69887003b4c0bd0660f0e7117ea3791a554891030a4bff8967ffb1e",
+    "tests/resource_contract.rs": "36e8cca00f5a000ba4e3c0268b1dcbb48f8292f2a951d9c8f581528e0c2af20b",
+    "tests/routing_contract.rs": "8a5832c859382480f5a891fd0fcb58c050078f19f7dae6f2bc132717f83e1842",
+    "tests/runtime_contract.rs": "26bba0cfa3d4c3b94267fca9b344969980722b469e610a6eeb14de5b6efb13b8",
+    "tests/runtime_permit_contract.rs": "331e2734b08d389f2ac18dd697e0fbae74ea49b77f67c322267afc9bba0995a4",
+    "tests/semantic_group_replay.rs": "bcf5e797f9a96ec332041b270733720ccfc87b02cdef216340be01158395ae80",
+    "tests/shared_buffer_reclaim.rs": "5ffbc6ff74d8d1c9cd4dbb1cc4ea192c92ce95d81991380f6fb0c5658ae93dcf",
+    "tests/state_codec.rs": "0ce33235a43769fa73bba85b14dc73dae86b5ebb1ddf2e248beed77102389030",
+    "tests/storage_encode.rs": "85cdd3d707e4da0abc64ac8d0f1cf1fd60be2f29009145d226936123177c89a9",
+    "tests/storage_envelopes.rs": "0050cb4884a43be7af63c5045b1bd80d431b844e46ce97511d963cc29524f3d9",
+    "tests/storage_identity_boundary.rs": "190860a32542489617f62cdfce6e7282f4e475329baf0b92806eb9080ef60323",
+    "tests/storage_owner.rs": "25480c286e72bdaeef362a7a6a4bd5e589c3e9d0da516b2d086f0d478e33eb1e",
+    "tests/storage_reducer.rs": "1d93a4a2f57a2bcff7b2b3d7b3a8443c5a998993496b1ada4066f49f7ce43735",
+    "tests/storage_root.rs": "871e036a8b6d1187ca637e9fbe49aeffb95972c9711f56afe3f5ed0ed2fa01ed",
+    "tests/transport_contract.rs": "bec37b23a9f315b9b5c7514bd8767763c81cba121a3a950ce237320a500c073a",
+    "tests/worker_config_contract.rs": "57f0dce6c652e5c0eadab8dd9fd8891809c079b3ce1e0db25a77bd7a5c29fe21",
+    "tests/support/storage_fixtures.rs": "0c842d32dd17253e87d63ffe0c6f0e44cd309b5af1319f03aafb538b54f480a1",
+    "tests/fixtures/kas-17/burn-state.hex": "ccebe5a1f9a2ce1bda883d408cc846fdbeb08aff1bcae1f37b05f6f43a06895e",
+    "tests/fixtures/kas-17/checkpoint-expired.hex": "f898d54112c34eec3db6b2d36f4f471ee974eb677a88aa981600736ba296a705",
+    "tests/fixtures/kas-17/checkpoint-five-modular.hex": "88192279ed507a2950cf81fd734f45485adc2bd1d3c437d8599e05d770c0df8d",
+    "tests/fixtures/kas-17/checkpoint-initial-epoch.hex": "2332453dd4b9c41888dcd1b969d2ed8fd9e0531e46d530ccd1b6c8a1a657a495",
+    "tests/fixtures/kas-17/checkpoint-same-time-empty.hex": "faa4e2a9c009e611a0efcc1b523768dfd394dfed0dc58fb9ce13aa778f134682",
+    "tests/fixtures/kas-17/old-checkpoint.hex": "afefab28216e18dd715ea0b590492ef10fbdc5452ed953dbb6aa87de1edbcae1",
+    "tests/fixtures/kas-17/old-state.hex": "8db6a0fac0ea64819e4cd5d06b5ed177689e4b9789727c2096ca26562fe073b7",
+    "tests/fixtures/kas-17/referencing-state.hex": "ea58aeb9554d33a05a0fff22dd8cd72a80e66760d233972dab87abaf1bddc309",
+    "tests/fixtures/kas-18-inventory/inventory-1-burn.hex": "eb27112ca3e3d697fa33d7128e35c8629093f3dd8dc94ff3478e4dd4fc3b09b2",
+    "tests/fixtures/kas-18-inventory/inventory-1-checkpoint.hex": "aba924c0c0f56858a946a1307659190b427e8c6c336fd72209812163eef72234",
+    "tests/fixtures/kas-18-inventory/inventory-1-final.hex": "dda7a3016b2bef464472d346ee3418c1bf40a33f0b3a21979fbc3228331f135c",
+    "tests/fixtures/kas-18-inventory/inventory-129-burn.hex": "801e20d83b14d90a76ad938dae84ed49f81450780dddffadbd4b610bda2c362e",
+    "tests/fixtures/kas-18-inventory/inventory-129-checkpoint.hex": "04ef4da54dd88e0e46152799f7584a01cebf9f008893c3a373aae5517357bbf3",
+    "tests/fixtures/kas-18-inventory/inventory-129-final.hex": "58c7fe5ad3887309dc0af8cb715e4642036eecfefdd3224dce08ce538b3be2db",
+    "tests/fixtures/kas-18-inventory/inventory-2-burn.hex": "b0abdf6a7237fd27ac1713d4a75e18d1f893f276968108637f6bc7fc3eda178c",
+    "tests/fixtures/kas-18-inventory/inventory-2-checkpoint.hex": "aba924c0c0f56858a946a1307659190b427e8c6c336fd72209812163eef72234",
+    "tests/fixtures/kas-18-inventory/inventory-2-final.hex": "9ef8981cc23436a917627b3006f40c2bb13231fd3a08eaaffd4cf99f966d318d",
+    "tests/fixtures/kas-18-inventory/inventory-512-burn.hex": "eb7792fd9500adc9def5ee60e79baac2c09340f4d0e8abb9dcb6300dd00e1a14",
+    "tests/fixtures/kas-18-inventory/inventory-512-checkpoint.hex": "2700007f40a97d68865c9023ff85ffb2f2c1cce4d27a71b6316c6bb180320238",
+    "tests/fixtures/kas-18-inventory/inventory-512-final.hex": "aa303ab3ece9198f1f060931c666be038b8dff370ccb29faee0ce7093b69869d",
+    "tests/fixtures/kas-18/active-state.hex": "7bc8e50932c8e647548b3924354fd1651f7eddf5efb77f92417c131ca9a19ec8",
+    "tests/fixtures/kas-18/checkpoint.hex": "afefab28216e18dd715ea0b590492ef10fbdc5452ed953dbb6aa87de1edbcae1",
+    "tests/fixtures/kas-18/intent-state.hex": "7282cce88374ef693a9025301358cef0665222ed9067cc25293c5f2d06c1c9be",
+    "tests/fixtures/kas-18/old-header.hex": "8942db29801b103a32212bbd21dfe52ef4dbc52ed439c9dad8fe540411dad65d",
+    "tests/fixtures/kas-18/old-seal.hex": "f58c9d4cb1b4bc1e0d4d47bdd0ba9b7e0089196637fd0e8410494e84350b59fb",
+    "tests/fixtures/kas-18/old-state.hex": "8db6a0fac0ea64819e4cd5d06b5ed177689e4b9789727c2096ca26562fe073b7",
+    "tests/fixtures/kas-18/second-active-state.hex": "74e5aa4a048384cbd498357d361ac031dbf165f780477691ef3424dbf615dcbe",
+    "tests/fixtures/kas-18/second-intent-state.hex": "67bc9e5c07bb21855783f55cd1e65719d0c9f936f0facb9dad834e91029f40a9",
+    "tests/fixtures/kas-18/second-old-seal.hex": "5b1b2e6eaf206ffc06dbf92f2567973894601787a3df0cb276894d878f8871da",
+    "tests/fixtures/kas-18/second-successor-header.hex": "e86eff87e4c8096699af699f316610524ced34ab00eaec96f4b3bcda314ecb86",
+    "tests/fixtures/kas-18/successor-header.hex": "850c8eea852fd5584846661fd27daaf0d212900ca5cebbd1321a10f6f1d01be2",
+    "tests/fixtures/kas-56/java-large.batch": "f039f3c25504bede47828d475c7a95433484b673a969d0061f1a2201a5d569e0",
+    "tests/fixtures/kas-56/java-lz4.batch": "49d61f1ed8bf0832756093056a87aedf2f9ab8714615f5d826c3595c22ed4a55",
+    "tests/fixtures/kas-56/java-none.batch": "b606bd558ac774e2241d6b022ffbec77ac6b4c14cadf22ed99b9194661379f28",
+    "tests/fixtures/storage-v1/commit-seal.hex": "f0b3d2bfa206ca8e576b3bef8c7d1f22889ee2f9db5a8ac932ee9fd3a6358979",
+    "tests/fixtures/storage-v1/coordinator-after-completed.hex": "76efa920fb13aa5858584abcfebeef077d70ce3257350a1b3980963b089cdf40",
+    "tests/fixtures/storage-v1/coordinator-after-issued.hex": "11e5d0c2058e761ec9a08b0596c7e9f18a11d9d437565fca7b8d0b4994a752e9",
+    "tests/fixtures/storage-v1/coordinator-after-standalone-deleted.hex": "ccc449bd3fbc8a58d0d715c771f0c80a2c5e9ae4a4ed50b51e5127882a66a2eb",
+    "tests/fixtures/storage-v1/coordinator-completed-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-completed.hex": "1b5299fb4dc88c03fffb1505bdbc2081dd2de1b01fcbdf1e7f6f4a7dce424929",
+    "tests/fixtures/storage-v1/coordinator-deleted-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-deleted.hex": "f38d8a9bf2e2b98c1c8e30e64c5933d9b9f5102332fe57b9dc5307b62329dcb2",
+    "tests/fixtures/storage-v1/coordinator-final-snapshot.hex": "ee053fcaffa8301e43a2295e48e9f84118e0055db96f3863ec8c076cddc4e909",
+    "tests/fixtures/storage-v1/coordinator-issued-again-key.hex": "1f521c466064badf42fca6b7065d83a0a14dab4bb4e0789fa8d9f17c1cf3eb39",
+    "tests/fixtures/storage-v1/coordinator-issued-again.hex": "e4109a4f283adcd4cdeb8c8a00123882dece0e2aa2927b0796432611c50bb308",
+    "tests/fixtures/storage-v1/coordinator-issued-key.hex": "1f521c466064badf42fca6b7065d83a0a14dab4bb4e0789fa8d9f17c1cf3eb39",
+    "tests/fixtures/storage-v1/coordinator-issued.hex": "6f7d0c004ca31381948c78ce72e284a91f06c7280a4a36bd5763d16fb0165cca",
+    "tests/fixtures/storage-v1/coordinator-offset-commit-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-offset-commit.hex": "ecf2c90a14311bfeabe2cab22def29a9c614627c15de0d8e444e033a4236dca3",
+    "tests/fixtures/storage-v1/coordinator-offset-expiry-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-offset-expiry.hex": "175fd07f73499a201f399218d51cc39ccfb2e74823262346c620350d9e388137",
+    "tests/fixtures/storage-v1/coordinator-offset-recreate-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-offset-recreate.hex": "2baa4108e6fb4294ab3ff47fa827635f285355d6a86db72031f26cab05a53f39",
+    "tests/fixtures/storage-v1/coordinator-old-admitted-commit-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-old-admitted-commit.hex": "7ddab3f5853b787e9e5995a5815a5ce76053cd7cf145b536bc8e19dc0affdaf3",
+    "tests/fixtures/storage-v1/coordinator-standalone-deleted-key.hex": "3e98ab3e3916c5453e741b0d4ca59fa630141b8361b08199dab6b2ba6e6a3b17",
+    "tests/fixtures/storage-v1/coordinator-standalone-deleted.hex": "3950608faa7def10d83daec1604ca48031f64fa5ff73d9c0bcb01a171ceed4c2",
+    "tests/fixtures/storage-v1/coordinator-standalone-vector-key.hex": "3e98ab3e3916c5453e741b0d4ca59fa630141b8361b08199dab6b2ba6e6a3b17",
+    "tests/fixtures/storage-v1/coordinator-standalone-vector.hex": "d38ce958e22e126454e4ee82987d17c6eeffa04c6d05a97b6f5512f463741e5e",
+    "tests/fixtures/storage-v1/coordinator-terminal-key.hex": "d7a9b45654005647a62709924b01e1ae4a047cf8130ff360e3336f53cfc572cc",
+    "tests/fixtures/storage-v1/coordinator-terminal.hex": "f06e1a175aa7810a452ed290ddd36c64315b87c9e35b323b28146d91b2a74672",
+    "tests/fixtures/storage-v1/coordinator-topic-fence-key.hex": "467e396e6ef5bf0030e7a096a28dcf6e9b6387a5fabf64d5b8b7db497f4f27a9",
+    "tests/fixtures/storage-v1/coordinator-topic-fence.hex": "fc1f33cd9c9a995f74152151209d6041a84b6cfb715026836c35090bef64dda2",
+    "tests/fixtures/storage-v1/empty-checkpoint.hex": "5acc45163a4d17ef7729b3d06e652ec5e7f3eddd815710cc7010e10e45f3b31c",
+    "tests/fixtures/storage-v1/epoch-frame.hex": "73a72c79228bba120790c3676063626b3417214ad10b1cc0035c8cba0e136044",
+    "tests/fixtures/storage-v1/epoch-sealed-segment.hex": "37580158d76d563c9b120d824e7a82072326f8747e6552320238e560c26f8115",
+    "tests/fixtures/storage-v1/epoch-start.hex": "37bdb5ea3385d8000221371b45f9f9e614e339797852b492f54c5e8e3bc1b19d",
+    "tests/fixtures/storage-v1/fresh-partition-state-payload.hex": "80a7276af2da70e336aade7e5c8a990be1e0e6cc7da11e39e2bf907900cdf855",
+    "tests/fixtures/storage-v1/fresh-partition-state.hex": "12ceb0a3ba7d82ef9966486abeab305628be75a6b3ebd91777873faa3f48a6c8",
+    "tests/fixtures/storage-v1/internal-checkpoint.hex": "98361f47493c1b33c6ab41980aa6a00510a2aa802f31e4bc7093458b54c29aad",
+    "tests/fixtures/storage-v1/member-65-protocols.hex": "c667d48ce0f0e63c42c5154de096504c4ed0060dd498b8f474c75dbb78e024d4",
+    "tests/fixtures/storage-v1/native-activity-java-lz4.hex": "65a74c1ee2f272a33cf3609237f21971befa23e94a60a9b20c0ec17a38fc7ab6",
+    "tests/fixtures/storage-v1/native-activity-java-none.hex": "cc28cc8233f9441b859895181733e2c8de7f50b035ec008e56d5804041cdec3e",
+    "tests/fixtures/storage-v1/populated-checkpoint-payload.hex": "594904694bf29365b90552a7f86e253ab0c2c904e73de2e34e74fd371d64d4bf",
+    "tests/fixtures/storage-v1/populated-checkpoint.hex": "c30060947b7fa8a8c4316870407b34bdc3896c0978d17ba1caaced0a6f4f2bd6",
+    "tests/fixtures/storage-v1/producer-activity.hex": "47ed8d25740deb51277f3325a87d3c057317350399e02355a94c89aafd9c786e",
+    "tests/fixtures/storage-v1/producer-expire.hex": "d5d6f440912b3e2b34683521ec09a1564cdfec37c056eb855d0d060fa0d5a196",
+    "tests/fixtures/storage-v1/projected-empty-epochs-checkpoint.hex": "d4f8a0490e55c7b1211865f364eefd73e5427dbabb72090d1331532bc4fb4f67",
+    "tests/fixtures/storage-v1/qualification-creation-intent.hex": "ffa6b025d41a8d5ab493cbdd7af94fa8eb301ed3ee90832877e7ba46066f8809",
+    "tests/fixtures/storage-v1/seal-frame.hex": "b6acd415f92ee0c5da834cab9eef7b05f6a1707c22107ba9dd3874311933d92b",
+    "tests/fixtures/storage-v1/segment-header.hex": "040609e747758d1a074bd81a4787301e8e83ce133a3a583b8959a43c0ce5bde1",
+    "tests/fixtures/storage-v1/snapshot-header.hex": "c11bd2ecc8d642dbda99d62f5d486d300205bbd5de955c153f76b15db5a9381f",
+    "tests/fixtures/storage-v1/two-epoch-sealed-segment.hex": "ba4fafc38fcdc489b4c5a04a5a55ee3a54ebdf45d8d24fe53fdd4ff4a39d2a14",
+    "tests/fixtures/kas-18/retained-checkpoint/lz4-burn.hex": "c3f10c5356349a07d3ff4fc9977bdcc7ae368524caa40f9a6cd553d2e9af6fd6",
+    "tests/fixtures/kas-18/retained-checkpoint/lz4-checkpoint.hex": "874862fee06af0e69d9001fb1375776dc83a019c6ee952338938f3dd80d13936",
+    "tests/fixtures/kas-18/retained-checkpoint/lz4-final.hex": "6a18c45ac042bf7aee4fd7d10410e04ba3161ddfd0fd58d03a995f515ded9634",
+    "tests/fixtures/kas-18/retained-checkpoint/lz4-old.hex": "3f050f227c86abcd0b8b90e10bf28f5b61bc4e2e1140985152037ef5e97d1037",
+    "tests/fixtures/kas-18/retained-checkpoint/none-burn.hex": "ed03259fbc01e8c1ab5d0dba6c308ff8cda804c3e4cd000bf116639b9c039249",
+    "tests/fixtures/kas-18/retained-checkpoint/none-checkpoint.hex": "1dd061245d4973c45878db17747555e93dbfc552d115bee688d70a5f639a4429",
+    "tests/fixtures/kas-18/retained-checkpoint/none-final.hex": "6755e7ffc3702233640a3de383b534f13379c6378ec000b6d574fd5e440b3100",
+    "tests/fixtures/kas-18/retained-checkpoint/none-old.hex": "4a866ac33643c2bc5ab757ab884602330f051ce7415ee6f7e60dcc2ce98da173",
+    "tests/fixtures/kas-18/sources/lz4-client-0.batch": "088c912d6d07a7870720ade51c4a65502d51de851afdca0c0558900dada6cb46",
+    "tests/fixtures/kas-18/sources/lz4-client-1.batch": "bbf29212ea1abd61748736b717e8d0db95500fd8fdd73cd1ff637eefef3c839c",
+    "tests/fixtures/kas-18/sources/lz4-client-2.batch": "06fba45e7b6c466198ae50d9503918060302f40c45d3b1441dd1375184659766",
+    "tests/fixtures/kas-18/sources/lz4-client-3.batch": "056cbfe9162a0cbda8defcdf693c6c1a9b333e2c51f9135aa0ee860642893e30",
+    "tests/fixtures/kas-18/sources/lz4-client-4.batch": "1731ad5991f88af46b229deefb82141138ab4e3efa6cc93f1b8dca79ff6b37b3",
+    "tests/fixtures/kas-18/sources/lz4-client-5.batch": "f2349ecb41be29b44cf1999736807f50ef4d6eb58848f26dc6b4fdad81c3f59c",
+    "tests/fixtures/kas-18/sources/lz4-client-6.batch": "55173cfb017522867db38c70345b84173708c2aebb63e802a67dc26fc0d3588d",
+    "tests/fixtures/kas-18/sources/none-client-0.batch": "91640b9a3da008ab2ae97712cd428c8894c97a1c1789d06788f7df7bd7431926",
+    "tests/fixtures/kas-18/sources/none-client-1.batch": "7ed2d0f37616851fca32130c4def6f38714f631f58e0bd7958b24fda59b14ca0",
+    "tests/fixtures/kas-18/sources/none-client-2.batch": "b937560287bd8aa00de61122d9c5195686547fd5aad8741114d2b23c2c785b94",
+    "tests/fixtures/kas-18/sources/none-client-3.batch": "7da6f0d13da343b2c6222bc7f456d13198e827c789d60d1b308a3a1f6f9dd256",
+    "tests/fixtures/kas-18/sources/none-client-4.batch": "06f9b262d94fe2bcb1cdb6c717ef3bc1cd4215b1e771b2dd1922f5f915c002b0",
+    "tests/fixtures/kas-18/sources/none-client-5.batch": "200068a5b7b77df935743b46cc1f64814ac17aef0a458f7bac38ef45b617d574",
+    "tests/fixtures/kas-18/sources/none-client-6.batch": "6f860a887727cedfc7de4072f96b802110f2e4a91828f32fdd18732df6018c11",
+    "Cargo.toml": "2bc95236a289cd3f3d72827828eb37b708a0816ec7671959e5b1b481f6428c2a",
+    "Cargo.lock": "7e05877931fa2690f9ac90bdc4ffe245bdb929260b1b9c94a04d6ab61c0e1fc7",
+    "tools/produce/java-artifacts.sha256": "9ef7afab20901148f6e16ea16af9aef3f2d3d45be7a7ce7865759ac53df52aa5",
+    "tools/fetch/Fetch.java": "3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca",
+    "tools/produce/Produce.java": "ea15a8e3d86491f27e15145d412972fbb9708c0ed129ed170546eafa459ee97b",
+    "tools/seek/Seek.java": "c51412ddf6a02ebaa6cb61a92189da64716665d0b5f80849bb073bfda16a8318"
+  },
+  "artifact_sha256": {
+    "target/debug/deps/kascada-07c43374dd3a3027": "0d89f15a3bd549e12a8359a775399b6e85e642bdfefaf05f74969cc6450502bc",
+    "target/debug/deps/transport_contract-1089637fecdd17a9": "b2baeee2abc26f2e982bf4013cc4754fcbea6f6701ce9914acdd180a8c495533",
+    "target/debug/deps/resource_contract-de31ed73294029e6": "8632a62a07d81296a4debb68bda4007ef6020e7b0a210e8d8e126b9b9036c6d2",
+    "target/debug/deps/replies_contract-3e001fd154343365": "0a54b19a6a9e60b6b2267b120c0d417eb135ed118bde844d3ee9c45bdbfa0ea1",
+    "target/debug/deps/routing_contract-9e36e682f75783d7": "be58147df3f4a744ee0ebc229b51c738d3408065479333e95c0be89713aba31b"
+  },
+  "direct_commands": [
+    {
+      "backend": "polling",
+      "test": "bootstrap::tests::produce_tests::kafka_produce_real_java_default_budget_diagnosis",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/polling-initial-kafka_produce_real_java_default_budget_diagnosis.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::kafka_produce_real_java_default_budget_diagnosis",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "polling",
+      "test": "bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/polling-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "bootstrap::tests::produce_tests::kafka_produce_real_java_default_budget_diagnosis",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-initial-kafka_produce_real_java_default_budget_diagnosis.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::kafka_produce_real_java_default_budget_diagnosis",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "bootstrap::tests::produce_tests::kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-initial-kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "bootstrap::tests::produce_tests::kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-initial-kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "bootstrap::tests::produce_tests::position_tests::kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-initial-kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::tests::produce_tests::position_tests::kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest",
+        "--exact",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "protocol",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-protocol-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "protocol::",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "readback",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-readback-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "readback",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "transport",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-transport-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/transport_contract-1089637fecdd17a9",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "resource",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-resource-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/resource_contract-de31ed73294029e6",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "replies",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-replies-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/replies_contract-3e001fd154343365",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "native",
+      "test": "routing",
+      "exit": 0,
+      "log": "docs/evidence/kas-22/native-routing-direct-initial.log",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/routing_contract-9e36e682f75783d7",
+        "--nocapture"
+      ]
+    },
+    {
+      "backend": "polling",
+      "scenario": "actual Java repair1",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/polling-java-repair1.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "actual Java final",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/polling-java-final.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "actual Java repair1",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/native-java-repair1.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "actual Java final",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/native-java-final.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "bootstrap direct initial",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "bootstrap::",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/native-bootstrap-direct-initial.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "polling-java-review-repair",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/polling-java-review-repair.log",
+      "java_sha256": "intermediate hash not recorded; only subsequent nonnull leader assertion differs"
+    },
+    {
+      "backend": "polling",
+      "scenario": "polling-java-review-repair-final",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/polling-java-review-repair-final.log",
+      "java_sha256": "3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca"
+    },
+    {
+      "backend": "native",
+      "scenario": "native-java-review-repair-final",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_fetch_actual_pinned_java_seek_poll_preservation",
+        "--nocapture"
+      ],
+      "exit": 134,
+      "log": "docs/evidence/kas-22/native-java-review-repair-final.log",
+      "java_sha256": "3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca"
+    }
+  ],
+  "logs": {
+    "docs/evidence/kas-22/fmt.log": {
+      "sha256": "4349296b808d516b6533122b599d91084bc9713a2ce5a1a8c058ad5771456de0",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/check.log": {
+      "sha256": "4c4d68e83725f467220ed1db736d90e21a09609c7f39d87be6e7859ea62b91b1",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/clippy.log": {
+      "sha256": "825e6b754866e07918c32ddf87a3bf54a14756b0d7026e6e4164ae3491e72674",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-bootstrap-qualification.log": {
+      "sha256": "858d6509a3b071ee21a7b077305b2c4471c0be4b0ece8902ae9059fda285fe9c",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-protocol-qualification.log": {
+      "sha256": "0c08e5e30a43eb321aa28aed44882e1dcdfd49d552d7759e2d6cc7b28f4490ef",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 478 filtered out; finished in 0.00s"
+      ]
+    },
+    "docs/evidence/kas-22/polling-readback-qualification.log": {
+      "sha256": "1c1ef42eb41452583e459a7bddb552b3b1a3b619402011d883248e0c279b5155",
+      "test_results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.10s"
+      ]
+    },
+    "docs/evidence/kas-22/polling-contracts-qualification.log": {
+      "sha256": "d1ed50953d0f8dd5f3c05044f0150d9bafa62cb6970c4c357cc435b3a7662a1b",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s"
+      ]
+    },
+    "docs/evidence/kas-22/native-bootstrap-qualification.log": {
+      "sha256": "e61d326c3c4dff39a84562b8950913bbd61713a4d7974629911917c679bd73eb",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-protocol-qualification.log": {
+      "sha256": "aa6c1d6fca44c24325dc454dc02bd6f5ddcc56b07ee538b70e971e6a98ceed64",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-readback-qualification.log": {
+      "sha256": "3b12666a3059da018779de58fb7e1fa701e997b7c6f8ccad03714fc13e282102",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-contracts-qualification.log": {
+      "sha256": "24c23834db9e5a537b6de765e38495524b76f6a3093b06ac1af69934b4793d11",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-bootstrap-direct-initial.log": {
+      "sha256": "25cb810f0c537b710681c076578381ab98c91263333dc0e0296545927e0c3e88",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-initial-kafka_produce_real_java_default_budget_diagnosis.log": {
+      "sha256": "30bf571aa2c630a37bb4984161864e08360f19225302c71f486bab08259ff735",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 10.90s"
+      ]
+    },
+    "docs/evidence/kas-22/polling-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log": {
+      "sha256": "48d649e5e75ba1e84d1e82ae4ec23f3681bda9738afcbd465840261c0ce4aea6",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 6.46s"
+      ]
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_real_java_default_budget_diagnosis.log": {
+      "sha256": "587ec09ee3cd3d96d20d75ea0b0550a83fd4c3c18a6b57e83deea126c09c44a4",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 9.82s"
+      ]
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits.log": {
+      "sha256": "509fec1ac13358f31edd9b24b7e8230b4647830c1151f44ff4397e4f1b4b14cc",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.36s"
+      ]
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold.log": {
+      "sha256": "d29bc47698f29cc71b95b3e94453b0db4aaeacfdb4e984464c976b7b6f0c44ac",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.33s"
+      ]
+    },
+    "docs/evidence/kas-22/native-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log": {
+      "sha256": "0ab6b80afe9691495aae86a599f3f63189d1b30036962ca7afc4d1f2306ca49a",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 6.09s"
+      ]
+    },
+    "docs/evidence/kas-22/native-initial-kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest.log": {
+      "sha256": "cc5c4628377556c872f17d362d4926cd53e7576241241732d435aa1594367ce7",
+      "test_results": [
+        "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 487 filtered out; finished in 0.07s"
+      ]
+    },
+    "docs/evidence/kas-22/native-protocol-direct-initial.log": {
+      "sha256": "b6906899d7012044032eb33252a3c8689d5443828ecdc9409f0b02cfe2ff3c51",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 478 filtered out; finished in 0.00s"
+      ]
+    },
+    "docs/evidence/kas-22/native-readback-direct-initial.log": {
+      "sha256": "0479c24bc588421b21d66d5c550cbcf5acba945ce16181d91a2690911db88c34",
+      "test_results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 485 filtered out; finished in 0.09s"
+      ]
+    },
+    "docs/evidence/kas-22/native-transport-direct-initial.log": {
+      "sha256": "8124d85952c12858d1bf76d401eed54514c60f4f64bdeb5b5a799c6ad284d2dd",
+      "test_results": [
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s"
+      ]
+    },
+    "docs/evidence/kas-22/native-resource-direct-initial.log": {
+      "sha256": "1370bed4b7eef5c9e577cc4976e2d184106080cbb2a63644ae1c189166221c1c",
+      "test_results": [
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s"
+      ]
+    },
+    "docs/evidence/kas-22/native-replies-direct-initial.log": {
+      "sha256": "ff9427da262afe8c01d50c673d65c179261ebf987097523215d1085d134eb6bf",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s"
+      ]
+    },
+    "docs/evidence/kas-22/native-routing-direct-initial.log": {
+      "sha256": "82c8cb9fd051845a5e2ba72b53092e7912d55b2df0eadf32e5e7a22313cfd58d",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s"
+      ]
+    },
+    "docs/evidence/kas-22/polling-java-repair1.log": {
+      "sha256": "aadb9b1fe958b1b9e8ce65ff376f806d8bcef895af3d8ebd6c31f44797f67b62",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-java-repair1.log": {
+      "sha256": "d9be41dfa4cb39b474c06b615a552ef5f470a5bcc47962f6abfe70a4cc314f80",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-java-final.log": {
+      "sha256": "f4d3e706cc67c2baa73f02e76ef63a307dc2ded2ce6950bab0bbdb25576b7298",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-java-final.log": {
+      "sha256": "53261d097063323ca25e84549db045294a3166bb31a61160f06e6e4a4c1154ed",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-java-review-repair.log": {
+      "sha256": "18cf581f5ff6bcbac263df62b389a2ee1fd8bcbeda51040dd654ce134d439c36",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/polling-java-review-repair-final.log": {
+      "sha256": "995ef16e38d07b01aa01a11fa5172223f066226c3553f60228f08baea0623dac",
+      "test_results": []
+    },
+    "docs/evidence/kas-22/native-java-review-repair-final.log": {
+      "sha256": "7222e87e54d5600ccb30591175ea5dfbe682f36737e7feff90aeea78518b3bb1",
+      "test_results": []
+    }
+  },
+  "initial_fixture_source_provenance": "Initial and repair1 Java source hashes were not captured; preserved compiler/runtime logs and README describe exact fixture correction/instrumentation deltas. Final Java hash is recorded. Rust artifact/source inputs unchanged throughout.",
+  "completion_inventory": "34 unchanged bootstrap outcomes/backend (includes two no-op child entry points), protocol10/readback3/contracts51 per backend; enhanced Java attempted and failed on both backends",
+  "final_fixture_source": "tools/fetch/Fetch.java",
+  "final_fixture_findings": [
+    "Latest reviewed fixture attempts all four sessions per backend and requires original automatic request correlation plus complete successful OFL3 results covering both partitions independently per session. Metadata8 drops current leader epochs; every session has zero automatic OFL sends and no validated partitions.",
+    "Latest Polling completes3/4 read/seek sessions; first read_committed session fails real Fetch89 at offset1/partition0. Latest Native completes2/4; second read_uncommitted and second read_committed sessions fail real Fetch89 at offset6/partition1. All failures are collected before the overall assertion; both backend attempts exit134.",
+    "Earlier *-java-final.log attempts are historical pre-review evidence, not latest source outcomes. Successful OFL-body validation branch remains compiled but unexecuted against the Metadata8 gate."
+  ],
+  "raw_log_whitespace_normalization": {
+    "docs/evidence/kas-22/polling-bootstrap-qualification.log": {
+      "sha256": "e5c27ef4f1a70b546f93e70219336a0a87e193c89d527dc336382fd47f0caff0",
+      "trailing_whitespace": {
+        "105": " "
+      },
+      "original_terminal_newlines": 1
+    },
+    "docs/evidence/kas-22/polling-protocol-qualification.log": {
+      "sha256": "5536cd78d30cb132022673d63ee6cd69c8ba2510e203a6c1a3b8290d9de2aafd",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/polling-readback-qualification.log": {
+      "sha256": "cdf083c403ae2f50262535fec5b4a8967054c32f9afedfd54613bb2699ef8bd1",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/polling-contracts-qualification.log": {
+      "sha256": "0e675fb23a9d12c950ebeda22032fc68abb85c6ea20eb3e92a90d18c3c771c18",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-bootstrap-direct-initial.log": {
+      "sha256": "55cecc37fd2bbc5ef9c9288f8e6a48d98e8a2b593733a7eeda33c8778743cf73",
+      "trailing_whitespace": {
+        "37": " "
+      },
+      "original_terminal_newlines": 1
+    },
+    "docs/evidence/kas-22/polling-initial-kafka_produce_real_java_default_budget_diagnosis.log": {
+      "sha256": "c8bb9326fd338ea3502cc7a26e2c337ea88cde5fc3cd142bdd204935c2f7cbe2",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/polling-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log": {
+      "sha256": "d592a100f20ede50235deca4ce8b29dd9ef6612baedee6f3be60d0d3589cb63d",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_real_java_default_budget_diagnosis.log": {
+      "sha256": "b12fb8311d0cd812a7a19795cf4e692385d5eeac218b80911cf62b2a28e7aaae",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits.log": {
+      "sha256": "6e671aff1e72788fc1c79811b8824839f7bbe7ae397f7241656dca34546ed0b1",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-initial-kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold.log": {
+      "sha256": "3ec0b3bb2a4cd5e475e8a47c0fc2859695feb079feaca55fdf23dba5c4ba7341",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-initial-kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek.log": {
+      "sha256": "9829b721af0802868dd291e5c3ddee9a8137c05f134d73b53ef05177d0a479dc",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-initial-kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest.log": {
+      "sha256": "449978925e47e149b341131d64dd0ff47de3e0624a39020e189c267030f59a38",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-protocol-direct-initial.log": {
+      "sha256": "e421a3d3c48dcd433313273d9e61bfcb83b47a0ef208981aa5210787ed2e7bfc",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-readback-direct-initial.log": {
+      "sha256": "0df0a0bba86cfdb64a04ed7e97a693ba6cf28d8b4726aab9f37b814a6f953789",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-transport-direct-initial.log": {
+      "sha256": "242f50a73b3356385deb88f8c80b4aa924b1e1e5c6d073eaf9bd821803c8f103",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-resource-direct-initial.log": {
+      "sha256": "99d40e9208f1747641c5ea5eb4791ce449654a75294b7458879b9fae0bec146c",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-replies-direct-initial.log": {
+      "sha256": "e1f7c040bc7e4cd9d841e859218e2548c2c2af3961c0d410b89cde33f2d11ac6",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    },
+    "docs/evidence/kas-22/native-routing-direct-initial.log": {
+      "sha256": "59e3ebe1cf7d7dc050cb363dd63fa9533e301aa2674292cde2a7c73f6ce0e564",
+      "trailing_whitespace": {},
+      "original_terminal_newlines": 2
+    }
+  },
+  "log_normalization_note": "Stored logs trim only trailing whitespace and surplus final blank lines for git diff --check. Original log hashes and reversible whitespace changes are recorded. inventory.json log_sha256 identifies original raw command outputs.",
+  "review_fixture_repair": {
+    "previous_staged_java_sha256": "44fb3e5616b337678817d7616934ddff5bb63a19b49b80fb3ac333ebf7154490",
+    "final_java_sha256": "3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca",
+    "behavior": "Per-consumer-session original automatic request correlations and complete successful OFL3 partition results covering both partitions; bounded independent failure collection across four sessions; no synthetic request/response.",
+    "OFL_success_branch": "compiled but unexecuted against Metadata8 gate; no success claimed",
+    "counts": {
+      "polling": {
+        "sessions_attempted": 4,
+        "read_sessions_completed": 3,
+        "automatic_OFL_sends_per_session": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pressure_failure": "read_committed reconnect0 offset1 partition0"
+      },
+      "native": {
+        "sessions_attempted": 4,
+        "read_sessions_completed": 2,
+        "automatic_OFL_sends_per_session": [
+          0,
+          0,
+          0,
+          0
+        ],
+        "pressure_failure": "read_uncommitted reconnect1 and read_committed reconnect1 offset6 partition1"
+      }
+    }
+  }
+}

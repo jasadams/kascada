@@ -1,0 +1,334 @@
+{
+  "base": "6b8bf61f7356020471e08cd97635d9a4ac95bb67",
+  "workspace": "/home/jason/repos/kascada-wt-kas-22-qualification-recovery-20261015",
+  "outer_job": {
+    "id": "a2bdd2ffb37c",
+    "pid": 4017883,
+    "identity": "49f15240-031b-4dc3-8f2c-76866e47c267:63884154",
+    "cwd": "/home/jason/repos/kascada-wt-kas-22-qualification-recovery-20261015",
+    "project": "kascada",
+    "branch": "jason/kas-22-qualification-recovery-20261015",
+    "command": [
+      "python3",
+      "docs/evidence/kas-22/qualify.py"
+    ],
+    "queued": 1792010838.4035811,
+    "started": 1792010838.4727921,
+    "finished": 1792011099.8031738,
+    "state": "done",
+    "exit_code": 0,
+    "log": "/home/jason/.local/state/build-queue/logs/a2bdd2ffb37c.log",
+    "child_pid": null,
+    "queued_monotonic": 638841.690498564,
+    "command_started": 1792010838.5331612,
+    "command_monotonic": 638841.820055248,
+    "wait_seconds": 0.06918983696959913,
+    "run_seconds": 261.27001491806004,
+    "slot": 2,
+    "resources": "[\"/home/jason/repos/kascada/.git\"]"
+  },
+  "outer_command": [
+    "scripts/dev-build",
+    "python3",
+    "docs/evidence/kas-22/qualify.py"
+  ],
+  "outer_exit": 0,
+  "driver_matrix": [
+    "polling",
+    "native"
+  ],
+  "java_runtime": "openjdk version \"25.0.3\" 2026-04-21\nOpenJDK Runtime Environment (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9)\nOpenJDK 64-Bit Server VM (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9, mixed mode, sharing)",
+  "classpath": "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+  "pinned_java_artifacts": [
+    {
+      "path": "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar",
+      "sha256": "48f38dede69bf2ed3709e270afb6b72fac869651fc258997727dba350333ac64"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/lz4-java-1.8.0.jar",
+      "sha256": "d74a3334fb35195009b338a951f918203d6bbca3d1d359033dc33edd1cadc9ef"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    }
+  ],
+  "artifacts": [
+    {
+      "path": "target/debug/deps/kascada-07c43374dd3a3027",
+      "sha256": "d809ae889eff435d23f53ea3a11125605b05394faf65b976f1da5745ea050a30",
+      "executed_by_logs": [
+        "docs/evidence/kas-22/native-bootstrap-qualification.log",
+        "docs/evidence/kas-22/native-protocol-qualification.log",
+        "docs/evidence/kas-22/native-readback-qualification.log",
+        "docs/evidence/kas-22/polling-bootstrap-qualification.log",
+        "docs/evidence/kas-22/polling-protocol-qualification.log",
+        "docs/evidence/kas-22/polling-readback-qualification.log"
+      ],
+      "role": "executed test artifact"
+    },
+    {
+      "path": "target/debug/deps/kascada-3a2110307a491f2d",
+      "sha256": "c2e6ed1c8e8c21c5bc000e0f61cc842e6b5444709e9f1b3bec0e992845392950",
+      "executed_by_logs": [],
+      "role": "built broker binary; not an independently executed qualification test"
+    },
+    {
+      "path": "target/debug/deps/replies_contract-3e001fd154343365",
+      "sha256": "1dbd68d355d78fd3479449cfd361ec4b7edd3e4594d1eb16918895a995ceaef3",
+      "executed_by_logs": [
+        "docs/evidence/kas-22/native-contracts-qualification.log",
+        "docs/evidence/kas-22/polling-contracts-qualification.log"
+      ],
+      "role": "executed test artifact"
+    },
+    {
+      "path": "target/debug/deps/resource_contract-de31ed73294029e6",
+      "sha256": "02c933e531b9800180de2a2bce79a00fba21d8d7ede314b8e472181cb2f449b1",
+      "executed_by_logs": [
+        "docs/evidence/kas-22/native-contracts-qualification.log",
+        "docs/evidence/kas-22/polling-contracts-qualification.log"
+      ],
+      "role": "executed test artifact"
+    },
+    {
+      "path": "target/debug/deps/routing_contract-9e36e682f75783d7",
+      "sha256": "985b8f09cdbfb24231738faa5c9cf9e7ba8b3a2acb318604ba1804fdf991f33b",
+      "executed_by_logs": [
+        "docs/evidence/kas-22/native-contracts-qualification.log",
+        "docs/evidence/kas-22/polling-contracts-qualification.log"
+      ],
+      "role": "executed test artifact"
+    },
+    {
+      "path": "target/debug/deps/transport_contract-1089637fecdd17a9",
+      "sha256": "319ef315e893dce4580fe0c0a204a807919bff8571bad1f7bdce0d5bb9bf9cdb",
+      "executed_by_logs": [
+        "docs/evidence/kas-22/native-contracts-qualification.log",
+        "docs/evidence/kas-22/polling-contracts-qualification.log"
+      ],
+      "role": "executed test artifact"
+    }
+  ],
+  "inputs_manifest": {
+    "path": "docs/evidence/kas-22/current-inputs.json",
+    "sha256": "9d2056eafdac002cffb0012906d3e9df5b1afe17394258eec56cdfc6c3b1fb30"
+  },
+  "fixture": {
+    "path": "tools/fetch/Fetch.java",
+    "sha256": "a269c2e28f1b070512770375e07efb8af7e71aa5d4bdd14e817f56081308e38d",
+    "recovered_source_sha256": "3024940c9f8acfe85a6ebf762945d6c561ad1ad214cb08c6fc525500974dfbca"
+  },
+  "logs": [
+    {
+      "path": "docs/evidence/kas-22/check.log",
+      "raw_sha256": "e06ea0b75ba4caa56c98cb28bd705186f6245d654ac054b4470263bae049bce6",
+      "stored_sha256": "e06ea0b75ba4caa56c98cb28bd705186f6245d654ac054b4470263bae049bce6",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/clippy.log",
+      "raw_sha256": "8d072cc5b591923781ecbb1f37dd51d219824ce69fbe428488e5970a2257b502",
+      "stored_sha256": "8d072cc5b591923781ecbb1f37dd51d219824ce69fbe428488e5970a2257b502",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/fmt.log",
+      "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "stored_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "raw_suffix_hex": "",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-check.log",
+      "raw_sha256": "dfc2502f16d4010a014bfa2ed7c80c3cc1bd4a1d8362a1680838c2cd42cb5bfe",
+      "stored_sha256": "dfc2502f16d4010a014bfa2ed7c80c3cc1bd4a1d8362a1680838c2cd42cb5bfe",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-clippy.log",
+      "raw_sha256": "1162cd59c5ea7df47687eb7accdd3a7dc474b324354a3de450e06ddb2ab57124",
+      "stored_sha256": "1162cd59c5ea7df47687eb7accdd3a7dc474b324354a3de450e06ddb2ab57124",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-fmt.log",
+      "raw_sha256": "838e3ffe4fd0f77a99c7bac36dc169341af8a7ba4a1a5632701e67e15a87cf31",
+      "stored_sha256": "838e3ffe4fd0f77a99c7bac36dc169341af8a7ba4a1a5632701e67e15a87cf31",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-native-bootstrap-qualification.log",
+      "raw_sha256": "7c9b2b2c889086a052240533b9cf21284a95747ea6716bcd057e5f1b727ca4df",
+      "stored_sha256": "7c9b2b2c889086a052240533b9cf21284a95747ea6716bcd057e5f1b727ca4df",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-native-contracts-qualification.log",
+      "raw_sha256": "ed02873ef56759e54b49b82d5f5e42e8883cfb17454592ce36055a91dd45742a",
+      "stored_sha256": "ed02873ef56759e54b49b82d5f5e42e8883cfb17454592ce36055a91dd45742a",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-native-protocol-qualification.log",
+      "raw_sha256": "5ba1c2a947d05774a4c5b5c5a8092ace035cd41456e6aca5b5267ec7cabd7676",
+      "stored_sha256": "5ba1c2a947d05774a4c5b5c5a8092ace035cd41456e6aca5b5267ec7cabd7676",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-native-readback-qualification.log",
+      "raw_sha256": "492f3c16053f20304363cdfd75649f74fe605bfb2ee9e9fa4694c60eb9f84a9f",
+      "stored_sha256": "492f3c16053f20304363cdfd75649f74fe605bfb2ee9e9fa4694c60eb9f84a9f",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-polling-bootstrap-qualification.log",
+      "raw_sha256": "8ebcd5850ea1569cefd2958199f5b88aebba821e90ce8a72a1b872d4fc6b7e18",
+      "stored_sha256": "8ebcd5850ea1569cefd2958199f5b88aebba821e90ce8a72a1b872d4fc6b7e18",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-polling-contracts-qualification.log",
+      "raw_sha256": "109163df6d114fa3e0c071e2ab77baef744052fad9f81b7e1e52e0386ecb113d",
+      "stored_sha256": "109163df6d114fa3e0c071e2ab77baef744052fad9f81b7e1e52e0386ecb113d",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-polling-protocol-qualification.log",
+      "raw_sha256": "6f6d1e825a28e9b981a1006a0de2cca890f2a415e0dd2917fe7b844c531ee37a",
+      "stored_sha256": "6f6d1e825a28e9b981a1006a0de2cca890f2a415e0dd2917fe7b844c531ee37a",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/initial-polling-readback-qualification.log",
+      "raw_sha256": "d3ab31d2ff62391054afa5c78ca780f3026c20accad1d49c3d1583c3f28a5e5b",
+      "stored_sha256": "d3ab31d2ff62391054afa5c78ca780f3026c20accad1d49c3d1583c3f28a5e5b",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/native-bootstrap-qualification.log",
+      "raw_sha256": "f03fb9bd55bb1a2a893fa8f6293a65195c9c256290689cca2626aaf889254b43",
+      "stored_sha256": "15e18ea91d7d0ee4e5f11700b00003b13752b0f62ec3176466d1baafe579fd09",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 454 filtered out; finished in 23.28s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/native-contracts-qualification.log",
+      "raw_sha256": "3e840cbe13627869e21097ee8ad0da23b005e9f759a467d312bb7bb1023121a0",
+      "stored_sha256": "731838003c2049b744340ea304fae5e5345fb65637f2e7a98c5cb2e5751a9651",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/native-protocol-qualification.log",
+      "raw_sha256": "9e6e6b43f3c5c85c02588cda65dfe7238333e063ede9c371ac7cd93be6832ca2",
+      "stored_sha256": "450282b33c3333a65dd51a26c4b153d778e6d001efd231419cc9dac6a80a781a",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 484 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/native-readback-qualification.log",
+      "raw_sha256": "08c76707923cc3cf5d03fbb34545f01b978b5ed2fbee23fb3154ecb26fab8692",
+      "stored_sha256": "77000535b7d6fb73c39a9b56df1e3cc22477bad141075364692a1d4b949ecd16",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 492 filtered out; finished in 0.10s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/outer-qualification.log",
+      "raw_sha256": "ab6ff2f604341020a01598b84228c6c8b39dbd362340af795a5ec9bc3ab76ded",
+      "stored_sha256": "ab6ff2f604341020a01598b84228c6c8b39dbd362340af795a5ec9bc3ab76ded",
+      "raw_suffix_hex": "0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": []
+    },
+    {
+      "path": "docs/evidence/kas-22/polling-bootstrap-qualification.log",
+      "raw_sha256": "1f79d462336cf6e8d18607174e8048585796d92d7868f525e7be2f93bf53ec55",
+      "stored_sha256": "df93603c2bff945d245d3e8dba0334ba981871b55571dbd84dd18ac27d823505",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 41 passed; 0 failed; 0 ignored; 0 measured; 454 filtered out; finished in 19.28s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/polling-contracts-qualification.log",
+      "raw_sha256": "443f9b995759034377bfb8d255cba5a7d632fb1a383e51f52417dc411e799361",
+      "stored_sha256": "65291a814bcc2c0326af1975020ea1161766ed65d94643b7e4e94e2781486cbf",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s",
+        "test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s",
+        "test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.02s",
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.83s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/polling-protocol-qualification.log",
+      "raw_sha256": "099af7d39b5dfc5f2a941e8f952ff9a4c76286cbc88f658141b383c91d4da385",
+      "stored_sha256": "a04976161a29d9a42ccec5e2cc09cc6aadd94f4b9804cd7e0c736419a76e6ff4",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 484 filtered out; finished in 0.00s"
+      ]
+    },
+    {
+      "path": "docs/evidence/kas-22/polling-readback-qualification.log",
+      "raw_sha256": "4eb8d9c2a2a053cec7a42b14df5b2cec2b663a9725c9532efcefa46fa96213b1",
+      "stored_sha256": "423a3742cb1a0a86148320c97968fa9423e880fa8056b9d40cf7bdec679528ae",
+      "raw_suffix_hex": "0a0a",
+      "normalization": "Only trailing LF suffix replaced by one LF; empty file unchanged",
+      "test_results": [
+        "test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 492 filtered out; finished in 0.09s"
+      ]
+    }
+  ],
+  "runner": {
+    "path": "docs/evidence/kas-22/qualify.py",
+    "sha256": "c38ee22a0b4a2e7d825fd6916348cdda4c198fac22e65cc69f4c64f9eb709114"
+  }
+}
