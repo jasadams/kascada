@@ -196,6 +196,26 @@ async fn connection(
             .ok_or_else(|| error("connection stopped"))?
             .map_err(error)?;
             let (body, pending) = frame;
+            if body.as_slice().get(..4) == Some(&[0, 1, 0, 11]) {
+                until_stop(
+                    ctx,
+                    super::fetch::fetch(ctx, &body, pending, discovery, slots),
+                )
+                .await?
+                .ok_or_else(|| error("connection stopped"))??;
+                let reply = ledger
+                    .take_ready()
+                    .map_err(error)?
+                    .ok_or_else(|| error("missing Fetch reply"))?;
+                until_stop(
+                    ctx,
+                    session.write_reply(reply, Instant::now() + IO_DEADLINE),
+                )
+                .await?
+                .ok_or_else(|| error("connection stopped"))?
+                .map_err(error)?;
+                continue;
+            }
             if matches!(body.as_slice().get(..4), Some([0, 2, 0, 4] | [0, 23, 0, 3])) {
                 positions(ctx, &body, pending, discovery, slots).await?;
                 let reply = ledger

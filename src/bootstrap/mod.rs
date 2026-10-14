@@ -2,6 +2,7 @@
 //! Provisioning completes the storage barrier; serve additionally binds every
 //! listener and activates the narrow discovery registry. Mutable partition
 //! state stays on its assigned shard.
+mod fetch;
 mod network;
 mod owner;
 #[cfg(test)]
@@ -259,10 +260,17 @@ struct SlotState {
     receiver: Option<Waker>,
     sender: Option<Waker>,
     closed: bool,
+    active: bool,
+    abandoned: bool,
 }
 // The single admitted cell funds every variant before cross-owner dispatch.
 #[allow(clippy::large_enum_variant)]
 enum Request {
+    Fetch {
+        binding: crate::routing::Binding,
+        epoch: i32,
+        offset: i64,
+    },
     Position {
         binding: crate::routing::Binding,
         current_epoch: i32,
@@ -287,6 +295,7 @@ enum Request {
 }
 #[allow(clippy::large_enum_variant)]
 enum Response {
+    Fetch(Result<crate::storage::append::CommittedReadback, i16>),
     Position(crate::protocol::positions::ResultPosition),
     Discovered,
     Prepared(PreparedStorage),
@@ -308,6 +317,8 @@ impl Slot {
                     receiver: None,
                     sender: None,
                     closed: false,
+                    active: false,
+                    abandoned: false,
                 }),
             },
         )
@@ -316,17 +327,28 @@ impl Slot {
     async fn call(&self, request: Request) -> Result<Response, WorkerError> {
         {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            if s.closed || s.request.is_some() || s.response.is_some() || s.sender.is_some() {
+            if s.closed {
+                return Err(error("bootstrap owner stopped"));
+            }
+            if s.active {
                 return Err(error("bootstrap owner unavailable"));
             }
+            s.active = true;
+            s.abandoned = false;
             s.request = Some(request);
             if let Some(w) = s.receiver.take() {
                 w.wake();
             }
         }
-        poll_fn(|cx| {
+        let mut guard = SlotCall {
+            slot: self,
+            armed: true,
+        };
+        let result = poll_fn(|cx| {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(r) = s.response.take() {
+                s.active = false;
+                s.sender = None;
                 Poll::Ready(r)
             } else if s.closed {
                 Poll::Ready(Err(error("bootstrap owner stopped")))
@@ -335,7 +357,9 @@ impl Slot {
                 Poll::Pending
             }
         })
-        .await
+        .await;
+        guard.armed = false;
+        result
     }
     async fn next(&self, ctx: &ShardContext) -> Result<Option<Request>, WorkerError> {
         let mut stop = ctx.stop()?;
@@ -356,6 +380,13 @@ impl Slot {
     }
     fn complete(&self, response: Result<Response, WorkerError>) {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+        if s.abandoned {
+            drop(response);
+            s.active = false;
+            s.abandoned = false;
+            s.sender = None;
+            return;
+        }
         s.response = Some(response);
         if let Some(w) = s.sender.take() {
             w.wake();
@@ -366,6 +397,23 @@ impl Slot {
         s.closed = true;
         if let Some(w) = s.sender.take() {
             w.wake();
+        }
+    }
+}
+struct SlotCall<'a> {
+    slot: &'a Slot,
+    armed: bool,
+}
+impl Drop for SlotCall<'_> {
+    fn drop(&mut self) {
+        if self.armed {
+            let mut s = self.slot.state.lock().unwrap_or_else(|e| e.into_inner());
+            s.sender = None;
+            if s.response.take().is_some() {
+                s.active = false;
+            } else {
+                s.abandoned = true;
+            }
         }
     }
 }
@@ -804,6 +852,10 @@ async fn coordinate(
     }
     let identity = current.preconditions().identity;
     let discovery = crate::protocol::Discovery {
+        fetch: crate::protocol::fetch_session::Cache::new(
+            ctx.memory().pool(Pool::Response),
+            ctx.config().raw().limits.fetch_sessions as usize,
+        )?,
         broker: identity.broker_id,
         cluster: format!("{:032x}", identity.cluster.get()),
         topics: discovered,

@@ -217,6 +217,50 @@ impl Owner {
     }
     async fn execute_inner(&mut self, request: Request) -> Result<Response, WorkerError> {
         match request {
+            Request::Fetch {
+                binding,
+                epoch,
+                offset,
+            } => {
+                let result = async {
+                    self.ctx.validate(&binding.owner).map_err(|_| 5i16)?;
+                    let entry = self
+                        .entries
+                        .iter()
+                        .find(|e| e.partition == binding.partition)
+                        .ok_or(3i16)?;
+                    if entry.binding.assignment != binding.assignment
+                        || entry.binding.config != binding.config
+                        || entry.binding.epoch != binding.epoch
+                    {
+                        return Err(5);
+                    }
+                    let handle = entry.handle.as_ref().ok_or(5i16)?;
+                    let current = handle
+                        .startup_evidence()
+                        .map_err(|e| append_error(e) as i16)?
+                        .epoch;
+                    if epoch < -1 {
+                        return Err(42);
+                    }
+                    if epoch != -1 && epoch < current {
+                        return Err(74);
+                    }
+                    if epoch > current {
+                        return Err(75);
+                    }
+                    handle
+                        .readback(offset)
+                        .map_err(|e| append_error(e) as i16)?
+                        .await
+                        .map_err(|e| match e {
+                            crate::storage::append::AppendError::Invalid => 1,
+                            other => append_error(other) as i16,
+                        })
+                }
+                .await;
+                Ok(Response::Fetch(result))
+            }
             Request::Position {
                 binding,
                 current_epoch,

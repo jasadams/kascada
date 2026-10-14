@@ -1,0 +1,198 @@
+Rust build queue: waiting for the machine build slot. [job c1df5394ea7d]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.06s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 32 tests
+test bootstrap::tests::active_uuid_checkpoint_epoch_and_schema_damage_stay_offline ... ok
+test bootstrap::tests::bootstrap_process_child ... ok
+test bootstrap::tests::deployment_uuid_config_and_layout_conflicts_fail_readiness ... ok
+test bootstrap::tests::kafka_discovery_bind_failure_refuses_promptly_and_releases_root ... ok
+test bootstrap::tests::kafka_discovery_connection_quota_stops_accept_and_releases_after_disconnect ... ok
+test bootstrap::tests::kafka_discovery_partition_availability_and_authorization_fields_are_exact ... ok
+test bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect ... ok
+test bootstrap::tests::kafka_discovery_slow_reader_pipelines_keep_one_admitted_response ... ok
+test bootstrap::tests::listener_inputs_refuse_invalid_advertisement_before_format ... ok
+test bootstrap::tests::missing_active_storage_never_recreates_empty_files ... ok
+test bootstrap::tests::native_restart_process_child ... ok
+test bootstrap::tests::process_kills_resume_exact_preparing_prepared_active_epoch_ready_and_serving ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_actual_pinned_java_seek_poll_preservation ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_cancellation_tombstone_and_reset_generation_unit ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_codec_prefix_limits_and_invalid_semantics ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wire_bytes_waits_sessions_reconnect_fairness_errors ... ok
+test bootstrap::tests::produce_tests::kafka_produce_acks_zero_preserves_order_and_rejects_without_response ... ok
+test bootstrap::tests::produce_tests::kafka_produce_delayed_first_validation_preserves_same_partition_order_across_connections ... ok
+test bootstrap::tests::produce_tests::kafka_produce_invalid_required_acks_refuse_all_partitions_and_preserve_same_connection_offsets ... ok
+test bootstrap::tests::produce_tests::kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_directory_sync ... ok
+test bootstrap::tests::produce_tests::kafka_produce_real_java_default_budget_diagnosis ... real Java none/1 exit=exit status: 0 stdout=ACK {"partition":1,"offset":0,"record":0}
+ACK {"partition":1,"offset":1,"record":1}
+ACK {"partition":1,"offset":2,"record":2}
+ACK {"partition":0,"offset":0,"record":0}
+ACK {"partition":0,"offset":1,"record":1}
+ACK {"partition":0,"offset":2,"record":2}
+ stderr=SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+
+real Java none/all exit=exit status: 0 stdout=ACK {"partition":1,"offset":3,"record":0}
+ACK {"partition":1,"offset":4,"record":1}
+ACK {"partition":1,"offset":5,"record":2}
+ACK {"partition":0,"offset":3,"record":0}
+ACK {"partition":0,"offset":4,"record":1}
+ACK {"partition":0,"offset":5,"record":2}
+ stderr=SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+
+real Java lz4/1 exit=exit status: 0 stdout=ACK {"partition":1,"offset":6,"record":0}
+ACK {"partition":1,"offset":7,"record":1}
+ACK {"partition":1,"offset":8,"record":2}
+ACK {"partition":0,"offset":6,"record":0}
+ACK {"partition":0,"offset":7,"record":1}
+ACK {"partition":0,"offset":8,"record":2}
+ stderr=SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+
+real Java lz4/all exit=exit status: 0 stdout=ACK {"partition":1,"offset":9,"record":0}
+ACK {"partition":1,"offset":10,"record":1}
+ACK {"partition":1,"offset":11,"record":2}
+ACK {"partition":0,"offset":9,"record":0}
+ACK {"partition":0,"offset":10,"record":1}
+ACK {"partition":0,"offset":11,"record":2}
+ stderr=SLF4J: Failed to load class "org.slf4j.impl.StaticLoggerBinder".
+SLF4J: Defaulting to no-operation (NOP) logger implementation
+SLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.
+WARNING: A restricted method in java.lang.System has been called
+WARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)
+WARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module
+WARNING: Restricted methods will be blocked in a future release unless native access is enabled
+
+
+ok
+test bootstrap::tests::produce_tests::kafka_produce_real_sync_no_early_ack_all_modes_two_owner_progress_and_retirement ... ok
+test bootstrap::tests::produce_tests::kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_credits ... ok
+test bootstrap::tests::produce_tests::kafka_produce_real_wire_two_owner_none_lz4_offsets_refusals_and_restart ... ok
+test bootstrap::tests::produce_tests::kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_hold ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_same_start_epochs_and_missing_routes ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_semantic_errors_empty_groups_duplicates_and_connection_reuse ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek ... ok
+test bootstrap::tests::produce_tests::position_tests::kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest ... ok
+test bootstrap::tests::real_lz4_committed_native_survives_new_epoch_at_nonempty_c ... ok
+test bootstrap::tests::two_owner_format_restart_and_listener_inputs ... ok
+
+test result: ok. 32 passed; 0 failed; 0 ignored; 0 measured; 453 filtered out; finished in 26.56s
+
+
+Rust build queue: waiting for the machine build slot. [job 45c4da839b28]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 10 tests
+test protocol::positions::tests::position_codec_bounded_exact_and_primary_response_oracle ... ok
+test protocol::positions::tests::position_duplicates_mark_every_occurrence_without_rejecting_valid_siblings ... ok
+test protocol::positions::tests::position_semantics_preserve_empty_groups_and_independent_partition_errors ... ok
+test protocol::produce::tests::bounded_borrowed_native_and_exact_response ... ok
+test protocol::produce::tests::count_caps_duplicate_destinations_and_ack_modes ... ok
+test protocol::tests::api_versions3_literal_header0_and_flexible_body ... ok
+test protocol::tests::api_versions_legacy_and_unknown_version_negotiation ... ok
+test protocol::tests::metadata_null_empty_counts_and_booleans ... ok
+test protocol::tests::registry_contains_only_activated_apis ... ok
+test protocol::tests::tags_are_bounded_ordered_and_exact ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 475 filtered out; finished in 0.00s
+
+
+Rust build queue: waiting for the machine build slot. [job 54cbd764221f]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.07s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 3 tests
+test storage::append::readback::tests::committed_lz4_eof_is_damage_and_fences_without_success ... ok
+test storage::append::readback::tests::committed_none_eof_is_damage_and_fences_without_success ... ok
+test storage::append::tests::actor_readback_uses_committed_native_bytes_and_fences_actual_corruption ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 482 filtered out; finished in 0.11s
+
+
+Rust build queue: waiting for the machine build slot. [job 2e56832fa904]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.11s
+     Running tests/replies_contract.rs (target/debug/deps/replies_contract-3e001fd154343365)
+
+running 10 tests
+test abandoned_dispatch_and_incomplete_ticket_fail_closed ... ok
+test canceled_accepted_ticket_retains_request_credit_until_real_terminal_drop ... ok
+test completed_replies_are_ordered_counted_and_correlation_ids_may_repeat ... ok
+test dropped_write_closes_and_preserves_its_credits_until_actual_terminal_drop ... ok
+test failed_construction_and_impossible_wire_capacity_release_all_credits ... ok
+test no_response_slots_skip_only_after_success_and_errors_close ... ok
+test only_connection_owner_dispatches_and_encodes_but_completion_ticket_is_send ... ok
+test pending_requests_count_before_reply_or_body_and_local_cap_includes_writes ... ok
+test shared_global_request_limit_rolls_back_without_ordinal_consumption ... ok
+test wrong_thread_dispatch_guard_finish_fails_closed ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
+
+     Running tests/resource_contract.rs (target/debug/deps/resource_contract-de31ed73294029e6)
+
+running 20 tests
+test admission_failure_never_leaves_partial_partition_or_completion_credit ... ok
+test concurrent_live_leases_equal_independently_summed_holders_at_barriers ... ok
+test copy_growth_preserves_source_and_charges_both_full_live_allocations ... ok
+test count_and_bytes_each_enforce_exact_limits_and_failed_axes_refund ... ok
+test disk_failure_rolls_back_completion_plan_and_split_retains_physical_bytes ... ok
+test disk_pending_refunds_but_physical_credit_requires_explicit_cleanup ... ok
+test failed_share_conversion_returns_payload_and_refunds_partial_control_reservation ... ok
+test failed_shared_reference_clone_cannot_damage_backing_or_existing_handle ... ok
+test impossible_disk_class_is_rejected_without_memory_or_object_side_effects ... ok
+test physical_object_cap_is_shared_and_failed_object_acquisition_refunds_bytes ... ok
+test plan_preflight_rejects_impossible_and_aliased_quotas ... ok
+test production_count_factory_has_all_twenty_two_distinct_default_quotas ... ok
+test production_ordinary_object_saturation_preserves_emergency_publication_progress ... ok
+test shared_worker_holder_retains_backing_after_original_interest_disappears ... ok
+test simultaneous_last_shared_drops_retire_allocation_credit_exactly_once ... ok
+test sync_count_factory_scales_per_owner_and_rolls_back_failed_public_admission ... ok
+test transaction_rolls_back_at_every_acquisition_index ... ok
+test validated_disk_categories_enforce_individual_and_aggregate_byte_bounds ... ok
+test zero_and_maximal_charges_have_no_overflow_or_wraparound ... ok
+test zero_buffer_is_initialized_charged_and_invalid_layout_allocates_nothing ... ok
+
+test result: ok. 20 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s
+
+     Running tests/routing_contract.rs (target/debug/deps/routing_contract-9e36e682f75783d7)
+
+running 10 tests
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test original_busy_envelope_is_retried_before_acceptance_without_duplicate_preparation ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s
+
+     Running tests/transport_contract.rs (target/debug/deps/transport_contract-1089637fecdd17a9)
+
+running 11 tests
+test accepted_socket_attaches_after_closing_with_preclaimed_cleanup_and_exact_refunds ... ok
+test cancel_abort_caller_then_drop_keeps_shutdown_and_read_completion_owned ... ok
+test cancel_caller_then_drop_session_uses_precharged_tracked_drain ... ok
+test cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drain ... ok
+test eof_classes_and_oversize_do_not_allocate_a_body ... ok
+test fragmented_prefix_body_and_pipelined_frames_preserve_exact_bytes ... ok
+test incorrect_response_header_is_rejected_before_any_wire_bytes ... ok
+test nonreading_peer_forces_real_partial_write_and_deadline_drain ... ok
+test partial_read_deadline_shuts_socket_and_reconciles_actual_completion ... ok
+test saturated_helpers_cannot_prevent_socket_deadline_shutdown_and_close ... ok
+test valid_replies_reach_peer_and_release_the_ordered_slot_only_after_write ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 1.38s

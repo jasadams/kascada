@@ -525,7 +525,7 @@ fn kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect() {
         }
         let response = discovery_reply(&mut stream);
         assert_eq!(&response[..4], &1i32.to_be_bytes());
-        assert_eq!(&response[4..7], &[0, 0, 6]);
+        assert_eq!(&response[4..7], &[0, 0, 7]);
         let response = discovery_reply(&mut stream);
         let mut at = 0;
         fn i32_at(bytes: &[u8], at: &mut usize) -> i32 {
@@ -872,6 +872,11 @@ fn kafka_discovery_partition_availability_and_authorization_fields_are_exact() {
         .try_reserve(Capacity::new(4096, 1))
         .unwrap();
     let snapshot = Discovery {
+        fetch: crate::protocol::fetch_session::Cache::new(
+            broker.foundation().memory().pool(Pool::Response),
+            1,
+        )
+        .unwrap(),
         broker: 9,
         cluster: "0000000000000000000000000000000b".into(),
         topics: vec![Topic {
