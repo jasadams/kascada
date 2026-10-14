@@ -9,7 +9,7 @@ pub(crate) mod produce;
 mod tests;
 
 pub const APIS: &[(i16, i16, i16)] = &[
-    (3, 8, 8),
+    (3, 8, 9),
     (18, 0, 3),
     (0, 7, 7),
     (2, 4, 4),

@@ -20,7 +20,7 @@ fn api_versions3_literal_header0_and_flexible_body() {
     assert_eq!(
         &out[11..],
         &[
-            0, 3, 0, 8, 0, 8, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 2, 0, 4, 0, 4, 0, 0,
+            0, 3, 0, 8, 0, 9, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 2, 0, 4, 0, 4, 0, 0,
             23, 0, 3, 0, 3, 0, 0, 1, 0, 11, 0, 11, 0, 0, 0, 0, 0, 0
         ]
     );
@@ -82,7 +82,7 @@ fn registry_contains_only_activated_apis() {
     assert_eq!(
         APIS,
         &[
-            (3, 8, 8),
+            (3, 8, 9),
             (18, 0, 3),
             (0, 7, 7),
             (2, 4, 4),
@@ -90,4 +90,41 @@ fn registry_contains_only_activated_apis() {
             (1, 11, 11)
         ]
     );
+}
+
+#[test]
+fn metadata9_compact_topics_tags_and_every_truncation() {
+    let mut bytes = header(3, 9);
+    // Header unknown tag, topic count1, compact name, topic tag, flags and body tag.
+    bytes.extend([
+        1, 5, 2, 9, 8, 2, 4, b'f', b'o', b'o', 1, 7, 1, 6, 1, 1, 1, 1, 9, 1, 8,
+    ]);
+    assert_eq!(
+        decode(&bytes, 1).unwrap().names().collect::<Vec<_>>(),
+        ["foo"]
+    );
+    assert!(decode(&bytes, 0).is_err());
+    for end in 0..bytes.len() {
+        assert!(decode(&bytes[..end], 1).is_err(), "prefix{end}");
+    }
+    bytes.push(0);
+    assert!(decode(&bytes, 1).is_err());
+    for count in [0u8, 1] {
+        let mut bytes = header(3, 9);
+        bytes.extend([0, count, 0, 0, 0, 0]);
+        let request = decode(&bytes, 0).unwrap();
+        assert_eq!(request.all_topics(), count == 0);
+        assert_eq!(request.names().count(), 0);
+    }
+    for tail in [
+        vec![0, 2, 0, 0, 0, 0, 0],
+        vec![0, 128, 128, 128, 128, 16],
+        vec![2, 1, 0, 1, 0, 1, 0, 0, 0, 0],
+        vec![0, 1, 2, 0, 0, 0],
+    ] {
+        let mut bytes = header(3, 9);
+        bytes.extend(tail);
+        assert!(decode(&bytes, 10).is_err());
+    }
+    assert_eq!(decode(&header(3, 10), 10).err(), Some(Error::Unsupported));
 }

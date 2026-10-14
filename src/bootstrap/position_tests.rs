@@ -145,10 +145,9 @@ fn kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek() {
     };
     let before = JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst);
     java(port);
-    assert_eq!(
-        JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst),
-        before,
-        "Update acceptance: public position API now performs epoch validation"
+    assert!(
+        JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst) >= before + 4,
+        "Metadata9 must enable public consumer position epoch validation"
     );
     drop(stream);
     produce_shutdown(broker);
@@ -162,10 +161,9 @@ fn kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek() {
     assert_eq!(query(&mut stream, 23, 0, 0, 0), (74, -1, -1, -1));
     let before = JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst);
     java(port);
-    assert_eq!(
-        JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst),
-        before,
-        "Update acceptance: public position API now performs epoch validation"
+    assert!(
+        JAVA_EPOCH_REQUESTS.load(std::sync::atomic::Ordering::SeqCst) >= before + 4,
+        "Metadata9 must enable public consumer position epoch validation"
     );
     drop(stream);
     produce_shutdown(broker);

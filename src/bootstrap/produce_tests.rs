@@ -828,3 +828,6 @@ pub(in crate::bootstrap) mod position_tests;
 
 #[path = "fetch_tests.rs"]
 pub(in crate::bootstrap) mod fetch_tests;
+
+#[path = "metadata_tests.rs"]
+pub(in crate::bootstrap) mod metadata_tests;

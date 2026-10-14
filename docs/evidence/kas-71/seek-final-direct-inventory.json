@@ -1,0 +1,48 @@
+{
+  "artifact_sha256": "87fda0ce89b1c0bcb7c79115f085f40aaedc7f05d9999af09c747eb3e6730864",
+  "artifact": "/home/jason/repos/kascada-wt-kas-71-metadata9-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+  "source_sha256": {
+    "src/protocol/codec.rs": "6aa32c2372367594f0bb89d25b67709c3796a908dfc4477ac6ac46a492ca984c",
+    "src/protocol/fetch.rs": "867b73a336a78ce71c8259f22e3bbacb0c74550f98f4d2cd0ff4ea8c3ef89379",
+    "src/protocol/fetch_session.rs": "e64e2550968b67cd88e4e520ff1d896260fa3101165c5cb46a365fdb92455cef",
+    "src/protocol/mod.rs": "0cbcd1b4e0182dab5151c376bc3a4b850ba139676173200560596332c723533d",
+    "src/protocol/positions.rs": "549f1532d4265343921c883232730e806cff7a3ef4b47da660da41e066715a9c",
+    "src/protocol/produce.rs": "4a488d63592c228af4490022f68999ef7050cea1dcdda36fa9b827cbed35734c",
+    "src/protocol/tests.rs": "63ebca38705c85270cf9ae8036dbdc8cca2181a5c304da98a91282fdc9b58b16",
+    "src/bootstrap/fetch.rs": "827c2d6ba2f9d8d9149e4754f94f6a6005c86a6827361a950594b7e7956e3b09",
+    "src/bootstrap/fetch_tests.rs": "92c053078f3295ab44749101fbcd8043c85a8b0b5cf520dadada53faa8f83624",
+    "src/bootstrap/mod.rs": "e4642816167952469e1a59f3f843f34751c84a3539a58dabc71831f89039d77f",
+    "src/bootstrap/network.rs": "85ca81bde75aa47669426f0710486c63cbc40a488d6b3d75106753754411e030",
+    "src/bootstrap/owner.rs": "3d7aaf723ac32fc31127ffbc87e2458b380b3c0cd5732c8632e13429aba55b55",
+    "src/bootstrap/position_tests.rs": "0c5d281540508bbfc8b2153353520a61938260d1f228be1b5038b2b9d1c5f87a",
+    "src/bootstrap/produce_tests.rs": "ce57667edd1a4673f05cbe1d50463997504ad0455ad4cb73ebfce416af804b0c",
+    "src/bootstrap/tests.rs": "3bee7c79a3d45e479783ab801f831d83bffeb15e013cd1033a22b6cc849fedd5",
+    "src/bootstrap/metadata_tests.rs": "5bb0f750a2be4b0b80b3590a2865b6a14fc4a43fe851aada1901734078608bde",
+    "tools/metadata/Epoch.java": "70a22b7311ec47658489e1e53a66b37237e5253a5e00c430152dcabd8bc59bfd",
+    "tools/metadata/Metadata.java": "b3df1e26de7ff388323f9768668b5a6eba7991bcd9ae39315cc7c280ca78828a"
+  },
+  "results": [
+    {
+      "backend": "polling",
+      "name": "metadata-epoch",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-71-metadata9-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_metadata9_actual_java",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "seek-final-polling-metadata-epoch.log"
+    },
+    {
+      "backend": "native",
+      "name": "metadata-epoch",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-71-metadata9-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_metadata9_actual_java",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "seek-final-native-metadata-epoch.log"
+    }
+  ]
+}
