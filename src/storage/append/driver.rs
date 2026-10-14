@@ -35,6 +35,7 @@ enum Request {
     },
     Flush,
     Readback(i64),
+    Position(readback::PositionQuery),
     Checkpoint([u8; 16]),
     Roll([u8; 16]),
 }
@@ -89,6 +90,8 @@ struct MailboxState {
     frontiers: AppendFrontiers,
     #[cfg(test)]
     panic_requested: bool,
+    #[cfg(test)]
+    position_busy: Option<(bool, bool, bool)>,
     #[cfg(test)]
     source_pause: Option<(
         SourceBoundary,
@@ -191,6 +194,8 @@ fn actor_resources(
             frontiers,
             #[cfg(test)]
             panic_requested: false,
+            #[cfg(test)]
+            position_busy: None,
             #[cfg(test)]
             source_pause: None,
         })),
@@ -819,6 +824,22 @@ impl AppendHandle {
             .map(ReadbackTicket)
             .map_err(|(_, e)| e)
     }
+    #[cfg(test)]
+    pub(crate) fn position_busy(&self) -> Option<(bool, bool, bool)> {
+        self.mailbox
+            .get()
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .position_busy
+    }
+    pub fn position(&self, query: readback::PositionQuery) -> Result<ReadbackTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::Position(query))
+            .map(ReadbackTicket)
+            .map_err(|(_, e)| e)
+    }
     /// Publishes an exact committed checkpoint below Serving. The operation UUID
     /// identifies this request; the engine alone reserves generations/revisions.
     pub fn checkpoint(&self, operation: [u8; 16]) -> Result<CheckpointTicket, AppendError> {
@@ -900,7 +921,7 @@ impl AppendHandle {
                 kind: match &request {
                     Request::Native { .. } => ReplyKind::Native,
                     Request::Flush => ReplyKind::Flush,
-                    Request::Readback(_) => ReplyKind::Readback,
+                    Request::Readback(_) | Request::Position(_) => ReplyKind::Readback,
                     Request::Checkpoint(_) => ReplyKind::Checkpoint,
                     Request::Roll(_) => ReplyKind::Roll,
                 },
@@ -2058,7 +2079,10 @@ impl Driver {
                                     | MaintenanceWork::RollIo { .. }
                                     | MaintenanceWork::RollRetiring { .. }
                             )
-                        }) && matches!(s.state, SlotState::Queued(Request::Readback(_))))
+                        }) && matches!(
+                            s.state,
+                            SlotState::Queued(Request::Readback(_) | Request::Position(_))
+                        ))
                         && !(self
                             .maintenance
                             .as_ref()
@@ -2278,16 +2302,44 @@ impl Driver {
                     ),
                 }
             }
-            Request::Readback(offset) => {
+            query @ (Request::Readback(_) | Request::Position(_)) => {
+                #[cfg(test)]
+                if matches!(query, Request::Position(_)) {
+                    self.retirement
+                        .mailbox
+                        .get()
+                        .0
+                        .lock()
+                        .unwrap_or_else(|e| e.into_inner())
+                        .position_busy = None;
+                }
                 if self.closing {
                     self.reply(index, Reply::Readback(Err(AppendError::Closed)));
                 } else if self.read_flight.is_some()
                     || self.read_source.is_some()
                     || self.source_retirement_wait
                 {
+                    #[cfg(test)]
+                    if matches!(query, Request::Position(_)) {
+                        self.retirement
+                            .mailbox
+                            .get()
+                            .0
+                            .lock()
+                            .unwrap_or_else(|e| e.into_inner())
+                            .position_busy = Some((
+                            self.read_flight.is_some(),
+                            self.read_source.is_some(),
+                            self.source_retirement_wait,
+                        ));
+                    }
                     self.reply(index, Reply::Readback(Err(AppendError::Pressure)));
                 } else {
-                    match self.core.begin_readback(offset) {
+                    match match query {
+                        Request::Readback(offset) => self.core.begin_readback(offset),
+                        Request::Position(query) => self.core.begin_position(query),
+                        _ => unreachable!(),
+                    } {
                         Ok(cursor) => self.admission = Some(AdmissionWork::Readback(index, cursor)),
                         Err(e) => self.reply(index, Reply::Readback(Err(e))),
                     }
@@ -3010,7 +3062,9 @@ impl Driver {
                     native: Some(proof),
                 })),
                 Request::Flush => Reply::Flush(Err(AppendError::Closed)),
-                Request::Readback(_) => Reply::Readback(Err(AppendError::Closed)),
+                Request::Readback(_) | Request::Position(_) => {
+                    Reply::Readback(Err(AppendError::Closed))
+                }
                 Request::Checkpoint(_) => Reply::Checkpoint(Err(AppendError::Closed)),
                 Request::Roll(_) => Reply::Roll(Err(AppendError::Closed)),
             };

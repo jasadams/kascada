@@ -176,22 +176,98 @@ pub struct Session {
     writing: Option<WriteOperation>,
     closing: Option<CloseOperation>,
 }
+/// Linear pre-accept custody; attaching uses accepted credits during Closing.
+/// The wrapper and attached Session share the same funded representation.
+pub struct PreparedSession(Session);
+/// Unaccepted socket and original cleanup custody; the caller must observe
+/// physical close before returning its descriptor credit, or retry attachment
+/// on the original owner. No error path discards an accepted descriptor.
+pub struct SessionStartFailure {
+    stream: TcpStream,
+    socket: SocketPermit,
+    prepared: Option<PreparedSession>,
+    pub error: TransportError,
+}
+impl fmt::Debug for SessionStartFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(f)
+    }
+}
+impl fmt::Display for SessionStartFailure {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        self.error.fmt(f)
+    }
+}
+impl SessionStartFailure {
+    pub fn into_parts(
+        self,
+    ) -> (
+        TcpStream,
+        SocketPermit,
+        Option<PreparedSession>,
+        TransportError,
+    ) {
+        (self.stream, self.socket, self.prepared, self.error)
+    }
+}
+impl PreparedSession {
+    /// Consume precharged custody for a fresh, exclusively owned socket.
+    /// No external clone/raw-FD owner may change SO_LINGER. Positive linger is
+    /// refused with the original socket, descriptor credit and preparation intact.
+    #[allow(clippy::result_large_err)] // Return original custody without new allocation.
+    pub fn attach(
+        mut self,
+        stream: TcpStream,
+        socket: SocketPermit,
+    ) -> Result<Session, SessionStartFailure> {
+        let checked = self.0.check_runtime().and_then(|_| {
+            if stream.linger()?.is_some_and(|duration| !duration.is_zero()) {
+                Err(TransportError::BlockingLinger)
+            } else {
+                Ok(())
+            }
+        });
+        if let Err(error) = checked {
+            return Err(SessionStartFailure {
+                stream,
+                socket,
+                prepared: Some(self),
+                error,
+            });
+        }
+        self.0.stream = Some(stream);
+        self.0.socket = Some(socket);
+        Ok(self.0)
+    }
+}
 impl Session {
     /// Takes exclusive ownership of a fresh accepted socket. The caller must
     /// retain no external clone/raw-FD owner that can mutate SO_LINGER. Positive
     /// linger is rejected because close would depend on the bounded file helper.
     /// `frame_bytes` bounds the body; the four-byte prefix is separate framing.
+    #[allow(clippy::result_large_err)] // Unaccepted source custody remains with caller.
     pub fn new(
         stream: TcpStream,
         socket: SocketPermit,
         ctx: &ShardContext,
         config: &ValidatedConfig,
-    ) -> Result<Self, TransportError> {
-        // Exclusive socket ownership is required: callers retain no external
-        // clone or raw-FD owner able to change SO_LINGER after this check.
-        if stream.linger()?.is_some_and(|duration| !duration.is_zero()) {
-            return Err(TransportError::BlockingLinger);
+    ) -> Result<Self, SessionStartFailure> {
+        match Self::prepare(ctx, config) {
+            Ok(prepared) => prepared.attach(stream, socket),
+            Err(error) => Err(SessionStartFailure {
+                stream,
+                socket,
+                prepared: None,
+                error,
+            }),
         }
+    }
+    /// Fund session representation and actual cleanup before starting accept.
+    /// An unused preparation owns no socket and refunds without launching work.
+    pub fn prepare(
+        ctx: &ShardContext,
+        config: &ValidatedConfig,
+    ) -> Result<PreparedSession, TransportError> {
         let runtime_waker = compio::runtime::Runtime::try_current()
             .ok_or(TransportError::WrongRuntime)?
             .waker();
@@ -205,9 +281,9 @@ impl Session {
             .try_reserve(Capacity::new(size_of::<Self>() as u64, 1))?;
         let maximum = usize::try_from(config.raw().limits.frame_bytes)
             .map_err(|_| TransportError::InvalidLength)?;
-        Ok(Self {
-            stream: Some(stream),
-            socket: Some(socket),
+        Ok(PreparedSession(Self {
+            stream: None,
+            socket: None,
             session_credit: Some(session),
             cleanup: Some(cleanup),
             ingress: memory.pool(Pool::Ingress).clone(),
@@ -217,7 +293,7 @@ impl Session {
             reading: None,
             writing: None,
             closing: None,
-        })
+        }))
     }
     /// A canceled caller leaves the owned operation in this session. Call abort
     /// to shut down the socket and drain before destroying the session.

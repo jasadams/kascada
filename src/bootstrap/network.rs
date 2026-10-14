@@ -112,15 +112,37 @@ async fn listen(
         // Finite backoff applies only before accepting a socket; no request has
         // been admitted and no work is retried. A full connection quota stops accept.
         let admission = (|| {
-            let socket = SocketPermit::try_reserve(ctx.counts())?;
+            let fd = SocketPermit::try_reserve(ctx.counts())?;
             let task = ctx.reserve_task(128 * 1024)?;
-            let ledger = ConnectionLedger::new(ctx.memory(), ctx.counts(), ctx.config())
-                .map_err(|_| crate::resources::ReserveError::Exhausted)?;
-            Ok::<_, crate::resources::ReserveError>((socket, task, ledger))
+            let ledger = ConnectionLedger::new(ctx.memory(), ctx.counts(), ctx.config()).map_err(
+                |e| match e {
+                    LedgerError::Reservation(e) => crate::transport::TransportError::Admission(e),
+                    other => crate::transport::TransportError::Io(std::io::Error::other(
+                        other.to_string(),
+                    )),
+                },
+            )?;
+            let session = Session::prepare(ctx, ctx.config())?;
+            let snapshot = discovery.try_clone()?;
+            let control = [
+                slots[0].as_ref().map(|s| s.try_clone()).transpose()?,
+                slots[1].as_ref().map(|s| s.try_clone()).transpose()?,
+            ];
+            let credit = ctx.memory().pool(Pool::Ingress).try_reserve(Capacity::new(
+                (size_of::<Listener>() + endpoint.name.len() + endpoint.advertised_host.len())
+                    as u64,
+                1,
+            ))?;
+            let endpoint = endpoint.clone();
+            Ok::<_, crate::transport::TransportError>((
+                fd, task, ledger, session, snapshot, control, credit, endpoint,
+            ))
         })();
-        let (fd, task, ledger) = match admission {
+        let (fd, task, ledger, session, snapshot, control, credit, endpoint) = match admission {
             Ok(a) => a,
-            Err(_) => {
+            Err(crate::transport::TransportError::Admission(
+                crate::resources::ReserveError::Exhausted,
+            )) => {
                 if until_stop(ctx, compio::time::sleep(Duration::from_millis(10)))
                     .await?
                     .is_none()
@@ -129,38 +151,22 @@ async fn listen(
                 }
                 continue;
             }
+            Err(e) => return Err(error(e)),
         };
         let Some(accepted) = until_stop(ctx, socket.accept()).await? else {
             break;
         };
         let (stream, _) = accepted.map_err(error)?;
-        let session = match Session::new(stream, fd, ctx, ctx.config()) {
-            Ok(s) => s,
-            Err(e) => return Err(error(e)),
+        let session = match session.attach(stream, fd) {
+            Ok(session) => session,
+            Err(failure) => {
+                let (stream, fd, prepared, cause) = failure.into_parts();
+                let closed = stream.close().await;
+                drop((fd, prepared));
+                closed.map_err(error)?;
+                return Err(error(cause));
+            }
         };
-        let snapshot = discovery.try_clone().map_err(error)?;
-        let control = [
-            slots[0]
-                .as_ref()
-                .map(|s| s.try_clone())
-                .transpose()
-                .map_err(error)?,
-            slots[1]
-                .as_ref()
-                .map(|s| s.try_clone())
-                .transpose()
-                .map_err(error)?,
-        ];
-        let credit = ctx
-            .memory()
-            .pool(Pool::Ingress)
-            .try_reserve(Capacity::new(
-                (size_of::<Listener>() + endpoint.name.len() + endpoint.advertised_host.len())
-                    as u64,
-                1,
-            ))
-            .map_err(error)?;
-        let endpoint = endpoint.clone();
         let ctx = ctx.clone();
         task.launch(async move {
             connection(&ctx, session, ledger, &endpoint, snapshot.get(), &control).await;
@@ -190,6 +196,21 @@ async fn connection(
             .ok_or_else(|| error("connection stopped"))?
             .map_err(error)?;
             let (body, pending) = frame;
+            if matches!(body.as_slice().get(..4), Some([0, 2, 0, 4] | [0, 23, 0, 3])) {
+                positions(ctx, &body, pending, discovery, slots).await?;
+                let reply = ledger
+                    .take_ready()
+                    .map_err(error)?
+                    .ok_or_else(|| error("missing position reply"))?;
+                until_stop(
+                    ctx,
+                    session.write_reply(reply, Instant::now() + IO_DEADLINE),
+                )
+                .await?
+                .ok_or_else(|| error("connection stopped"))?
+                .map_err(error)?;
+                continue;
+            }
             if body.as_slice().get(..4) == Some(&[0, 0, 0, 7]) {
                 produce(ctx, body, pending, discovery, slots, &ledger).await?;
                 if let Some(reply) = ledger.take_ready().map_err(error)? {
@@ -459,5 +480,87 @@ async fn produce(
             .map_err(error)?
     };
     ticket.finish(success, len).map_err(error)?;
+    Ok(())
+}
+
+async fn positions(
+    ctx: &ShardContext,
+    body: &crate::buffer::OwnedBuffer,
+    pending: crate::replies::PendingRequest,
+    discovery: &Discovery,
+    slots: &[Option<LeasedArc<Slot>>; 2],
+) -> Result<(), WorkerError> {
+    use crate::protocol::positions::{PARTITIONS, Positions, ResultPosition};
+    let _scratch = ctx
+        .memory()
+        .pool(Pool::Ingress)
+        .try_reserve(Capacity::new(
+            (size_of::<Positions<'_>>() + size_of::<[ResultPosition; PARTITIONS]>()) as u64,
+            1,
+        ))
+        .map_err(error)?;
+    let request = Positions::decode(body.as_slice(), ctx.config().raw().limits.topics as usize)
+        .map_err(|e| error(format!("position request: {e:?}")))?;
+    #[cfg(test)]
+    if request.key == 23
+        && request
+            .client
+            .is_some_and(|c| c.starts_with("kas57-consumer"))
+    {
+        super::tests::produce_tests::position_tests::JAVA_EPOCH_REQUESTS
+            .fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+    }
+    let mut results = [ResultPosition::refusal(3); PARTITIONS];
+    let capacity = request
+        .encode(&results, None)
+        .map_err(|e| error(format!("position size: {e:?}")))?;
+    let ticket = pending
+        .prepare_reply(ReplyMode::Response { capacity }, request.correlation)
+        .map_err(error)?;
+    let dispatch = ticket.begin_dispatch().map_err(error)?;
+    for (i, p) in request.partitions.iter().flatten().enumerate() {
+        if request.invalid || p.invalid {
+            results[i] = ResultPosition::refusal(42);
+            continue;
+        }
+        let Some(topic) = discovery
+            .topics
+            .iter()
+            .find(|t| t.name == p.topic && !t.internal)
+        else {
+            continue;
+        };
+        let Some(binding) = topic.routes.iter().find(|b| b.partition.index() == p.index) else {
+            continue;
+        };
+        if binding.partition.topic() != topic.id {
+            return Err(error("inconsistent position topic identity"));
+        }
+        let Some(slot) = slots.get(binding.owner.shard()).and_then(Option::as_ref) else {
+            results[i] = ResultPosition::refusal(5);
+            continue;
+        };
+        results[i] = match slot
+            .get()
+            .call(Request::Position {
+                binding: binding.clone(),
+                current_epoch: p.current_epoch,
+                query: p.query,
+            })
+            .await
+        {
+            Ok(Response::Position(result)) => result,
+            _ => ResultPosition::refusal(5),
+        };
+    }
+    dispatch.finish().map_err(error)?;
+    let len = ticket
+        .with_response(|out| {
+            request
+                .encode(&results, Some(out))
+                .map_err(|_| LedgerError::InvalidReplyLength)
+        })
+        .map_err(error)?;
+    ticket.finish(true, len).map_err(error)?;
     Ok(())
 }

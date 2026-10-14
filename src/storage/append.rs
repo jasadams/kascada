@@ -32,7 +32,7 @@ mod checkpoint;
 mod metadata_chain;
 mod readback;
 mod roll;
-pub use readback::{CommittedReadback, ReadbackPlan};
+pub use readback::{CommittedPosition, CommittedReadback, PositionQuery, ReadbackPlan};
 mod driver;
 pub use super::recovery::Origin as RecoveryOrigin;
 pub use checkpoint::CommittedCheckpoint;

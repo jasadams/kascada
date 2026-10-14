@@ -570,3 +570,170 @@ fn cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drai
         },
     );
 }
+
+#[test]
+fn accepted_socket_attaches_after_closing_with_preclaimed_cleanup_and_exact_refunds() {
+    use std::sync::{
+        Arc,
+        atomic::{AtomicBool, Ordering},
+    };
+    struct Gate {
+        released: AtomicBool,
+        waker: futures_util::task::AtomicWaker,
+    }
+    let gate = Arc::new(Gate {
+        released: AtomicBool::new(false),
+        waker: futures_util::task::AtomicWaker::new(),
+    });
+    let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let addr = listener.local_addr().unwrap();
+    let cfg = BrokerConfig::default().validate().unwrap();
+    let workers = WorkerOptions {
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
+        startup_policy: StartupPolicy::Fail,
+        affinity: None,
+        cpu_policy: CpuPolicy::AllowSharing,
+    }
+    .validate(&cfg, CpuEnvironment::discover().unwrap())
+    .unwrap();
+    let inputs = Mutex::new(Some((listener, cfg)));
+    let (accepted_tx, accepted_rx) = mpsc::sync_channel(1);
+    let worker_gate = gate.clone();
+    let mut foundation = Foundation::start(workers, move |ctx| {
+        let (listener, cfg) = inputs.lock().unwrap().take().unwrap();
+        let accepted_tx = accepted_tx.clone();
+        let gate = worker_gate.clone();
+        async move {
+            let before = (
+                ctx.memory().pool(Pool::Native).used(),
+                ctx.memory().pool(Pool::Ingress).used(),
+                ctx.counts().budget(Count::Operations).used(),
+                ctx.snapshot().quota.current,
+            );
+            let unused = Session::prepare(&ctx, &cfg).unwrap();
+            drop(unused);
+            assert_eq!(
+                (
+                    ctx.memory().pool(Pool::Native).used(),
+                    ctx.memory().pool(Pool::Ingress).used(),
+                    ctx.counts().budget(Count::Operations).used(),
+                    ctx.snapshot().quota.current
+                ),
+                before
+            );
+            let ingress = ctx.memory().pool(Pool::Ingress);
+            let occupied = ingress
+                .try_reserve(kascada::resources::Capacity::new(
+                    ingress.limit().bytes - ingress.used().bytes,
+                    0,
+                ))
+                .unwrap();
+            assert!(matches!(
+                Session::prepare(&ctx, &cfg),
+                Err(TransportError::Admission(
+                    kascada::resources::ReserveError::Exhausted
+                ))
+            ));
+            assert_eq!(
+                (
+                    ctx.memory().pool(Pool::Native).used(),
+                    ctx.counts().budget(Count::Operations).used(),
+                    ctx.snapshot().quota.current
+                ),
+                (before.0, before.2, before.3)
+            );
+            drop(occupied);
+            let session = Session::prepare(&ctx, &cfg).unwrap();
+            let fd = SocketPermit::try_reserve(ctx.counts()).unwrap();
+            let listener = compio::net::TcpListener::from_std(listener).unwrap();
+            let (stream, _) = listener.accept().await.unwrap();
+            accepted_tx.try_send(()).unwrap();
+            // Register before checking: no sleep, poll loop or lost wake. The host
+            // closes admission only after this exact real accept, before attach.
+            poll_fn(|cx| {
+                gate.waker.register(cx.waker());
+                if gate.released.load(Ordering::Acquire) {
+                    Poll::Ready(())
+                } else {
+                    Poll::Pending
+                }
+            })
+            .await;
+            assert!(ctx.is_closing());
+            assert!(ctx.validate(&ctx.token()).is_err());
+            assert!(matches!(
+                ctx.reserve_task(1),
+                Err(kascada::resources::ReserveError::Exhausted)
+            ));
+            let funded = (
+                ctx.memory().pool(Pool::Native).used(),
+                ctx.memory().pool(Pool::Ingress).used(),
+                ctx.counts().budget(Count::Operations).used(),
+                ctx.snapshot().quota.current,
+            );
+            // A wrong-runtime refusal must return all original socket/cleanup
+            // custody. Retry attachment only after restoring the owning runtime.
+            let foreign = compio::runtime::Runtime::new().unwrap();
+            let failure = foreign.enter(|| session.attach(stream, fd).err().unwrap());
+            assert!(matches!(failure.error, TransportError::WrongRuntime));
+            let (stream, fd, session, _) = failure.into_parts();
+            drop(foreign);
+            let session = session.unwrap().attach(stream, fd).unwrap();
+            assert_eq!(
+                (
+                    ctx.memory().pool(Pool::Native).used(),
+                    ctx.memory().pool(Pool::Ingress).used(),
+                    ctx.counts().budget(Count::Operations).used(),
+                    ctx.snapshot().quota.current
+                ),
+                funded
+            );
+            let tasks = ctx.snapshot().tasks;
+            drop(session);
+            assert_eq!(ctx.snapshot().tasks, tasks + 1);
+            listener.close().await.unwrap();
+            Ok(())
+        }
+    })
+    .unwrap();
+    struct Release(Arc<Gate>);
+    impl Drop for Release {
+        fn drop(&mut self) {
+            self.0.released.store(true, Ordering::Release);
+            self.0.waker.wake();
+        }
+    }
+    let _release = Release(gate.clone());
+    let mut peer = std::net::TcpStream::connect(addr).unwrap();
+    peer.set_read_timeout(Some(TIME)).unwrap();
+    peer.write_all(&[0, 0]).unwrap();
+    accepted_rx.recv_timeout(TIME).unwrap();
+    foundation.close();
+    gate.released.store(true, Ordering::Release);
+    gate.waker.wake();
+    let report = foundation.drain(TIME).unwrap();
+    assert!(report.failure.is_none(), "{:?}", report.failure);
+    let terminal = peer.read(&mut [0; 1]);
+    assert!(
+        matches!(terminal, Ok(0))
+            || terminal.is_err_and(|e| e.kind() == std::io::ErrorKind::ConnectionReset)
+    );
+    for pool in Pool::ALL {
+        assert_eq!(
+            foundation.memory().pool(pool).used(),
+            kascada::resources::Capacity::ZERO,
+            "{pool:?}"
+        );
+    }
+    for count in Count::ALL {
+        assert_eq!(
+            foundation.counts().budget(count).used(),
+            kascada::resources::Capacity::ZERO,
+            "{count:?}"
+        );
+    }
+}

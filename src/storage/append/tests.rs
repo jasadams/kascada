@@ -1416,11 +1416,33 @@ fn actor_readback_uses_committed_native_bytes_and_fences_actual_corruption() {
                             0,
                         ))
                         .map_err(error)?;
-                    let refused = handle.readback(0).map_err(error)?.await;
+                    let refused = handle
+                        .position(PositionQuery::Timestamp(1001))
+                        .map_err(error)?
+                        .await;
                     assert!(matches!(refused, Err(AppendError::Pressure)));
                     assert_eq!((handle.frontiers().a, handle.frontiers().c), (3, 3));
                     drop(held);
-                    drop(handle.readback(0).map_err(error)?);
+                    drop(
+                        handle
+                            .position(PositionQuery::Timestamp(1001))
+                            .map_err(error)?,
+                    );
+                    handle.flush().map_err(error)?.await.map_err(error)?;
+                    let position = handle
+                        .position(PositionQuery::Timestamp(1001))
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                    assert_eq!(
+                        position.position.unwrap(),
+                        CommittedPosition {
+                            offset: 2,
+                            timestamp: 1010,
+                            epoch: 7
+                        }
+                    );
+                    drop(position);
                     handle.flush().map_err(error)?.await.map_err(error)?;
                     // Flip one real stored payload byte through canonical positioned
                     // IO; successful media reads must still fail Stored validation.
@@ -1437,7 +1459,10 @@ fn actor_readback_uses_committed_native_bytes_and_fences_actual_corruption() {
                     drop(completed.buffer);
                     drop(write);
                     assert!(matches!(
-                        handle.readback(0).map_err(error)?.await,
+                        handle
+                            .position(PositionQuery::Timestamp(1001))
+                            .map_err(error)?
+                            .await,
                         Err(AppendError::Damage)
                     ));
                     assert_eq!((handle.frontiers().a, handle.frontiers().c), (3, 3));

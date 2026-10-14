@@ -105,7 +105,10 @@ fn committed_eof(bytes: &'static [u8]) {
                     }
                 }
                 drop(gate);
-                let result = handle.readback(0).map_err(error)?.await;
+                let result = handle
+                    .position(super::PositionQuery::Timestamp(1001))
+                    .map_err(error)?
+                    .await;
                 assert!(
                     matches!(result, Err(AppendError::Damage)),
                     "short committed native returned success or wrong error"
