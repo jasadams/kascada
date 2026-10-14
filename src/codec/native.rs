@@ -583,6 +583,8 @@ pub struct NativeValidator {
     crc: u32,
     frame: Frame,
     records: Records,
+    timestamp_target: Option<i64>,
+    timestamp_match: Option<(u32, i64)>,
 }
 impl NativeValidator {
     pub fn new(input: &[u8], limits: NativeLimits, mode: NativeMode) -> Result<Self, NativeError> {
@@ -664,12 +666,24 @@ impl NativeValidator {
             crc_cursor: 21,
             crc: 0,
             frame: Frame::new(),
+            timestamp_target: None,
+            timestamp_match: None,
             records: Records::new(if compression == NativeCompression::None {
                 61
             } else {
                 0
             }),
         })
+    }
+    /// Project the first matching record while still validating the full batch.
+    /// Set before the first step; results are usable only after completed validation.
+    pub fn seek_timestamp(&mut self, target: i64) {
+        self.timestamp_target = Some(target);
+    }
+    pub fn timestamp_match(&self) -> Option<(u32, i64)> {
+        matches!(self.phase, Phase::Done)
+            .then_some(self.timestamp_match)
+            .flatten()
     }
     pub fn workspace_len(&self) -> usize {
         if self.summary.compression == NativeCompression::Lz4 {
@@ -756,6 +770,14 @@ impl NativeValidator {
                         self.records.skip -= n;
                         bytes += n;
                     } else if self.records.fixed(b, self.summary.base_timestamp)? {
+                        if self.timestamp_match.is_none()
+                            && self
+                                .timestamp_target
+                                .is_some_and(|t| self.records.timestamp >= t)
+                        {
+                            self.timestamp_match =
+                                Some((self.records.count - 1, self.records.timestamp));
+                        }
                         records += 1;
                     }
                 }

@@ -9,8 +9,22 @@ use crate::{
 };
 use std::{future::Future, pin::Pin};
 
+#[derive(Clone, Copy, Debug)]
+pub enum PositionQuery {
+    Earliest,
+    Latest,
+    Timestamp(i64),
+    Epoch(i32),
+}
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub struct CommittedPosition {
+    pub offset: i64,
+    pub timestamp: i64,
+    pub epoch: i32,
+}
 /// Captures L/C once; reads never include A or a later commit.
 pub struct CommittedReadback {
+    pub position: Option<CommittedPosition>,
     pub l: i64,
     pub c: i64,
     pub base_offset: Option<i64>,
@@ -47,6 +61,10 @@ pub(super) struct ReadbackCursor {
     sequence: u64,
     history_len: usize,
     offset: i64,
+    query: Option<PositionQuery>,
+    epoch_len: usize,
+    epoch_at: usize,
+    epoch_previous: Option<crate::storage::reducer::EpochPoint>,
     group: usize,
     batch: usize,
 }
@@ -54,6 +72,8 @@ pub(super) struct ReadbackSelection {
     l: i64,
     c: i64,
     sequence: u64,
+    position: Option<CommittedPosition>,
+    timestamp: Option<i64>,
     native: Option<(NativeRange, FrameGroupContext, u64, SegmentKey)>,
 }
 impl ReadbackSelection {
@@ -77,9 +97,24 @@ impl Core {
             sequence: self.frontiers.group_sequence,
             history_len: self.history.len(),
             offset,
+            query: None,
+            epoch_len: self.epochs.len(),
+            epoch_at: 0,
+            epoch_previous: None,
             group: 0,
             batch: 0,
         })
+    }
+    pub(super) fn begin_position(
+        &self,
+        query: PositionQuery,
+    ) -> Result<ReadbackCursor, AppendError> {
+        let mut cursor = self.begin_readback(self.frontiers.l)?;
+        cursor.query = Some(query);
+        if matches!(query, PositionQuery::Latest | PositionQuery::Epoch(_)) {
+            cursor.offset = cursor.c;
+        }
+        Ok(cursor)
     }
     pub(super) fn step_readback(
         &self,
@@ -90,16 +125,98 @@ impl Core {
         if max_cells == 0 || cursor.history_len > self.history.len() {
             return Err(AppendError::Invalid);
         }
+        if let Some(PositionQuery::Epoch(requested)) = cursor.query {
+            if requested < 0 || self.epochs.current_epoch().is_none_or(|e| requested > e) {
+                return Ok(ReadbackStep::Ready(ReadbackSelection {
+                    l: cursor.l,
+                    c: cursor.c,
+                    sequence: cursor.sequence,
+                    position: Some(CommittedPosition {
+                        offset: -1,
+                        timestamp: -1,
+                        epoch: -1,
+                    }),
+                    timestamp: None,
+                    native: None,
+                }));
+            }
+            for _ in 0..max_cells.min(128) {
+                if cursor.epoch_at == cursor.epoch_len {
+                    let point = cursor.epoch_previous.ok_or(AppendError::Damage)?;
+                    return Ok(ReadbackStep::Ready(ReadbackSelection {
+                        l: cursor.l,
+                        c: cursor.c,
+                        sequence: cursor.sequence,
+                        position: Some(CommittedPosition {
+                            offset: cursor.c,
+                            timestamp: -1,
+                            epoch: point.epoch,
+                        }),
+                        timestamp: None,
+                        native: None,
+                    }));
+                }
+                let point = self
+                    .epochs
+                    .point(cursor.epoch_at)
+                    .ok_or(AppendError::Damage)?;
+                if point.epoch > requested {
+                    return Ok(ReadbackStep::Ready(ReadbackSelection {
+                        l: cursor.l,
+                        c: cursor.c,
+                        sequence: cursor.sequence,
+                        position: Some(CommittedPosition {
+                            offset: point.start.max(cursor.l),
+                            timestamp: -1,
+                            epoch: cursor.epoch_previous.map_or(requested, |p| p.epoch),
+                        }),
+                        timestamp: None,
+                        native: None,
+                    }));
+                }
+                cursor.epoch_previous = Some(point);
+                cursor.epoch_at += 1;
+            }
+            return Ok(ReadbackStep::Pending(cursor));
+        }
         if cursor.offset == cursor.c {
             return Ok(ReadbackStep::Ready(ReadbackSelection {
                 l: cursor.l,
                 c: cursor.c,
                 sequence: cursor.sequence,
+                position: cursor.query.map(|q| CommittedPosition {
+                    offset: if matches!(q, PositionQuery::Timestamp(_)) {
+                        -1
+                    } else {
+                        cursor.c
+                    },
+                    timestamp: -1,
+                    epoch: if matches!(q, PositionQuery::Timestamp(_)) {
+                        -1
+                    } else {
+                        self.epochs.current_epoch().unwrap_or(-1)
+                    },
+                }),
+                timestamp: None,
                 native: None,
             }));
         }
         for _ in 0..max_cells.min(128) {
             if cursor.group == cursor.history_len {
+                if matches!(cursor.query, Some(PositionQuery::Timestamp(_))) {
+                    return Ok(ReadbackStep::Ready(ReadbackSelection {
+                        l: cursor.l,
+                        c: cursor.c,
+                        sequence: cursor.sequence,
+                        position: Some(CommittedPosition {
+                            offset: -1,
+                            timestamp: -1,
+                            epoch: -1,
+                        }),
+                        timestamp: None,
+                        native: None,
+                    }));
+                }
                 return Err(AppendError::Damage);
             }
             let group = &self.history[cursor.group];
@@ -107,12 +224,15 @@ impl Core {
                 if group.context.group_sequence > cursor.sequence || range.last >= cursor.c {
                     return Err(AppendError::Damage);
                 }
-                if range.last >= cursor.offset {
+                if range.last >= cursor.offset
+                    && !matches!(cursor.query, Some(PositionQuery::Timestamp(t)) if range.max_timestamp < t)
+                {
                     let end = range
                         .native_position
                         .checked_add(range.native_bytes as u64)
                         .ok_or(AppendError::Damage)?;
-                    if range.base > cursor.offset
+                    if (!matches!(cursor.query, Some(PositionQuery::Timestamp(_)))
+                        && range.base > cursor.offset)
                         || range.base < cursor.l
                         || end > group.seal_end.checked_sub(104).ok_or(AppendError::Damage)?
                     {
@@ -122,6 +242,17 @@ impl Core {
                         l: cursor.l,
                         c: cursor.c,
                         sequence: cursor.sequence,
+                        position: matches!(cursor.query, Some(PositionQuery::Earliest)).then_some(
+                            CommittedPosition {
+                                offset: cursor.l,
+                                timestamp: -1,
+                                epoch: group.context.leader_epoch,
+                            },
+                        ),
+                        timestamp: match cursor.query {
+                            Some(PositionQuery::Timestamp(t)) => Some(t),
+                            _ => None,
+                        },
                         native: Some((range, group.context, group.seal_end, group.source)),
                     }));
                 }
@@ -169,6 +300,12 @@ impl Core {
                 .inventory
                 .row(source)
                 .ok_or(AppendError::Damage)?;
+            if row.header().identity != owner.identity()
+                || row.header().generation != source.generation()
+                || range.base < row.header().base_offset
+            {
+                return Err(AppendError::Damage);
+            }
             let buffer = OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Response), native_bytes)
                 .map_err(|_| AppendError::Pressure)?;
             let pin = self.partition.pin(&self.io, source)?;
@@ -239,6 +376,7 @@ async fn run(
     let mut base = None;
     let mut last = None;
     let mut epoch = scope.epoch();
+    let mut position = selected.position;
     if let Some((range, context, _seal_end, _source)) = selected.native {
         let receipt = read.ok_or(AppendError::Invalid)?.execute();
         let completed = receipt.wait()?.await?;
@@ -263,6 +401,9 @@ async fn run(
         };
         let mut validator = NativeValidator::new(bytes, limits, NativeMode::Stored)
             .map_err(|_| AppendError::Damage)?;
+        if let Some(target) = selected.timestamp {
+            validator.seek_timestamp(target);
+        }
         loop {
             let scratch = workspace
                 .as_mut()
@@ -282,6 +423,15 @@ async fn run(
                 {
                     return Err(AppendError::Damage);
                 }
+                if selected.timestamp.is_some() {
+                    let (delta, timestamp) =
+                        validator.timestamp_match().ok_or(AppendError::Damage)?;
+                    position = Some(CommittedPosition {
+                        offset: range.base + i64::from(delta),
+                        timestamp,
+                        epoch: context.leader_epoch,
+                    });
+                }
                 break;
             }
             yield_turn().await;
@@ -294,6 +444,7 @@ async fn run(
     }
     scope.validate_accepted(&ctx)?;
     Ok(CommittedReadback {
+        position,
         l: selected.l,
         c: selected.c,
         base_offset: base,

@@ -822,3 +822,6 @@ fn kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_
     control.retire();
     produce_shutdown(broker);
 }
+
+#[path = "position_tests.rs"]
+pub(in crate::bootstrap) mod position_tests;

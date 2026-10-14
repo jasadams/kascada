@@ -621,6 +621,76 @@ fn repeated_roll_closes_history_beyond_cached_pin_allowance_and_checkpoints_old_
                     assert_eq!(checkpoint.source.generation, ROLLS as u64 + 1);
                     assert_eq!(checkpoint.c, boundary.c);
                     assert_eq!(handle.frontiers(), boundary);
+                    // Position scans use the same retained descriptors and paid read flight.
+                    for query in [
+                        PositionQuery::Earliest,
+                        PositionQuery::Timestamp(1001),
+                        PositionQuery::Timestamp(1011),
+                        PositionQuery::Latest,
+                        PositionQuery::Epoch(binding.epoch.get()),
+                    ] {
+                        // A checkpoint reply is a publication boundary, not a source-close
+                        // boundary. Retry only the observed owner-local read-slot refusal;
+                        // every previous read/result is dropped and the real actor drains.
+                        let mut completed = None;
+                        for attempt in 0..16 {
+                            let result = handle
+                                .position(query)
+                                .map_err(|e| error(("retained position enqueue", query, e)))?
+                                .await;
+                            match result {
+                                Ok(read) => {
+                                    completed = Some(read);
+                                    break;
+                                }
+                                Err(AppendError::Pressure) => {
+                                    let busy = handle
+                                        .position_busy()
+                                        .ok_or_else(|| error("unclassified position pressure"))?;
+                                    assert!(
+                                        !busy.0 && (busy.1 || busy.2),
+                                        "unsettled historical source slot: {busy:?}"
+                                    );
+                                    assert_eq!(handle.frontiers(), boundary);
+                                    assert_eq!(
+                                        handle.startup_evidence().map_err(error)?.epoch,
+                                        binding.epoch.get()
+                                    );
+                                    let cached = ctx.counts().budget(Count::CachedFiles).snapshot();
+                                    let descriptors =
+                                        ctx.counts().budget(Count::FileDescriptors).snapshot();
+                                    eprintln!(
+                                        "position source-slot refusal attempt={attempt}, busy={busy:?}, cache={:?}, descriptors={:?}",
+                                        cached.current, descriptors.current
+                                    );
+                                    assert!(
+                                        cached.current.items <= PINS
+                                            && descriptors.current.items <= PINS + 2
+                                    );
+                                    compio::time::sleep(std::time::Duration::from_millis(1)).await;
+                                }
+                                Err(e) => {
+                                    return Err(error(("retained position completion", query, e)));
+                                }
+                            }
+                        }
+                        let read = completed.ok_or_else(|| {
+                            error("source retirement did not settle within16 attempts")
+                        })?;
+                        let p = read
+                            .position
+                            .ok_or_else(|| error("missing retained position"))?;
+                        let expected = match query {
+                            PositionQuery::Earliest => 0,
+                            PositionQuery::Timestamp(1001) => 2,
+                            PositionQuery::Timestamp(_) => -1,
+                            _ => boundary.c,
+                        };
+                        assert_eq!(p.offset, expected);
+                        assert_eq!((read.l, read.c), (boundary.l, boundary.c));
+                        drop(read);
+                        handle.flush().map_err(error)?.await.map_err(error)?;
+                    }
                     let cached = ctx.counts().budget(Count::CachedFiles).snapshot();
                     let descriptors = ctx.counts().budget(Count::FileDescriptors).snapshot();
                     let tasks = ctx.snapshot().tasks_high_water;

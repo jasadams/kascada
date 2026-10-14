@@ -217,6 +217,58 @@ impl Owner {
     }
     async fn execute_inner(&mut self, request: Request) -> Result<Response, WorkerError> {
         match request {
+            Request::Position {
+                binding,
+                current_epoch,
+                query,
+            } => {
+                use crate::protocol::positions::ResultPosition;
+                let result = async {
+                    self.ctx.validate(&binding.owner).map_err(|_| 5)?;
+                    let entry = self
+                        .entries
+                        .iter()
+                        .find(|e| e.partition == binding.partition)
+                        .ok_or(3)?;
+                    if entry.binding.assignment != binding.assignment
+                        || entry.binding.config != binding.config
+                        || entry.binding.epoch != binding.epoch
+                    {
+                        return Err(5);
+                    }
+                    let handle = entry.handle.as_ref().ok_or(5)?;
+                    let evidence = handle.startup_evidence().map_err(append_error)?;
+                    if evidence.identity.partition != binding.partition
+                        || evidence.config != binding.config.get()
+                        || evidence.epoch != binding.epoch.get()
+                    {
+                        return Err(5);
+                    }
+                    if matches!(query, crate::storage::append::PositionQuery::Epoch(e) if e < -1) {
+                        return Err(42);
+                    }
+                    if current_epoch < -1 {
+                        return Err(42);
+                    }
+                    if current_epoch != -1 && current_epoch < evidence.epoch {
+                        return Err(74);
+                    }
+                    if current_epoch > evidence.epoch {
+                        return Err(75);
+                    }
+                    let read = handle
+                        .position(query)
+                        .map_err(append_error)?
+                        .await
+                        .map_err(append_error)?;
+                    read.position.ok_or(56)
+                }
+                .await;
+                Ok(Response::Position(match result {
+                    Ok(position) => ResultPosition { error: 0, position },
+                    Err(code) => ResultPosition::refusal(code as i16),
+                }))
+            }
             Request::Discover { binding } => {
                 self.ctx.validate(&binding.owner)?;
                 let entry = self

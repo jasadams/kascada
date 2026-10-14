@@ -531,3 +531,48 @@ fn lz4_independent_frame_variants_checksums_and_content_size_are_validated() {
         );
     }
 }
+
+#[test]
+fn timestamp_projection_matches_independent_unsorted_records_without_short_circuit() {
+    // Kafka Java Decode.java oracle: offsets0/1/2 have timestamps1000/995/1010.
+    for input in [NONE, LZ4] {
+        for (target, expected) in [
+            (994, Some((0, 1000))),
+            (995, Some((0, 1000))),
+            (1000, Some((0, 1000))),
+            (1001, Some((2, 1010))),
+            (1010, Some((2, 1010))),
+            (1011, None),
+        ] {
+            let mut validator =
+                NativeValidator::new(input, limits(), NativeMode::Producer).unwrap();
+            validator.seek_timestamp(target);
+            let mut work = vec![0; validator.workspace_len()];
+            assert_eq!(validator.timestamp_match(), None);
+            for step in 0..200000 {
+                let result = validator.step(input, &mut work, 64, 1).unwrap();
+                assert!(result.bytes <= 64 && result.records <= 1);
+                if result.summary.is_some() {
+                    assert_eq!(validator.timestamp_match(), expected);
+                    break;
+                }
+                assert_eq!(validator.timestamp_match(), None);
+                assert!(step < 199999);
+            }
+        }
+        let mut bad = input.to_vec();
+        let last = bad.len() - 1;
+        bad[last] ^= 1;
+        let mut validator = NativeValidator::new(&bad, limits(), NativeMode::Producer).unwrap();
+        validator.seek_timestamp(0);
+        let mut work = vec![0; validator.workspace_len()];
+        let error = loop {
+            match validator.step(&bad, &mut work, 64, 1) {
+                Ok(s) => assert!(s.summary.is_none()),
+                Err(e) => break e,
+            }
+        };
+        assert_eq!(error, NativeError::Crc);
+        assert_eq!(validator.timestamp_match(), None);
+    }
+}

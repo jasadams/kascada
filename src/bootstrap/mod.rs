@@ -263,6 +263,11 @@ struct SlotState {
 // The single admitted cell funds every variant before cross-owner dispatch.
 #[allow(clippy::large_enum_variant)]
 enum Request {
+    Position {
+        binding: crate::routing::Binding,
+        current_epoch: i32,
+        query: crate::storage::append::PositionQuery,
+    },
     Discover {
         binding: crate::routing::Binding,
     },
@@ -282,6 +287,7 @@ enum Request {
 }
 #[allow(clippy::large_enum_variant)]
 enum Response {
+    Position(crate::protocol::positions::ResultPosition),
     Discovered,
     Prepared(PreparedStorage),
     Ready(StartupStorage),
