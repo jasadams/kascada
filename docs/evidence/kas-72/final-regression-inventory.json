@@ -1,0 +1,165 @@
+{
+  "binary": "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+  "sha256": "4a89248149251c396fbecaf740d4304864f86272e61687b2612d5ea8e8d42faa",
+  "source_hashes": {
+    "src/bootstrap/mod.rs": "868160c8b293ba80d9e5a8f385f2d0b5945954f3f02489ae10d6f406dcbaa485",
+    "src/bootstrap/fetch_tests.rs": "3d992b1d964dfa8518a9da8e2f09f7228c3d1677a134d5c1b652f14eeb7331d3",
+    "tools/fetch/Fetch.java": "66a6595ef2e60ec612e91a4ea32990101c2b31487529d064fd537ba1f6934664"
+  },
+  "rows": [
+    {
+      "backend": "polling",
+      "scenario": "kafka_discovery",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_discovery",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-kafka_discovery.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "kafka_positions",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_positions",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-kafka_positions.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "protocol",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "protocol",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-protocol.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "readback",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "readback",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-readback.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "resources",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "resources",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-resources.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "replies",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "replies",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-replies.log"
+    },
+    {
+      "backend": "polling",
+      "scenario": "routing",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "routing",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/polling-final-routing.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "kafka_discovery",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_discovery",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-kafka_discovery.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "kafka_positions",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "kafka_positions",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-kafka_positions.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "protocol",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "protocol",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-protocol.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "readback",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "readback",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-readback.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "resources",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "resources",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-resources.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "replies",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "replies",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-replies.log"
+    },
+    {
+      "backend": "native",
+      "scenario": "routing",
+      "command": [
+        "/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027",
+        "routing",
+        "--nocapture"
+      ],
+      "exit": 0,
+      "log": "docs/evidence/kas-72/native-final-routing.log"
+    }
+  ]
+}

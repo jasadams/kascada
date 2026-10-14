@@ -1,0 +1,114 @@
+
+running 1 test
+PRODUCE_ACK compression=none partition=1 offset=0
+PRODUCE_ACK compression=none partition=1 offset=1
+PRODUCE_ACK compression=none partition=1 offset=2
+PRODUCE_ACK compression=lz4 partition=1 offset=3
+PRODUCE_ACK compression=lz4 partition=1 offset=4
+PRODUCE_ACK compression=lz4 partition=1 offset=5
+CLIENT_SEND api=METADATA count=1 correlation=0
+CLIENT_RESPONSE api=METADATA version=8 correlation=0
+CLIENT_SEND api=LIST_OFFSETS count=1 correlation=5
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=5
+CLIENT_SEND api=LIST_OFFSETS count=2 correlation=6
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=6
+CLIENT_SEND api=LIST_OFFSETS count=3 correlation=7
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=7
+CLIENT_SEND api=LIST_OFFSETS count=4 correlation=8
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=8
+CLIENT_SEND api=LIST_OFFSETS count=5 correlation=9
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=9
+CLIENT_SEND api=LIST_OFFSETS count=6 correlation=10
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=10
+CLIENT_SEND api=FETCH count=1 correlation=11
+CLIENT_RESPONSE api=FETCH version=11 correlation=11
+CLIENT_SEND api=FETCH count=2 correlation=13
+CLIENT_RESPONSE api=FETCH version=11 correlation=13
+CLIENT_SEND api=FETCH count=3 correlation=14
+CLIENT_RESPONSE api=FETCH version=11 correlation=14
+CLIENT_SEND api=FETCH count=4 correlation=15
+LEADER_TRACE partition=deployment-events-0 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+LEADER_TRACE partition=deployment-events-1 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+READ_SESSION_OK isolation=read_uncommitted reconnect=0 trace={FETCH=4, LIST_OFFSETS=6, METADATA=1}
+KNOWN_METADATA9_GATE isolation=read_uncommitted reconnect=0 automatic OFL3 success missing: sends=0 validated=[] responseErrors=[]
+CLIENT_SEND api=METADATA count=1 correlation=0
+CLIENT_RESPONSE api=METADATA version=8 correlation=0
+CLIENT_SEND api=LIST_OFFSETS count=1 correlation=5
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=5
+CLIENT_SEND api=LIST_OFFSETS count=2 correlation=6
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=6
+CLIENT_SEND api=LIST_OFFSETS count=3 correlation=7
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=7
+CLIENT_SEND api=LIST_OFFSETS count=4 correlation=8
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=8
+CLIENT_SEND api=LIST_OFFSETS count=5 correlation=9
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=9
+CLIENT_SEND api=LIST_OFFSETS count=6 correlation=10
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=10
+CLIENT_SEND api=FETCH count=1 correlation=11
+CLIENT_RESPONSE api=FETCH version=11 correlation=11
+CLIENT_SEND api=FETCH count=2 correlation=13
+CLIENT_RESPONSE api=FETCH version=11 correlation=13
+CLIENT_SEND api=FETCH count=3 correlation=14
+CLIENT_RESPONSE api=FETCH version=11 correlation=14
+CLIENT_SEND api=FETCH count=4 correlation=15
+LEADER_TRACE partition=deployment-events-0 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+LEADER_TRACE partition=deployment-events-1 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+READ_SESSION_OK isolation=read_uncommitted reconnect=1 trace={FETCH=4, LIST_OFFSETS=6, METADATA=1}
+KNOWN_METADATA9_GATE isolation=read_uncommitted reconnect=1 automatic OFL3 success missing: sends=0 validated=[] responseErrors=[]
+CLIENT_SEND api=METADATA count=1 correlation=0
+CLIENT_RESPONSE api=METADATA version=8 correlation=0
+CLIENT_SEND api=LIST_OFFSETS count=1 correlation=5
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=5
+CLIENT_SEND api=LIST_OFFSETS count=2 correlation=6
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=6
+CLIENT_SEND api=LIST_OFFSETS count=3 correlation=7
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=7
+CLIENT_SEND api=LIST_OFFSETS count=4 correlation=8
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=8
+CLIENT_SEND api=LIST_OFFSETS count=5 correlation=9
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=9
+CLIENT_SEND api=LIST_OFFSETS count=6 correlation=10
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=10
+CLIENT_SEND api=FETCH count=1 correlation=11
+CLIENT_RESPONSE api=FETCH version=11 correlation=11
+CLIENT_SEND api=FETCH count=2 correlation=13
+CLIENT_RESPONSE api=FETCH version=11 correlation=13
+CLIENT_SEND api=FETCH count=3 correlation=14
+CLIENT_RESPONSE api=FETCH version=11 correlation=14
+CLIENT_SEND api=FETCH count=4 correlation=15
+LEADER_TRACE partition=deployment-events-0 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+LEADER_TRACE partition=deployment-events-1 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+READ_SESSION_OK isolation=read_committed reconnect=0 trace={FETCH=4, LIST_OFFSETS=6, METADATA=1}
+KNOWN_METADATA9_GATE isolation=read_committed reconnect=0 automatic OFL3 success missing: sends=0 validated=[] responseErrors=[]
+CLIENT_SEND api=METADATA count=1 correlation=0
+CLIENT_RESPONSE api=METADATA version=8 correlation=0
+CLIENT_SEND api=LIST_OFFSETS count=1 correlation=5
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=5
+CLIENT_SEND api=LIST_OFFSETS count=2 correlation=6
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=6
+CLIENT_SEND api=LIST_OFFSETS count=3 correlation=7
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=7
+CLIENT_SEND api=LIST_OFFSETS count=4 correlation=8
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=8
+CLIENT_SEND api=LIST_OFFSETS count=5 correlation=9
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=9
+CLIENT_SEND api=LIST_OFFSETS count=6 correlation=10
+CLIENT_RESPONSE api=LIST_OFFSETS version=4 correlation=10
+CLIENT_SEND api=FETCH count=1 correlation=11
+CLIENT_RESPONSE api=FETCH version=11 correlation=11
+CLIENT_SEND api=FETCH count=2 correlation=13
+CLIENT_RESPONSE api=FETCH version=11 correlation=13
+CLIENT_SEND api=FETCH count=3 correlation=14
+CLIENT_RESPONSE api=FETCH version=11 correlation=14
+CLIENT_SEND api=FETCH count=4 correlation=15
+LEADER_TRACE partition=deployment-events-0 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+LEADER_TRACE partition=deployment-events-1 current=LeaderAndEpoch{leader=Optional[127.0.0.1:43713 (id: 9 rack: null)], epoch=absent}
+READ_SESSION_OK isolation=read_committed reconnect=1 trace={FETCH=4, LIST_OFFSETS=6, METADATA=1}
+KNOWN_METADATA9_GATE isolation=read_committed reconnect=1 automatic OFL3 success missing: sends=0 validated=[] responseErrors=[]
+FETCH_OK read_uncommitted
+FETCH_OK read_committed
+
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_actual_pinned_java_seek_poll_preservation ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 6.68s

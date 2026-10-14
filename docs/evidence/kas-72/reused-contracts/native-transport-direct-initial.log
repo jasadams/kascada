@@ -1,0 +1,15 @@
+
+running 11 tests
+test cancel_abort_caller_then_drop_keeps_shutdown_and_read_completion_owned ... ok
+test cancel_caller_then_drop_session_uses_precharged_tracked_drain ... ok
+test incorrect_response_header_is_rejected_before_any_wire_bytes ... ok
+test fragmented_prefix_body_and_pipelined_frames_preserve_exact_bytes ... ok
+test valid_replies_reach_peer_and_release_the_ordered_slot_only_after_write ... ok
+test eof_classes_and_oversize_do_not_allocate_a_body ... ok
+test accepted_socket_attaches_after_closing_with_preclaimed_cleanup_and_exact_refunds ... ok
+test saturated_helpers_cannot_prevent_socket_deadline_shutdown_and_close ... ok
+test partial_read_deadline_shuts_socket_and_reconciles_actual_completion ... ok
+test nonreading_peer_forces_real_partial_write_and_deadline_drain ... ok
+test cancel_genuinely_blocked_write_retains_reply_and_order_gate_through_drop_drain ... ok
+
+test result: ok. 11 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.84s

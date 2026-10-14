@@ -283,6 +283,7 @@ fn kafka_fetch_actual_pinned_java_seek_poll_preservation() {
         .arg(format!("127.0.0.1:{port}"))
         .output()
         .unwrap();
+    println!("{}", String::from_utf8_lossy(&out.stdout));
     assert!(
         out.status.success(),
         "Java Fetch: {}\n{}",
@@ -326,7 +327,14 @@ fn kafka_fetch_cancellation_tombstone_and_reset_generation_unit() {
             // Cancel after owner acceptance: lane must remain unavailable until actual terminal completion.
             drop(future);
             assert!(slot.get().state.lock().unwrap().active);
-            assert!(slot.get().call(Request::Start { partition }).await.is_err());
+            let mut waiting = Box::pin(slot.get().call(Request::Start { partition }));
+            poll_fn(|cx| {
+                assert!(waiting.as_mut().poll(cx).is_pending());
+                Poll::Ready(())
+            })
+            .await;
+            assert!(slot.get().state.lock().unwrap().request.is_none());
+            drop(waiting);
             slot.get().complete(Err(error("injected terminal")));
             {
                 let state = slot.get().state.lock().unwrap();
@@ -692,5 +700,255 @@ fn kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget(
         );
     }
     drop(stream);
+    produce_shutdown(broker);
+}
+
+#[test]
+fn kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement() {
+    use std::{
+        future::Future,
+        pin::Pin,
+        sync::atomic::{AtomicUsize, Ordering},
+        task::{Context, Wake},
+    };
+    struct WakeCount(AtomicUsize);
+    impl Wake for WakeCount {
+        fn wake(self: Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+        fn wake_by_ref(self: &Arc<Self>) {
+            self.0.fetch_add(1, Ordering::SeqCst);
+        }
+    }
+    fn poll<F: Future>(future: Pin<&mut F>, waker: &Waker) -> Poll<F::Output> {
+        future.poll(&mut Context::from_waker(waker))
+    }
+    let (tx, rx) = mpsc::sync_channel(2);
+    let mut foundation = Foundation::start(workers(), move |ctx| {
+        let tx = tx.clone();
+        async move {
+            let (sender, mut receiver) = crate::routing::sparse_mailbox::<128,32>(&ctx).map_err(error)?;
+            let slot = Slot::new(&ctx, sender)?;
+            let partition = |index| crate::identity::PartitionId::new(ClusterId::new(11).unwrap(), TopicId::new(55).unwrap(), index).unwrap();
+            let count = Arc::new(WakeCount(AtomicUsize::new(0)));
+            let waker = Waker::from(count.clone());
+            let mut active = Box::pin(slot.get().call(Request::Start { partition: partition(0) }));
+            assert!(poll(active.as_mut(), &waker).is_pending());
+            slot.get().state.lock().unwrap().request.take().unwrap();
+            let unpolled = slot.get().call(Request::Start { partition: partition(11) });
+            drop(unpolled);
+            assert!(slot.get().state.lock().unwrap().waiters.iter().all(Option::is_none));
+            let mut head = Box::pin(slot.get().call(Request::Start { partition: partition(1) }));
+            let mut cancelled = Box::pin(slot.get().call(Request::Start { partition: partition(2) }));
+            let mut tail = Box::pin(slot.get().call(Request::Start { partition: partition(3) }));
+            for future in [&mut head, &mut cancelled, &mut tail] { assert!(poll(future.as_mut(), &waker).is_pending()); }
+            drop(cancelled);
+            let replacement_count = Arc::new(WakeCount(AtomicUsize::new(0)));
+            let replacement_waker = Waker::from(replacement_count.clone());
+            assert!(poll(head.as_mut(), &replacement_waker).is_pending());
+            slot.get().complete(Ok(Response::Discovered));
+            // A completed response retains the admitted cell until consumption.
+            assert!(slot.get().state.lock().unwrap().active);
+            assert!(poll(tail.as_mut(), &waker).is_pending());
+            let before = count.0.load(Ordering::SeqCst);
+            assert!(matches!(poll(active.as_mut(), &waker), Poll::Ready(Ok(Response::Discovered))));
+            assert_eq!(replacement_count.0.load(Ordering::SeqCst), 1);
+            assert_eq!(count.0.load(Ordering::SeqCst), before, "only the FIFO head's latest waker receives availability");
+            let mut fresh = Box::pin(slot.get().call(Request::Start { partition: partition(4) }));
+            assert!(poll(fresh.as_mut(), &waker).is_pending());
+            assert!(slot.get().state.lock().unwrap().request.is_none(), "fresh arrival cannot barge ahead of woken head");
+            assert!(poll(head.as_mut(), &waker).is_pending());
+            assert!(matches!(slot.get().state.lock().unwrap().request.take(), Some(Request::Start { partition: p }) if p == partition(1)));
+            drop(head);
+            assert!(slot.get().state.lock().unwrap().abandoned);
+            assert!(poll(tail.as_mut(), &waker).is_pending());
+            slot.get().complete(Ok(Response::Discovered));
+            assert!(poll(tail.as_mut(), &waker).is_pending());
+            assert!(matches!(slot.get().state.lock().unwrap().request.take(), Some(Request::Start { partition: p }) if p == partition(3)));
+            slot.get().complete(Ok(Response::Discovered));
+            // Dropping a completed, unconsumed terminal releases the head too.
+            drop(tail);
+            assert!(poll(fresh.as_mut(), &waker).is_pending());
+            slot.get().state.lock().unwrap().request.take().unwrap();
+            let mut waiters = Vec::new();
+            let capacity = slot.get().state.lock().unwrap().waiters.len();
+            for _ in 0..capacity {
+                let mut future = Box::pin(slot.get().call(Request::Start { partition: partition(5) }));
+                assert!(poll(future.as_mut(), &waker).is_pending());
+                waiters.push(future);
+            }
+            let mut refused = Box::pin(slot.get().call(Request::Start { partition: partition(6) }));
+            assert!(matches!(poll(refused.as_mut(), &waker), Poll::Ready(Err(e)) if e.0 == "bootstrap owner unavailable"));
+            drop(refused);
+            drop(waiters);
+            assert!(slot.get().state.lock().unwrap().waiters.iter().all(Option::is_none));
+            slot.get().state.lock().unwrap().next_waiter = u64::MAX;
+            let mut overflow = Box::pin(slot.get().call(Request::Start { partition: partition(7) }));
+            assert!(matches!(poll(overflow.as_mut(), &waker), Poll::Ready(Err(e)) if e.0 == "bootstrap owner unavailable"));
+            drop(overflow);
+            slot.get().state.lock().unwrap().next_waiter = 0;
+            let mut cancelled_head = Box::pin(slot.get().call(Request::Start { partition: partition(8) }));
+            let mut survivor = Box::pin(slot.get().call(Request::Start { partition: partition(9) }));
+            assert!(poll(cancelled_head.as_mut(), &waker).is_pending());
+            assert!(poll(survivor.as_mut(), &waker).is_pending());
+            slot.get().complete(Ok(Response::Discovered));
+            assert!(matches!(poll(fresh.as_mut(), &waker), Poll::Ready(Ok(Response::Discovered))));
+            let before = count.0.load(Ordering::SeqCst);
+            drop(cancelled_head);
+            assert!(count.0.load(Ordering::SeqCst) > before, "idle cancelled head wakes next");
+            assert!(poll(survivor.as_mut(), &waker).is_pending());
+            slot.get().state.lock().unwrap().request.take().unwrap();
+            let mut parked = Box::pin(slot.get().call(Request::Start { partition: partition(10) }));
+            assert!(poll(parked.as_mut(), &waker).is_pending());
+            let before = count.0.load(Ordering::SeqCst);
+            slot.get().close();
+            assert!(count.0.load(Ordering::SeqCst) >= before + 2);
+            assert!(matches!(poll(parked.as_mut(), &waker), Poll::Ready(Err(_))));
+            assert!(matches!(poll(survivor.as_mut(), &waker), Poll::Ready(Err(_))));
+            assert!(slot.get().state.lock().unwrap().abandoned);
+            slot.get().complete(Ok(Response::Discovered));
+            assert!(!slot.get().state.lock().unwrap().active);
+            drop((active, fresh, parked, survivor));
+            drop(slot);
+            receiver.close();
+            tx.send(()).map_err(error)?;
+            ctx.stop()?.await;
+            Ok(())
+        }
+    }).unwrap();
+    for _ in 0..2 {
+        rx.recv_timeout(WAIT).unwrap();
+    }
+    assert!(foundation.drain(WAIT).unwrap().failure.is_none());
+    for pool in Pool::ALL {
+        assert_eq!(foundation.memory().pool(pool).used(), Capacity::ZERO);
+    }
+    for count in crate::resources::Count::ALL {
+        assert_eq!(foundation.counts().budget(count).used(), Capacity::ZERO);
+    }
+}
+
+#[test]
+fn kafka_control_waiter_preallocation_failure_refunds_exact_credit() {
+    let (tx, rx) = mpsc::sync_channel(2);
+    let mut foundation = Foundation::start(workers(), move |ctx| {
+        let tx = tx.clone();
+        async move {
+            if ctx.token().shard() == 0 {
+                let (sender, mut receiver) =
+                    crate::routing::sparse_mailbox::<128, 32>(&ctx).map_err(error)?;
+                let budget = ctx.memory().pool(Pool::Catalog);
+                let before = budget.used();
+                let held = budget
+                    .try_reserve(Capacity::new(0, budget.limit().items - before.items - 1))
+                    .map_err(error)?;
+                let charged = budget.used();
+                // Waiter allocation consumes the last item, then Arc admission
+                // refuses. Both the actual backing and credit must be returned.
+                assert!(Slot::new(&ctx, sender).is_err());
+                assert_eq!(budget.used(), charged);
+                drop(held);
+                assert_eq!(budget.used(), before);
+                receiver.close();
+            }
+            tx.send(()).map_err(error)?;
+            ctx.stop()?.await;
+            Ok(())
+        }
+    })
+    .unwrap();
+    for _ in 0..2 {
+        rx.recv_timeout(WAIT).unwrap();
+    }
+    assert!(foundation.drain(WAIT).unwrap().failure.is_none());
+    for pool in Pool::ALL {
+        assert_eq!(foundation.memory().pool(pool).used(), Capacity::ZERO);
+    }
+    for count in crate::resources::Count::ALL {
+        assert_eq!(foundation.counts().budget(count).used(), Capacity::ZERO);
+    }
+}
+
+#[test]
+fn kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress() {
+    let f = Fixture::new();
+    let d = produce_definition(&f, true, 10);
+    let port = d.listeners[0].advertised_port;
+    let broker = ProduceBroker::serve(workers(), d);
+    let mut writer = discovery_connect(port);
+    let large = include_bytes!("../../tests/fixtures/kas-56/java-large.batch");
+    let none = include_bytes!("../../tests/fixtures/kas-56/java-none.batch");
+    append(&mut writer, 0, large);
+    append(&mut writer, 1, none);
+    let mut hot = Vec::new();
+    let p = Params {
+        epoch: -1,
+        leader: -1,
+        bytes: 1,
+        partitions: vec![0],
+        ..Params::default()
+    };
+    for _ in 0..8 {
+        let mut stream = discovery_connect(port);
+        for _ in 0..4 {
+            stream.write_all(&request(&p)).unwrap();
+        }
+        hot.push(stream);
+    }
+    // General writes compete with the queued control burst on the same owner;
+    // a second actual owner independently appends and reads exact native batches.
+    for (partition, expected) in [(0, 1), (1, 3)] {
+        writer
+            .write_all(&produce_wire_request(
+                19072 + partition,
+                1,
+                5000,
+                &[(partition, none)],
+            ))
+            .unwrap();
+        assert_eq!(
+            produce_results(&mut writer, 19072 + partition),
+            [(partition, 0, expected)]
+        );
+    }
+    let mut cold = discovery_connect(port);
+    let (_, _, parts) = fetch(
+        &mut cold,
+        &Params {
+            epoch: -1,
+            leader: -1,
+            bytes: 100000,
+            partitions: vec![1],
+            ..Params::default()
+        },
+    );
+    assert_eq!((parts[0].error, parts[0].hw), (0, 6));
+    assert_eq!(parts[0].records.len(), 2 * none.len());
+    for stream in &mut hot {
+        for _ in 0..4 {
+            use std::io::Read;
+            let mut prefix = [0; 4];
+            stream.read_exact(&mut prefix).unwrap();
+            let size = i32::from_be_bytes(prefix);
+            // This exact single-batch schema is larger than the discovery-only
+            // 64 KiB reader's envelope. Bound allocation before reading it.
+            assert_eq!(size as usize, 83 + large.len());
+            let mut b = vec![0; size as usize];
+            stream.read_exact(&mut b).unwrap();
+            // Independent Fetch11 wire offsets for the one-partition response.
+            assert_eq!(i16::from_be_bytes(b[8..10].try_into().unwrap()), 0);
+            assert_eq!(i16::from_be_bytes(b[45..47].try_into().unwrap()), 0);
+            let hw = i64::from_be_bytes(b[47..55].try_into().unwrap());
+            assert!([1, 4].contains(&hw));
+            assert_eq!(
+                i32::from_be_bytes(b[79..83].try_into().unwrap()) as usize,
+                large.len()
+            );
+            assert_eq!(&b[83..95], &large[..12]);
+            assert_eq!(i32::from_be_bytes(b[95..99].try_into().unwrap()), 0);
+            assert_eq!(&b[99..], &large[16..]);
+        }
+    }
+    drop((hot, cold, writer));
     produce_shutdown(broker);
 }

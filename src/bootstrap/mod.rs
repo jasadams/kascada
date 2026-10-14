@@ -262,6 +262,31 @@ struct SlotState {
     closed: bool,
     active: bool,
     abandoned: bool,
+    waiters: Vec<Option<ControlWaiter>>,
+    next_waiter: u64,
+    _waiter_credit: Lease,
+}
+struct ControlWaiter {
+    order: u64,
+    waker: Option<Waker>,
+}
+impl SlotState {
+    fn head(&self) -> Option<usize> {
+        self.waiters
+            .iter()
+            .enumerate()
+            .filter_map(|(i, w)| w.as_ref().map(|w| (i, w.order)))
+            .min_by_key(|(_, order)| *order)
+            .map(|(i, _)| i)
+    }
+    fn wake_head(&mut self) -> Option<Waker> {
+        if self.active || self.closed {
+            None
+        } else {
+            self.head()
+                .and_then(|i| self.waiters[i].as_mut().and_then(|w| w.waker.take()))
+        }
+    }
 }
 // The single admitted cell funds every variant before cross-owner dispatch.
 #[allow(clippy::large_enum_variant)]
@@ -306,6 +331,20 @@ impl Slot {
         ctx: &ShardContext,
         data: crate::routing::Sender<128, 32>,
     ) -> Result<LeasedArc<Self>, WorkerError> {
+        // Park only callers already bounded by the existing request limit. One
+        // request owns the admitted cell; metadata for the rest is prepaid here.
+        let capacity = usize::try_from(ctx.config().raw().limits.requests - 1).map_err(error)?;
+        let bytes = capacity
+            .checked_mul(size_of::<Option<ControlWaiter>>())
+            .ok_or_else(|| error("control waiter layout overflow"))?;
+        let waiter_credit = ctx
+            .memory()
+            .pool(Pool::Catalog)
+            .try_reserve(Capacity::new(bytes as u64, 1))
+            .map_err(error)?;
+        let mut waiters = Vec::new();
+        waiters.try_reserve_exact(capacity).map_err(error)?;
+        waiters.resize_with(capacity, || None);
         LeasedArc::try_new(
             ctx.memory().pool(Pool::Catalog),
             Self {
@@ -319,36 +358,81 @@ impl Slot {
                     closed: false,
                     active: false,
                     abandoned: false,
+                    waiters,
+                    next_waiter: 0,
+                    _waiter_credit: waiter_credit,
                 }),
             },
         )
         .map_err(|(_, e)| error(e))
     }
     async fn call(&self, request: Request) -> Result<Response, WorkerError> {
-        {
-            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-            if s.closed {
-                return Err(error("bootstrap owner stopped"));
-            }
-            if s.active {
-                return Err(error("bootstrap owner unavailable"));
-            }
-            s.active = true;
-            s.abandoned = false;
-            s.request = Some(request);
-            if let Some(w) = s.receiver.take() {
-                w.wake();
-            }
-        }
+        // Construct cancellation custody before the first registration. A parked
+        // request stays in its caller's already-funded task, outside owner state.
         let mut guard = SlotCall {
             slot: self,
+            waiting: None,
+            admitted: false,
             armed: true,
         };
-        let result = poll_fn(|cx| {
+        let mut request = Some(request);
+        poll_fn(|cx| {
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            if s.closed {
+                return Poll::Ready(Err(error("bootstrap owner stopped")));
+            }
+            if guard.waiting.is_none() && (s.active || s.head().is_some()) {
+                let Some(index) = s.waiters.iter().position(Option::is_none) else {
+                    return Poll::Ready(Err(error("bootstrap owner unavailable")));
+                };
+                let Some(next) = s.next_waiter.checked_add(1) else {
+                    return Poll::Ready(Err(error("bootstrap owner unavailable")));
+                };
+                let order = s.next_waiter;
+                s.next_waiter = next;
+                s.waiters[index] = Some(ControlWaiter { order, waker: None });
+                guard.waiting = Some((index, order));
+            }
+            let head = s.head();
+            if !s.active && (guard.waiting.is_none() || guard.waiting.map(|(i, _)| i) == head) {
+                if let Some((index, order)) = guard.waiting.take() {
+                    assert_eq!(s.waiters[index].as_ref().map(|w| w.order), Some(order));
+                    s.waiters[index] = None;
+                }
+                // Removing the head and claiming the cell are atomic: a fresh
+                // arrival cannot barge while the previously woken head is idle.
+                s.active = true;
+                s.abandoned = false;
+                s.request = request.take();
+                guard.admitted = true;
+                let wake = s.receiver.take();
+                drop(s);
+                if let Some(w) = wake {
+                    w.wake();
+                }
+                Poll::Ready(Ok(()))
+            } else {
+                let (index, order) = guard.waiting.expect("parked control caller");
+                let waiter = s.waiters[index]
+                    .as_mut()
+                    .expect("registered control caller");
+                assert_eq!(waiter.order, order);
+                waiter.waker = Some(cx.waker().clone());
+                Poll::Pending
+            }
+        })
+        .await?;
+        poll_fn(|cx| {
             let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
             if let Some(r) = s.response.take() {
                 s.active = false;
                 s.sender = None;
+                guard.armed = false;
+                let wake = s.wake_head();
+                drop(s);
+                if let Some(w) = wake {
+                    w.wake();
+                }
                 Poll::Ready(r)
             } else if s.closed {
                 Poll::Ready(Err(error("bootstrap owner stopped")))
@@ -357,9 +441,7 @@ impl Slot {
                 Poll::Pending
             }
         })
-        .await;
-        guard.armed = false;
-        result
+        .await
     }
     async fn next(&self, ctx: &ShardContext) -> Result<Option<Request>, WorkerError> {
         let mut stop = ctx.stop()?;
@@ -380,39 +462,71 @@ impl Slot {
     }
     fn complete(&self, response: Result<Response, WorkerError>) {
         let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        if s.abandoned {
+        let wake = if s.abandoned {
             drop(response);
             s.active = false;
             s.abandoned = false;
             s.sender = None;
-            return;
-        }
-        s.response = Some(response);
-        if let Some(w) = s.sender.take() {
+            s.wake_head()
+        } else {
+            s.response = Some(response);
+            s.sender.take()
+        };
+        drop(s);
+        if let Some(w) = wake {
             w.wake();
         }
     }
     fn close(&self) {
-        let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
-        s.closed = true;
-        if let Some(w) = s.sender.take() {
+        let (sender, count) = {
+            let mut s = self.state.lock().unwrap_or_else(|e| e.into_inner());
+            s.closed = true;
+            (s.sender.take(), s.waiters.len())
+        };
+        if let Some(w) = sender {
             w.wake();
+        }
+        // No allocation on Closing. Each wake runs after releasing the lock.
+        for index in 0..count {
+            let wake = self.state.lock().unwrap_or_else(|e| e.into_inner()).waiters[index]
+                .as_mut()
+                .and_then(|w| w.waker.take());
+            if let Some(w) = wake {
+                w.wake();
+            }
         }
     }
 }
 struct SlotCall<'a> {
     slot: &'a Slot,
+    waiting: Option<(usize, u64)>,
+    admitted: bool,
     armed: bool,
 }
 impl Drop for SlotCall<'_> {
     fn drop(&mut self) {
         if self.armed {
             let mut s = self.slot.state.lock().unwrap_or_else(|e| e.into_inner());
-            s.sender = None;
-            if s.response.take().is_some() {
-                s.active = false;
+            let wake = if let Some((index, order)) = self.waiting.take() {
+                assert_eq!(s.waiters[index].as_ref().map(|w| w.order), Some(order));
+                s.waiters[index] = None;
+                s.wake_head()
+            } else if self.admitted {
+                s.sender = None;
+                if s.response.take().is_some() {
+                    s.active = false;
+                    s.wake_head()
+                } else {
+                    // Accepted work retains the cell through actual completion.
+                    s.abandoned = true;
+                    None
+                }
             } else {
-                s.abandoned = true;
+                None
+            };
+            drop(s);
+            if let Some(w) = wake {
+                w.wake();
             }
         }
     }

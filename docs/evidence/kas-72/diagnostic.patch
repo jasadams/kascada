@@ -1,0 +1,46 @@
+--- a/src/bootstrap/mod.rs
++++ b/src/bootstrap/mod.rs
+@@ -331,6 +331,8 @@
+                 return Err(error("bootstrap owner stopped"));
+             }
+             if s.active {
++                #[cfg(test)]
++                eprintln!("KAS72_REFUSAL control_slot_busy abandoned={} queued={} response={}", s.abandoned, s.request.is_some(), s.response.is_some());
+                 return Err(error("bootstrap owner unavailable"));
+             }
+             s.active = true;
+--- a/src/bootstrap/fetch.rs
++++ b/src/bootstrap/fetch.rs
+@@ -130,6 +130,8 @@
+                         break;
+                     }
+                     Err(e) if e.0 == "bootstrap owner unavailable" => {
++                        #[cfg(test)]
++                        eprintln!("KAS72_FETCH_REFUSAL correlation={} partition={} offset={} cause=control_slot_busy", request.correlation, p.index, offset);
+                         results[i].0 = Metadata::refusal(89);
+                         break;
+                     }
+--- a/src/bootstrap/owner.rs
++++ b/src/bootstrap/owner.rs
+@@ -259,6 +259,10 @@
+                         })
+                 }
+                 .await;
++                #[cfg(test)]
++                if matches!(result, Err(89)) {
++                    eprintln!("KAS72_FETCH_REFUSAL offset={offset} cause=canonical_read_pressure");
++                }
+                 Ok(Response::Fetch(result))
+             }
+             Request::Position {
+--- a/src/storage/append/driver.rs
++++ b/src/storage/append/driver.rs
+@@ -2333,6 +2333,8 @@
+                             self.source_retirement_wait,
+                         ));
+                     }
++                    #[cfg(test)]
++                    eprintln!("KAS72_REFUSAL read_busy flight={} source={} retirement={}", self.read_flight.is_some(), self.read_source.is_some(), self.source_retirement_wait);
+                     self.reply(index, Reply::Readback(Err(AppendError::Pressure)));
+                 } else {
+                     match match query {

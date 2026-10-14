@@ -1,0 +1,26 @@
+Rust build queue: waiting for the machine build slot. [job b5f3584e0d94]
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 10s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 12 tests
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_codec_prefix_limits_and_invalid_semantics ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_control_waiter_preallocation_failure_refunds_exact_credit ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_control_fifo_admission_cancellation_exhaustion_and_closing_retirement ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_cancellation_tombstone_and_reset_generation_unit ... ok
+test config::tests::impossible_native_and_fetch_plans_are_rejected ... ok
+FETCH_LATER_REFUSAL code=56 failed_records=0 earlier_sibling_bytes=2160 later_sibling_bytes=2160
+FETCH_LATER_REFUSAL code=89 failed_records=0 earlier_sibling_bytes=2160 later_sibling_bytes=2160
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_later_batch_refusal_discards_records_and_reclaims_sibling_budget ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_wait_new_commit_disconnect_slow_reader_retirement ... ok
+test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_captured_hw_excludes_commit_between_batch_reads ... ok
+
+thread 'bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress' (2570561) panicked at src/bootstrap/tests.rs:472:5:
+assertion failed: (4..65536).contains(&size)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+error: test failed, to rerun pass `-p kascada --lib`
+
+Caused by:
+  process didn't exit successfully: `/home/jason/repos/kascada-wt-kas-72-fetch-pressure-20261014/target/debug/deps/kascada-07c43374dd3a3027 fetch --nocapture` (signal: 6, SIGABRT: process abort signal)
+error: 1 target failed:
+    `-p kascada --lib`
