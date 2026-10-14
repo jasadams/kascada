@@ -825,3 +825,6 @@ fn kafka_produce_unrelated_broker_cleanup_cannot_release_another_physical_roots_
 
 #[path = "position_tests.rs"]
 pub(in crate::bootstrap) mod position_tests;
+
+#[path = "fetch_tests.rs"]
+pub(in crate::bootstrap) mod fetch_tests;
