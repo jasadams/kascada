@@ -143,3 +143,19 @@ recorded in `docs/evidence/kas-24.md` when produced. That map is not yet present
 at this recovery boundary. No combined test or CI pass is claimed here.
 Independent final review, the final combined gates and current-head PR CI remain
 required before successful delivery.
+
+## Combined integration receipt — 2026-10-16
+
+The KAS-24 recovery worktree includes the reviewed KAS-76 and unchanged KAS-75
+source as commits `3598069c3d7b7743e892905934064f975d28c3c5` and
+`52dfb2e59620dc5ae866fbf410b573a9645d4517` over fetched base `98569bb`.
+[KAS-24's current receipt](../kas-24.md) now records actual combined fmt,
+locked all-target check and project Clippy exit0, and full polling/native
+all-target matrices each exit0:716 passed across29 summaries,0 failed,4 annotated
+subprocess entries ignored; each library524 passed/4 ignored. Both CPU poison
+qualifications and the submitted-native-opcode unwind case passed in those
+combined matrices. No CPU or publication source changed during that validation;
+the prior400 CPU stress passes remain source-valid and were not rerun.
+The pre-KAS-76 failed Native inventories above remain historical failed evidence.
+Final combined review and current-head hosted CI are still required before
+successful delivery; no merge or milestone completion is claimed.
