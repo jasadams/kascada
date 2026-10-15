@@ -707,3 +707,190 @@ impl<'a, 's> CommandValidator<'a, 's> {
         }
     }
 }
+
+/// Exact one-record, uncompressed native command envelope. This parser consumes
+/// facts only: its caller must first qualify native CRC/record framing against
+/// the immutable source and bind the source to its partition/owner capability.
+#[derive(Clone, Copy, Debug)]
+pub struct NativeCommandRef<'a> {
+    pub key: &'a [u8],
+    pub value: &'a [u8],
+}
+impl<'a> NativeCommandRef<'a> {
+    pub fn parse(bytes: &'a [u8]) -> Result<Self> {
+        if bytes.len() < 61 || bytes.len() > COMMAND_BYTES {
+            return Err(E::Length);
+        }
+        if bytes[16] != 2
+            || i16::from_be_bytes(bytes[21..23].try_into().unwrap()) != 0
+            || i32::from_be_bytes(bytes[23..27].try_into().unwrap()) != 0
+            || i64::from_be_bytes(bytes[43..51].try_into().unwrap()) != -1
+            || i16::from_be_bytes(bytes[51..53].try_into().unwrap()) != -1
+            || i32::from_be_bytes(bytes[53..57].try_into().unwrap()) != -1
+            || i32::from_be_bytes(bytes[57..61].try_into().unwrap()) != 1
+            || i32::from_be_bytes(bytes[8..12].try_into().unwrap()) as i64 + 12
+                != bytes.len() as i64
+        {
+            return Err(E::Semantics);
+        }
+        let mut cursor = 61;
+        let length = native_varint(bytes, &mut cursor, 5)?;
+        if length < 0 || usize::try_from(length).ok() != Some(bytes.len() - cursor) {
+            return Err(E::Length);
+        }
+        if bytes.get(cursor) != Some(&0) {
+            return Err(E::Reserved);
+        }
+        cursor += 1;
+        if native_varint(bytes, &mut cursor, 10)? != 0 || native_varint(bytes, &mut cursor, 5)? != 0
+        {
+            return Err(E::Semantics);
+        }
+        let key = native_bytes(bytes, &mut cursor)?;
+        let value = native_bytes(bytes, &mut cursor)?;
+        if native_varint(bytes, &mut cursor, 5)? != 0 || cursor != bytes.len() {
+            return Err(E::Trailing);
+        }
+        Ok(Self { key, value })
+    }
+}
+fn native_varint(bytes: &[u8], cursor: &mut usize, max: usize) -> Result<i64> {
+    let mut value = 0u64;
+    for index in 0..max {
+        let byte = *bytes.get(*cursor).ok_or(E::Length)?;
+        *cursor += 1;
+        if index == 9 && byte > 1 {
+            return Err(E::Overflow);
+        }
+        value |= u64::from(byte & 127) << (index * 7);
+        if byte & 128 == 0 {
+            // Reject noncanonical encodings; all produced command envelopes use
+            // the minimum representation, independently of the general codec.
+            if index != 0 && byte == 0 {
+                return Err(E::Semantics);
+            }
+            return Ok(((value >> 1) as i64) ^ -((value & 1) as i64));
+        }
+    }
+    Err(E::Overflow)
+}
+fn native_bytes<'a>(bytes: &'a [u8], cursor: &mut usize) -> Result<&'a [u8]> {
+    let length = native_varint(bytes, cursor, 5)?;
+    let length = usize::try_from(length).map_err(|_| E::Length)?;
+    let end = cursor.checked_add(length).ok_or(E::Overflow)?;
+    let value = bytes.get(*cursor..end).ok_or(E::Length)?;
+    *cursor = end;
+    Ok(value)
+}
+
+/// Constant-work envelope plan. Caller-owned output is filled in <=64KiB
+/// chunks; CRC calculation belongs to the existing CPU checksum worker.
+#[derive(Clone, Copy, Debug)]
+pub struct NativeCommandPlan {
+    prefix: [u8; 96],
+    prefix_len: usize,
+    key_len: usize,
+    value_len: usize,
+    key_length: [u8; 5],
+    key_length_len: usize,
+    value_length: [u8; 5],
+    value_length_len: usize,
+    length: usize,
+}
+fn put_varint(value: usize, output: &mut [u8]) -> Result<usize> {
+    let mut value = u64::try_from(value)
+        .map_err(|_| E::Overflow)?
+        .checked_mul(2)
+        .ok_or(E::Overflow)?;
+    for (index, byte) in output.iter_mut().enumerate() {
+        *byte = (value & 127) as u8;
+        value >>= 7;
+        if value == 0 {
+            return Ok(index + 1);
+        }
+        *byte |= 128;
+    }
+    Err(E::Overflow)
+}
+impl NativeCommandPlan {
+    pub fn new(key_len: usize, value_len: usize, broker_time: i64, limit: usize) -> Result<Self> {
+        if broker_time < 0 || key_len == 0 || value_len == 0 {
+            return Err(E::Semantics);
+        }
+        let mut plan = Self {
+            prefix: [0; 96],
+            prefix_len: 0,
+            key_len,
+            value_len,
+            key_length: [0; 5],
+            key_length_len: 0,
+            value_length: [0; 5],
+            value_length_len: 0,
+            length: 0,
+        };
+        plan.key_length_len = put_varint(key_len, &mut plan.key_length)?;
+        plan.value_length_len = put_varint(value_len, &mut plan.value_length)?;
+        let record_len = 4usize
+            .checked_add(plan.key_length_len)
+            .and_then(|n| n.checked_add(key_len))
+            .and_then(|n| n.checked_add(plan.value_length_len))
+            .and_then(|n| n.checked_add(value_len))
+            .ok_or(E::Overflow)?;
+        let record_length_len = put_varint(record_len, &mut plan.prefix[61..66])?;
+        plan.prefix_len = 61 + record_length_len + 3; // attributes, timestamp delta, offset delta
+        plan.length = 61 + record_length_len + record_len;
+        if plan.length > limit.min(COMMAND_BYTES) || plan.length > i32::MAX as usize {
+            return Err(E::Length);
+        }
+        plan.prefix[8..12].copy_from_slice(&((plan.length - 12) as i32).to_be_bytes());
+        plan.prefix[12..16].copy_from_slice(&(-1i32).to_be_bytes());
+        plan.prefix[16] = 2;
+        plan.prefix[27..35].copy_from_slice(&broker_time.to_be_bytes());
+        plan.prefix[35..43].copy_from_slice(&broker_time.to_be_bytes());
+        plan.prefix[43..51].copy_from_slice(&(-1i64).to_be_bytes());
+        plan.prefix[51..53].copy_from_slice(&(-1i16).to_be_bytes());
+        plan.prefix[53..57].copy_from_slice(&(-1i32).to_be_bytes());
+        plan.prefix[57..61].copy_from_slice(&1i32.to_be_bytes());
+        Ok(plan)
+    }
+    pub fn encoded_len(self) -> usize {
+        self.length
+    }
+    pub fn copy_step(
+        self,
+        key: &[u8],
+        value: &[u8],
+        output: &mut [u8],
+        cursor: &mut usize,
+    ) -> Result<bool> {
+        if key.len() != self.key_len
+            || value.len() != self.value_len
+            || output.len() != self.length
+            || *cursor > self.length
+        {
+            return Err(E::Length);
+        }
+        let zero = [0u8];
+        let segments: [&[u8]; 6] = [
+            &self.prefix[..self.prefix_len],
+            &self.key_length[..self.key_length_len],
+            key,
+            &self.value_length[..self.value_length_len],
+            value,
+            &zero,
+        ];
+        let end = (*cursor + 65536).min(self.length);
+        let mut start = 0;
+        for segment in segments {
+            let segment_end = start + segment.len();
+            let from = (*cursor).max(start);
+            let to = end.min(segment_end);
+            if from < to {
+                output[from..to].copy_from_slice(&segment[from - start..to - start]);
+            }
+            start = segment_end;
+        }
+        *cursor = end;
+        Ok(end == self.length)
+    }
+}
