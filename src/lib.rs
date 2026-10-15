@@ -10,6 +10,7 @@ pub mod buffer;
 pub mod catalog;
 pub mod codec;
 pub mod config;
+pub mod coordinator;
 pub mod cpu;
 pub mod disk;
 pub mod identity;
