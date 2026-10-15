@@ -29,7 +29,7 @@ fn position_request(
     }
     discovery_wire(&body)
 }
-fn query(
+pub(super) fn query(
     stream: &mut std::net::TcpStream,
     key: i16,
     isolation: u8,

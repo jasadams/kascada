@@ -681,7 +681,7 @@ fn recovered_actor_unknown_checkpoint_publication_stays_offline() {
 }
 
 #[test]
-fn recovered_history_refuses_129th_group_without_changing_paid_backing() {
+fn recovered_history_evicts_oldest_129th_group_without_changing_paid_backing() {
     let fixture = Fixture::new();
     check(&fixture.0, 1, 7, 1, |ctx, _, _, owner, _| async move {
         let mut history = RecoveredHistory::prepare(&ctx).map_err(error)?;
@@ -708,9 +708,8 @@ fn recovered_history_refuses_129th_group_without_changing_paid_backing() {
                 )
                 .map_err(error)?;
         }
-        let last = history.groups[127].context.group_sequence;
-        assert!(matches!(
-            history.seal(
+        history
+            .seal(
                 1,
                 crate::codec::envelope::CommitSeal {
                     group_sequence: 129,
@@ -722,11 +721,12 @@ fn recovered_history_refuses_129th_group_without_changing_paid_backing() {
                     seal_end: 296,
                     leader_epoch: 7,
                     rolling_group_crc: 0,
-                }
-            ),
-            Err(AppendError::Pressure)
-        ));
-        assert_eq!((history.groups.len(), last), (128, 128));
+                },
+            )
+            .map_err(error)?;
+        assert_eq!(history.groups.len(), 128);
+        assert_eq!(history.groups[0].context.group_sequence, 2);
+        assert_eq!(history.groups[127].context.group_sequence, 129);
         assert_eq!(
             (
                 history.groups.as_ptr(),

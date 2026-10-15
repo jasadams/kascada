@@ -355,6 +355,7 @@ pub(super) async fn native_fixture(
     recovered: bool,
 ) -> Result<(), WorkerError> {
     readback_tests::maintenance(ctx, handle, binding)?;
+    produce_tests::producer_retry_tests::history_maintenance(ctx, handle, binding)?;
     if std::env::var("KASCADA_BOOTSTRAP_NATIVE_SOURCE").as_deref() != Ok("yes")
         || binding.partition.topic() != TopicId::new(55).unwrap()
         || binding.partition.index() != 0

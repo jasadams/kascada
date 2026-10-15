@@ -15,6 +15,7 @@ pub struct FramingEnd {
     pub last_seal_end: u64,
     pub unsealed_frames: u32,
 }
+#[derive(Clone)]
 pub struct FramingScan {
     header: SegmentHeader,
     boundary: FramingEnd,

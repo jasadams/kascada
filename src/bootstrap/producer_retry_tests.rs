@@ -305,3 +305,242 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
     drop(relay);
     produce_shutdown(broker);
 }
+
+static HISTORY_COMMAND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
+
+pub(crate) fn history_maintenance(
+    ctx: &ShardContext,
+    handle: &crate::storage::append::AppendHandle,
+    binding: &crate::routing::Binding,
+) -> Result<(), WorkerError> {
+    if std::env::var_os("KASCADA_SEGMENT_HISTORY_ROOT").is_none()
+        || binding.partition.topic() != TopicId::new(55).unwrap()
+        || binding.partition.index() != 0
+    {
+        return Ok(());
+    }
+    let handle = handle.try_clone().map_err(error)?;
+    let task_ctx = ctx.clone();
+    ctx.spawn(async move {
+        while !task_ctx.is_closing() {
+            let command = HISTORY_COMMAND.swap(0, Ordering::AcqRel);
+            if command != 0 {
+                let mut completed = false;
+                for _ in 0..64 {
+                    let result = match command {
+                        1 => handle
+                            .checkpoint([74; 16])
+                            .map_err(error)?
+                            .await
+                            .map(|_| ()),
+                        2 => handle.roll([75; 16]).map_err(error)?.await.map(|_| ()),
+                        3 => handle
+                            .checkpoint([76; 16])
+                            .map_err(error)?
+                            .await
+                            .map(|_| ()),
+                        4 => handle.roll([77; 16]).map_err(error)?.await.map(|_| ()),
+                        _ => return Err(error("unknown history command")),
+                    };
+                    match result {
+                        Ok(()) => {
+                            completed = true;
+                            break;
+                        }
+                        Err(crate::storage::append::AppendError::Pressure) => {
+                            compio::time::sleep(Duration::from_millis(10)).await
+                        }
+                        Err(e) => return Err(error(e)),
+                    }
+                }
+                if !completed {
+                    return Err(error("history maintenance pressure did not retire"));
+                }
+                println!(
+                    "HISTORY_DONE {command} {}",
+                    handle.frontiers().group_sequence
+                );
+                std::io::stdout().flush().map_err(error)?;
+            }
+            compio::time::sleep(Duration::from_millis(1)).await;
+        }
+        Ok(())
+    })
+    .map_err(error)
+}
+
+#[test]
+#[ignore]
+fn segment_history_child_entrypoint() {
+    let root = std::env::var_os("KASCADA_SEGMENT_HISTORY_ROOT").expect("parent root");
+    let f = std::mem::ManuallyDrop::new(Fixture(root.into()));
+    let d = produce_definition(&f, true, 10);
+    let port = d.listeners[0].advertised_port;
+    let _broker = ProduceBroker::serve(workers(), d);
+    println!("HISTORY_READY {port}");
+    std::io::stdout().flush().unwrap();
+    use std::io::BufRead;
+    for line in std::io::stdin().lock().lines() {
+        let command: u8 = line.unwrap().parse().unwrap();
+        assert!((1..=4).contains(&command));
+        HISTORY_COMMAND.store(command, Ordering::Release);
+    }
+    panic!("parent must SIGKILL the exact broker process");
+}
+
+fn history_batch(pid: i64, sequence: i32, timestamp: i64) -> Vec<u8> {
+    let mut b = batch(pid, 0, sequence);
+    // Record timestamp deltas are unchanged: [0,-5,10]. Move only the native
+    // base/max timestamps and repair its independently checked CRC.
+    b[27..35].copy_from_slice(&timestamp.to_be_bytes());
+    b[35..43].copy_from_slice(&(timestamp + 10).to_be_bytes());
+    crc(&mut b);
+    b
+}
+
+#[test]
+fn segment_history_245_separate_commits_old_five_receipts_timestamps_checkpoint_roll_sigkill() {
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Command, Stdio},
+        sync::mpsc,
+        thread,
+    };
+    struct Child(std::process::Child, Option<thread::JoinHandle<()>>);
+    impl Drop for Child {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+            if let Some(reader) = self.1.take() {
+                let _ = reader.join();
+            }
+        }
+    }
+    let f = Fixture::new();
+    let mut child = Child(Command::new(std::env::current_exe().unwrap())
+        .args(["--exact", "bootstrap::tests::produce_tests::producer_retry_tests::segment_history_child_entrypoint", "--ignored", "--nocapture"])
+        .env("KASCADA_SEGMENT_HISTORY_ROOT", &f.0)
+        .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit()).spawn().unwrap(), None);
+    let output = child.0.stdout.take().unwrap();
+    let (tx, rx) = mpsc::sync_channel(8);
+    child.1 = Some(thread::spawn(move || {
+        for line in BufReader::new(output).lines() {
+            let line = line.unwrap();
+            if line.starts_with("HISTORY_") {
+                tx.send(line).unwrap();
+            }
+        }
+    }));
+    let ready = rx.recv_timeout(WAIT).unwrap();
+    let port = ready
+        .strip_prefix("HISTORY_READY ")
+        .unwrap()
+        .parse::<u16>()
+        .unwrap();
+    let pid = issued(port);
+    let noise = issued(port);
+    let originals: Vec<_> = (0..5).map(|n| history_batch(pid, n * 3, 2000)).collect();
+    let mut committed = Vec::new();
+    for (n, b) in originals.iter().enumerate() {
+        assert_eq!(send(port, 0, b), (0, 0, n as i64 * 3));
+        committed.push(b.clone());
+    }
+    // Every send awaits its own actual response before the next request. This
+    // crosses128 distinct commit groups, not128 records in fewer groups.
+    for n in 0..160 {
+        let b = history_batch(noise, n * 3, 1000);
+        assert_eq!(send(port, 0, &b), (0, 0, i64::from((n + 5) * 3)));
+        committed.push(b);
+    }
+    for (n, b) in originals.iter().enumerate().rev() {
+        assert_eq!(send(port, 0, b), (0, 0, n as i64 * 3));
+    }
+    let mut positions = discovery_connect(port);
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, 2001),
+        (0, 2010, 2, 0)
+    );
+    let maintenance = |child: &mut Child, command: u8, expected_sequence: u64| {
+        writeln!(child.0.stdin.as_mut().unwrap(), "{command}").unwrap();
+        assert_eq!(
+            rx.recv_timeout(WAIT).unwrap(),
+            format!("HISTORY_DONE {command} {expected_sequence}")
+        );
+    };
+    maintenance(&mut child, 1, 166); // checkpoint before rolling
+    maintenance(&mut child, 2, 166);
+    // New segment has higher timestamps followed by regressing timestamps.
+    for n in 160..240 {
+        let b = history_batch(noise, n * 3, if n == 160 { 3000 } else { 1000 });
+        assert_eq!(send(port, 0, &b), (0, 0, i64::from((n + 5) * 3)));
+        committed.push(b);
+    }
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, 2500),
+        (0, 3000, 495, 0)
+    );
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, 3500),
+        (0, -1, -1, -1)
+    );
+    maintenance(&mut child, 3, 246); // checkpoint after rolling
+    maintenance(&mut child, 4, 246); // header-only active successor
+    for (n, b) in originals.iter().enumerate() {
+        assert_eq!(send(port, 0, b), (0, 0, n as i64 * 3));
+    }
+    records(port, 0, &committed);
+    // Independent on-disk snapshot/reference and retained native count oracle.
+    let directory =
+        f.0.join("topic-00000000000000000000000000000037-partition-0000000000");
+    let oracle = Command::new("python3").args(["-c", r#"
+import sys,pathlib
+sys.path.insert(0,'tools');import storage_oracle as o;import publication_oracle as p
+root=pathlib.Path(sys.argv[1]);s=p.state_snapshot((root/'partition.state').read_bytes())['state']
+c=o.snapshot((root/('checkpoint-%016x'%s['checkpoint_generation'])).read_bytes())['checkpoint']
+assert c['c']==735 and c['sequence']==246 and len(c['producers'])==2, c
+producer=next(x for x in c['producers'] if x['pid']==int(sys.argv[2]))
+assert producer['epoch']==0 and producer['activity']==5 and len(producer['retries'])==5, producer
+assert len(s['inventory'])==3 and s['inventory'][-1]['base']==735, s
+assert (root/('segment-%016x.log'%s['active'])).stat().st_size==160
+print('245 separate committed groups, exact five old receipts, two checkpoints, three segments, header-only successor')
+"#]).arg(&directory).arg(pid.to_string()).output().unwrap();
+    assert!(
+        oracle.status.success(),
+        "{}",
+        String::from_utf8_lossy(&oracle.stderr)
+    );
+    child.0.kill().unwrap();
+    use std::os::unix::process::ExitStatusExt;
+    assert_eq!(child.0.wait().unwrap().signal(), Some(9));
+    child.1.take().unwrap().join().unwrap();
+    drop(positions);
+    let d = produce_definition(&f, false, 12);
+    let port = d.listeners[0].advertised_port;
+    let broker = ProduceBroker::serve(workers(), d);
+    for (n, b) in originals.iter().enumerate().rev() {
+        assert_eq!(send(port, 0, b), (0, 0, n as i64 * 3));
+    }
+    let mut positions = discovery_connect(port);
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, 2001),
+        (0, 2010, 2, 0)
+    );
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, 2500),
+        (0, 3000, 495, 0)
+    );
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, -2),
+        (0, -1, 0, 0)
+    );
+    assert_eq!(
+        super::position_tests::query(&mut positions, 2, 0, -1, -1),
+        (0, -1, 735, 1)
+    );
+    records(port, 0, &committed);
+    let next = history_batch(noise, 720, 4000);
+    assert_eq!(send(port, 0, &next), (0, 0, 735));
+    committed.push(next);
+    records(port, 0, &committed);
+    produce_shutdown(broker);
+}

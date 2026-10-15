@@ -29,8 +29,11 @@ use crate::{
 use std::{future::poll_fn, mem::size_of, rc::Rc, task::Poll, time::Instant};
 
 mod checkpoint;
+mod history;
 mod metadata_chain;
 mod readback;
+mod segment_scan;
+use history::History;
 mod roll;
 pub use readback::{CommittedPosition, CommittedReadback, PositionQuery, ReadbackPlan};
 mod driver;
@@ -186,7 +189,7 @@ pub(super) struct RecoveredGroup {
     batches: [Option<NativeRange>; MEMBERS],
 }
 pub(super) struct RecoveredHistory {
-    groups: Vec<RecoveredGroup>,
+    groups: History<RecoveredGroup>,
     credit: Lease,
     digest: sha2::Sha256,
     batches: [Option<NativeRange>; MEMBERS],
@@ -200,7 +203,7 @@ impl RecoveredHistory {
             .memory()
             .pool(Pool::Native)
             .try_reserve(Capacity::new(
-                (HISTORY_GROUPS * size_of::<RecoveredGroup>() + size_of::<Self>()) as u64,
+                (HISTORY_GROUPS * size_of::<Option<RecoveredGroup>>() + size_of::<Self>()) as u64,
                 1,
             ))
             .map_err(|_| AppendError::Pressure)?;
@@ -217,7 +220,7 @@ impl RecoveredHistory {
         // initializes it once, and Box retires using the same allocator/layout.
         Ok(unsafe {
             pointer.write(Self {
-                groups,
+                groups: History::new(groups),
                 credit,
                 digest: sha2::Sha256::new(),
                 batches: [None; MEMBERS],
@@ -274,9 +277,6 @@ impl RecoveredHistory {
         seal: crate::codec::envelope::CommitSeal,
     ) -> Result<(), AppendError> {
         use sha2::Digest;
-        if self.groups.len() == HISTORY_GROUPS {
-            return Err(AppendError::Pressure);
-        }
         let digest = std::mem::take(&mut self.digest).finalize().into();
         self.groups.push(RecoveredGroup {
             generation,
@@ -299,7 +299,7 @@ impl RecoveredHistory {
     async fn into_live(
         self: Box<Self>,
         partition: &CanonicalCustody,
-    ) -> Result<(Vec<CommittedGroup>, Lease), AppendError> {
+    ) -> Result<(History<CommittedGroup>, Lease), AppendError> {
         // A second fixed backing is precharged before ownership moves. Each
         // group binds only to the inventory produced by this linear handoff.
         let ctx = partition.owner().context();
@@ -307,14 +307,15 @@ impl RecoveredHistory {
             .memory()
             .pool(Pool::Native)
             .try_reserve(Capacity::new(
-                (HISTORY_GROUPS * size_of::<CommittedGroup>()
-                    + size_of::<Vec<CommittedGroup>>()
+                (HISTORY_GROUPS * size_of::<Option<CommittedGroup>>()
+                    + size_of::<History<CommittedGroup>>()
                     + size_of::<Lease>()) as u64,
                 1,
             ))
             .map_err(|_| AppendError::Pressure)?;
-        let (mut history, credit) = crate::buffer::try_fixed_slots(HISTORY_GROUPS, credit)
+        let (slots, credit) = crate::buffer::try_fixed_slots(HISTORY_GROUPS, credit)
             .map_err(|_| AppendError::Pressure)?;
+        let mut history = History::new(slots);
         let Self {
             groups,
             credit: staging_credit,
@@ -464,7 +465,7 @@ struct Core<P = CanonicalCustody> {
     frontiers: AppendFrontiers,
     broker_time: i64,
     committed_broker_time: i64,
-    history: Vec<CommittedGroup>,
+    history: History<CommittedGroup>,
     _history_credit: Lease,
 }
 impl Core<CanonicalCustody> {
@@ -668,8 +669,8 @@ impl Core<PreparedPartition> {
                 .memory()
                 .pool(Pool::Native)
                 .try_reserve(Capacity::new(
-                    (size_of::<CommittedGroup>() * HISTORY_GROUPS
-                        + size_of::<Vec<CommittedGroup>>()
+                    (size_of::<Option<CommittedGroup>>() * HISTORY_GROUPS
+                        + size_of::<History<CommittedGroup>>()
                         + size_of::<Lease>()) as u64,
                     1,
                 ))
@@ -687,7 +688,7 @@ impl Core<PreparedPartition> {
                 empty,
                 epochs,
                 producers,
-                history,
+                History::new(history),
                 credit,
                 checkpoints,
                 inventory,
@@ -840,12 +841,6 @@ impl<P: PreflightView> Core<P> {
     ) -> Result<Group, AppendError> {
         let owner = self.partition.owner();
         owner.verify_storage()?;
-        if self.history.len()
-            + usize::from(context.group_sequence > self.frontiers.group_sequence + 1)
-            >= HISTORY_GROUPS
-        {
-            return Err(AppendError::Pressure);
-        }
         let ctx = owner.context();
         let credit = ctx
             .memory()
@@ -1616,3 +1611,6 @@ mod receipt_runner_tests;
 
 #[cfg(test)]
 pub(crate) use checkpoint::PublicationFixture as CheckpointPublicationFixture;
+
+#[cfg(test)]
+mod history_tests;

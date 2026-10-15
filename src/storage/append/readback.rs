@@ -32,6 +32,9 @@ pub struct CommittedReadback {
     pub leader_epoch: i32,
     pub group_sequence: u64,
     native: Option<OwnedBuffer>,
+    pub(super) continuation: Option<ReadbackCursor>,
+    pub(super) receipt: Option<CommittedAppend>,
+    pub(super) scan_hint: Option<segment_scan::Hint>,
     _scope: AdmissionScope,
     _representation: Lease,
 }
@@ -59,14 +62,24 @@ pub(super) struct ReadbackCursor {
     l: i64,
     c: i64,
     sequence: u64,
-    history_len: usize,
+    source_generation: u64,
+    source_end: u64,
+    inventory_len: usize,
+    inventory_at: usize,
+    cache_sequence: u64,
+    cache_batch: usize,
+    cache_done: bool,
     offset: i64,
     query: Option<PositionQuery>,
+    retry: Option<(i64, i16, crate::codec::state::RetryRange)>,
     epoch_len: usize,
     epoch_at: usize,
     epoch_previous: Option<crate::storage::reducer::EpochPoint>,
-    group: usize,
-    batch: usize,
+}
+impl ReadbackCursor {
+    pub(super) fn is_retry(&self) -> bool {
+        self.retry.is_some()
+    }
 }
 pub(super) struct ReadbackSelection {
     l: i64,
@@ -75,12 +88,22 @@ pub(super) struct ReadbackSelection {
     position: Option<CommittedPosition>,
     timestamp: Option<i64>,
     native: Option<(NativeRange, FrameGroupContext, u64, SegmentKey)>,
+    scan: Option<segment_scan::Bounds>,
+    continuation: Option<ReadbackCursor>,
+    retry: Option<(i64, i16, crate::codec::state::RetryRange)>,
 }
 impl ReadbackSelection {
     pub(super) fn source(&self) -> Option<SegmentKey> {
-        self.native.map(|(_, _, _, key)| key)
+        self.scan
+            .as_ref()
+            .map(|s| s.source)
+            .or_else(|| self.native.map(|(_, _, _, key)| key))
+    }
+    pub(super) fn is_retry(&self) -> bool {
+        self.retry.is_some()
     }
 }
+#[allow(clippy::large_enum_variant)] // The actor precharges its fixed cursor/selection operands.
 pub(super) enum ReadbackStep {
     Pending(ReadbackCursor),
     Ready(ReadbackSelection),
@@ -95,15 +118,34 @@ impl Core {
             l: self.frontiers.l,
             c: self.frontiers.c,
             sequence: self.frontiers.group_sequence,
-            history_len: self.history.len(),
+            source_generation: self.frontiers.source_generation,
+            source_end: self.frontiers.source_position,
+            inventory_len: self.partition.inventory.len(),
+            inventory_at: 0,
+            cache_sequence: self
+                .history
+                .last()
+                .map_or(0, |_| self.history[0].context.group_sequence),
+            cache_batch: 0,
+            cache_done: self.history.is_empty(),
             offset,
             query: None,
+            retry: None,
             epoch_len: self.epochs.len(),
             epoch_at: 0,
             epoch_previous: None,
-            group: 0,
-            batch: 0,
         })
+    }
+    pub(super) fn begin_retry(
+        &self,
+        pid: i64,
+        epoch: i16,
+        retry: crate::codec::state::RetryRange,
+    ) -> Result<ReadbackCursor, AppendError> {
+        let mut cursor = self.begin_readback(retry.base)?;
+        cursor.retry = Some((pid, epoch, retry));
+        cursor.cache_done = true;
+        Ok(cursor)
     }
     pub(super) fn begin_position(
         &self,
@@ -122,7 +164,7 @@ impl Core {
         max_cells: usize,
     ) -> Result<ReadbackStep, AppendError> {
         self.partition.owner().verify_storage()?;
-        if max_cells == 0 || cursor.history_len > self.history.len() {
+        if max_cells == 0 || cursor.inventory_len > self.partition.inventory.len() {
             return Err(AppendError::Invalid);
         }
         if let Some(PositionQuery::Epoch(requested)) = cursor.query {
@@ -138,6 +180,9 @@ impl Core {
                     }),
                     timestamp: None,
                     native: None,
+                    scan: None,
+                    continuation: None,
+                    retry: cursor.retry,
                 }));
             }
             for _ in 0..max_cells.min(128) {
@@ -154,6 +199,9 @@ impl Core {
                         }),
                         timestamp: None,
                         native: None,
+                        scan: None,
+                        continuation: None,
+                        retry: cursor.retry,
                     }));
                 }
                 let point = self
@@ -172,6 +220,9 @@ impl Core {
                         }),
                         timestamp: None,
                         native: None,
+                        scan: None,
+                        continuation: None,
+                        retry: cursor.retry,
                     }));
                 }
                 cursor.epoch_previous = Some(point);
@@ -199,75 +250,181 @@ impl Core {
                 }),
                 timestamp: None,
                 native: None,
+                scan: None,
+                continuation: None,
+                retry: cursor.retry,
             }));
         }
-        for _ in 0..max_cells.min(128) {
-            if cursor.group == cursor.history_len {
-                if matches!(cursor.query, Some(PositionQuery::Timestamp(_))) {
-                    return Ok(ReadbackStep::Ready(ReadbackSelection {
-                        l: cursor.l,
-                        c: cursor.c,
-                        sequence: cursor.sequence,
-                        position: Some(CommittedPosition {
-                            offset: -1,
-                            timestamp: -1,
-                            epoch: -1,
-                        }),
-                        timestamp: None,
-                        native: None,
-                    }));
+        // Fixed cache acceleration is indexed by captured group sequence, never
+        // by a mutable ring position across turns. An eviction simply falls back
+        // to the canonical segment scanner.
+        if !cursor.cache_done && !matches!(cursor.query, Some(PositionQuery::Timestamp(_))) {
+            let first = self.history[0].context.group_sequence;
+            for _ in 0..max_cells.min(128) {
+                if cursor.cache_sequence < first || cursor.cache_sequence > cursor.sequence {
+                    cursor.cache_done = true;
+                    break;
                 }
-                return Err(AppendError::Damage);
-            }
-            let group = &self.history[cursor.group];
-            if let Some(range) = group.batches[cursor.batch] {
-                if group.context.group_sequence > cursor.sequence || range.last >= cursor.c {
+                let index = usize::try_from(cursor.cache_sequence - first)
+                    .map_err(|_| AppendError::Damage)?;
+                if index >= self.history.len() {
+                    cursor.cache_done = true;
+                    break;
+                }
+                let group = &self.history[index];
+                if group.context.group_sequence != cursor.cache_sequence {
                     return Err(AppendError::Damage);
                 }
-                if range.last >= cursor.offset
-                    && !matches!(cursor.query, Some(PositionQuery::Timestamp(t)) if range.max_timestamp < t)
+                if let Some(range) = group.batches[cursor.cache_batch]
+                    && range.base <= cursor.offset
+                    && cursor.offset <= range.last
                 {
-                    let end = range
-                        .native_position
-                        .checked_add(range.native_bytes as u64)
-                        .ok_or(AppendError::Damage)?;
-                    if (!matches!(cursor.query, Some(PositionQuery::Timestamp(_)))
-                        && range.base > cursor.offset)
-                        || range.base < cursor.l
-                        || end > group.seal_end.checked_sub(104).ok_or(AppendError::Damage)?
-                    {
+                    if range.last >= cursor.c || range.base < cursor.l {
                         return Err(AppendError::Damage);
                     }
                     return Ok(ReadbackStep::Ready(ReadbackSelection {
                         l: cursor.l,
                         c: cursor.c,
                         sequence: cursor.sequence,
-                        position: matches!(cursor.query, Some(PositionQuery::Earliest)).then_some(
-                            CommittedPosition {
-                                offset: cursor.l,
-                                timestamp: -1,
-                                epoch: group.context.leader_epoch,
-                            },
-                        ),
-                        timestamp: match cursor.query {
-                            Some(PositionQuery::Timestamp(t)) => Some(t),
-                            _ => None,
-                        },
+                        position: cursor.query.map(|_| CommittedPosition {
+                            offset: cursor.l,
+                            timestamp: -1,
+                            epoch: group.context.leader_epoch,
+                        }),
+                        timestamp: None,
                         native: Some((range, group.context, group.seal_end, group.source)),
+                        scan: None,
+                        continuation: None,
+                        retry: None,
                     }));
                 }
+                cursor.cache_batch += 1;
+                if cursor.cache_batch == MEMBERS {
+                    cursor.cache_batch = 0;
+                    cursor.cache_sequence = cursor
+                        .cache_sequence
+                        .checked_add(1)
+                        .ok_or(AppendError::Damage)?;
+                }
             }
-            cursor.batch += 1;
-            if cursor.batch == MEMBERS {
-                cursor.batch = 0;
-                cursor.group += 1;
+            return Ok(ReadbackStep::Pending(cursor));
+        }
+        for _ in 0..max_cells.min(128) {
+            if cursor.inventory_at == cursor.inventory_len {
+                if !matches!(cursor.query, Some(PositionQuery::Timestamp(_))) {
+                    return Err(AppendError::Damage);
+                }
+                return Ok(ReadbackStep::Ready(ReadbackSelection {
+                    l: cursor.l,
+                    c: cursor.c,
+                    sequence: cursor.sequence,
+                    position: Some(CommittedPosition {
+                        offset: -1,
+                        timestamp: -1,
+                        epoch: -1,
+                    }),
+                    timestamp: None,
+                    native: None,
+                    scan: None,
+                    continuation: None,
+                    retry: cursor.retry,
+                }));
             }
+            let metadata = self
+                .partition
+                .inventory
+                .metadata_at(cursor.inventory_at)
+                .ok_or(AppendError::Damage)?;
+            cursor.inventory_at += 1;
+            if metadata.generation > cursor.source_generation {
+                continue;
+            }
+            let (end, sequence, c) = if metadata.generation == cursor.source_generation {
+                (cursor.source_end, cursor.sequence, cursor.c)
+            } else {
+                if metadata.status != 3 {
+                    return Err(AppendError::Damage);
+                }
+                (
+                    metadata.terminal_seal_end,
+                    metadata.terminal_group_sequence,
+                    metadata.terminal_c,
+                )
+            };
+            if c <= cursor.offset || metadata.base >= cursor.c {
+                continue;
+            }
+            if !matches!(cursor.query, Some(PositionQuery::Timestamp(_)))
+                && metadata.base > cursor.offset
+            {
+                return Err(AppendError::Damage);
+            }
+            let source = self
+                .partition
+                .inventory
+                .key_for_generation(metadata.generation)
+                .ok_or(AppendError::Damage)?;
+            let row = self
+                .partition
+                .inventory
+                .row(source)
+                .ok_or(AppendError::Damage)?;
+            let header = row.header();
+            let predecessor = self
+                .partition
+                .inventory
+                .key_for_generation(header.predecessor_generation)
+                .and_then(|k| self.partition.inventory.row(k))
+                .map(|row| crate::codec::framing_scan::FramingAnchor {
+                    generation: row.metadata().generation,
+                    c: row.metadata().terminal_c,
+                    group_sequence: row.metadata().terminal_group_sequence,
+                    leader_epoch: header.leader_epoch,
+                });
+            let timestamp = match cursor.query {
+                Some(PositionQuery::Timestamp(t)) => Some(t),
+                _ => None,
+            };
+            return Ok(ReadbackStep::Ready(ReadbackSelection {
+                l: cursor.l,
+                c: cursor.c,
+                sequence: cursor.sequence,
+                position: matches!(cursor.query, Some(PositionQuery::Earliest)).then_some(
+                    CommittedPosition {
+                        offset: cursor.l,
+                        timestamp: -1,
+                        epoch: header.leader_epoch,
+                    },
+                ),
+                timestamp,
+                native: None,
+                scan: Some(segment_scan::Bounds {
+                    source,
+                    header,
+                    predecessor,
+                    end,
+                    sequence,
+                    c,
+                    offset: cursor.offset,
+                    timestamp,
+                }),
+                retry: cursor.retry,
+                continuation: timestamp.map(|_| cursor),
+            }));
         }
         Ok(ReadbackStep::Pending(cursor))
     }
+    #[cfg(test)]
     pub(super) fn plan_readback(
         &self,
         selected: ReadbackSelection,
+    ) -> Result<ReadbackPlan, AppendError> {
+        self.plan_readback_with_hint(selected, None)
+    }
+    pub(super) fn plan_readback_with_hint(
+        &self,
+        selected: ReadbackSelection,
+        hint: Option<segment_scan::Hint>,
     ) -> Result<ReadbackPlan, AppendError> {
         let owner = self.partition.owner();
         owner.verify_storage()?;
@@ -278,6 +435,48 @@ impl Core {
             return Err(AppendError::Invalid);
         }
         let ctx = owner.context().clone();
+        if selected.scan.is_some() {
+            let source = selected.source().ok_or(AppendError::Damage)?;
+            let pin = self.partition.pin(&self.io, source)?;
+            let scope =
+                owner.admit_storage(ctx.config().raw().limits.native_batch_bytes as usize)?;
+            let representation = ctx
+                .memory()
+                .pool(Pool::Native)
+                .try_reserve(Capacity::new(
+                    (size_of::<ReadbackPlan>()
+                        + size_of::<CommittedReadback>()
+                        + size_of::<ReadbackSelection>()
+                        + size_of::<NativeValidator>()
+                        + size_of::<crate::storage::replay_group::GroupReplay>())
+                        as u64,
+                    1,
+                ))
+                .map_err(|_| AppendError::Pressure)?;
+            let work = run_scan(
+                ctx.clone(),
+                self.io.clone(),
+                selected,
+                scope,
+                representation,
+                pin,
+                hint,
+            );
+            let max = size_of_val(&work)
+                .checked_add(IoAdapter::owned_frame_size::<Output, Work>())
+                .ok_or(AppendError::Invalid)?;
+            if max > 65_536 {
+                return Err(AppendError::Invalid);
+            }
+            let permit = ctx.reserve_task(max).map_err(|_| AppendError::Pressure)?;
+            let output = self.io.precharge_owned()?;
+            return Ok(ReadbackPlan {
+                io: self.io.clone(),
+                output,
+                permit,
+                work: Box::pin(work),
+            });
+        }
         let native_bytes = selected
             .native
             .as_ref()
@@ -362,6 +561,62 @@ impl Core {
             work: Box::pin(work),
         })
     }
+}
+async fn run_scan(
+    ctx: ShardContext,
+    io: Rc<IoAdapter>,
+    mut selected: ReadbackSelection,
+    scope: AdmissionScope,
+    representation: Lease,
+    pin: crate::storage::segment_inventory::SegmentPin,
+    hint: Option<segment_scan::Hint>,
+) -> Output {
+    let bounds = selected.scan.take().ok_or(AppendError::Invalid)?;
+    let found = segment_scan::run(&ctx, &io, &scope, pin, bounds, hint).await?;
+    let mut native = None;
+    let mut base = None;
+    let mut last = None;
+    let mut epoch = scope.epoch();
+    let mut receipt = None;
+    let mut scan_hint = None;
+    if let Some(found) = found {
+        if found.range.base < selected.l || found.range.last >= selected.c {
+            return Err(AppendError::Damage);
+        }
+        if let Some((pid, producer_epoch, retry)) = selected.retry
+            && (!super::driver::retry_matches(&found.range, pid, producer_epoch, retry)
+                || found.range.max_timestamp != retry.max_timestamp)
+        {
+            return Err(AppendError::Damage);
+        }
+        base = Some(found.range.base);
+        last = Some(found.range.last);
+        epoch = found.receipt.leader_epoch;
+        if found.position.is_some() {
+            selected.position = found.position;
+        }
+        receipt = Some(found.receipt);
+        scan_hint = Some(found.hint);
+        native = Some(found.native);
+        selected.continuation = None;
+    } else if selected.timestamp.is_none() {
+        return Err(AppendError::Damage);
+    }
+    Ok(CommittedReadback {
+        position: selected.position,
+        l: selected.l,
+        c: selected.c,
+        base_offset: base,
+        last_offset: last,
+        leader_epoch: epoch,
+        group_sequence: selected.sequence,
+        native,
+        continuation: selected.continuation,
+        receipt,
+        scan_hint,
+        _scope: scope,
+        _representation: representation,
+    })
 }
 async fn run(
     ctx: ShardContext,
@@ -452,6 +707,9 @@ async fn run(
         leader_epoch: epoch,
         group_sequence: selected.sequence,
         native,
+        continuation: None,
+        receipt: None,
+        scan_hint: None,
         _scope: scope,
         _representation: representation,
     })
