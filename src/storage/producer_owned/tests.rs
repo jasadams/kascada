@@ -439,3 +439,68 @@ fn committed_capture_refuses_foreign_and_undersized_inputs_and_abort_releases_gu
         assert!(t.get_mut(&key).is_ok());
     });
 }
+
+#[test]
+fn expiry_scan_is_bounded_rollback_safe_and_excludes_pending_mutations() {
+    owner(|ctx| {
+        let mut t = table(ctx);
+        let key = insert(&mut t, 25);
+        let mut next = 0;
+        assert!(t.scan_expiry(&mut next, 1002, 1).unwrap().is_none());
+        assert_eq!(next, 8, "empty cells still consume the scan budget");
+        next = 24;
+        assert!(t.scan_expiry(&mut next, 999, 1).unwrap().is_none());
+        assert_eq!(next, 32, "rollback cannot accelerate eligibility");
+        next = 24;
+        assert!(t.scan_expiry(&mut next, 1000, 1).unwrap().is_none());
+        next = 24;
+        let (candidate, state) = t.scan_expiry(&mut next, 1001, 1).unwrap().unwrap();
+        assert_eq!(candidate.producer_id(), 25);
+        assert_eq!(
+            (state.epoch, state.last_broker_time, state.activity_revision),
+            (2, 1000, 1)
+        );
+        assert_eq!(next, 26);
+        let pending = effect(t.get_mut(&key).unwrap(), 2, 8, 1);
+        next = 24;
+        assert!(t.scan_expiry(&mut next, 1002, 1).unwrap().is_none());
+        assert!(matches!(
+            t.get_mut(&key).unwrap().admit_expiry(1002, 1),
+            Err(ReducerError::Busy)
+        ));
+        t.get_mut(&key)
+            .unwrap()
+            .commit(pending)
+            .unwrap_or_else(|(_, e)| panic!("{e:?}"));
+        let expire = t.get_mut(&key).unwrap().admit_expiry(1002, 1).unwrap();
+        assert!(matches!(
+            t.get_mut(&key).unwrap().admit_batch(BatchTransition {
+                epoch: 2,
+                first_sequence: 9,
+                records: 1,
+                base: 2,
+                max_timestamp: 42,
+                broker_time: 1002,
+            }),
+            Err(ReducerError::Busy)
+        ));
+        assert!(matches!(t.remove_expired(&key), Err(ReducerError::Busy)));
+        // Dropping an accepted effect cannot erase qualified committed state.
+        drop(expire);
+        assert_eq!(
+            t.get_mut(&key)
+                .unwrap()
+                .committed()
+                .unwrap()
+                .activity_revision,
+            2
+        );
+        assert!(matches!(t.remove_expired(&key), Err(ReducerError::Busy)));
+        t.get_mut(&key).unwrap().abort_all().unwrap();
+        next = 24;
+        assert!(matches!(
+            t.scan_expiry(&mut next, 1003, 1),
+            Err(ReducerError::Offline)
+        ));
+    });
+}

@@ -1244,6 +1244,61 @@ impl Core<CanonicalCustody> {
     }
 }
 impl Core<CanonicalCustody> {
+    /// One control-only group through the same framing, physical admission,
+    /// synchronization and deterministic effect path as native append.
+    fn expiry_group(
+        &mut self,
+        key: ProducerKey,
+        state: super::reducer::ProducerState,
+        time: i64,
+    ) -> Result<Group, AppendError> {
+        let mut group = self.group(None)?;
+        let command = crate::codec::envelope::PartitionCommand::ProducerExpire {
+            producer_id: key.producer_id(),
+            expected_epoch: state.epoch,
+            expected_last_offset: state
+                .ranges()
+                .last()
+                .expect("qualified producer state")
+                .last,
+            expected_activity_revision: state.activity_revision,
+            expiration_broker_time_ms: time,
+        };
+        let ctx = self.partition.owner().context();
+        let member = group
+            .cpu
+            .reserve_member(
+                ctx,
+                GroupMember::Command {
+                    command,
+                    effect_index: Some(0),
+                },
+            )
+            .map_err(|(_, e)| AppendError::Cpu(e))?;
+        let delta = member.image_len() as u64 - 104;
+        let disk = group
+            .growth
+            .prepare_more(ctx.disk(), delta)
+            .map_err(|_| AppendError::Pressure)?;
+        let io = group.io.reserve_extent(delta)?;
+        // No fallible resource claim or suspension follows mutation admission.
+        let effect = self
+            .producers
+            .get_mut(&key)?
+            .admit_expiry(time, ctx.config().raw().topic.producer_expiration_ms)?;
+        debug_assert_eq!(effect.command(), command);
+        member.commit();
+        disk.commit();
+        io.commit();
+        group.effects[0] = Some(Effect::Producer {
+            key,
+            prepared: effect,
+        });
+        group.effect_count = 1;
+        group.committed_broker_time = Some(time);
+        self.broker_time = time;
+        Ok(group)
+    }
     fn publish(
         &mut self,
         group: &mut PublishedGroup,
@@ -1320,6 +1375,9 @@ impl Core<CanonicalCustody> {
                     if let Err((prepared, e)) = entry.commit(prepared) {
                         *cell = Some(Effect::Producer { key, prepared });
                         return Err(e.into());
+                    }
+                    if entry.committed().is_none() {
+                        self.producers.remove_expired(&key)?;
                     }
                 }
                 detached @ Effect::Detached { .. } => {
