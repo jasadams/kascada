@@ -1,6 +1,6 @@
 use super::*;
 use std::io::Write;
-fn request(pid: i64, epoch: i16, transaction: Option<&str>, timeout: i32) -> Vec<u8> {
+pub(super) fn request(pid: i64, epoch: i16, transaction: Option<&str>, timeout: i32) -> Vec<u8> {
     let mut b = discovery_header(22, 3, 591);
     b.push(0);
     match transaction {
@@ -16,7 +16,7 @@ fn request(pid: i64, epoch: i16, transaction: Option<&str>, timeout: i32) -> Vec
     b.push(0);
     discovery_wire(&b)
 }
-fn allocate(port: u16, request: &[u8]) -> (i16, i64, i16) {
+pub(super) fn allocate(port: u16, request: &[u8]) -> (i16, i64, i16) {
     let mut socket = discovery_connect(port);
     socket.write_all(request).unwrap();
     let b = discovery_reply(&mut socket);
@@ -30,11 +30,15 @@ fn allocate(port: u16, request: &[u8]) -> (i16, i64, i16) {
     )
 }
 #[test]
-fn producer_id_wire_real_java_fresh_ids_restart_and_unsupported_produce() {
+fn producer_id_wire_real_java_fresh_ids_restart_and_issued_produce() {
     let classpath = pinned_java_classpath();
     let f = Fixture::new();
     let mut last = -1;
-    for (format, boot) in [(true, 10), (false, 12), (false, 14)] {
+    let mut committed = Vec::new();
+    for (round, (format, boot)) in [(true, 10), (false, 12), (false, 14)]
+        .into_iter()
+        .enumerate()
+    {
         let d = produce_definition(&f, format, boot);
         let port = d.listeners[0].advertised_port;
         let broker = ProduceBroker::serve(workers(), d);
@@ -84,7 +88,7 @@ fn producer_id_wire_real_java_fresh_ids_restart_and_unsupported_produce() {
         let allocated = allocate(port, &request(last, 0, None, 60000));
         assert_eq!(allocated, (0, last + 1, 0));
         last = allocated.1;
-        for (pid, code) in [(last, 43), (last + 1, 59)] {
+        for (pid, code) in [(last, 0), (last + 1, 59)] {
             let mut batch =
                 include_bytes!("../../tools/codec-fixtures/vectors/java-lz4.batch").to_vec();
             batch[43..51].copy_from_slice(&pid.to_be_bytes());
@@ -104,9 +108,17 @@ fn producer_id_wire_real_java_fresh_ids_restart_and_unsupported_produce() {
             let results = produce_results(&mut stream, 592);
             assert_eq!(results.len(), 2);
             assert!(
-                results.iter().all(|r| r.1 == code && r.2 == -1),
+                results
+                    .iter()
+                    .all(|r| r.1 == code && r.2 == if code == 0 { round as i64 * 3 } else { -1 }),
                 "{results:?}"
             );
+            if code == 0 {
+                committed.push(batch);
+            }
+        }
+        for partition in 0..2 {
+            super::producer_retry_tests::records(port, partition, &committed);
         }
         produce_shutdown(broker);
     }

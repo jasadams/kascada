@@ -1,4 +1,4 @@
-//! InitProducerId3 allocation only; idempotent Produce remains unsupported.
+//! InitProducerId3 durable nontransactional allocation; partition owners enforce Produce retries.
 use super::codec::{Error, Reader, Writer};
 pub(crate) struct InitProducerId {
     pub correlation: i32,
