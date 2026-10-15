@@ -47,6 +47,7 @@ enum Reply {
     Checkpoint(Result<checkpoint::CommittedCheckpoint, AppendError>),
     Roll(Result<roll::CommittedRoll, AppendError>),
 }
+#[allow(clippy::large_enum_variant)] // The fixed mailbox precharges every full reply/cursor cell.
 enum SlotState {
     Empty,
     Queued(Request),
@@ -1219,7 +1220,8 @@ enum AdmissionWork {
         pid: i64,
         epoch: i16,
         retry: crate::codec::state::RetryRange,
-        position: usize,
+        sequence: u64,
+        batch: usize,
     },
 }
 struct MailboxRetirement {
@@ -1359,6 +1361,7 @@ enum FailedMaintenance {
     Checkpoint(checkpoint::PublicationOutcome),
     Roll(roll::RollPublicationOutcome),
 }
+type ReadFlight = (usize, bool, Receipt<Result<CommittedReadback, AppendError>>);
 struct Driver {
     core: Core,
     retirement: MailboxRetirement,
@@ -1370,7 +1373,8 @@ struct Driver {
     retired: Option<(PublishedGroup, Option<AppendPartsCompletion>)>,
     following_context: Option<FrameGroupContext>,
     admission: Option<AdmissionWork>,
-    read_flight: Option<(usize, Receipt<Result<CommittedReadback, AppendError>>)>,
+    read_flight: Option<ReadFlight>,
+    scan_hint: Option<segment_scan::Hint>,
     read_source: Option<SegmentKey>,
     rolled_source: Option<SegmentKey>,
     maintenance_source: Option<SegmentKey>,
@@ -1437,6 +1441,7 @@ impl<P> InitialDriver<P> {
             following_context: None,
             admission: None,
             read_flight: None,
+            scan_hint: None,
             read_source: None,
             rolled_source: None,
             maintenance_source: None,
@@ -1979,7 +1984,7 @@ impl Driver {
                 }
             }
         }
-        if let Some((_, receipt)) = self.read_flight.as_mut()
+        if let Some((_, _, receipt)) = self.read_flight.as_mut()
             && let Poll::Ready(completed) = receipt.poll_owned(cx)
         {
             return Poll::Ready(Event::ReadDone(completed));
@@ -2384,8 +2389,9 @@ impl Driver {
             .expect("single active admission cursor")
         {
             AdmissionWork::Readback(index, cursor) => {
+                let retry = cursor.is_retry();
                 if !self.interested(index) {
-                    self.reply(index, Reply::Readback(Err(AppendError::Closed)));
+                    self.reply_read(index, retry, Err(AppendError::Closed));
                     return Ok(());
                 }
                 match self.core.step_readback(cursor, 64) {
@@ -2397,7 +2403,7 @@ impl Driver {
                     }
                     Err(e) => {
                         let damage = matches!(e, AppendError::Damage);
-                        self.reply(index, Reply::Readback(Err(e)));
+                        self.reply_read(index, retry, Err(e));
                         if damage {
                             return Err(AppendError::Offline);
                         }
@@ -2405,8 +2411,9 @@ impl Driver {
                 }
             }
             AdmissionWork::ReadReady(index, selected) => {
+                let retry = selected.is_retry();
                 if !self.interested(index) {
-                    self.reply(index, Reply::Readback(Err(AppendError::Closed)));
+                    self.reply_read(index, retry, Err(AppendError::Closed));
                     return Ok(());
                 }
                 if let Some(source) = selected.source() {
@@ -2414,7 +2421,7 @@ impl Driver {
                     {
                         let error = AppendError::from(error);
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply(index, Reply::Readback(Err(error)));
+                        self.reply_read(index, retry, Err(error));
                         return if fatal {
                             Err(AppendError::Offline)
                         } else {
@@ -2423,7 +2430,10 @@ impl Driver {
                     }
                     self.read_source = Some(source);
                 }
-                match self.core.plan_readback(selected) {
+                match self
+                    .core
+                    .plan_readback_with_hint(selected, self.scan_hint.take())
+                {
                     Ok(plan) => {
                         self.retirement
                             .mailbox
@@ -2433,11 +2443,11 @@ impl Driver {
                             .unwrap_or_else(|e| e.into_inner())
                             .slots[index]
                             .state = SlotState::ReadFlight;
-                        self.read_flight = Some((index, plan.execute()));
+                        self.read_flight = Some((index, retry, plan.execute()));
                     }
                     Err(e) => {
                         let damage = matches!(e, AppendError::Damage);
-                        self.reply(index, Reply::Readback(Err(e)));
+                        self.reply_read(index, retry, Err(e));
                         if damage {
                             return Err(AppendError::Offline);
                         }
@@ -2558,7 +2568,8 @@ impl Driver {
                                 pid,
                                 epoch,
                                 retry,
-                                position: 0,
+                                sequence: self.core.history[0].context.group_sequence,
+                                batch: 0,
                             });
                         }
                     }
@@ -2584,7 +2595,8 @@ impl Driver {
                 pid,
                 epoch,
                 retry,
-                mut position,
+                mut sequence,
+                mut batch,
             } => {
                 if !self.interested(index) {
                     self.reply(
@@ -2596,26 +2608,52 @@ impl Driver {
                     );
                     return Ok(());
                 }
-                let end = self.core.history.len() * MEMBERS;
+                let first = self.core.history[0].context.group_sequence;
+                let last = self
+                    .core
+                    .history
+                    .last()
+                    .ok_or(AppendError::Damage)?
+                    .context
+                    .group_sequence;
                 for _ in 0..64 {
-                    if position == end {
-                        return Err(AppendError::Offline);
+                    if sequence < first || sequence > last {
+                        if self.read_flight.is_some()
+                            || self.maintenance.is_some()
+                            || self.source_retirement_wait
+                        {
+                            self.reply_read(index, true, Err(AppendError::Pressure));
+                        } else {
+                            let cursor = self.core.begin_retry(pid, epoch, retry)?;
+                            self.admission = Some(AdmissionWork::Readback(index, cursor));
+                        }
+                        return Ok(());
                     }
-                    let group = &self.core.history[position / MEMBERS];
-                    if let Some(range) = group.batches[position % MEMBERS]
+                    let position =
+                        usize::try_from(sequence - first).map_err(|_| AppendError::Damage)?;
+                    let group = &self.core.history[position];
+                    if group.context.group_sequence != sequence {
+                        return Err(AppendError::Damage);
+                    }
+                    if let Some(range) = group.batches[batch]
                         && retry_matches(&range, pid, epoch, retry)
                     {
                         self.reply(index, Reply::Native(Ok(descriptor(group, range))));
                         return Ok(());
                     }
-                    position += 1;
+                    batch += 1;
+                    if batch == MEMBERS {
+                        batch = 0;
+                        sequence = sequence.checked_add(1).ok_or(AppendError::Damage)?;
+                    }
                 }
                 self.admission = Some(AdmissionWork::History {
                     index,
                     pid,
                     epoch,
                     retry,
-                    position,
+                    sequence,
+                    batch,
                 });
             }
         }
@@ -2623,8 +2661,12 @@ impl Driver {
     }
     fn reject_unaccepted_cursor(&mut self) {
         let (index, proof) = match self.admission.take() {
-            Some(AdmissionWork::Readback(index, _)) | Some(AdmissionWork::ReadReady(index, _)) => {
-                self.reply(index, Reply::Readback(Err(AppendError::Closed)));
+            Some(AdmissionWork::Readback(index, cursor)) => {
+                self.reply_read(index, cursor.is_retry(), Err(AppendError::Closed));
+                return;
+            }
+            Some(AdmissionWork::ReadReady(index, selection)) => {
+                self.reply_read(index, selection.is_retry(), Err(AppendError::Closed));
                 return;
             }
             Some(AdmissionWork::Lookup(index, cursor)) => (index, cursor.proof),
@@ -2928,16 +2970,34 @@ impl Driver {
             }
             _ => (),
         }
-        if let Some((_, mut receipt)) = self.read_flight.take() {
+        if let Some((_, _, mut receipt)) = self.read_flight.take() {
             drop(poll_fn(|cx| receipt.poll_owned(cx)).await);
         }
         Ok(())
+    }
+    fn reply_read(
+        &self,
+        index: usize,
+        retry: bool,
+        result: Result<CommittedReadback, AppendError>,
+    ) {
+        if retry {
+            let result = result
+                .and_then(|read| read.receipt.ok_or(AppendError::Damage))
+                .map_err(|error| AppendRejection {
+                    error,
+                    native: None,
+                });
+            self.reply(index, Reply::Native(result));
+        } else {
+            self.reply(index, Reply::Readback(result));
+        }
     }
     fn read_done(
         &mut self,
         completed: Result<Result<CommittedReadback, AppendError>, IoError>,
     ) -> Result<(), AppendError> {
-        let (index, _) = self
+        let (index, retry, _) = self
             .read_flight
             .take()
             .expect("single accepted read flight");
@@ -2945,9 +3005,25 @@ impl Driver {
             Ok(result) => result,
             Err(e) => Err(e.into()),
         };
-        let failed = result.is_err();
-        self.reply(index, Reply::Readback(result));
-        if failed {
+        let result = match result {
+            Ok(mut read) => {
+                if let Some(hint) = read.scan_hint.take() {
+                    self.scan_hint = Some(hint);
+                }
+                if let Some(cursor) = read.continuation.take() {
+                    self.admission = Some(AdmissionWork::Readback(index, cursor));
+                    return Ok(());
+                }
+                Ok(read)
+            }
+            Err(error) => Err(error),
+        };
+        let fatal = result
+            .as_ref()
+            .err()
+            .is_some_and(|e| !checkpoint_preflight_refusal(e));
+        self.reply_read(index, retry, result);
+        if fatal {
             Err(AppendError::Offline)
         } else {
             Ok(())
@@ -3071,7 +3147,7 @@ impl Driver {
         }
     }
 }
-fn retry_matches(
+pub(super) fn retry_matches(
     range: &NativeRange,
     pid: i64,
     epoch: i16,
@@ -3083,6 +3159,7 @@ fn retry_matches(
         && range.last_sequence == retry.last_sequence
         && range.base == retry.base
         && range.last == retry.last
+        && range.max_timestamp == retry.max_timestamp
 }
 
 fn descriptor(group: &CommittedGroup, range: NativeRange) -> CommittedAppend {

@@ -871,4 +871,4 @@ pub(in crate::bootstrap) mod metadata_tests;
 mod producer_id_tests;
 
 #[path = "producer_retry_tests.rs"]
-mod producer_retry_tests;
+pub(super) mod producer_retry_tests;
