@@ -17,7 +17,7 @@ use std::{
     rc::Rc,
     sync::{
         Arc, Mutex,
-        atomic::{AtomicBool, AtomicU64, Ordering},
+        atomic::{AtomicBool, AtomicI64, AtomicU64, Ordering},
         mpsc,
     },
     task::{Context, Poll, Waker},
@@ -175,6 +175,37 @@ impl CommittedStorage {
         self.epoch
     }
 }
+/// Read-only publication of catalog-issued identities. This grants no sequence,
+/// retry or partition epoch authority. Only SQL commit/recovery advances it.
+#[derive(Clone)]
+pub(crate) struct ProducerAuthority {
+    fence: Arc<Fence>,
+    identity: CatalogIdentity,
+    boot: u64,
+}
+impl ProducerAuthority {
+    pub(crate) fn check(
+        &self,
+        identity: crate::codec::envelope::StorageIdentity,
+        boot: u64,
+        pid: i64,
+    ) -> Result<(), CatalogError> {
+        if self.fence.closed.load(Ordering::Acquire)
+            || self.fence.incarnation.load(Ordering::Acquire) != self.boot
+            || boot != self.boot
+            || identity.partition.cluster() != self.identity.cluster
+            || identity.broker != self.identity.broker
+            || identity.directory != self.identity.directory
+        {
+            return Err(CatalogError::Stale);
+        }
+        if pid >= 0 && pid <= self.fence.producer_high.load(Ordering::Acquire) {
+            Ok(())
+        } else {
+            Err(CatalogError::Invalid)
+        }
+    }
+}
 /// A durably burned producer-ID range; no partition retry semantics follow.
 #[derive(Debug)]
 pub struct ProducerReservation {
@@ -304,6 +335,9 @@ pub(crate) struct Fence {
     incarnation: AtomicU64,
     revision: AtomicU64,
     mutations: AtomicU64,
+    producer_high: AtomicI64,
+    // Publication credit follows the last authority reader, including shutdown.
+    _publication: Lease,
 }
 #[derive(Debug)]
 pub(crate) struct Credits {
@@ -358,6 +392,7 @@ struct Limits {
 /// Owner-local handle. Its tracked supervisor joins SQLite through the existing
 /// bounded filesystem helper, retaining root custody until the actual join.
 pub struct Catalog {
+    identity: CatalogIdentity,
     sender: Option<mpsc::SyncSender<Envelope>>,
     commands: Budget,
     command_count: Budget,
@@ -395,6 +430,9 @@ impl Catalog {
             native_batch_bytes: l.native_batch_bytes,
         };
         validate_mode(&mode, &limits)?;
+        let identity = match &mode {
+            OpenMode::Format { identity, .. } | OpenMode::Existing { identity } => *identity,
+        };
         let memory = ctx.memory().pool(Pool::Catalog).clone();
         let commands = Budget::try_new(
             &memory,
@@ -432,6 +470,8 @@ impl Catalog {
             incarnation: AtomicU64::new(0),
             revision: AtomicU64::new(0),
             mutations: AtomicU64::new(0),
+            producer_high: AtomicI64::new(-1),
+            _publication: publication,
         });
         let worker_fence = fence.clone();
         let (sender, receiver) = mpsc::sync_channel(l.catalog_commands as usize);
@@ -469,7 +509,7 @@ impl Catalog {
                     );
                 }));
                 worker_fence.closed.store(true, Ordering::Release);
-                drop((worker_memory, publication, queue_memory, descriptors));
+                drop((worker_memory, queue_memory, descriptors));
                 finish_output.complete(outcome.is_ok());
             })?;
         let supervisor = async move {
@@ -512,6 +552,7 @@ impl Catalog {
         }
         Ok((
             Self {
+                identity,
                 sender: Some(sender),
                 commands,
                 command_count,
@@ -525,6 +566,23 @@ impl Catalog {
             },
             receipt,
         ))
+    }
+    pub(crate) fn producer_authority(
+        &self,
+        expected: Preconditions,
+    ) -> Result<ProducerAuthority, CatalogError> {
+        if expected.identity != self.identity
+            || self.fence.closed.load(Ordering::Acquire)
+            || self.fence.incarnation.load(Ordering::Acquire) != expected.incarnation
+            || self.fence.revision.load(Ordering::Acquire) != expected.revision
+        {
+            return Err(CatalogError::Stale);
+        }
+        Ok(ProducerAuthority {
+            fence: self.fence.clone(),
+            identity: expected.identity,
+            boot: expected.incarnation,
+        })
     }
     pub fn submit(
         &self,

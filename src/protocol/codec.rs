@@ -50,7 +50,7 @@ impl<'a> Reader<'a> {
             std::str::from_utf8(self.take(n)?).map_err(|_| Error::Invalid)?,
         ))
     }
-    fn varint(&mut self) -> Result<u32, Error> {
+    pub(super) fn varint(&mut self) -> Result<u32, Error> {
         let mut n = 0u32;
         for index in 0..5 {
             let b = self.take(1)?[0];

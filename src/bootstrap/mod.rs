@@ -291,6 +291,8 @@ impl SlotState {
 // The single admitted cell funds every variant before cross-owner dispatch.
 #[allow(clippy::large_enum_variant)]
 enum Request {
+    ProducerAuthority(catalog::ProducerAuthority),
+    AllocateProducer,
     Fetch {
         binding: crate::routing::Binding,
         epoch: i32,
@@ -320,6 +322,8 @@ enum Request {
 }
 #[allow(clippy::large_enum_variant)]
 enum Response {
+    ProducerAuthority,
+    ProducerId(Result<i64, i16>),
     Fetch(Result<crate::storage::append::CommittedReadback, i16>),
     Position(crate::protocol::positions::ResultPosition),
     Discovered,
@@ -630,6 +634,7 @@ async fn run(
     .await;
     match result {
         Ok((serving, discovery)) => {
+            owner.catalog = Some(catalog);
             if network {
                 let started = network::start(
                     &ctx,
@@ -647,7 +652,7 @@ async fn run(
                 .await;
                 if let Err(e) = started {
                     tx.try_send(Err(e.clone())).map_err(error)?;
-                    catalog.close();
+                    owner.catalog.as_mut().expect("catalog owner").close();
                     return Err(e);
                 }
             }
@@ -661,7 +666,7 @@ async fn run(
             return Err(e);
         }
     }
-    catalog.close();
+    owner.catalog.as_mut().expect("catalog owner").close();
     drop(owner);
     drop(root);
     drop(io);
@@ -745,6 +750,18 @@ async fn coordinate(
         },
     )
     .await?;
+    let authority = catalog
+        .producer_authority(current.preconditions())
+        .map_err(error)?;
+    owner
+        .execute(Request::ProducerAuthority(authority.clone()))?
+        .await?;
+    if let Some(remote) = remote {
+        remote
+            .get()
+            .call(Request::ProducerAuthority(authority))
+            .await?;
+    }
     for t in &d.topics {
         if !current.topics().iter().any(|old| old.definition() == t) {
             let p = current.preconditions();

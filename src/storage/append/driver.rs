@@ -466,7 +466,6 @@ impl AppendHandle {
         )
         .await
     }
-    #[cfg(test)]
     #[allow(clippy::result_large_err)]
     pub(crate) async fn start_known(
         partition: PreparedPartition,

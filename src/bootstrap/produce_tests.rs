@@ -866,3 +866,6 @@ pub(in crate::bootstrap) mod fetch_tests;
 
 #[path = "metadata_tests.rs"]
 pub(in crate::bootstrap) mod metadata_tests;
+
+#[path = "producer_id_tests.rs"]
+mod producer_id_tests;

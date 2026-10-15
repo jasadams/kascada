@@ -182,6 +182,7 @@ impl EpochGrant {
 pub struct KnownProducerAuthority {
     authority: AuthorityBinding,
     reservation: Option<(i64, i64)>,
+    catalog: Option<crate::catalog::ProducerAuthority>,
     #[cfg(test)]
     _fixture_disk: Option<crate::disk::PhysicalDisk>,
 }
@@ -190,6 +191,19 @@ impl KnownProducerAuthority {
         Ok(Self {
             authority: AuthorityBinding::capture(owner, size_of::<Self>())?,
             reservation: None,
+            catalog: None,
+            #[cfg(test)]
+            _fixture_disk: None,
+        })
+    }
+    pub(crate) fn catalog(
+        owner: &PartitionOwner,
+        catalog: crate::catalog::ProducerAuthority,
+    ) -> Result<Self, StorageError> {
+        Ok(Self {
+            authority: AuthorityBinding::capture(owner, size_of::<Self>())?,
+            reservation: None,
+            catalog: Some(catalog),
             #[cfg(test)]
             _fixture_disk: None,
         })
@@ -203,6 +217,20 @@ impl KnownProducerAuthority {
     }
     pub(crate) fn check(&self, owner: &PartitionOwner, producer: i64) -> Result<(), StorageError> {
         self.validate(owner)?;
+        if producer != -1
+            && let Some(catalog) = &self.catalog
+        {
+            return catalog
+                .check(
+                    owner.identity(),
+                    owner.authority().broker_incarnation(),
+                    producer,
+                )
+                .map_err(|e| match e {
+                    crate::catalog::CatalogError::Invalid => StorageError::UnknownProducer,
+                    _ => StorageError::Scope,
+                });
+        }
         if producer == -1
             || self
                 .reservation

@@ -5,6 +5,7 @@ pub(crate) mod fetch;
 pub(crate) mod fetch_session;
 pub(crate) mod positions;
 pub(crate) mod produce;
+pub(crate) mod producer_id;
 #[cfg(test)]
 mod tests;
 
@@ -12,6 +13,7 @@ pub const APIS: &[(i16, i16, i16)] = &[
     (3, 8, 9),
     (18, 0, 3),
     (0, 7, 7),
+    (22, 3, 3),
     (2, 4, 4),
     (23, 3, 3),
     (1, 11, 11),

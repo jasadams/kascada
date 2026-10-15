@@ -1331,3 +1331,457 @@ fn activation_and_bootstrap_completion_cannot_use_counts_without_exact_receipts(
         Ok(())
     });
 }
+
+#[test]
+fn issued_authority_tracks_durable_lost_receipt_recovery_and_fencing() {
+    let f = Fixture::new();
+    f.run(|ctx, path| async move {
+        let (_root, _io, mut c, v) = start(&ctx, &path, format()).await?;
+        let expected = v.preconditions();
+        drop(v);
+        let authority = c.producer_authority(expected).map_err(error)?;
+        let receipt = call(
+            &c,
+            Command::RecoverCreation {
+                expected,
+                topic: TopicId::new(44).unwrap(),
+                partition: 0,
+                operation: [1; 16],
+            },
+        )
+        .await?;
+        let CatalogResult::Creation(receipt) = receipt else {
+            panic!("creation");
+        };
+        let intent = *receipt.intent();
+        drop(receipt);
+        let binding = Binding {
+            partition: intent.identity.partition,
+            owner: ctx.token(),
+            assignment: AssignmentGeneration::new(1).unwrap(),
+            config: intent.config_revision,
+            epoch: intent.creation_epoch,
+        };
+        let input = AuthorityInput::new(
+            _root.identity(),
+            intent.identity,
+            binding.assignment,
+            binding.config,
+            binding.epoch,
+            intent.catalog_revision,
+            expected.incarnation,
+            intent.operation,
+            AuthorityLifecycle::Preparing,
+        )
+        .map_err(error)?;
+        let mut routes = crate::routing::Partitions::<1>::new(&ctx).map_err(error)?;
+        routes.insert(&ctx, binding.clone()).map_err(error)?;
+        let owner = PartitionOwner::bind(
+            &ctx,
+            _root.try_clone().map_err(error)?,
+            routes
+                .claim_storage(&ctx, binding.partition)
+                .map_err(error)?,
+            input,
+            TopicLimits {
+                native_bytes: 1048576,
+                expanded_bytes: 16777216,
+                records: 65536,
+            },
+        )
+        .map_err(error)?;
+        let known =
+            crate::storage::authority::KnownProducerAuthority::catalog(&owner, authority.clone())
+                .map_err(error)?;
+        assert!(matches!(
+            known.check(&owner, 0),
+            Err(crate::storage::StorageError::UnknownProducer)
+        ));
+
+        let identity = crate::codec::envelope::StorageIdentity {
+            partition: crate::identity::PartitionId::new(
+                identity().cluster,
+                TopicId::new(44).unwrap(),
+                0,
+            )
+            .unwrap(),
+            broker: identity().broker,
+            directory: identity().directory,
+        };
+        assert!(matches!(
+            authority.check(identity, expected.incarnation, 0),
+            Err(CatalogError::Invalid)
+        ));
+        let receipt = c
+            .submit(Command::ReserveProducerIds {
+                expected,
+                operation: [59; 16],
+                count: 1,
+            })
+            .map_err(error)?;
+        drop(receipt);
+        let view = view(call(&c, Command::View).await?);
+        assert_eq!(view.producer_high_water(), 0);
+        drop(view);
+        known.check(&owner, 0).map_err(error)?;
+        assert!(matches!(
+            known.check(&owner, 1),
+            Err(crate::storage::StorageError::UnknownProducer)
+        ));
+        authority
+            .check(identity, expected.incarnation, 0)
+            .map_err(error)?;
+        assert!(matches!(
+            authority.check(identity, expected.incarnation, 1),
+            Err(CatalogError::Invalid)
+        ));
+        assert!(matches!(
+            authority.check(identity, expected.incarnation + 1, 0),
+            Err(CatalogError::Stale)
+        ));
+        let mut foreign = identity;
+        foreign.broker = BrokerUuid::new(99).unwrap();
+        assert!(matches!(
+            authority.check(foreign, expected.incarnation, 0),
+            Err(CatalogError::Stale)
+        ));
+        let mut foreign_expected = expected;
+        foreign_expected.identity.broker = BrokerUuid::new(99).unwrap();
+        assert!(matches!(
+            c.producer_authority(foreign_expected),
+            Err(CatalogError::Stale)
+        ));
+        c.close();
+        assert!(matches!(
+            known.check(&owner, 0),
+            Err(crate::storage::StorageError::Scope)
+        ));
+
+        assert!(matches!(
+            authority.check(identity, expected.incarnation, 0),
+            Err(CatalogError::Stale)
+        ));
+        Ok(())
+    });
+    f.run(|ctx, path| async move {
+        let (_root, _io, c, v) = start(&ctx, &path, existing()).await?;
+        let expected = v.preconditions();
+        assert_eq!(v.producer_high_water(), 0);
+        drop(v);
+        let authority = c.producer_authority(expected).map_err(error)?;
+        let storage = crate::codec::envelope::StorageIdentity {
+            partition: crate::identity::PartitionId::new(
+                identity().cluster,
+                TopicId::new(44).unwrap(),
+                0,
+            )
+            .unwrap(),
+            broker: identity().broker,
+            directory: identity().directory,
+        };
+        authority
+            .check(storage, expected.incarnation, 0)
+            .map_err(error)?;
+        match call(
+            &c,
+            Command::ReserveProducerIds {
+                expected,
+                operation: [60; 16],
+                count: 1,
+            },
+        )
+        .await?
+        {
+            CatalogResult::ProducerRange(range) => {
+                assert_eq!((range.first(), range.last()), (1, 1))
+            }
+            _ => panic!("range"),
+        }
+        drop(c);
+        Ok(())
+    });
+}
+
+#[test]
+#[ignore = "explicit producer crash harness subprocess only"]
+fn producer_allocation_crash_child() {
+    let path = PathBuf::from(std::env::var_os("KASCADA_CATALOG_CHILD_ROOT").unwrap());
+    let marker = PathBuf::from(std::env::var_os("KASCADA_CATALOG_CHILD_MARKER").unwrap());
+    let after = std::env::var("KASCADA_CATALOG_CHILD_STAGE").unwrap() == "after";
+    run(&path, BrokerConfig::default(), move |ctx, path| {
+        let marker = marker.clone();
+        async move {
+            let (_r, _i, c, v) = start(&ctx, &path, existing()).await?;
+            let expected = v.preconditions();
+            drop(v);
+            drop(
+                call(
+                    &c,
+                    Command::FixturePause {
+                        marker,
+                        after_commit: after,
+                    },
+                )
+                .await?,
+            );
+            drop(
+                call(
+                    &c,
+                    Command::ReserveProducerIds {
+                        expected,
+                        operation: [59; 16],
+                        count: 1,
+                    },
+                )
+                .await?,
+            );
+            panic!("crash child must be killed");
+        }
+    });
+}
+#[test]
+fn producer_allocation_process_kill_before_commit_and_lost_reply_never_reuses_committed_id() {
+    for after in [false, true] {
+        let f = Fixture::new();
+        f.run(|ctx, path| async move {
+            let (_r, _i, c, v) = start(&ctx, &path, format()).await?;
+            drop(v);
+            drop(c);
+            Ok(())
+        });
+        let marker = f.0.with_extension("marker");
+        let mut child = std::process::Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                "catalog::tests::producer_allocation_crash_child",
+                "--ignored",
+                "--nocapture",
+            ])
+            .env("KASCADA_CATALOG_CHILD_ROOT", &f.0)
+            .env("KASCADA_CATALOG_CHILD_MARKER", &marker)
+            .env(
+                "KASCADA_CATALOG_CHILD_STAGE",
+                if after { "after" } else { "before" },
+            )
+            .spawn()
+            .unwrap();
+        let deadline = Instant::now() + WAIT;
+        while !marker.exists() {
+            if let Some(status) = child.try_wait().unwrap() {
+                panic!("child exited {status}");
+            }
+            if Instant::now() >= deadline {
+                child.kill().unwrap();
+                child.wait().unwrap();
+                panic!("child boundary timeout");
+            }
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        if !after {
+            assert!(f.0.join("catalog.sqlite-journal").metadata().unwrap().len() > 512);
+        }
+        child.kill().unwrap();
+        assert!(!child.wait().unwrap().success());
+        std::fs::remove_file(marker).unwrap();
+        f.run(move |ctx, path| async move {
+            let (_r, _i, c, v) = start(&ctx, &path, existing()).await?;
+            assert_eq!(v.producer_high_water(), if after { 0 } else { -1 });
+            let expected = v.preconditions();
+            drop(v);
+            let CatalogResult::ProducerRange(range) = call(
+                &c,
+                Command::ReserveProducerIds {
+                    expected,
+                    operation: [60; 16],
+                    count: 1,
+                },
+            )
+            .await?
+            else {
+                panic!("range");
+            };
+            assert_eq!(range.first(), if after { 1 } else { 0 });
+            drop(range);
+            drop(c);
+            Ok(())
+        });
+    }
+}
+
+#[test]
+fn catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_issuer_refuse() {
+    use crate::storage::{
+        StorageError,
+        append::{AppendError, AppendHandle},
+        authority::KnownProducerAuthority,
+        reducer::ReducerError,
+    };
+    let f = Fixture::new();
+    f.run(|ctx, path| async move {
+        let (root, io, mut c, v) = start(&ctx, &path, format()).await?;
+        let expected = v.preconditions();
+        drop(v);
+        let CatalogResult::ProducerRange(range) = call(
+            &c,
+            Command::ReserveProducerIds {
+                expected,
+                operation: [59; 16],
+                count: 1,
+            },
+        )
+        .await?
+        else {
+            panic!("range");
+        };
+        assert_eq!(range.first(), 0);
+        drop(range);
+        let v = view(call(&c, Command::View).await?);
+        let expected = v.preconditions();
+        drop(v);
+        let producers = c.producer_authority(expected).map_err(error)?;
+        let CatalogResult::Creation(receipt) = call(
+            &c,
+            Command::RecoverCreation {
+                expected,
+                topic: TopicId::new(44).unwrap(),
+                partition: 0,
+                operation: [1; 16],
+            },
+        )
+        .await?
+        else {
+            panic!("creation");
+        };
+        let intent = *receipt.intent();
+        let binding = Binding {
+            partition: intent.identity.partition,
+            owner: ctx.token(),
+            assignment: AssignmentGeneration::new(1).unwrap(),
+            config: intent.config_revision,
+            epoch: intent.creation_epoch,
+        };
+        let input = AuthorityInput::new(
+            root.identity(),
+            intent.identity,
+            binding.assignment,
+            binding.config,
+            binding.epoch,
+            intent.catalog_revision,
+            expected.incarnation,
+            intent.operation,
+            AuthorityLifecycle::Preparing,
+        )
+        .map_err(error)?;
+        let mut routes = crate::routing::Partitions::<1>::new(&ctx).map_err(error)?;
+        routes.insert(&ctx, binding.clone()).map_err(error)?;
+        let owner = PartitionOwner::bind(
+            &ctx,
+            root.try_clone().map_err(error)?,
+            routes
+                .claim_storage(&ctx, binding.partition)
+                .map_err(error)?,
+            input,
+            TopicLimits {
+                native_bytes: 1048576,
+                expanded_bytes: 16777216,
+                records: 65536,
+            },
+        )
+        .map_err(error)?;
+        let known = KnownProducerAuthority::catalog(&owner, producers).map_err(error)?;
+        let grant =
+            CreationGrant::from_catalog(&ctx, &owner, receipt).map_err(|(_, e)| error(e))?;
+        let permit = owner
+            .prepare_empty(grant, &io)
+            .map_err(|(_, _, e)| error(e))?;
+        let receipt = permit.execute();
+        let prepared = receipt
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(|e| error(e.error))?;
+        drop(receipt);
+        let handle = AppendHandle::start_known(prepared, io.clone(), known)
+            .await
+            .map_err(|e| error(e.error))?;
+        handle.ready().await.map_err(error)?;
+        async fn proof(
+            ctx: &ShardContext,
+            handle: &AppendHandle,
+            pid: i64,
+            epoch: i16,
+            sequence: i32,
+        ) -> Result<crate::cpu::ValidatedNative, WorkerError> {
+            let source = include_bytes!("../../tools/codec-fixtures/vectors/java-lz4.batch");
+            let mut bytes = crate::buffer::OwnedBuffer::try_zeroed(
+                ctx.memory().pool(Pool::Ingress),
+                source.len(),
+            )
+            .map_err(error)?;
+            bytes.as_mut_slice().copy_from_slice(source);
+            bytes.as_mut_slice()[43..51].copy_from_slice(&pid.to_be_bytes());
+            bytes.as_mut_slice()[51..53].copy_from_slice(&epoch.to_be_bytes());
+            bytes.as_mut_slice()[53..57].copy_from_slice(&sequence.to_be_bytes());
+            let crc = crc32c::crc32c(&bytes.as_slice()[21..]);
+            bytes.as_mut_slice()[17..21].copy_from_slice(&crc.to_be_bytes());
+            let bytes = bytes
+                .try_share(ctx.memory().pool(Pool::Ingress))
+                .map_err(|(_, e)| error(e))?;
+            let result = handle
+                .validate_native(bytes, 0..source.len())
+                .map_err(|(_, _, e)| error(e))?
+                .await
+                .into_value(ctx)
+                .map_err(error)?;
+            match result {
+                crate::cpu::CpuValue::Native(Ok(proof)) => Ok(proof),
+                _ => Err(error("native proof")),
+            }
+        }
+        let first = handle
+            .submit(
+                proof(&ctx, &handle, 0, 1, 0).await?,
+                binding.clone(),
+                Instant::now() + WAIT,
+            )
+            .map_err(|(_, e)| error(e))?
+            .await
+            .map_err(|e| error(e.error))?;
+        assert_eq!((first.base_offset, first.last_offset), (0, 2));
+        for (pid, epoch, sequence, closed) in [(0, 0, 3, false), (1, 1, 0, false), (0, 1, 3, true)]
+        {
+            if closed {
+                c.close();
+            }
+            let rejected = handle
+                .submit(
+                    proof(&ctx, &handle, pid, epoch, sequence).await?,
+                    binding.clone(),
+                    Instant::now() + WAIT,
+                )
+                .map_err(|(_, e)| error(e))?
+                .await
+                .expect_err("authority refusal");
+            match (pid, closed) {
+                (_, true) => assert!(matches!(
+                    rejected.error,
+                    AppendError::Ownership(StorageError::Scope)
+                )),
+                (1, _) => assert!(matches!(
+                    rejected.error,
+                    AppendError::Ownership(StorageError::UnknownProducer)
+                )),
+                _ => assert!(matches!(
+                    rejected.error,
+                    AppendError::Reducer(ReducerError::Epoch)
+                )),
+            }
+            assert_eq!(handle.frontiers().c, 3);
+            assert_eq!(handle.frontiers().a, 3);
+        }
+        drop(handle);
+        drop(c);
+        Ok(())
+    });
+}

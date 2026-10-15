@@ -231,6 +231,50 @@ async fn connection(
                 .map_err(error)?;
                 continue;
             }
+            if body.as_slice().get(..4) == Some(&[0, 22, 0, 3]) {
+                let request = crate::protocol::producer_id::InitProducerId::decode(body.as_slice())
+                    .map_err(|e| error(format!("InitProducerId3: {e:?}")))?;
+                let ticket = pending
+                    .prepare_reply(ReplyMode::Response { capacity: 26 }, request.correlation)
+                    .map_err(error)?;
+                let dispatch = ticket.begin_dispatch().map_err(error)?;
+                let allocated = if request.error != 0 {
+                    Err(request.error)
+                } else {
+                    match slots[0]
+                        .as_ref()
+                        .ok_or_else(|| error("missing catalog owner"))?
+                        .get()
+                        .call(Request::AllocateProducer)
+                        .await
+                    {
+                        Ok(Response::ProducerId(result)) => result,
+                        _ => Err(56),
+                    }
+                };
+                dispatch.finish().map_err(error)?;
+                let len = ticket
+                    .with_response(|output| {
+                        request
+                            .encode(allocated, Some(output))
+                            .map_err(|_| LedgerError::InvalidReplyLength)
+                    })
+                    .map_err(error)?;
+                ticket.finish(true, len).map_err(error)?;
+                drop(ticket);
+                let reply = ledger
+                    .take_ready()
+                    .map_err(error)?
+                    .ok_or_else(|| error("missing allocation reply"))?;
+                until_stop(
+                    ctx,
+                    session.write_reply(reply, Instant::now() + IO_DEADLINE),
+                )
+                .await?
+                .ok_or_else(|| error("connection stopped"))?
+                .map_err(error)?;
+                continue;
+            }
             if body.as_slice().get(..4) == Some(&[0, 0, 0, 7]) {
                 produce(ctx, body, pending, discovery, slots, &ledger).await?;
                 if let Some(reply) = ledger.take_ready().map_err(error)? {
