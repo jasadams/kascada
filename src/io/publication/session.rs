@@ -97,6 +97,8 @@ struct Owner {
     finished: Cell<bool>,
     #[cfg(test)]
     panic_worker: Cell<bool>,
+    #[cfg(test)]
+    native_submission: RefCell<Option<FixturePublicationGate>>,
     worker: RefCell<Option<Waker>>,
     requester: RefCell<Option<Waker>>,
 }
@@ -138,7 +140,26 @@ impl Future for Worker {
             !self.owner.get().panic_worker.get(),
             "qualification session worker panic"
         );
-        self.inner.as_mut().expect("live worker").as_mut().poll(cx)
+        #[cfg(test)]
+        if let Some(gate) = self.owner.get().native_submission.borrow().as_ref()
+            && gate.entered()
+            && std::pin::pin!(gate.owner_wait()).poll(cx).is_pending()
+        {
+            // Retain the exact submitted future even if its CQE is now ready.
+            return Poll::Pending;
+        }
+        let result = self.inner.as_mut().expect("live worker").as_mut().poll(cx);
+        #[cfg(test)]
+        if result.is_pending()
+            && self.owner.get().physical.backing_native_for_test()
+            && let Some(gate) = self.owner.get().native_submission.borrow().as_ref()
+        {
+            // Armed only after Write completed. Sync has no intervening await:
+            // Submit::poll returns Pending only after driver submission. A loan
+            // created for an unpolled opcode cannot reach this boundary.
+            let _ = std::pin::pin!(gate.owner_wait()).poll(cx);
+        }
+        result
     }
 }
 impl Drop for Worker {
@@ -681,6 +702,8 @@ impl IoAdapter {
                 finished: Cell::new(false),
                 #[cfg(test)]
                 panic_worker: Cell::new(false),
+                #[cfg(test)]
+                native_submission: RefCell::new(None),
                 worker: RefCell::new(None),
                 requester: RefCell::new(None),
             };
