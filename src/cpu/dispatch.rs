@@ -352,15 +352,170 @@ mod tests {
             }))
             .is_err()
         );
-        drop(
-            shared
-                .queue_try_lock()
-                .expect("poison is a terminal gate, never WouldBlock"),
-        );
+        // The worker can recover and hold the poisoned mutex concurrently.
+        // This supervisor-side check may wait; dispatch itself must not block.
+        drop(shared.queue_lock());
         assert!(shared.notification_failed.load(Ordering::Acquire));
         assert!(pool.close_and_join().is_err());
         drop(handle);
         retired(pool, memory, counts);
+    }
+    #[test]
+    fn contended_poison_wakes_dispatch_to_terminal_failure_and_retires() {
+        use crate::{
+            runtime::Foundation,
+            worker_config::{
+                CpuEnvironment, CpuPolicy, DriverMode, QuotaDiscovery, StartupPolicy,
+                WorkerOptions, apply_current_affinity,
+            },
+        };
+        use std::sync::{atomic::AtomicUsize, mpsc};
+        struct CountWake(AtomicUsize);
+        impl std::task::Wake for CountWake {
+            fn wake(self: Arc<Self>) {
+                self.0.fetch_add(1, Ordering::AcqRel);
+            }
+        }
+        let config = BrokerConfig::default().validate().unwrap();
+        let workers = WorkerOptions {
+            driver: match std::env::var("KASCADA_TEST_DRIVER").as_deref() {
+                Ok("native") => DriverMode::Native,
+                _ => DriverMode::Polling,
+            },
+            startup_policy: StartupPolicy::Fail,
+            affinity: None,
+            cpu_policy: CpuPolicy::AllowSharing,
+        }
+        .validate(
+            &config,
+            CpuEnvironment {
+                allowed_cpus: apply_current_affinity(None).unwrap(),
+                visible_quotas: vec![],
+                quota_discovery: QuotaDiscovery::VisibleHierarchy,
+                provenance: "CPU poisoned dispatch contention fixture".into(),
+            },
+        )
+        .unwrap();
+        let (done_tx, done_rx) = mpsc::sync_channel(1);
+        let mut foundation = Foundation::start(workers, move |ctx| {
+            let done_tx = done_tx.clone();
+            async move {
+                if ctx.shard() == 0 {
+                    let handle = ctx.cpu();
+                    let input = OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Ingress), 9)
+                        .unwrap()
+                        .try_share(ctx.memory().pool(Pool::Ingress))
+                        .unwrap();
+                    let (job, receipt) = handle
+                        .prepare(&ctx, CpuWork::Checksum { input, range: 0..9 })
+                        .map_err(|(_, e)| WorkerError(e.to_string()))?;
+                    // Keep the watcher local so its first poll is ordered against
+                    // the held mutex, independently of executor scheduling.
+                    let permit = ctx.reserve_task(size_of::<DispatchWatcher>()).unwrap();
+                    let layout = ctx
+                        .memory()
+                        .pool(Pool::Native)
+                        .try_reserve(Capacity::new(
+                            (size_of::<RefCell<Ready>>()
+                                + 2 * size_of::<usize>()
+                                + size_of::<DispatchBuilder>()) as u64,
+                            1,
+                        ))
+                        .unwrap();
+                    let ready = Rc::new(RefCell::new(Ready {
+                        job: None,
+                        cancelled: false,
+                        wake: None,
+                        completion: job.completion.try_clone().unwrap(),
+                        _layout: layout,
+                    }));
+                    let shared = handle.shared.try_clone().unwrap();
+                    let slot = shared
+                        .get()
+                        .waiters
+                        .iter()
+                        .position(|cell| {
+                            cell.occupied
+                                .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+                                .is_ok()
+                        })
+                        .unwrap();
+                    let mut watcher = DispatchWatcher {
+                        ready,
+                        shared,
+                        completion: job.completion.try_clone().unwrap(),
+                        slot: Some(slot),
+                        job: Some(job),
+                        dispatched: false,
+                    };
+                    let held_shared = handle.shared.try_clone().unwrap();
+                    let wakes = Arc::new(CountWake(AtomicUsize::new(0)));
+                    let wake = Waker::from(wakes.clone());
+                    thread::scope(|scope| {
+                        let (held_tx, held_rx) = mpsc::sync_channel(0);
+                        let (release_tx, release_rx) = mpsc::sync_channel(0);
+                        let holder = scope.spawn(move || {
+                            assert!(
+                                catch_unwind(AssertUnwindSafe(|| {
+                                    let _guard = held_shared.get().queue.lock().unwrap();
+                                    panic!("qualification concurrent queue poison");
+                                }))
+                                .is_err()
+                            );
+                            let guard = held_shared.get().queue_lock();
+                            held_tx.send(()).unwrap();
+                            release_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+                            drop(guard);
+                        });
+                        held_rx.recv_timeout(Duration::from_secs(10)).unwrap();
+                        let mut cx = Context::from_waker(&wake);
+                        assert!(Pin::new(&mut watcher).poll(&mut cx).is_pending());
+                        assert!(watcher.job.is_some(), "contention retains accepted custody");
+                        assert!(!watcher.dispatched);
+                        assert_eq!(wakes.0.load(Ordering::Acquire), 0);
+                        release_tx.send(()).unwrap();
+                        holder.join().unwrap();
+                        assert!(
+                            wakes.0.load(Ordering::Acquire) > 0,
+                            "unlock wakes pending dispatch"
+                        );
+                    });
+                    watcher.await?;
+                    drop(permit);
+                    let completion = receipt.await;
+                    assert!(matches!(
+                        completion.value(),
+                        CpuValue::Failed(CpuFailure::WorkerPanicked)
+                    ));
+                    drop(completion);
+                    done_tx.send(()).unwrap();
+                }
+                ctx.stop()?.await;
+                Ok(())
+            }
+        })
+        .unwrap();
+        let done = done_rx.recv_timeout(Duration::from_secs(10));
+        let report = foundation.drain(Duration::from_secs(10)).unwrap();
+        done.unwrap();
+        assert!(
+            report.failure.is_some(),
+            "queue poison must reach supervision"
+        );
+        for kind in Pool::ALL {
+            assert_eq!(
+                foundation.memory().pool(kind).used(),
+                Capacity::ZERO,
+                "{kind:?}"
+            );
+        }
+        for kind in Count::ALL {
+            assert_eq!(
+                foundation.counts().budget(kind).used(),
+                Capacity::ZERO,
+                "{kind:?}"
+            );
+        }
     }
     #[test]
     fn queue_unlock_before_waiter_registration_is_rechecked_without_lost_wake() {
