@@ -235,6 +235,7 @@ fn kafka_produce_acks_zero_preserves_order_and_rejects_without_response() {
 // It never carries partition data/state and is absent from production binaries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bootstrap) enum ProduceHoldStage {
+    Enospc,
     Sync,
     Write,
     Validation,

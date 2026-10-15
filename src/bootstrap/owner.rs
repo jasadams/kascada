@@ -468,7 +468,13 @@ impl Owner {
                             prepared,
                             self.io.clone(),
                             None,
-                            2,
+                            // Bootstrap is group1, ACK prefill group2; preserve
+                            // this gate for the actual ENOSPC write in group3.
+                            if stage == super::tests::produce_tests::ProduceHoldStage::Enospc {
+                                3
+                            } else {
+                                2
+                            },
                             gate,
                             None,
                         )

@@ -1,0 +1,187 @@
+{
+  "original": "/home/jason/repos/kascada-wt-kas-23-readback-20261015",
+  "original_staged_diff_sha256": "f41082ab22906be52585238a153b5bdf57a631794ef3f4946a669804cb196005",
+  "base": "ff6217bac232757666730bcba580f287789b7572",
+  "files": [
+    {
+      "path": "docs/evidence/kas-23/README.md",
+      "sha256": "2c3d09f1de0721f37da66397b2a0116124bb373499b9681d65e3ba0e5a2730d7"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-check.log",
+      "sha256": "85fb6d914c3b1ed171f10c27598c4de2660a9a289a2de0f6a33ac0d376fec81f"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-clippy.log",
+      "sha256": "5785986ced38d480690b4298db37104b80214cf8f2b6ec7e8909b6f9aec0d38e"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-command-inventory.json",
+      "sha256": "df6637372e1d9192e4417bdaaa5a5e5ff37dbe4de476286745613e0c9d6d66f9"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-fmt.log",
+      "sha256": "6bfc3df50be8fdd5168a0bead2cd8e8fe568eae8e310a03d8d19bd577cda38e4"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-inputs.json",
+      "sha256": "c0bb99265ffe951f2b859919943189204468ffc7eea65bcbd9b843271b7ad0b4"
+    },
+    {
+      "path": "docs/evidence/kas-23/current-tools.log",
+      "sha256": "5d025741ea23d32939fd8bc74a7ed7494d4fb71f3c650bfdcb95de5fadf6bc0e"
+    },
+    {
+      "path": "docs/evidence/kas-23/failure-inventory.json",
+      "sha256": "a0ab1c391dc69f2976bc81003e2abb43c5c278693c5986ea4afabed00235da8a"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-check.log",
+      "sha256": "8188ba455835616816c53aafe7ee03a4535c9e7663540cceccf6bb20618df0ca"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-clippy.log",
+      "sha256": "ce9b131abc96a693c849ffe8b0cfae172fb199b6451e4f95046cdc4caeef8a9a"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-command-inventory.json",
+      "sha256": "85f707bc2b6097421c093deb35e8564b5bcd13567912df6484daf843e4f0dc61"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-fault-inputs.json",
+      "sha256": "f6aefea294e0cbd4199c21e8582d31b60b6350bbe0e42ebc41f9b411a8558676"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-fmt.log",
+      "sha256": "acd2f617cdcb3b8cbcf8e8aab54d81b1c0fd1eb0fd03def8964084ce251be5c3"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-native-bootstrap.log",
+      "sha256": "b3f8813b392bdafcb32851a42edc3df2f778bcfea597c29200f92437db4ff7df"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-native-positions.log",
+      "sha256": "ca13ce8d231916d55b3bbf1e01bf9e0264cfbc78f12e256e2b0499f88f1266c3"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-native-readback.log",
+      "sha256": "12f2151cb1f63e10cadd6a13f8d412c8f500557cf4f40f4f4246499a82409f25"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-polling-bootstrap.log",
+      "sha256": "c5e411386252279d3d9ecb0861d36593397e5ffa634f6c93f45be969b55b9199"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-polling-positions.log",
+      "sha256": "469cd46864f7c194c4e997db71ed615061d1f1eb15faf3b41c83d3ac01c3783c"
+    },
+    {
+      "path": "docs/evidence/kas-23/initial-polling-readback.log",
+      "sha256": "be40df56afe2ae8d4774c1b1778d3e47cb52c1c6945244f9adbc1250d66d91de"
+    },
+    {
+      "path": "docs/evidence/kas-23/kas-20-reuse-delta.json",
+      "sha256": "b87b88cf4cbca0c6df105b01c63073ffd508b084b70a44dd78611956d3035165"
+    },
+    {
+      "path": "docs/evidence/kas-23/log-provenance.json",
+      "sha256": "6e04aebc979a08fe7e18168561fffa092a49b6a4d8184a6e354d7b1a3dd106a7"
+    },
+    {
+      "path": "docs/evidence/kas-23/plan.md",
+      "sha256": "f7b01b8d736a5f17f12388a9dbd9b47f642debfa5f8ae04a2feaaea65bae5c1b"
+    },
+    {
+      "path": "docs/evidence/kas-23/raw-artifacts.json",
+      "sha256": "69742ced79f2e491a4cb94bba54cd1c6a3ab53b6788084624315466d39cfbbb2"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-enospc-native-initial.json",
+      "sha256": "a5ca8c57416c40ba975e058921ac922034ad24a9d77aa1375948dcf2574a35ff"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-enospc-polling-initial.json",
+      "sha256": "4349fececa31b7f9462e174721700812e5f7e86501c70e1cbde37a87e74cc3e8"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-enospc-polling-repair1.json",
+      "sha256": "bbdf02bfdab1609e5135f0b4990306f3ef49b2a58915e3852b8b422e39c99902"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-faults-native-initial.json",
+      "sha256": "1a33d9b2221ce478e5709b330485ccf64188f47a1e9e4963e43102bc86f9c45a"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-faults-native-repair1.json",
+      "sha256": "9266509e22a7ab93a50d600024443c75a4d82cd3e5c7760f8cfb454273554d45"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-faults-polling-initial.json",
+      "sha256": "8b15a32a65421f17c7edc34290662740395b3293f58d6a67933ef0614e9f5544"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-faults-polling-repair1.json",
+      "sha256": "efb06f3ec33d29945c5801c51108d992cdd47b5dddd4278840fbd3ce08c5cec4"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-native-initial.json",
+      "sha256": "a0c4715ca10806faf841a0264853724e24c5d495582cc9026b0a57a81863e2ec"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-native-repair1.json",
+      "sha256": "bf4ed1acd76bec3325e869ae40f9e3ee162e57a98b14cd006da471b2250226c4"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-polling-initial.json",
+      "sha256": "85a3b42f8f09655c9963b66ce83694eda62cc3fefcbd47aaad853d7f7926aac5"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-polling-repair1.json",
+      "sha256": "9015f6ca45ff1c3a42c4349ed790ec622b81d21fd77df1bd6298bfb88d5e741e"
+    },
+    {
+      "path": "docs/evidence/kas-23/runs/kas23-polling-repair2.json",
+      "sha256": "7df7c9f318b762aea6b6a63d09cdd053ab146e8850a506a68ddeb1ed73ad9159"
+    },
+    {
+      "path": "src/bootstrap/owner.rs",
+      "sha256": "fb30630493a08a743e90b9161ea62dcffaa47092fac5d563dc4f32d942be7c84"
+    },
+    {
+      "path": "src/bootstrap/produce_tests.rs",
+      "sha256": "580da45a2e1a16a3cd236f91d154aa4b3d7f12adcd0c4b34bbcc752c3be15a1b"
+    },
+    {
+      "path": "src/bootstrap/readback_tests.rs",
+      "sha256": "8b53880bedb053c41f6c8b089b789d16d916a92f9f3617ba4774d1ca87cbd259"
+    },
+    {
+      "path": "src/bootstrap/tests.rs",
+      "sha256": "83b9860675436f9e4ef659cbc78cc226e36d63018e5afd4b0280f9175bc1d7b7"
+    },
+    {
+      "path": "src/storage/append.rs",
+      "sha256": "3e44bd884c7674ac3e5fa74aa58cbc19a6e59a2eb8cfc8a3a51aea39ea3e410a"
+    },
+    {
+      "path": "tools/produce/Produce.java",
+      "sha256": "e1bce9d630caaf2b301dff3d11becdf8ae867c5dd52c6a41bf700b6cd3cca49d"
+    },
+    {
+      "path": "tools/produce/Readback.java",
+      "sha256": "d39c8fa536cacffe64322fcb3eda2e7e43f93ebaaa71b4f19c3cef65b2d4fc3e"
+    },
+    {
+      "path": "tools/produce/qualify_faults.py",
+      "sha256": "ccf0f40d6ef2d797beef5cf221000a37c9d3966bbd9a06c5aaebb36e9a359379"
+    },
+    {
+      "path": "tools/produce/run.py",
+      "sha256": "ab1123f5f2be5493d45e47ff8436d47bf59060f93e29989b0e707f1ae98db1e9"
+    },
+    {
+      "path": "tools/produce/test_observer.py",
+      "sha256": "00306996ab8ab067c6201cc7592cffcefdfc053441c2dcc87f6386bf28eb25fe"
+    }
+  ]
+}

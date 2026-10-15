@@ -75,7 +75,7 @@ fn kafka_readback_qualification_child() {
         match kind {
             "checkpoint" => ProduceHoldStage::CheckpointFault(stage),
             "roll" => ProduceHoldStage::RollFault(stage),
-            "enospc" => ProduceHoldStage::Sync,
+            "enospc" => ProduceHoldStage::Enospc,
             _ => panic!("unknown fault"),
         }
     });

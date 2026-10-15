@@ -1,0 +1,1018 @@
+{
+  "status": "full local qualification passed; final independent review and current-head hosted CI still required",
+  "approved_child": "05540ac45598df09dc82ea5af31e9be245800cea",
+  "source_inputs": "inputs.json",
+  "source_inputs_sha256": "1d17fa8af6edd05256e9949e85d3aba5fc3aa8a0523ce129708e0237536334c4",
+  "source_and_artifact_postrun_audit": "all source and artifact bytes matched at every outer boundary and final audit",
+  "outer_inventory": [
+    {
+      "name": "engine-polling-768",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=768M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=polling",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-engine-polling-768-fdabaac0",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/engine-polling-768-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/scripts/storage-receipt-runner.py",
+        "--binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/engine-polling-768",
+        "--driver",
+        "polling"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 259.67
+    },
+    {
+      "name": "protocol-polling-768",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=768M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=polling",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-protocol-polling-768-3f3ae83c",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/protocol-polling-768-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/protocol-inner.py",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "/tmp/kas23-resumed-final-20261015/protocol-polling-768"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 66.434
+    },
+    {
+      "name": "engine-polling-1024",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=1024M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=polling",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-engine-polling-1024-93b47af9",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/engine-polling-1024-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/scripts/storage-receipt-runner.py",
+        "--binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/engine-polling-1024",
+        "--driver",
+        "polling"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 211.695
+    },
+    {
+      "name": "protocol-polling-1024",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=1024M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=polling",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-protocol-polling-1024-e282ea21",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/protocol-polling-1024-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/protocol-inner.py",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "/tmp/kas23-resumed-final-20261015/protocol-polling-1024"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 65.783
+    },
+    {
+      "name": "rolling-polling",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/run.py",
+        "--broker",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/kascada",
+        "--librdkafka-client",
+        "/bin/true",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--clients",
+        "java",
+        "--driver",
+        "polling",
+        "--readback",
+        "--rounds",
+        "8",
+        "--payload-bytes",
+        "600000",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/rolling-polling"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 656.756
+    },
+    {
+      "name": "faults-polling",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/qualify_faults.py",
+        "--test-binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--artifact-receipt",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--driver",
+        "polling",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/faults-polling"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 351.476
+    },
+    {
+      "name": "enospc-polling",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/qualify_faults.py",
+        "--test-binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--artifact-receipt",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--driver",
+        "polling",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/enospc-polling",
+        "--enospc-only"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 70.939
+    },
+    {
+      "name": "engine-native-768",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=768M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=native",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-engine-native-768-75f8038a",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/engine-native-768-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/scripts/storage-receipt-runner.py",
+        "--binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/engine-native-768",
+        "--driver",
+        "native"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 205.286
+    },
+    {
+      "name": "protocol-native-768",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=768M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=native",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-protocol-native-768-3ba02673",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/protocol-native-768-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/protocol-inner.py",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "/tmp/kas23-resumed-final-20261015/protocol-native-768"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 74.176
+    },
+    {
+      "name": "engine-native-1024",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=1024M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=native",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-engine-native-1024-3b941ab2",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/engine-native-1024-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/scripts/storage-receipt-runner.py",
+        "--binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/engine-native-1024",
+        "--driver",
+        "native"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 203.91
+    },
+    {
+      "name": "protocol-native-1024",
+      "command": [
+        "systemd-run",
+        "--user",
+        "--wait",
+        "--pipe",
+        "--collect",
+        "--property=CPUQuota=100%",
+        "--property=MemoryMax=1024M",
+        "--property=WorkingDirectory=/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015",
+        "--setenv=KASCADA_TEST_DRIVER=native",
+        "--setenv=KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--unit=kas23-protocol-native-1024-234cd61a",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/constrained-inner.py",
+        "/tmp/kas23-resumed-final-20261015/protocol-native-1024-accounting",
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/protocol-inner.py",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "/tmp/kas23-resumed-final-20261015/protocol-native-1024"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 60.754
+    },
+    {
+      "name": "rolling-native",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/run.py",
+        "--broker",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/kascada",
+        "--librdkafka-client",
+        "/bin/true",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--clients",
+        "java",
+        "--driver",
+        "native",
+        "--readback",
+        "--rounds",
+        "8",
+        "--payload-bytes",
+        "600000",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/rolling-native"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 450.207
+    },
+    {
+      "name": "faults-native",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/qualify_faults.py",
+        "--test-binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--artifact-receipt",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--driver",
+        "native",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/faults-native"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 361.125
+    },
+    {
+      "name": "enospc-native",
+      "command": [
+        "python3",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/tools/produce/qualify_faults.py",
+        "--test-binary",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target/debug/deps/kascada-07c43374dd3a3027",
+        "--artifact-receipt",
+        "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/docs/evidence/kas-23/resumed/inputs.json",
+        "--jars",
+        "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+        "--driver",
+        "native",
+        "--output",
+        "/tmp/kas23-resumed-final-20261015/enospc-native",
+        "--enospc-only"
+      ],
+      "exit": 0,
+      "error": null,
+      "cleanup": {},
+      "seconds": 60.49
+    }
+  ],
+  "totals": {
+    "outer_commands": 14,
+    "engine_cases": 168,
+    "protocol_tests": 416,
+    "kafka_fault_cases": 32,
+    "real_enospc_cases": 4,
+    "rolling_ack_batches": 144,
+    "rolling_ack_records": 432
+  },
+  "resource_profiles": [
+    {
+      "driver": "polling",
+      "memory_mib": 768,
+      "engine_cases": 42,
+      "protocol_tests": {
+        "bootstrap": 42,
+        "protocol": 11,
+        "transport_contract": 11,
+        "replies_contract": 10,
+        "resource_contract": 20,
+        "routing_contract": 10
+      },
+      "engine": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "805306368"
+        },
+        "memory_peak_bytes": 420835328,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 12,
+        "accounting_capsule": "current-runs/engine-polling-768.json",
+        "accounting_member": "engine-polling-768-accounting/resource.json"
+      },
+      "protocol": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "805306368"
+        },
+        "memory_peak_bytes": 227233792,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 0,
+        "accounting_capsule": "current-runs/protocol-polling-768.json",
+        "accounting_member": "protocol-polling-768-accounting/resource.json"
+      }
+    },
+    {
+      "driver": "polling",
+      "memory_mib": 1024,
+      "engine_cases": 42,
+      "protocol_tests": {
+        "bootstrap": 42,
+        "protocol": 11,
+        "transport_contract": 11,
+        "replies_contract": 10,
+        "resource_contract": 20,
+        "routing_contract": 10
+      },
+      "engine": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "1073741824"
+        },
+        "memory_peak_bytes": 420986880,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 12,
+        "accounting_capsule": "current-runs/engine-polling-1024.json",
+        "accounting_member": "engine-polling-1024-accounting/resource.json"
+      },
+      "protocol": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "1073741824"
+        },
+        "memory_peak_bytes": 241901568,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 0,
+        "accounting_capsule": "current-runs/protocol-polling-1024.json",
+        "accounting_member": "protocol-polling-1024-accounting/resource.json"
+      }
+    },
+    {
+      "driver": "native",
+      "memory_mib": 768,
+      "engine_cases": 42,
+      "protocol_tests": {
+        "bootstrap": 42,
+        "protocol": 11,
+        "transport_contract": 11,
+        "replies_contract": 10,
+        "resource_contract": 20,
+        "routing_contract": 10
+      },
+      "engine": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "805306368"
+        },
+        "memory_peak_bytes": 420827136,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 12,
+        "accounting_capsule": "current-runs/engine-native-768.json",
+        "accounting_member": "engine-native-768-accounting/resource.json"
+      },
+      "protocol": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "805306368"
+        },
+        "memory_peak_bytes": 246120448,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 0,
+        "accounting_capsule": "current-runs/protocol-native-768.json",
+        "accounting_member": "protocol-native-768-accounting/resource.json"
+      }
+    },
+    {
+      "driver": "native",
+      "memory_mib": 1024,
+      "engine_cases": 42,
+      "protocol_tests": {
+        "bootstrap": 42,
+        "protocol": 11,
+        "transport_contract": 11,
+        "replies_contract": 10,
+        "resource_contract": 20,
+        "routing_contract": 10
+      },
+      "engine": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "1073741824"
+        },
+        "memory_peak_bytes": 421023744,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 12,
+        "accounting_capsule": "current-runs/engine-native-1024.json",
+        "accounting_member": "engine-native-1024-accounting/resource.json"
+      },
+      "protocol": {
+        "exit": 0,
+        "limits": {
+          "cpu.max": "100000 100000",
+          "memory.max": "1073741824"
+        },
+        "memory_peak_bytes": 265650176,
+        "memory_events": {
+          "low": 0,
+          "high": 0,
+          "max": 0,
+          "oom": 0,
+          "oom_kill": 0,
+          "oom_group_kill": 0,
+          "sock_throttled": 0
+        },
+        "actual_sigkill_exits": 0,
+        "accounting_capsule": "current-runs/protocol-native-1024.json",
+        "accounting_member": "protocol-native-1024-accounting/resource.json"
+      }
+    }
+  ],
+  "kafka_profiles": [
+    {
+      "driver": "polling",
+      "rolling_exit": 0,
+      "ack_batches": 72,
+      "ack_records": 216,
+      "producer_runs": 8,
+      "java_readback_invocations": 3,
+      "isolation_sessions": 6,
+      "actual_kafka_sigkill": 1,
+      "actual_kafka_restarts": 1,
+      "retained": {
+        "0": {
+          "c": 108,
+          "observed": 36,
+          "retained": 36
+        },
+        "1": {
+          "c": 108,
+          "observed": 36,
+          "retained": 36
+        }
+      },
+      "fault_cases": [
+        {
+          "name": "lost",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 9,
+          "exit": 0
+        },
+        {
+          "name": "short-tail",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-0",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-1",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-2",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-0",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-1",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-2",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "lost",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 9,
+          "exit": 0
+        },
+        {
+          "name": "short-tail",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-0",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-1",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-2",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-0",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-1",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-2",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        }
+      ],
+      "scope": "Each real Kafka rolling dataset has one actual SIGKILL/restart; engine repeated fresh subprocess recovery/readback phases are distinct evidence. Lost replies remain unknown receipts."
+    },
+    {
+      "driver": "native",
+      "rolling_exit": 0,
+      "ack_batches": 72,
+      "ack_records": 216,
+      "producer_runs": 8,
+      "java_readback_invocations": 3,
+      "isolation_sessions": 6,
+      "actual_kafka_sigkill": 1,
+      "actual_kafka_restarts": 1,
+      "retained": {
+        "0": {
+          "c": 108,
+          "observed": 36,
+          "retained": 36
+        },
+        "1": {
+          "c": 108,
+          "observed": 36,
+          "retained": 36
+        }
+      },
+      "fault_cases": [
+        {
+          "name": "lost",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 9,
+          "exit": 0
+        },
+        {
+          "name": "short-tail",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-0",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-1",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-2",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-0",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-1",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-2",
+          "codec": "none",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "lost",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 9,
+          "exit": 0
+        },
+        {
+          "name": "short-tail",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-0",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-1",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "checkpoint-2",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-0",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-1",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        },
+        {
+          "name": "roll-2",
+          "codec": "lz4",
+          "observed_batches": 4,
+          "retained_offsets": 6,
+          "exit": 0
+        }
+      ],
+      "scope": "Each real Kafka rolling dataset has one actual SIGKILL/restart; engine repeated fresh subprocess recovery/readback phases are distinct evidence. Lost replies remain unknown receipts."
+    }
+  ],
+  "enospc": [
+    {
+      "driver": "polling",
+      "codec": "none",
+      "exit": 0,
+      "tmpfs_bytes": 4194304,
+      "payload_bytes": 16384,
+      "ack_batches": 2,
+      "retained_c": 3,
+      "write_errno": 28,
+      "kafka_storage_error": 56,
+      "no_success_for_failed_append": true,
+      "ordinary_same_root_restarts": 1,
+      "cpu_max": "100000 100000",
+      "memory_max": "805306368",
+      "memory_peak_bytes": 45801472,
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0,
+        "sock_throttled": 0
+      },
+      "container_removed": true,
+      "container_absent": true
+    },
+    {
+      "driver": "polling",
+      "codec": "lz4",
+      "exit": 0,
+      "tmpfs_bytes": 4194304,
+      "payload_bytes": 16384,
+      "ack_batches": 2,
+      "retained_c": 3,
+      "write_errno": 28,
+      "kafka_storage_error": 56,
+      "no_success_for_failed_append": true,
+      "ordinary_same_root_restarts": 1,
+      "cpu_max": "100000 100000",
+      "memory_max": "805306368",
+      "memory_peak_bytes": 33050624,
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0,
+        "sock_throttled": 0
+      },
+      "container_removed": true,
+      "container_absent": true
+    },
+    {
+      "driver": "native",
+      "codec": "none",
+      "exit": 0,
+      "tmpfs_bytes": 4194304,
+      "payload_bytes": 16384,
+      "ack_batches": 2,
+      "retained_c": 3,
+      "write_errno": 28,
+      "kafka_storage_error": 56,
+      "no_success_for_failed_append": true,
+      "ordinary_same_root_restarts": 1,
+      "cpu_max": "100000 100000",
+      "memory_max": "805306368",
+      "memory_peak_bytes": 46514176,
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0,
+        "sock_throttled": 0
+      },
+      "container_removed": true,
+      "container_absent": true
+    },
+    {
+      "driver": "native",
+      "codec": "lz4",
+      "exit": 0,
+      "tmpfs_bytes": 4194304,
+      "payload_bytes": 16384,
+      "ack_batches": 2,
+      "retained_c": 3,
+      "write_errno": 28,
+      "kafka_storage_error": 56,
+      "no_success_for_failed_append": true,
+      "ordinary_same_root_restarts": 1,
+      "cpu_max": "100000 100000",
+      "memory_max": "805306368",
+      "memory_peak_bytes": 34316288,
+      "memory_events": {
+        "low": 0,
+        "high": 0,
+        "max": 0,
+        "oom": 0,
+        "oom_kill": 0,
+        "oom_group_kill": 0,
+        "sock_throttled": 0
+      },
+      "container_removed": true,
+      "container_absent": true
+    }
+  ],
+  "cleanup": "final-cleanup.json",
+  "historical": "Historical pre-child failures and shared guard refusals preserved separately; none is promoted to current passing evidence",
+  "failure_models": {
+    "actual": "process SIGKILL/lost wire reply/real canonical WriteAt ENOSPC",
+    "injected": "checkpoint/roll directory-sync failures and bounded completion/queue/reserve fixture controls",
+    "stopped_fixture": "short-tail mutation after actual SIGKILL; engine corruption controls",
+    "unqualified": "physical power loss, physical device stalls, filesystem/device guarantees beyond declared conditional stable-storage contract"
+  },
+  "unsupported": [
+    "User-log deletion and automatic retention knobs remain outside supported MVP scope (KAS51)."
+  ],
+  "deferrals": "No deferrals; no acceptance criteria waived",
+  "separate_contracts": [
+    "Producer/group expiration and internal coordinator snapshot/reclamation remain required separate contracts; this validation neither removes them nor claims infinite capacity."
+  ],
+  "not_qualified": [
+    "Physical power loss",
+    "Arcstream whole pipeline",
+    "Default idempotence and coordinator/group-offset completion",
+    "librdkafka producer qualification",
+    "Performance/throughput equivalence"
+  ],
+  "capsule_index": "capsule-index.json",
+  "raw_manifest": "raw-manifest.json"
+}
