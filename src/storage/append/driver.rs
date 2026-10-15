@@ -1196,6 +1196,7 @@ enum Event {
     Io(Result<AppendPartsCompletion, IoError>),
     Request(usize, Request),
     Timer,
+    ExpiryStep,
     Stop,
     Admission,
     ReadDone(Result<Result<CommittedReadback, AppendError>, IoError>),
@@ -1395,6 +1396,9 @@ struct Driver {
     timer_ready: bool,
     collection_deadline: Option<Instant>,
     roll_deadline: Option<Instant>,
+    expiry_deadline: Option<Instant>,
+    expiry_cursor: Option<usize>,
+    expiry_yield_native: bool,
     timer_armed: Option<Instant>,
     roll_due: bool,
     roll_admission_wait: bool,
@@ -1462,6 +1466,9 @@ impl<P> InitialDriver<P> {
             timer_ready: false,
             collection_deadline: None,
             roll_deadline: None,
+            expiry_deadline: None,
+            expiry_cursor: None,
+            expiry_yield_native: false,
             timer_armed: None,
             roll_due: false,
             roll_admission_wait: false,
@@ -1482,11 +1489,14 @@ fn checkpoint_preflight_refusal(error: &AppendError) -> bool {
 }
 impl Driver {
     fn refresh_timer(&mut self) {
-        let deadline = match (self.collection_deadline, self.roll_deadline) {
-            (Some(a), Some(b)) => Some(a.min(b)),
-            (Some(a), None) | (None, Some(a)) => Some(a),
-            (None, None) => None,
-        };
+        let deadline = [
+            self.collection_deadline,
+            self.roll_deadline,
+            self.expiry_deadline,
+        ]
+        .into_iter()
+        .flatten()
+        .min();
         if deadline != self.timer_armed {
             self.timer.disarm();
             self.timer_armed = deadline;
@@ -1494,6 +1504,90 @@ impl Driver {
                 self.timer.arm(deadline);
             }
         }
+    }
+    fn schedule_expiry(&mut self) -> Result<(), AppendError> {
+        let idle = self
+            .core
+            .partition
+            .owner()
+            .context()
+            .config()
+            .raw()
+            .topic
+            .producer_expiration_ms;
+        self.expiry_deadline = Some(
+            Instant::now()
+                .checked_add(std::time::Duration::from_millis(idle.clamp(1, 1000)))
+                .ok_or(AppendError::Invalid)?,
+        );
+        self.refresh_timer();
+        Ok(())
+    }
+    fn can_scan_expiry(&self) -> bool {
+        self.expiry_cursor.is_some()
+            && self.expiry_deadline.is_none()
+            && !self.expiry_yield_native
+            && !self.initial
+            && !self.closing
+            && self.flight.is_none()
+            && self.collecting.is_none()
+            && self.admission.is_none()
+            && self.maintenance.is_none()
+    }
+    fn step_expiry(&mut self) -> Result<(), AppendError> {
+        if !self.can_scan_expiry() {
+            return Ok(());
+        }
+        let time = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .ok()
+            .and_then(|d| i64::try_from(d.as_millis()).ok())
+            .unwrap_or(self.core.broker_time)
+            .max(self.core.broker_time);
+        let idle = self
+            .core
+            .partition
+            .owner()
+            .context()
+            .config()
+            .raw()
+            .topic
+            .producer_expiration_ms;
+        let candidate = self.core.producers.scan_expiry(
+            self.expiry_cursor.as_mut().expect("active sweep"),
+            time,
+            idle,
+        );
+        self.expiry_yield_native = true;
+        match candidate {
+            Ok(Some((key, state))) => match self.core.expiry_group(key, state, time) {
+                Ok(group) => {
+                    self.collecting = Some(group);
+                    self.freeze()?;
+                }
+                Err(error)
+                    if checkpoint_preflight_refusal(&error)
+                        || matches!(
+                            error,
+                            AppendError::Reducer(ReducerError::Pressure | ReducerError::Busy)
+                        ) =>
+                {
+                    self.schedule_expiry()?
+                }
+                Err(error) => return Err(error),
+            },
+            Ok(None) => (),
+            Err(ReducerError::Pressure | ReducerError::Busy) => self.schedule_expiry()?,
+            Err(error) => return Err(error.into()),
+        }
+        if self
+            .expiry_cursor
+            .is_some_and(|n| n >= self.core.producers.capture_slot_capacity())
+        {
+            self.expiry_cursor = None;
+            self.schedule_expiry()?;
+        }
+        Ok(())
     }
     fn observe_roll_trigger(&mut self) -> Result<(), AppendError> {
         let row = self
@@ -2068,12 +2162,25 @@ impl Driver {
             .unwrap_or_else(|e| e.into_inner());
         state.actor = Some(cx.waker().clone());
         if !self.initial {
+            // Each expiry quantum owes queued native work one admission turn.
+            // With no such demand, continue the sweep cooperatively.
+            if !state
+                .slots
+                .iter()
+                .any(|slot| matches!(slot.state, SlotState::Queued(Request::Native { .. })))
+            {
+                self.expiry_yield_native = false;
+            }
             let next = state
                 .slots
                 .iter()
                 .enumerate()
                 .filter(|(_, s)| {
                     matches!(s.state, SlotState::Queued(_))
+                        && !(self.expiry_cursor.is_some()
+                            && self.expiry_deadline.is_none()
+                            && !self.expiry_yield_native
+                            && matches!(s.state, SlotState::Queued(Request::Native { .. })))
                         && !(self.maintenance.as_ref().is_some_and(|work| {
                             matches!(
                                 work,
@@ -2101,10 +2208,16 @@ impl Driver {
                 else {
                     unreachable!()
                 };
+                if matches!(request, Request::Native { .. }) {
+                    self.expiry_yield_native = false;
+                }
                 return Poll::Ready(Event::Request(index, request));
             }
         }
         drop(state);
+        if self.can_scan_expiry() {
+            return Poll::Ready(Event::ExpiryStep);
+        }
         Poll::Pending
     }
     async fn request(&mut self, index: usize, request: Request) -> Result<(), AppendError> {
@@ -2810,6 +2923,8 @@ impl Driver {
             self.observe_roll_trigger()
                 .map_err(|e| WorkerError(e.to_string()))?;
         }
+        self.schedule_expiry()
+            .map_err(|e| WorkerError(e.to_string()))?;
         loop {
             // Maintenance gets its own cooperative turn; its eight tracked
             // entries never compose with a Core lookup/history work quantum.
@@ -2826,6 +2941,11 @@ impl Driver {
             }
             yield_turn().await;
             if self.retire_sources().await.is_err() {
+                break;
+            }
+            // One bounded sweep quantum also runs under request pressure;
+            // normal events retain their turn between quanta.
+            if self.step_expiry().is_err() {
                 break;
             }
             if self.flight.is_none() {
@@ -2857,6 +2977,8 @@ impl Driver {
                     self.closing = true;
                     self.roll_deadline = None;
                     self.roll_due = false;
+                    self.expiry_deadline = None;
+                    self.expiry_cursor = None;
                     self.refresh_timer();
                     self.reject_unaccepted_cursor();
                     self.reject_queued_closed();
@@ -2879,9 +3001,14 @@ impl Driver {
                         self.roll_due = true;
                         self.roll_admission_wait = false;
                     }
+                    if self.expiry_deadline.is_some_and(|deadline| deadline <= now) {
+                        self.expiry_deadline = None;
+                        self.expiry_cursor.get_or_insert(0);
+                    }
                     self.refresh_timer();
                     Ok(())
                 }
+                Event::ExpiryStep => Ok(()),
                 Event::Request(index, request) => self.request(index, request).await,
                 Event::Admission => self.step_member().await,
                 Event::ReadDone(completed) => self.read_done(completed),

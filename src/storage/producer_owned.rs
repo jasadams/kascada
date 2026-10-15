@@ -503,6 +503,60 @@ impl OwnedProducerTable {
             effect,
         ))
     }
+    /// Owner-local periodic cursor: at most eight physical cells, without a
+    /// snapshot or allocation proportional to producer count. Mutations between
+    /// turns are safe: each candidate is checked against its current slot.
+    pub(super) fn scan_expiry(
+        &self,
+        next: &mut usize,
+        broker_time: i64,
+        idle_ms: u64,
+    ) -> Result<Option<(ProducerKey, ProducerState)>> {
+        self.owner()?;
+        if self.control.get().pending.get() || self.control.get().capture.get() {
+            return Err(ReducerError::Busy);
+        }
+        let slots = &self.backing.as_ref().unwrap().slots;
+        for _ in 0..8 {
+            if *next >= slots.len() {
+                break;
+            }
+            let index = *next;
+            *next += 1;
+            let slot = &slots[index];
+            let Some(entry) = &slot.entry else { continue };
+            if entry.is_offline() {
+                return Err(ReducerError::Offline);
+            }
+            if entry.pending() != 0 {
+                continue;
+            }
+            let Some(state) = entry.committed() else {
+                continue;
+            };
+            let Some(elapsed) = broker_time.checked_sub(state.last_broker_time) else {
+                continue;
+            };
+            if elapsed < 0 || (elapsed as u64) < idle_ms {
+                continue;
+            }
+            // Removal must remain infallible after the seal commits.
+            slot.generation
+                .checked_add(1)
+                .ok_or(ReducerError::Overflow)?;
+            self.version.checked_add(1).ok_or(ReducerError::Overflow)?;
+            return Ok(Some((
+                ProducerKey {
+                    pin: pin(&self.ctx, &self.control)?,
+                    index,
+                    generation: slot.generation,
+                    pid: slot.pid,
+                },
+                state,
+            )));
+        }
+        Ok(None)
+    }
     pub fn remove_expired(&mut self, key: &ProducerKey) -> Result<()> {
         self.owner()?;
         if self.control.get().pending.get() || self.control.get().capture.get() {

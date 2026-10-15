@@ -1823,3 +1823,318 @@ fn canonical_initial_phase_refusal_restores_actual_original_custody_before_dispa
         },
     );
 }
+
+#[test]
+fn producer_lifecycle_expiry_pressure_and_real_sync_preserve_committed_custody() {
+    let fixture = Fixture::new();
+    check(
+        &fixture.0,
+        1,
+        7,
+        1,
+        |ctx, io, root, owner, intent| async move {
+            let task_ctx = ctx.clone();
+            let work = async move {
+                let ctx = task_ctx;
+                let (_, known) =
+                    producer_authority::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let mut core = Core::<CanonicalCustody>::prepare(partition, io, Some(known))
+                    .await
+                    .map_err(error)?;
+                let epoch = core.initial_epoch().map_err(error)?;
+                let (p, done) = sync(&mut core, epoch).await?;
+                record(&mut core, p, done)?;
+                let bytes = include_bytes!("../../../tools/codec-fixtures/vectors/java-none.batch");
+                let proof = native(&core, bytes).await?;
+                let mut g = group(&core).await?;
+                let binding = core.partition.owner().binding().clone();
+                core.admit(
+                    &mut g,
+                    proof,
+                    &binding,
+                    1000,
+                    Instant::now() + std::time::Duration::from_secs(5),
+                )
+                .await
+                .map_err(|(_, e)| error(e))?;
+                let (p, done) = sync(&mut core, g).await?;
+                record(&mut core, p, done)?;
+                let time = 1000 + ctx.config().raw().topic.producer_expiration_ms as i64;
+                let mut next = 40;
+                let (key, state) = core
+                    .producers
+                    .scan_expiry(&mut next, time, 1)
+                    .map_err(error)?
+                    .unwrap();
+                let pool = ctx.memory().pool(Pool::Native);
+                let held = pool
+                    .try_reserve(Capacity::new(pool.limit().bytes - pool.used().bytes, 0))
+                    .map_err(error)?;
+                assert!(matches!(
+                    core.expiry_group(key, state, time),
+                    Err(AppendError::Pressure)
+                ));
+                drop(held);
+                next = 40;
+                let (key, state) = core
+                    .producers
+                    .scan_expiry(&mut next, time, 1)
+                    .map_err(error)?
+                    .unwrap();
+                assert_eq!(core.producers.get_mut(&key).map_err(error)?.pending(), 0);
+                let retained = key.try_clone(&ctx).map_err(error)?;
+                let g = core.expiry_group(key, state, time).map_err(error)?;
+                assert_eq!(
+                    core.producers
+                        .get_mut(&retained)
+                        .map_err(error)?
+                        .committed(),
+                    Some(state)
+                );
+                assert!(matches!(
+                    core.producers.remove_expired(&retained),
+                    Err(ReducerError::Busy)
+                ));
+                let (p, done) = sync(&mut core, g).await?;
+                // Real durable bytes still cannot mutate the owner before its terminal
+                // is applied; caller interest is not the commitment boundary.
+                assert_eq!(core.producers.len(), 1);
+                assert_eq!(
+                    core.producers
+                        .get_mut(&retained)
+                        .map_err(error)?
+                        .committed(),
+                    Some(state)
+                );
+                record(&mut core, p, done)?;
+                assert_eq!(core.producers.len(), 0);
+                assert!(matches!(
+                    core.producers.get_mut(&retained),
+                    Err(ReducerError::Stale)
+                ));
+                assert_eq!((core.frontiers.c, core.committed_broker_time), (3, time));
+                Ok(())
+            };
+            wait_test(launch_test(&ctx, work)?).await
+        },
+    );
+}
+
+#[test]
+fn producer_lifecycle_270_committed_expiries_cross_descriptor_history_limit() {
+    let fixture = Fixture::new();
+    check(
+        &fixture.0,
+        1,
+        7,
+        1,
+        |ctx, io, root, owner, intent| async move {
+            let task_ctx = ctx.clone();
+            let work = async move {
+                let ctx = task_ctx;
+                let (_, known) =
+                    producer_authority::issue(&ctx, &io, &owner, 42, 312, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let mut core = Core::<CanonicalCustody>::prepare(partition, io, Some(known))
+                    .await
+                    .map_err(error)?;
+                let epoch = core.initial_epoch().map_err(error)?;
+                let (p, done) = sync(&mut core, epoch).await?;
+                record(&mut core, p, done)?;
+                let mut bytes =
+                    *include_bytes!("../../../tools/codec-fixtures/vectors/java-none.batch");
+                let idle = ctx.config().raw().topic.producer_expiration_ms as i64;
+                for n in 0..270 {
+                    // Core stages do not run the actor's bounded task reaper.
+                    retire_preparation_tasks(&ctx).await?;
+                    bytes[43..51].copy_from_slice(&(42i64 + n).to_be_bytes());
+                    let crc = crc32c::crc32c(&bytes[21..]);
+                    bytes[17..21].copy_from_slice(&crc.to_be_bytes());
+                    let time = 1000 + n * (idle + 1);
+                    let proof = native(&core, &bytes).await?;
+                    let mut g = group(&core).await?;
+                    let binding = core.partition.owner().binding().clone();
+                    core.admit(
+                        &mut g,
+                        proof,
+                        &binding,
+                        time,
+                        Instant::now() + std::time::Duration::from_secs(5),
+                    )
+                    .await
+                    .map_err(|(_, e)| error(e))?;
+                    let (p, done) = sync(&mut core, g).await?;
+                    record(&mut core, p, done)?;
+                    let mut next = 0;
+                    let (key, state) = loop {
+                        if let Some(candidate) = core
+                            .producers
+                            .scan_expiry(&mut next, time + idle, idle as u64)
+                            .map_err(error)?
+                        {
+                            break candidate;
+                        }
+                        assert!(next < core.producers.capture_slot_capacity());
+                        yield_turn().await;
+                    };
+                    assert_eq!(key.producer_id(), 42 + n);
+                    let g = core.expiry_group(key, state, time + idle).map_err(error)?;
+                    let (p, done) = sync(&mut core, g).await?;
+                    record(&mut core, p, done)?;
+                    assert_eq!(core.producers.len(), 0);
+                    assert_eq!(core.frontiers.c, (n + 1) * 3);
+                }
+                assert_eq!(core.frontiers.group_sequence, 541);
+                Ok(())
+            };
+            wait_test(launch_test(&ctx, work)?).await
+        },
+    );
+}
+
+#[test]
+fn producer_lifecycle_expiry_and_native_admission_progress_without_pipeline_idle() {
+    let fixture = Fixture::new();
+    let mut config = crate::config::BrokerConfig {
+        shards: 2,
+        ..Default::default()
+    };
+    config.topic.producer_expiration_ms = 100;
+    crate::storage::creation::tests::check_with_config(
+        &fixture.0,
+        1,
+        7,
+        1,
+        config,
+        |ctx, io, root, owner, intent| async move {
+            let task_ctx = ctx.clone();
+            let work = async move {
+                let ctx = task_ctx;
+                let (_, known) =
+                    producer_authority::issue(&ctx, &io, &owner, 0, 100, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let binding = partition.owner().binding().clone();
+                let gate = crate::io::append_parts::qualification::SyncGate::prepare(&ctx)
+                    .map_err(error)?;
+                let _release = ReleaseGate(&gate);
+                let handle = AppendHandle::start_sync_fixture(
+                    partition,
+                    io,
+                    Some(known),
+                    3,
+                    gate.try_clone().map_err(error)?,
+                    None,
+                )
+                .await
+                .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let batch = |pid: i64, sequence: i32| {
+                    let mut bytes =
+                        *include_bytes!("../../../tools/codec-fixtures/vectors/java-none.batch");
+                    bytes[43..51].copy_from_slice(&pid.to_be_bytes());
+                    bytes[53..57].copy_from_slice(&sequence.to_be_bytes());
+                    let crc = crc32c::crc32c(&bytes[21..]);
+                    bytes[17..21].copy_from_slice(&crc.to_be_bytes());
+                    bytes
+                };
+                let bytes = batch(0, 0);
+                let proof = actor_native(&ctx, &handle, &bytes).await?;
+                let original = handle
+                    .submit(
+                        proof,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(5),
+                    )
+                    .map_err(|(_, e)| error(e))?
+                    .await
+                    .map_err(|r| error(r.error))?;
+                assert_eq!(original.group_sequence, 2);
+                // Hold the predecessor's real sync while the next accepted group
+                // collects. Expiry must get a turn even though that pipeline has
+                // no fully idle gap and further native work stays queued.
+                let proof = actor_native(&ctx, &handle, &batch(1, 0)).await?;
+                let predecessor = handle
+                    .submit(
+                        proof,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(5),
+                    )
+                    .map_err(|(_, e)| error(e))?;
+                gate.entered().await;
+                let proof = actor_native(&ctx, &handle, &batch(1, 3)).await?;
+                let successor = handle
+                    .submit(
+                        proof,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(5),
+                    )
+                    .map_err(|(_, e)| error(e))?;
+                let deadline = Instant::now() + std::time::Duration::from_secs(5);
+                while handle.frontiers().a != 9 {
+                    assert!(Instant::now() < deadline, "successor was not collected");
+                    yield_turn().await;
+                }
+                compio::time::sleep(std::time::Duration::from_millis(150)).await;
+                let mut queued = Vec::new();
+                for pid in 2..10 {
+                    let proof = actor_native(&ctx, &handle, &batch(pid, 0)).await?;
+                    queued.push(
+                        handle
+                            .submit(
+                                proof,
+                                binding.clone(),
+                                Instant::now() + std::time::Duration::from_secs(5),
+                            )
+                            .map_err(|(_, e)| error(e))?,
+                    );
+                }
+                assert_eq!((handle.frontiers().a, handle.frontiers().c), (9, 3));
+                gate.release();
+                assert_eq!(
+                    predecessor
+                        .await
+                        .map_err(|r| error(r.error))?
+                        .group_sequence,
+                    3
+                );
+                assert_eq!(
+                    successor.await.map_err(|r| error(r.error))?.group_sequence,
+                    4
+                );
+                let mut receipts = Vec::new();
+                for request in queued {
+                    receipts.push(request.await.map_err(|r| error(r.error))?);
+                }
+                // Row0 is the first scan cell: its canonical expiry must commit
+                // as group5 before the first queued native joins group6. The
+                // old idle-only scheduler instead accepts that native as group5.
+                assert_eq!(receipts[0].group_sequence, 6);
+                // PID1 is also idle after its successor commits. A second
+                // expiry quantum must follow the first native turn, then yield
+                // again: expiry5/native6/expiry7/native8.
+                assert_eq!(receipts[1].group_sequence, 8);
+                for (n, receipt) in receipts.iter().enumerate() {
+                    assert_eq!(receipt.base_offset, 9 + n as i64 * 3);
+                    assert!(receipt.group_sequence >= 6);
+                }
+                assert_eq!(handle.frontiers().c, 33, "native work must also progress");
+                // The original native bytes now append anew, independently
+                // proving row0 was removed rather than only a control counter.
+                let proof = actor_native(&ctx, &handle, &bytes).await?;
+                let retried = handle
+                    .submit(
+                        proof,
+                        binding,
+                        Instant::now() + std::time::Duration::from_secs(5),
+                    )
+                    .map_err(|(_, e)| error(e))?
+                    .await
+                    .map_err(|r| error(r.error))?;
+                assert_eq!(retried.base_offset, 33);
+                Ok(())
+            };
+            wait_test(launch_test(&ctx, work)?).await
+        },
+    );
+}

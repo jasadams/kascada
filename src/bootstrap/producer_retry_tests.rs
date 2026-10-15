@@ -544,3 +544,280 @@ print('245 separate committed groups, exact five old receipts, two checkpoints, 
     records(port, 0, &committed);
     produce_shutdown(broker);
 }
+
+static LIFECYCLE_CHECKPOINT: std::sync::atomic::AtomicBool =
+    std::sync::atomic::AtomicBool::new(false);
+
+pub(crate) fn lifecycle_maintenance(
+    ctx: &ShardContext,
+    handle: &crate::storage::append::AppendHandle,
+    binding: &crate::routing::Binding,
+) -> Result<(), WorkerError> {
+    if std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_ROOT").is_none()
+        || binding.partition.topic() != TopicId::new(55).unwrap()
+        || binding.partition.index() != 0
+    {
+        return Ok(());
+    }
+    let handle = handle.try_clone().map_err(error)?;
+    let task_ctx = ctx.clone();
+    ctx.spawn(async move {
+        while !task_ctx.is_closing() {
+            if LIFECYCLE_CHECKPOINT.swap(false, Ordering::AcqRel) {
+                for _ in 0..32 {
+                    match handle.checkpoint([61; 16]).map_err(error)?.await {
+                        Ok(_) => {
+                            println!("LIFECYCLE_CHECKPOINT");
+                            std::io::stdout().flush().map_err(error)?;
+                            return Ok(());
+                        }
+                        Err(crate::storage::append::AppendError::Pressure) => {
+                            compio::time::sleep(Duration::from_millis(10)).await
+                        }
+                        Err(e) => return Err(error(e)),
+                    }
+                }
+                return Err(error("lifecycle checkpoint pressure did not retire"));
+            }
+            compio::time::sleep(Duration::from_millis(1)).await;
+        }
+        Ok(())
+    })
+    .map_err(error)
+}
+
+fn lifecycle_workers(expire: bool) -> crate::worker_config::ValidatedWorkers {
+    let mut raw = BrokerConfig {
+        shards: 2,
+        ..BrokerConfig::default()
+    };
+    raw.topic.segment_ms = 1000;
+    if expire {
+        raw.topic.producer_expiration_ms = 100;
+    }
+    let config = raw.validate().unwrap();
+    WorkerOptions {
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
+        startup_policy: StartupPolicy::Fail,
+        affinity: None,
+        cpu_policy: CpuPolicy::AllowSharing,
+    }
+    .validate(&config, CpuEnvironment::discover().unwrap())
+    .unwrap()
+}
+fn lifecycle_definition(f: &Fixture, format: bool, boot: u8) -> Definition {
+    let mut d = produce_definition(f, format, boot);
+    for topic in &mut d.topics {
+        topic.config.segment_ms = 1000;
+    }
+    if let OpenMode::Format { internal_topic, .. } = &mut d.open {
+        internal_topic.config.segment_ms = 1000;
+    }
+    d
+}
+
+// Invoked only by the exact subprocess command in the parent below.
+#[test]
+#[ignore]
+fn producer_lifecycle_child_entrypoint() {
+    let root = std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_ROOT").expect("parent root");
+    let f = std::mem::ManuallyDrop::new(Fixture(root.into()));
+    let d = lifecycle_definition(&f, true, 10);
+    let port = d.listeners[0].advertised_port;
+    let _broker = ProduceBroker::serve(
+        lifecycle_workers(std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_EXPIRE").is_some()),
+        d,
+    );
+    println!("LIFECYCLE_READY {port}");
+    std::io::stdout().flush().unwrap();
+    // Parent owns the process lifetime and kills/reaps this exact child.
+    let mut input = String::new();
+    std::io::stdin().read_line(&mut input).unwrap();
+    assert_eq!(input, "checkpoint\n");
+    LIFECYCLE_CHECKPOINT.store(true, Ordering::Release);
+    input.clear();
+    std::io::stdin().read_line(&mut input).unwrap();
+    panic!("parent must SIGKILL the broker");
+}
+
+#[test]
+fn producer_lifecycle_process_kill_checkpoint_roll_retry_and_committed_expiry() {
+    use std::{
+        io::{BufRead, BufReader},
+        process::{Command, Stdio},
+        sync::mpsc,
+        thread,
+        time::Instant,
+    };
+    struct Child(std::process::Child, Option<thread::JoinHandle<()>>);
+    impl Drop for Child {
+        fn drop(&mut self) {
+            let _ = self.0.kill();
+            let _ = self.0.wait();
+            if let Some(reader) = self.1.take() {
+                let _ = reader.join();
+            }
+        }
+    }
+    for expire in [false, true] {
+        let f = Fixture::new();
+        let mut command = Command::new(std::env::current_exe().unwrap());
+        command.args([
+            "--exact",
+            "bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint",
+            "--ignored", "--nocapture",
+        ]).env("KASCADA_PRODUCER_LIFECYCLE_ROOT", &f.0)
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit());
+        if expire {
+            command.env("KASCADA_PRODUCER_LIFECYCLE_EXPIRE", "1");
+        }
+        let mut child = Child(command.spawn().unwrap(), None);
+        let output = child.0.stdout.take().unwrap();
+        let (tx, rx) = mpsc::sync_channel(2);
+        let reader = thread::spawn(move || {
+            for line in BufReader::new(output).lines() {
+                let line = line.unwrap();
+                if line.starts_with("LIFECYCLE_") {
+                    tx.send(line).unwrap();
+                }
+            }
+        });
+        child.1 = Some(reader);
+        let ready = rx.recv_timeout(WAIT).unwrap();
+        let port = ready
+            .strip_prefix("LIFECYCLE_READY ")
+            .unwrap()
+            .parse::<u16>()
+            .unwrap();
+        let pid = issued(port);
+        let before = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_millis();
+        let count = if expire { 1 } else { 5 };
+        let mut originals = Vec::new();
+        for n in 0..count {
+            let b = batch(pid, 2, n * 3);
+            if n + 1 < count {
+                assert_eq!(send(port, 0, &b), (0, 0, i64::from(n * 3)));
+            }
+            originals.push(b);
+        }
+        // The final reply is deliberately not read on this connection. Fetch
+        // independently witnesses commit before killing the receiving process.
+        let mut lost = discovery_connect(port);
+        lost.write_all(&produce_wire_request(
+            609,
+            -1,
+            5000,
+            &[(0, originals.last().unwrap())],
+        ))
+        .unwrap();
+        let committed_deadline = Instant::now() + WAIT;
+        while fetch_tests::producer_records(port, 0).0 != i64::from(count * 3) {
+            assert!(
+                Instant::now() < committed_deadline,
+                "lost-reply batch did not commit"
+            );
+            thread::sleep(Duration::from_millis(1));
+        }
+        records(port, 0, &originals);
+        let directory =
+            f.0.join("topic-00000000000000000000000000000037-partition-0000000000");
+        let deadline = Instant::now() + WAIT;
+        // Natural roll first, then an actual actor checkpoint of the recovered
+        // source boundary (natural rolling intentionally keeps the prior snapshot).
+        loop {
+            let output = Command::new("python3").args(["-c",
+                "import sys;sys.path.insert(0,'tools');import publication_oracle as o;s=o.state_snapshot(open(sys.argv[1],'rb').read())['state'];assert s['active']>1"])
+                .arg(directory.join("partition.state")).output().unwrap();
+            if output.status.success() {
+                break;
+            }
+            assert!(Instant::now() < deadline, "natural roll never completed");
+            thread::sleep(Duration::from_millis(10));
+        }
+        child
+            .0
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"checkpoint\n")
+            .unwrap();
+        assert_eq!(rx.recv_timeout(WAIT).unwrap(), "LIFECYCLE_CHECKPOINT");
+        let checkpoint = loop {
+            let file = std::fs::read_dir(&directory)
+                .unwrap()
+                .filter_map(Result::ok)
+                .find(|e| {
+                    e.file_name().to_string_lossy().starts_with("checkpoint-")
+                        && e.file_name() != "checkpoint-0000000000000002"
+                });
+            if let Some(file) = file {
+                break file.path();
+            }
+            assert!(
+                Instant::now() < deadline,
+                "natural roll never published checkpoint"
+            );
+            thread::sleep(Duration::from_millis(10));
+        };
+        // Independent format oracle checks complete retry and activity state in
+        // the real immutable checkpoint; an empty expiry snapshot cannot be
+        // substituted for the retained-state case.
+        let oracle = Command::new("python3").args(["-c",
+            "import sys;sys.path.insert(0,'tools');import storage_oracle as o;c=o.snapshot(open(sys.argv[1],'rb').read())['checkpoint'];p=c['producers'];expired=sys.argv[2]=='true';assert len(p)==(0 if expired else 1);assert c['c']==(3 if expired else 15);assert expired or (p[0]['pid']==int(sys.argv[3]) and p[0]['epoch']==2 and p[0]['activity']==5 and len(p[0]['retries'])==5 and int(sys.argv[4])<=p[0]['time']<=int(sys.argv[5]));print('checkpoint lifecycle oracle passed')"])
+            .arg(&checkpoint).arg(expire.to_string()).arg(pid.to_string()).arg(before.to_string())
+            .arg(std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_millis().to_string())
+            .output().unwrap();
+        assert!(
+            oracle.status.success(),
+            "{}",
+            String::from_utf8_lossy(&oracle.stderr)
+        );
+        // Wait for final state reference/roll publication before the crash. The
+        // checkpoint filename alone does not authorize recovery.
+        let state = directory.join("partition.state");
+        loop {
+            let output = Command::new("python3").args(["-c",
+                "import sys;sys.path.insert(0,'tools');import publication_oracle as o;s=o.state_snapshot(open(sys.argv[1],'rb').read())['state'];assert s['checkpoint_generation']>2 and s['active']>1"])
+                .arg(&state).output().unwrap();
+            if output.status.success() {
+                break;
+            }
+            assert!(
+                Instant::now() < deadline,
+                "roll state never referenced checkpoint: {}",
+                String::from_utf8_lossy(&output.stderr)
+            );
+            thread::sleep(Duration::from_millis(10));
+        }
+        child.0.kill().unwrap();
+        let status = child.0.wait().unwrap();
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(status.signal(), Some(9));
+        child.1.take().unwrap().join().unwrap();
+        drop(lost);
+        let d = lifecycle_definition(&f, false, 12);
+        let port = d.listeners[0].advertised_port;
+        let broker = ProduceBroker::serve(lifecycle_workers(expire), d);
+        if expire {
+            // Issued but intentionally absent partition state initializes again;
+            // expiry does not revoke catalog authority or retain dedupe forever.
+            assert_eq!(send(port, 0, &originals[0]), (0, 0, 3));
+            originals.push(originals[0].clone());
+        } else {
+            for (n, b) in originals.iter().enumerate().rev() {
+                assert_eq!(send(port, 0, b), (0, 0, n as i64 * 3));
+            }
+            assert_eq!(send(port, 0, &batch(pid, 1, 15)), (0, 47, -1));
+        }
+        assert_eq!(send(port, 0, &batch(pid + 1000, 0, 0)), (0, 59, -1));
+        records(port, 0, &originals);
+        produce_shutdown(broker);
+    }
+}
