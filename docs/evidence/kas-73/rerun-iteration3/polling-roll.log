@@ -1,0 +1,59 @@
+
+running 46 tests
+test bootstrap::tests::produce_tests::kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_directory_sync ... ok
+test catalog::tests::actual_transaction_rollback_fences_and_reopen_observes_no_guessed_commit ... ok
+test cpu::roll::tests::accepted_roll_finishes_in_actual_closing_under_full_preclaimed_pool_pressure ... ok
+test cpu::roll::tests::actual_cpu_first_and_second_roll_match_independent_complete_images ... ok
+test cpu::roll::tests::changed_original_hash_or_inventory_refuses_before_derived_rows_exist ... ok
+test cpu::roll::tests::detached_roll_interest_keeps_accepted_backing_until_actual_worker_retires ... ok
+test cpu::roll::tests::full_511_to_512_inventory_matches_independent_literals_with_bounded_turns ... ok
+test cpu::roll::tests::invalid_metadata_and_pressure_return_exact_unchanged_original_staging ... ok
+test cpu::roll::tests::output_scope_cannot_substitute_an_independent_same_identity_claim_and_cpu_refusal_preserves_input ... ok
+test disk::owned_growth_tests::owned_extensions_are_fixed_cells_pressure_rollback_and_following_staleness ... ok
+test io::publication::tests::helper_barrier_controller_unwind_releases_waiting_helper ...
+thread 'io::publication::tests::helper_barrier_controller_unwind_releases_waiting_helper' (630457) panicked at src/io/publication/tests.rs:473:9:
+injected barrier controller failure
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+test shared::tests::last_reference_retires_control_and_failed_clone_rolls_back ... ok
+test storage::append::recovered_tests::recovered_actor_preserves_retries_reads_first_receipt_checkpoint_and_roll ... ok
+test storage::append::roll_crash_tests::actual_sigkill_after_roll_intent_header_and_observed_final_receipt ... ok
+test storage::append::roll_crash_tests::roll_crash_child_entrypoint ... ok
+test storage::append::roll_fault_tests::actual_roll_each_attempted_stage_error_fences_without_committed_data_loss ... ok
+test storage::append::roll_tests::real_roll_preserves_committed_source_and_checkpoint_across_three_segments ... ok
+test storage::append::roll_tests::repeated_roll_closes_history_beyond_cached_pin_allowance_and_checkpoints_old_source ... initial task peak=43, tasks=35
+position source-slot refusal attempt=0, busy=(false, true, false), cache=Capacity { bytes: 0, items: 9 }, descriptors=Capacity { bytes: 0, items: 11 }
+{"c": 48, "checkpoint_source": 17, "rows": 17, "sealed": 16}
+
+retained rows=16, cached peak=9, descriptors peak=11, tasks peak=43, log bytes=40896, old checkpoint source=17
+ok
+test storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_parks_then_external_work_resumes ... ok
+test storage::append::roll_trigger_tests::actual_roll_age_committed_content_then_idle_successor ... ok
+test storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_age ... ok
+test storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_size ... ok
+test storage::append::roll_trigger_tests::actual_roll_size_committed_content_then_idle_successor ... ok
+test storage::recovery::roll_resume::tests::absent_resume_crash_child_entrypoint ... ok
+test storage::recovery::roll_resume::tests::absent_resume_refuses_missing_required_active_existing_successor_and_changed_intent ... ok
+test storage::recovery::roll_resume::tests::absent_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch ... ok
+test storage::recovery::roll_resume::tests::actual_sigkill_at_each_remaining_boundary_preserves_high_water_and_exact_intent ... ok
+test storage::recovery::roll_resume::tests::actual_sigkill_existing_remaining_boundaries_preserve_high_water_and_exact_intent ... ok
+test storage::recovery::roll_resume::tests::dropped_interest_at_header_barriers_drains_and_preserves_intent ... ok
+test storage::recovery::roll_resume::tests::existing_dropped_interest_at_state_barriers_drains_and_preserves_intent ... ok
+test storage::recovery::roll_resume::tests::existing_failed_final_publication_never_claims_a_known_outcome ... ok
+test storage::recovery::roll_resume::tests::existing_header_real_file_name_barriers_gate_active_and_fail_without_publication ... ok
+test storage::recovery::roll_resume::tests::existing_remaining_plan_pressure_refuses_before_any_mutation ... ok
+test storage::recovery::roll_resume::tests::existing_resume_crash_child_entrypoint ... ok
+test storage::recovery::roll_resume::tests::existing_successor_conflicts_and_nonempty_content_refuse_without_mutation ... ok
+test storage::recovery::roll_resume::tests::existing_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch ... ok
+test storage::recovery::roll_resume::tests::failed_header_or_final_publication_never_claims_a_known_outcome ... ok
+test storage::recovery::roll_resume::tests::interrupted_absent_header_publication_resumes_existing_exact_operation ... ok
+test storage::recovery::roll_resume::tests::ordinary_broker_resume_promotes_exact_pairs_history_and_active_framing_without_double_charge ... ok
+test storage::recovery::roll_resume::tests::ordinary_broker_selector_refuses_missing_active_and_foreign_or_malformed_intent_without_mutation ... ok
+test storage::recovery::roll_resume::tests::ordinary_resume_partial_opaque_suffix_shift_cancellation_preserves_disk_and_fresh_restart ... ok
+test storage::recovery::roll_resume::tests::ordinary_resume_postpublication_cancel_and_pressure_fence_and_preserve_retryable_pairs ... ok
+test storage::recovery::roll_resume::tests::ordinary_resume_postpublication_corruption_or_named_inode_replacement_never_exposes_recovery ... ok
+test storage::recovery::roll_resume::tests::qualified_optional_extension_cannot_bypass_exact_regenerated_intent_hash ... ok
+test storage::recovery::roll_resume::tests::remaining_plan_pressure_refuses_before_any_mutation ... ok
+test storage::recovery::roll_resume::tests::successor_epoch_comes_from_terminal_seal_and_refuses_assignment_below_it ... ok
+
+test result: ok. 46 passed; 0 failed; 0 ignored; 0 measured; 455 filtered out; finished in 12.57s

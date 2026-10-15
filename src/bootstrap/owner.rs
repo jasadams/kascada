@@ -397,7 +397,48 @@ impl Owner {
                 let fixture =
                     super::tests::produce_tests::produce_sync_fixture(&self.ctx, &prepared)?;
                 #[cfg(test)]
-                let handle = if let Some(gate) =
+                let handle = if let Some(stage) =
+                    super::tests::produce_tests::produce_publication_fixture(&prepared)
+                {
+                    use super::tests::produce_tests::ProduceHoldStage;
+                    use crate::io::publication::FixturePublicationFault;
+                    match stage {
+                        ProduceHoldStage::CheckpointFault(stage) => {
+                            AppendHandle::start_checkpoint_fixture(
+                                prepared,
+                                self.io.clone(),
+                                None,
+                                crate::storage::append::CheckpointPublicationFixture {
+                                    fault: Some((
+                                        stage as usize,
+                                        FixturePublicationFault::DirectorySync,
+                                    )),
+                                    pause: None,
+                                    after_burn: None,
+                                },
+                            )
+                            .await
+                        }
+                        ProduceHoldStage::RollFault(stage) => {
+                            AppendHandle::start_roll_fixture(
+                                prepared,
+                                self.io.clone(),
+                                None,
+                                crate::storage::append::PublicationFixture {
+                                    fault: Some((
+                                        stage as usize,
+                                        FixturePublicationFault::DirectorySync,
+                                    )),
+                                    pause: None,
+                                    after_intent: None,
+                                },
+                            )
+                            .await
+                        }
+                        _ => unreachable!("publication fixture stage"),
+                    }
+                    .map_err(|e| error(e.error))?
+                } else if let Some(gate) =
                     super::tests::produce_tests::produce_namespace_fixture(&prepared)
                 {
                     AppendHandle::start_roll_fixture(
@@ -427,7 +468,13 @@ impl Owner {
                             prepared,
                             self.io.clone(),
                             None,
-                            2,
+                            // Bootstrap is group1, ACK prefill group2; preserve
+                            // this gate for the actual ENOSPC write in group3.
+                            if stage == super::tests::produce_tests::ProduceHoldStage::Enospc {
+                                3
+                            } else {
+                                2
+                            },
                             gate,
                             None,
                         )

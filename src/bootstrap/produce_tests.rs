@@ -51,9 +51,9 @@ fn produce_results(stream: &mut std::net::TcpStream, correlation: i32) -> Vec<(i
     assert_eq!(&b[at..], &0i32.to_be_bytes());
     out
 }
-struct ProduceBroker(Option<Broker>, (u64, u64));
+pub(super) struct ProduceBroker(Option<Broker>, (u64, u64));
 impl ProduceBroker {
-    fn serve(workers: ValidatedWorkers, definition: Definition) -> Self {
+    pub(super) fn serve(workers: ValidatedWorkers, definition: Definition) -> Self {
         use std::os::unix::fs::MetadataExt;
         let stat = std::fs::metadata(&definition.root).unwrap();
         let root = (stat.dev(), stat.ino());
@@ -92,7 +92,7 @@ impl Drop for ProduceBroker {
         }
     }
 }
-fn produce_shutdown(mut broker: ProduceBroker) {
+pub(super) fn produce_shutdown(mut broker: ProduceBroker) {
     shutdown(broker.0.take().unwrap());
 }
 fn produce_definition(f: &Fixture, format: bool, boot: u8) -> Definition {
@@ -235,10 +235,13 @@ fn kafka_produce_acks_zero_preserves_order_and_rejects_without_response() {
 // It never carries partition data/state and is absent from production binaries.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bootstrap) enum ProduceHoldStage {
+    Enospc,
     Sync,
     Write,
     Validation,
     Namespace,
+    CheckpointFault(u8),
+    RollFault(u8),
 }
 struct ProduceSyncFixture {
     stage: ProduceHoldStage,
@@ -270,7 +273,12 @@ pub(in crate::bootstrap) fn produce_sync_fixture(
     {
         return Ok(None);
     }
-    if f.stage == ProduceHoldStage::Namespace {
+    if matches!(
+        f.stage,
+        ProduceHoldStage::Namespace
+            | ProduceHoldStage::CheckpointFault(_)
+            | ProduceHoldStage::RollFault(_)
+    ) {
         return Ok(None);
     }
     let gate = crate::io::append_parts::qualification::SyncGate::prepare(ctx).map_err(error)?;
@@ -298,12 +306,31 @@ pub(in crate::bootstrap) fn produce_namespace_fixture(
     f.namespace = Some(gate.clone());
     Some(gate)
 }
-struct ProduceSyncControl;
+pub(in crate::bootstrap) fn produce_publication_fixture(
+    prepared: &crate::storage::PreparedPartition,
+) -> Option<ProduceHoldStage> {
+    let root = prepared.root_identity();
+    let binding = prepared.owner().binding();
+    let cell = PRODUCE_SYNC.lock().unwrap_or_else(|e| e.into_inner());
+    let f = cell.as_ref()?;
+    if f.root != (root.device(), root.inode())
+        || binding.partition.topic() != TopicId::new(55).unwrap()
+        || binding.partition.index() != 0
+    {
+        return None;
+    }
+    matches!(
+        f.stage,
+        ProduceHoldStage::CheckpointFault(_) | ProduceHoldStage::RollFault(_)
+    )
+    .then_some(f.stage)
+}
+pub(super) struct ProduceSyncControl;
 impl ProduceSyncControl {
     fn install(f: &Fixture) -> Self {
         Self::install_stage(f, ProduceHoldStage::Sync)
     }
-    fn install_stage(f: &Fixture, stage: ProduceHoldStage) -> Self {
+    pub(super) fn install_stage(f: &Fixture, stage: ProduceHoldStage) -> Self {
         use std::os::unix::fs::MetadataExt;
         let stat = std::fs::metadata(&f.0).unwrap();
         *PRODUCE_SYNC.lock().unwrap_or_else(|e| e.into_inner()) = Some(ProduceSyncFixture {
@@ -323,7 +350,7 @@ impl ProduceSyncControl {
             f.gate.as_ref().unwrap().is_entered()
         }
     }
-    fn release(&self) {
+    pub(super) fn release(&self) {
         let cell = PRODUCE_SYNC.lock().unwrap_or_else(|e| e.into_inner());
         let f = cell.as_ref().unwrap();
         if let Some(gate) = &f.namespace {
@@ -331,6 +358,14 @@ impl ProduceSyncControl {
         } else {
             f.gate.as_ref().unwrap().release();
         }
+    }
+    pub(super) fn failure_code(&self) -> Option<i32> {
+        PRODUCE_SYNC
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .as_ref()
+            .and_then(|f| f.gate.as_ref())
+            .and_then(|gate| gate.failure_code())
     }
     fn retire(&self) {
         PRODUCE_SYNC

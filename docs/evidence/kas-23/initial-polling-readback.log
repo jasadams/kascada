@@ -1,0 +1,10 @@
+Rust build queue: waiting for the machine build slot. [job ddfcb25615ad]
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 0.14s
+     Running unittests src/lib.rs (target/debug/deps/kascada-07c43374dd3a3027)
+
+running 3 tests
+test storage::append::readback::tests::committed_lz4_eof_is_damage_and_fences_without_success ... ok
+test storage::append::readback::tests::committed_none_eof_is_damage_and_fences_without_success ... ok
+test storage::append::tests::actor_readback_uses_committed_native_bytes_and_fences_actual_corruption ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 492 filtered out; finished in 0.07s

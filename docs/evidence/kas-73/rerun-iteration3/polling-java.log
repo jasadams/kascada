@@ -1,0 +1,12 @@
+after-fault-recovery actual Java readback passed
+continued-append-readback actual Java readback passed
+polling none roll-0 0
+after-fault-recovery actual Java readback passed
+continued-append-readback actual Java readback passed
+polling none roll-1 0
+after-fault-recovery actual Java readback passed
+continued-append-readback actual Java readback passed
+polling lz4 roll-0 0
+after-fault-recovery actual Java readback passed
+continued-append-readback actual Java readback passed
+polling lz4 roll-1 0

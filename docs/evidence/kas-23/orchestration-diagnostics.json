@@ -1,0 +1,132 @@
+[
+  {
+    "path": "/tmp/kas23-enospc-primary-smoke-20261015",
+    "scope": "pre-correction diagnostic only; not acceptance",
+    "inventory": [
+      {
+        "name": "enospc",
+        "codec": "none",
+        "exit": 1,
+        "error": "AssertionError('Error: can only create exec sessions on running containers: container state improper\\n')"
+      },
+      {
+        "name": "enospc",
+        "codec": "lz4",
+        "exit": 1,
+        "error": "AssertionError('Error: can only create exec sessions on running containers: container state improper\\n')"
+      }
+    ],
+    "files": {
+      "inventory.json": "5d1486eb85eb14407d5eea210439dec5dc46a6b20425114b306083687506376d",
+      "lz4-enospc/child-events.jsonl": "fb58377710094348937ac2470689a66a94b0933d23f6d7a53a6a9e1f1248a9c2",
+      "lz4-enospc/container-commands.jsonl": "cb46541a996e7ad111d317a52034687d5dffcd462aa9ad852681bc8c9564707b",
+      "lz4-enospc/definition.txt": "fa800d3d1db995afb490b9cae4aebdfeae2f524daed2d88e100dcbe8b6ff1d26",
+      "none-enospc/child-events.jsonl": "fb58377710094348937ac2470689a66a94b0933d23f6d7a53a6a9e1f1248a9c2",
+      "none-enospc/container-commands.jsonl": "439dfa2a29aaf5249a30bb50c36545be63b377a215327574720dd201adfc0d8a",
+      "none-enospc/definition.txt": "062d8738373a1ca581865f1451e4dc8798e1677dcb1df120770943dfc5077d58",
+      "none-enospc/exits.jsonl": "0733a855dc7053a8431944cbf8cc8500a2f424b70a9f45ba41f2931bc1628f25"
+    }
+  },
+  {
+    "path": "/tmp/kas23-enospc-primary-private-smoke-20261015",
+    "scope": "pre-correction diagnostic only; not acceptance",
+    "inventory": [
+      {
+        "name": "enospc",
+        "codec": "none",
+        "exit": 1,
+        "error": "AssertionError('actual canonical WriteAt ENOSPC required')"
+      },
+      {
+        "name": "enospc",
+        "codec": "lz4",
+        "exit": 1,
+        "error": "AssertionError('lost response must not yield delivery success')"
+      }
+    ],
+    "files": {
+      "inventory.json": "63c1895ca9c65bc28f935fb3026de7f76765b6ce9c181d6179a26841a60a5b29",
+      "lz4-enospc/child-events.jsonl": "2b24d9735353afdf20cd4cc6a9a4f45cc5e3f47ee63a9f3bfa53652885bad21b",
+      "lz4-enospc/clients.jsonl": "766d6a10914932c285bdce098754bc745b627ec41f32901307aefc2767b4facb",
+      "lz4-enospc/container-commands.jsonl": "af893d6bd5ea3835f240e68bad1daca0ecaeeac0124115b75a9d7e6f0f4a6298",
+      "lz4-enospc/definition.txt": "0eab65e4bdb0d495ef4de41c1bd0dfeb1a9796549da87e203cd8a44fe4578dc5",
+      "lz4-enospc/exits.jsonl": "98d0af89c41f1b721ace040e7d285bfb9722bcf747626c4b465aae9e7e790abb",
+      "lz4-enospc/receipts.jsonl": "fe0b52cc0c8b138599fc7ac62aa5ecbd301a31d8559808e06dc360df6448fe87",
+      "none-enospc/child-events.jsonl": "9aa56fdfecb768e2f20684251abf9af2377b65d681fad9f0f26ac0ba476337b1",
+      "none-enospc/clients.jsonl": "021a0b9c08cbcb8ba0624bc027c41eb798123b08377fef838d4d5836e9d0b054",
+      "none-enospc/container-commands.jsonl": "5a98c945f919e68305c3afb6ba88b2f63621e698a5a9551cc5fd9b7f33e6e1fc",
+      "none-enospc/definition.txt": "ae712f4ba46d1f6f885b2adc027e4a525cc1f5a296a616ed5ae54c0f75e72b52",
+      "none-enospc/exits.jsonl": "98d0af89c41f1b721ace040e7d285bfb9722bcf747626c4b465aae9e7e790abb",
+      "none-enospc/receipts.jsonl": "f7569a01bd57506a6f5d9da325a920470242aa3274966eed600e5e0f97230494",
+      "none-enospc/unknown.jsonl": "ecc3d8e36490a38ccc8b3eb0db160e2d7e890536c63aabe43bdfcc321f8f4640"
+    }
+  },
+  {
+    "path": "/tmp/kas23-enospc-primary-private-large-smoke-20261015",
+    "scope": "pre-correction diagnostic only; not acceptance",
+    "inventory": [
+      {
+        "name": "enospc",
+        "codec": "none",
+        "exit": 1,
+        "error": "AssertionError('actual canonical WriteAt ENOSPC required')"
+      },
+      {
+        "name": "enospc",
+        "codec": "lz4",
+        "exit": 1,
+        "error": "AssertionError('actual canonical WriteAt ENOSPC required')"
+      }
+    ],
+    "files": {
+      "inventory.json": "4ce90285aa373fcd4e7a8040f1f9b3427688c47a46e14d77517968d6a9764064",
+      "lz4-enospc/child-events.jsonl": "9aa56fdfecb768e2f20684251abf9af2377b65d681fad9f0f26ac0ba476337b1",
+      "lz4-enospc/clients.jsonl": "b73c018e3fe48892935cdb873cb590a984ff829fbbf6539a1543e9c1ae5770b8",
+      "lz4-enospc/container-commands.jsonl": "7081bb47934760aa874f5d31a15a0dda6a57961c90ae25f68bf473d6a5838ae2",
+      "lz4-enospc/definition.txt": "0e827bd1a0465b885f34eb219ddd998ec77b3b4b454dadec9a391f381a6623f3",
+      "lz4-enospc/exits.jsonl": "98d0af89c41f1b721ace040e7d285bfb9722bcf747626c4b465aae9e7e790abb",
+      "lz4-enospc/receipts.jsonl": "1f4108638c0a3505408a0b0476ab67aa950c31ec8f5bc90f9d752203208e81cd",
+      "lz4-enospc/unknown.jsonl": "542a4f1cc91c57f247824501cc0d52dfa76437bff4760031975addc437681601",
+      "none-enospc/child-events.jsonl": "9aa56fdfecb768e2f20684251abf9af2377b65d681fad9f0f26ac0ba476337b1",
+      "none-enospc/clients.jsonl": "660f7392c304d6307b02df9f293b2fd6b9a02576a534fbd078df5191e925f16a",
+      "none-enospc/container-commands.jsonl": "f20f7a1e60362a8aabc665e1934bf54d08513062c2dcdcddecfc2b5becfb5bbd",
+      "none-enospc/definition.txt": "9635da279e625e8ca97cf13d4553ffb84d726aed8af9893354730ba2dfa60c3e",
+      "none-enospc/exits.jsonl": "98d0af89c41f1b721ace040e7d285bfb9722bcf747626c4b465aae9e7e790abb",
+      "none-enospc/receipts.jsonl": "57e37c7358299e31c101cf84b4bfefc1a6499a9b3d34e5cd74c1a35d55305d64",
+      "none-enospc/unknown.jsonl": "c139858887304ebb54091b71a1128699ff7c116f590f3b44a0bc52eaa93fc249"
+    }
+  },
+  {
+    "path": "/tmp/kas23-enospc-primary-private-rearmed-smoke-20261015",
+    "scope": "pre-correction diagnostic only; not acceptance",
+    "inventory": [
+      {
+        "name": "enospc",
+        "codec": "none",
+        "exit": 1,
+        "error": "AssertionError(\"child exited 250: \\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... CHILD_EXIT -6\\n \\nthread 'bootstrap::tests::readback_tests::kafka_readback_qualification_child' (12) panicked at src/bootstrap/produce_tests.rs:358:29:\\ncalled `Option::unwrap()` on a `None` value\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\n\")"
+      },
+      {
+        "name": "enospc",
+        "codec": "lz4",
+        "exit": 1,
+        "error": "AssertionError(\"child exited 250: \\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... CHILD_EXIT -6\\n \\nthread 'bootstrap::tests::readback_tests::kafka_readback_qualification_child' (12) panicked at src/bootstrap/produce_tests.rs:358:29:\\ncalled `Option::unwrap()` on a `None` value\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\n\")"
+      }
+    ],
+    "files": {
+      "inventory.json": "b0b455f8ea0318838503ca41c8d98d6292ede9756854f954faace77e8f4ea60f",
+      "lz4-enospc/child-events.jsonl": "bd254ec4e74ba445afdcabc0522707217e83ff39ebd9fc7a36ba043043405b57",
+      "lz4-enospc/clients.jsonl": "b7c38669e22f7f375328dd4221d7093a1aa519f3e6eb21eff638fd0b455baf4d",
+      "lz4-enospc/container-commands.jsonl": "08ec4b3c67b5835ea667080ec4c976b1eea108853e2b545b627fd85ad383a864",
+      "lz4-enospc/definition.txt": "ed47acfbc12549d09274edaeabdccdc48f5e9c8354b9f2d2eefeb493c7a1c9b3",
+      "lz4-enospc/exits.jsonl": "609a8171d6fdc859c7dc16e1b45414e27d974a972f172f6e2cd36324cc123753",
+      "lz4-enospc/receipts.jsonl": "1f4108638c0a3505408a0b0476ab67aa950c31ec8f5bc90f9d752203208e81cd",
+      "none-enospc/child-events.jsonl": "14e5f97311b4523c6b5620fea5ac0cdf4239f12c5724d35ca10ae9fb1d46dad7",
+      "none-enospc/clients.jsonl": "c0a5a57b0abc0d8b5e3977f5877834909b7d060d7bf534a885b6fb8119618b34",
+      "none-enospc/container-commands.jsonl": "87e40f532762c160fdd10f30a7b01410c03869a069366e0015ff1bda6ea09ae7",
+      "none-enospc/definition.txt": "36a33df21ba11c23669c30b56c2e32d18abf11df2575c0119815cd7beecb042f",
+      "none-enospc/exits.jsonl": "da678c85a4d4ca5978f1015125aa5b50c539f554c2035c358b767cb4d27b0598",
+      "none-enospc/receipts.jsonl": "57e37c7358299e31c101cf84b4bfefc1a6499a9b3d34e5cd74c1a35d55305d64"
+    }
+  }
+]

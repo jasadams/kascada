@@ -1,0 +1,690 @@
+{
+  "raw_root": "/tmp/kas23-faults-native-repair1",
+  "files": [
+    {
+      "path": "inventory.json",
+      "sha256": "a244ffef9c5b76affb22858f2c46a601eb7480dc4ec9913cc3f221e5ef89bbf9",
+      "text": "[\n  {\n    \"name\": \"lost\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 6,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"short-tail\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-0\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-1\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-2\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"roll-0\",\n    \"codec\": \"none\",\n    \"exit\": 1,\n    \"error\": \"AssertionError('child exited 101: \\\\nrunning 1 test\\\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... FAILED\\\\n\\\\nfailures:\\\\n\\\\nfailures:\\\\n    bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\n\\\\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 495 filtered out; finished in 0.05s\\\\n\\\\n \\\\nthread \\\\'bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\' (139143) panicked at src/bootstrap/produce_tests.rs:61:59:\\\\ncalled `Result::unwrap()` on an `Err` value: WorkerError(\\\"ordered append: Damage\\\")\\\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\\\n')\"\n  },\n  {\n    \"name\": \"roll-1\",\n    \"codec\": \"none\",\n    \"exit\": 1,\n    \"error\": \"AssertionError('child exited 101: \\\\nrunning 1 test\\\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... FAILED\\\\n\\\\nfailures:\\\\n\\\\nfailures:\\\\n    bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\n\\\\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 495 filtered out; finished in 0.05s\\\\n\\\\n \\\\nthread \\\\'bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\' (139733) panicked at src/bootstrap/produce_tests.rs:61:59:\\\\ncalled `Result::unwrap()` on an `Err` value: WorkerError(\\\"ordered append: Damage\\\")\\\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\\\n')\"\n  },\n  {\n    \"name\": \"roll-2\",\n    \"codec\": \"none\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"lost\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 6,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"short-tail\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-0\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-1\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"checkpoint-2\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  },\n  {\n    \"name\": \"roll-0\",\n    \"codec\": \"lz4\",\n    \"exit\": 1,\n    \"error\": \"AssertionError('child exited 101: \\\\nrunning 1 test\\\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... FAILED\\\\n\\\\nfailures:\\\\n\\\\nfailures:\\\\n    bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\n\\\\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 495 filtered out; finished in 0.05s\\\\n\\\\n \\\\nthread \\\\'bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\' (147159) panicked at src/bootstrap/produce_tests.rs:61:59:\\\\ncalled `Result::unwrap()` on an `Err` value: WorkerError(\\\"ordered append: Damage\\\")\\\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\\\n')\"\n  },\n  {\n    \"name\": \"roll-1\",\n    \"codec\": \"lz4\",\n    \"exit\": 1,\n    \"error\": \"AssertionError('child exited 101: \\\\nrunning 1 test\\\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... FAILED\\\\n\\\\nfailures:\\\\n\\\\nfailures:\\\\n    bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\n\\\\ntest result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 495 filtered out; finished in 0.10s\\\\n\\\\n \\\\nthread \\\\'bootstrap::tests::readback_tests::kafka_readback_qualification_child\\\\' (147425) panicked at src/bootstrap/produce_tests.rs:61:59:\\\\ncalled `Result::unwrap()` on an `Err` value: WorkerError(\\\"ordered append: Damage\\\")\\\\nnote: run with `RUST_BACKTRACE=1` environment variable to display a backtrace\\\\n')\"\n  },\n  {\n    \"name\": \"roll-2\",\n    \"codec\": \"lz4\",\n    \"observed_batches\": 2,\n    \"retained_offsets\": 3,\n    \"exit\": 0\n  }\n]\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/clients.jsonl",
+      "sha256": "b1d2a7b66a342b2060a4bd53e3076edf2c69f7b3e0393e6469905be19ea81997",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:35235\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/commands.jsonl",
+      "sha256": "8edac1204f8d951f7ca0e44c515e089a6a45eb97e521664436559a99067b4a26",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-0/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:0\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-0/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/decoders.jsonl",
+      "sha256": "c0c663a9b57fc4584b421b574c11740871746f8111f76f53dd4399bb5c80c251",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/definition.txt",
+      "sha256": "3c27ebe02865e96ff8985c9c919209c30469267a6013ad764cdc4e335aa1bdc6",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-checkpoint-0/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:48531 127.0.0.1 40145\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/exits.jsonl",
+      "sha256": "29cc8ce79e99a5d9c63c27d23fe1527c9e599481b4e4ff38a75ee24979415a5f",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.66s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 7.19s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/readbacks.jsonl",
+      "sha256": "d9d2b4fa387da4ee700554435d7adaa51af99b750e8c0276a19c04f4046e3084",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:40145\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-0/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/clients.jsonl",
+      "sha256": "8fea2e8f1db1c8635fb615d7a72e9b5101a6f3c4bf97eef65117155a9d0cd166",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:40399\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/commands.jsonl",
+      "sha256": "6a1c8367574f6d85bc5d2e506ca1eaef50557457d12a297a98b3e8d6c7a116d1",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-1/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:1\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-1/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/decoders.jsonl",
+      "sha256": "c0c663a9b57fc4584b421b574c11740871746f8111f76f53dd4399bb5c80c251",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/definition.txt",
+      "sha256": "0acb31504e6b2acdecf40f13242175603bbc46c2a2ad8317aefde85c2321c151",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-checkpoint-1/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:42123 127.0.0.1 43683\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/exits.jsonl",
+      "sha256": "b8340188bbbc386609281028b415a0b66dfe8f0def87446a5bcc2e4b6806cd56",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.35s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.11s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/readbacks.jsonl",
+      "sha256": "1b510d03b87bce25ffaebb841169bbdd5221677e54113b50a3deebccbd79d233",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:43683\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-1/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/clients.jsonl",
+      "sha256": "b277f9cb9936fc3c7024d909b0246ac43ed1b7574f61553f2688608ec716967f",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:38543\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/commands.jsonl",
+      "sha256": "bc5c7c6bd0d99dc3eff0b06f56dc2932aa780dd4f1501f768e8b5ac5d53adcd3",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-2/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:2\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-checkpoint-2/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/decoders.jsonl",
+      "sha256": "c0c663a9b57fc4584b421b574c11740871746f8111f76f53dd4399bb5c80c251",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/definition.txt",
+      "sha256": "75a0230bdb4305ccc155ed25ce32d57015ff59779c1a79c767b0722a0c02d156",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-checkpoint-2/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:60039 127.0.0.1 34429\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/exits.jsonl",
+      "sha256": "fb9bccae0dc3f30f5129fd517a277330eb32e07c5bb905841370a5771d742814",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.02s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.19s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/readbacks.jsonl",
+      "sha256": "82c092f1c1600a3d5e8ab3c3475d9936c60108cc3134da82f4c22647d58aafe8",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:34429\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-checkpoint-2/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "lz4-lost/child-events.jsonl",
+      "sha256": "70e5c8ea9ff82f5481270fb74ba74aa9d2ed152f7dc33bd7ca79120701b55816",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-lost/clients.jsonl",
+      "sha256": "1e71e967986ed557cf1d7cfa60f7c0d693f9464fb4a14d7f6a93f4a5c16b2f42",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:44437\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:44437\", \"lz4\", \"all\", \"1\", \"2048\", \"2000\"], \"exit\": 1, \"operation\": \"lost-response\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\nException in thread \\\"main\\\" java.util.concurrent.ExecutionException: org.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.valueOrError(FutureRecordMetadata.java:97)\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.get(FutureRecordMetadata.java:65)\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.get(FutureRecordMetadata.java:30)\\n\\tat Produce.main(Produce.java:32)\\nCaused by: org.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\n\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "lz4-lost/commands.jsonl",
+      "sha256": "6bc2a2a6bfb0553cae3d590a66a589aa5463a5e4dadc7fbc0e69b4e89a250c00",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-lost/definition.txt\", \"driver\": \"native\", \"fault\": null}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-lost/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-lost/decoders.jsonl",
+      "sha256": "b7d9b23d538a972c1cd8de4d1c74e213b1ab55a80b06e985b99540657dd5beb1",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n{\"exit\": 0, \"source_sha256\": \"30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-lost/definition.txt",
+      "sha256": "e69b53a4ff6a99dc31aef225d1223dd1b40ef90829c9dc3819045d4ad4b2f4c2",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-lost/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:38523 127.0.0.1 33997\n"
+    },
+    {
+      "path": "lz4-lost/exits.jsonl",
+      "sha256": "b6e90173fff2b396181ec1748c1e4e62ceadd5c81dcdf7c126c5b91c569225f3",
+      "text": "{\"exit\": -9, \"killed\": true, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 7.66s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-lost/readbacks.jsonl",
+      "sha256": "9527f54de74397e3413b0f7f65798b650d4cbbba8332aafcc317d4ce8b5095b7",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:33997\", \"6\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 6\\nREADBACK_OK read_committed 6\\n\"}\n"
+    },
+    {
+      "path": "lz4-lost/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-lost/unknown.jsonl",
+      "sha256": "f775071bf0c07874c9e41645d16f9242deff540d4c6de82174afb0abc0eb3143",
+      "text": "{\"kind\": \"unknown\", \"observed_callback_offsets\": [], \"operation\": \"lost-response-p0\", \"partition\": 0, \"reason\": \"No complete successful callback/wire-response observation; do not upgrade from broker receipts\", \"source_sha256\": \"30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6\", \"wire_error\": 0}\n{\"kind\": \"unknown\", \"observed_callback_offsets\": [], \"operation\": \"lost-response-p1\", \"partition\": 1, \"reason\": \"No complete successful callback/wire-response observation; do not upgrade from broker receipts\", \"source_sha256\": \"30c00628229825c457faedd2902f0e45964eb5a05c3f8adcbb7efaabff8577a6\", \"wire_error\": 0}\n"
+    },
+    {
+      "path": "lz4-lost/verification.jsonl",
+      "sha256": "05720ba5087e0f6d65dca2d19827c943fceede918dd0e8a3fbe00eb05ab8dc20",
+      "text": "{\"0\": {\"c\": 6, \"observed\": 1, \"retained\": 2}, \"1\": {\"c\": 6, \"observed\": 1, \"retained\": 2}}\n"
+    },
+    {
+      "path": "lz4-roll-0/child-events.jsonl",
+      "sha256": "1cd4dec97d10f0b7985575d036dd9059da200dcc1be0fc50e91aa2aa6c80a426",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-0/clients.jsonl",
+      "sha256": "efafae4424236ac9996a211742d6963910208171a92f8177952d642d81f3e2f5",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:38629\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-0/commands.jsonl",
+      "sha256": "af4616ec278fda564cc354ebb2d97e2335e84b275c0153ca09638dd115af9ca9",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-0/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:0\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-0/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-roll-0/definition.txt",
+      "sha256": "0fffb8162e54f97fa1512a11aad53dacbb81546e65e9cd76747b5074df65e4e0",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-roll-0/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:34085 127.0.0.1 40231\n"
+    },
+    {
+      "path": "lz4-roll-0/exits.jsonl",
+      "sha256": "d56d2e7f45165c7b27847aaad23e63816ea99e767d5ef15427b3fe719883651d",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.01s\\n\\n\"}\n{\"exit\": 101, \"phase\": \"startup-failed\", \"stderr\": \"\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "lz4-roll-0/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-roll-1/child-events.jsonl",
+      "sha256": "1cd4dec97d10f0b7985575d036dd9059da200dcc1be0fc50e91aa2aa6c80a426",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-1/clients.jsonl",
+      "sha256": "a9867d06b28705944d9bf6a6642d39f53d6fe39ac5155bc71f4945d22826ee63",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:34613\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-1/commands.jsonl",
+      "sha256": "5cc05a0cd854efe6d8216eee01b5440612a23480312d1ba28b46d3c47f0b1752",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-1/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:1\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-1/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-roll-1/definition.txt",
+      "sha256": "67ba97a726af61350be013d3b1ed20aa564687ab290bbf2b0a09e77e85d2d854",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-roll-1/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:35611 127.0.0.1 46605\n"
+    },
+    {
+      "path": "lz4-roll-1/exits.jsonl",
+      "sha256": "5bfadce0a1c06e5ded1329c9bf264690b5045eea840d4b1843c26734ba780b9e",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 3.37s\\n\\n\"}\n{\"exit\": 101, \"phase\": \"startup-failed\", \"stderr\": \"\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "lz4-roll-1/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/child-events.jsonl",
+      "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/clients.jsonl",
+      "sha256": "08ffe6e13b6d500b7ecf2fc491f9bdf4049c61d80b7bda2b6684ab349ba88dc2",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:35741\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/commands.jsonl",
+      "sha256": "00c71bcc205c2b337448929bacbd8ee60bc19cb218e4db1b2c3704a48d327a2d",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-2/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:2\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-roll-2/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-roll-2/decoders.jsonl",
+      "sha256": "c0c663a9b57fc4584b421b574c11740871746f8111f76f53dd4399bb5c80c251",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/definition.txt",
+      "sha256": "3e12631871ad43d211bb9a01d2cfe0525f82534001885c3d2d6aba4146b5f693",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-roll-2/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:59391 127.0.0.1 36453\n"
+    },
+    {
+      "path": "lz4-roll-2/exits.jsonl",
+      "sha256": "11f6c3bd0f1f478c001ec05e3c981691bb180f9e4227607ea50e4f2d206b3352",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 3.21s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.18s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/readbacks.jsonl",
+      "sha256": "760582a4e5c655ecc9d0d790b26125d566bd6910c11a55c1f4d1bc64bf6974f0",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:36453\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-roll-2/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "lz4-short-tail/child-events.jsonl",
+      "sha256": "70e5c8ea9ff82f5481270fb74ba74aa9d2ed152f7dc33bd7ca79120701b55816",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/clients.jsonl",
+      "sha256": "74a09a5467e3a384380b37a7073b9208a34ea26f037ef5f71c0374350c7bc7b1",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:38969\", \"lz4\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/commands.jsonl",
+      "sha256": "35c51eea6f3459f24f972d909e26d23bf969eb59b56e70fd76e1229ed0bfcf37",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-short-tail/definition.txt\", \"driver\": \"native\", \"fault\": null}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/lz4-short-tail/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "lz4-short-tail/decoders.jsonl",
+      "sha256": "c0c663a9b57fc4584b421b574c11740871746f8111f76f53dd4399bb5c80c251",
+      "text": "{\"exit\": 0, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/definition.txt",
+      "sha256": "be2dd45983397bd47c6cd9af4fed48af4f9ec346b52d32b07f33eccf59feb935",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/lz4-short-tail/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:57147 127.0.0.1 39785\n"
+    },
+    {
+      "path": "lz4-short-tail/exits.jsonl",
+      "sha256": "650dfff498afb1e45e5292b0b33d2951a2a882546aa8ca270ac327147f9aefa4",
+      "text": "{\"exit\": -9, \"killed\": true, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.63s\\n\\n\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/mutations.jsonl",
+      "sha256": "d08456619c25a68d0b6ffb1a72588d7343d4509ec0725762daa32d637e1a8d9e",
+      "text": "{\"after_sha256\": \"d6597d9138d1cd57ab3013b32ed7862d40ec2f9d38f69d47492002ad952b29d1\", \"before_sha256\": \"cfc6921fc834447989659b3d7c7c321ad1aa7a49aef56cedbb7f7448e63d9fb6\", \"kind\": \"stopped-fixture-short-tail-after-SIGKILL\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/readbacks.jsonl",
+      "sha256": "6e5b793721d1329360faefa110d88dbfe4f56e146797dcb1f0e3da980e781438",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:39785\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\nWARNING: A restricted method in java.lang.System has been called\\nWARNING: java.lang.System::loadLibrary has been called by net.jpountz.util.Native in an unnamed module (file:/tmp/kascada-java3.4/lz4-java-1.8.0.jar)\\nWARNING: Use --enable-native-access=ALL-UNNAMED to avoid a warning for callers in this module\\nWARNING: Restricted methods will be blocked in a future release unless native access is enabled\\n\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/receipts.jsonl",
+      "sha256": "7330d4ed2d2846d561c3011deae5ab3d5525c4599ca00303ec2cf71c7994ffa2",
+      "text": "{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"lz4\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n{\"acks\": \"all\", \"attributes\": 3, \"base\": 0, \"client\": \"java\", \"codec\": \"lz4\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"9b0576917fbf49bec4c477e4b4332d5106a38f6b6506aa9ef58d31ce592bf531\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"lz4\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"d6cde256790c25b39fe4fe442adaf78945523395e1f29cee79c1f3fe537c82f8\"}\n"
+    },
+    {
+      "path": "lz4-short-tail/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "none-checkpoint-0/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/clients.jsonl",
+      "sha256": "1ab3716a9827f6d278720716cbd64d40608e46ecbdbd830289982d438ec14323",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:38387\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/commands.jsonl",
+      "sha256": "c184e4633d70ba68072c5dde0899b8993fe4003973cf2f123e6c41c2d5a43fb0",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-0/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:0\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-0/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-checkpoint-0/decoders.jsonl",
+      "sha256": "58a1ce1a3f71488211812cc086b0b13454910905c1f2494dbc129d0f88fae3fd",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/definition.txt",
+      "sha256": "31f1ae50a20044b521bbc3207e518a6519e5bb87428bf9ff95a123dfbc76e62c",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-checkpoint-0/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:40519 127.0.0.1 41997\n"
+    },
+    {
+      "path": "none-checkpoint-0/exits.jsonl",
+      "sha256": "1d3a1607d564d63fd5f5453212ef8de5f84e029fbe022fdca18e258f7b2b18b1",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.33s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.19s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/readbacks.jsonl",
+      "sha256": "04ec36521457475ede9098375116abe615faa8d56debfa9fa59ba9eb2ace2f6a",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:41997\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-checkpoint-0/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "none-checkpoint-1/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/clients.jsonl",
+      "sha256": "ae932252736afbf8faa3b1300130f165c20f6a08aaf4b298c64da83c02241d19",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:44317\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/commands.jsonl",
+      "sha256": "613a8fc94fc0523221cc2dd96aa313fb6623976452d6bfea9c0784ced8458e5b",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-1/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:1\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-1/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-checkpoint-1/decoders.jsonl",
+      "sha256": "58a1ce1a3f71488211812cc086b0b13454910905c1f2494dbc129d0f88fae3fd",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/definition.txt",
+      "sha256": "99b98897d0ff5ccef0db76412a287333d27461cdfbdd0c2a015c870129abd79e",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-checkpoint-1/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:55469 127.0.0.1 36107\n"
+    },
+    {
+      "path": "none-checkpoint-1/exits.jsonl",
+      "sha256": "166bd5af0b6dfe0cd3a97337d7ec6b603c035d157fa95c18f9c31818cb7ea0ae",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.07s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.18s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/readbacks.jsonl",
+      "sha256": "2320e092a1141ce30f15033785043ba13a4f72967d4ac15f9ff1da7dd1c35a50",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:36107\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-checkpoint-1/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "none-checkpoint-2/child-events.jsonl",
+      "sha256": "6f8903347699e851541e6f9cc0fff504f100a3d392da77db0596ac10f52bcb8e",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 1 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/clients.jsonl",
+      "sha256": "f85319f836b0b116828af98bd160f2a4555c3caada72dc76f0e17bd106e4b709",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:42797\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/commands.jsonl",
+      "sha256": "876676355a883a0d240f6260116529e19998b3d08368cbed08ec64921272113f",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-2/definition.txt\", \"driver\": \"native\", \"fault\": \"checkpoint:2\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-checkpoint-2/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-checkpoint-2/decoders.jsonl",
+      "sha256": "58a1ce1a3f71488211812cc086b0b13454910905c1f2494dbc129d0f88fae3fd",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/definition.txt",
+      "sha256": "82c6ea8ad61513614764827a998c0988851e882c33d8ea0dc6bbc559f52570ca",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-checkpoint-2/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:36487 127.0.0.1 41355\n"
+    },
+    {
+      "path": "none-checkpoint-2/exits.jsonl",
+      "sha256": "bf22baa115be86550cc051a389aa31a38e570a4291fd2559725428e0a5d2f81e",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.49s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.75s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/readbacks.jsonl",
+      "sha256": "a844673b8255da83960f9fb88f2a5e70687eb0726d369e985c999370a04c7a3c",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:41355\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-checkpoint-2/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "none-lost/child-events.jsonl",
+      "sha256": "70e5c8ea9ff82f5481270fb74ba74aa9d2ed152f7dc33bd7ca79120701b55816",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-lost/clients.jsonl",
+      "sha256": "841f2357d90e8fee0721071f8673d892f8053550d2e68f8fb3f919ed18e1bd09",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:41195\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:41195\", \"none\", \"all\", \"1\", \"2048\", \"2000\"], \"exit\": 1, \"operation\": \"lost-response\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\norg.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\nException in thread \\\"main\\\" java.util.concurrent.ExecutionException: org.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.valueOrError(FutureRecordMetadata.java:97)\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.get(FutureRecordMetadata.java:65)\\n\\tat org.apache.kafka.clients.producer.internals.FutureRecordMetadata.get(FutureRecordMetadata.java:30)\\n\\tat Produce.main(Produce.java:32)\\nCaused by: org.apache.kafka.common.errors.NetworkException: Disconnected from node 9\\n\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "none-lost/commands.jsonl",
+      "sha256": "18e107585b65162435359185b4dd7eb9a5ae8c5d0c1266e51dc9ccd13155b8cc",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-lost/definition.txt\", \"driver\": \"native\", \"fault\": null}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-lost/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-lost/decoders.jsonl",
+      "sha256": "9da1c4d986f3b05f422725c88791cf90fd970cc9d5a9284664779185389527db",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n{\"exit\": 0, \"source_sha256\": \"e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-lost/definition.txt",
+      "sha256": "d6127763adc4771cdff4fc05161a8f486456388ecabc06d1608a048fdc04c973",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-lost/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:58157 127.0.0.1 38027\n"
+    },
+    {
+      "path": "none-lost/exits.jsonl",
+      "sha256": "fcf06d7b5fafc75910d0ce94f692128f22a7fe959c7ac1b8b57177ac36bfe7d6",
+      "text": "{\"exit\": -9, \"killed\": true, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 8.24s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-lost/readbacks.jsonl",
+      "sha256": "9ee6b97cb9ffb86b1d0a6acb7989bd47b4f7584847497a1553b7627224ccea42",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:38027\", \"6\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 6\\nREADBACK_OK read_committed 6\\n\"}\n"
+    },
+    {
+      "path": "none-lost/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-lost/unknown.jsonl",
+      "sha256": "4b55924d2eaf91f8c25a21116034e1f16d2d13bd9dd082526cb0d8ad278f77ae",
+      "text": "{\"kind\": \"unknown\", \"observed_callback_offsets\": [], \"operation\": \"lost-response-p0\", \"partition\": 0, \"reason\": \"No complete successful callback/wire-response observation; do not upgrade from broker receipts\", \"source_sha256\": \"e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125\", \"wire_error\": 0}\n{\"kind\": \"unknown\", \"observed_callback_offsets\": [], \"operation\": \"lost-response-p1\", \"partition\": 1, \"reason\": \"No complete successful callback/wire-response observation; do not upgrade from broker receipts\", \"source_sha256\": \"e811eaec157f9b78238014a3d3461e0eeb2a04a8cfcd6059057cde9e1c028125\", \"wire_error\": 0}\n"
+    },
+    {
+      "path": "none-lost/verification.jsonl",
+      "sha256": "05720ba5087e0f6d65dca2d19827c943fceede918dd0e8a3fbe00eb05ab8dc20",
+      "text": "{\"0\": {\"c\": 6, \"observed\": 1, \"retained\": 2}, \"1\": {\"c\": 6, \"observed\": 1, \"retained\": 2}}\n"
+    },
+    {
+      "path": "none-roll-0/child-events.jsonl",
+      "sha256": "1cd4dec97d10f0b7985575d036dd9059da200dcc1be0fc50e91aa2aa6c80a426",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n"
+    },
+    {
+      "path": "none-roll-0/clients.jsonl",
+      "sha256": "8d7789418cc201c3ed888c31bcea0db17cf124241a49adad3f1fde67ca6f70fc",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:43743\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-roll-0/commands.jsonl",
+      "sha256": "ccc4077b93e430f9ec74c2baad2d355a308a171721753af54e05a359263fd701",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-0/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:0\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-0/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-roll-0/definition.txt",
+      "sha256": "943c8f268259a0687bf831615a081b2948d37f2cd95147f7f1fe51c2599dfa3a",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-roll-0/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:46007 127.0.0.1 34359\n"
+    },
+    {
+      "path": "none-roll-0/exits.jsonl",
+      "sha256": "c9c240ca3da1af0dc53bcc2d1be91104fa80a08bdca165438ff24d37467cf19f",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.47s\\n\\n\"}\n{\"exit\": 101, \"phase\": \"startup-failed\", \"stderr\": \"\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "none-roll-0/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-roll-1/child-events.jsonl",
+      "sha256": "1cd4dec97d10f0b7985575d036dd9059da200dcc1be0fc50e91aa2aa6c80a426",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n"
+    },
+    {
+      "path": "none-roll-1/clients.jsonl",
+      "sha256": "57cd26e51605cc08e9db3b0d6012468082a93c44038b4eb82de51261b517fcdd",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:34921\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-roll-1/commands.jsonl",
+      "sha256": "079dc1def64270cde05492a776e27212e3116192e20655b2c63dc430595bad36",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-1/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:1\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-1/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-roll-1/definition.txt",
+      "sha256": "43ec49ba5e79612bccdd5a66ed08db53c1b49ae3910e81bc0af18f6f9fbbf424",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-roll-1/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:56277 127.0.0.1 40683\n"
+    },
+    {
+      "path": "none-roll-1/exits.jsonl",
+      "sha256": "d87805bdb8aae210a2daf760d896886436324a0729550fd4c934345ba6cc15ce",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.69s\\n\\n\"}\n{\"exit\": 101, \"phase\": \"startup-failed\", \"stderr\": \"\", \"stdout\": \"\"}\n"
+    },
+    {
+      "path": "none-roll-1/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-roll-2/child-events.jsonl",
+      "sha256": "e1557cc511cfe81d3055f909fa1a726fa120e3e9bcdb79d651151289cc5060b2",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"FAULT_RESULT\", \"stdout\": \"FAULT_RESULT 2 true\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-roll-2/clients.jsonl",
+      "sha256": "a20642723a71fd7f72666c77ce5c97ae899fd1504990e8c488c2b8aea87a0625",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:36937\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-roll-2/commands.jsonl",
+      "sha256": "eef3492c560c6cf6e50ecb72b10765942d2a1b68d93fd38475753de10e03b803",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-2/definition.txt\", \"driver\": \"native\", \"fault\": \"roll:2\"}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-roll-2/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-roll-2/decoders.jsonl",
+      "sha256": "58a1ce1a3f71488211812cc086b0b13454910905c1f2494dbc129d0f88fae3fd",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-roll-2/definition.txt",
+      "sha256": "c7d53081fea99ee8d5ce10cecb220b20109179c0d662f4fc2ebb708697c654a9",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-roll-2/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:44915 127.0.0.1 36359\n"
+    },
+    {
+      "path": "none-roll-2/exits.jsonl",
+      "sha256": "15a0f1d95f33e5254403f64e127069026989cbac69293c7df3b6165818e4136b",
+      "text": "{\"exit\": 0, \"killed\": false, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 2.25s\\n\\n\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.92s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-roll-2/readbacks.jsonl",
+      "sha256": "a6d0dfd6e910777f2b9aac84168b073bde3cbd7a9c5e48ecfc5bd3f9d5dde196",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:36359\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "none-roll-2/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-roll-2/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    },
+    {
+      "path": "none-short-tail/child-events.jsonl",
+      "sha256": "70e5c8ea9ff82f5481270fb74ba74aa9d2ed152f7dc33bd7ca79120701b55816",
+      "text": "{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n{\"marker\": \"Kafka discovery ready\", \"stdout\": \"\\nrunning 1 test\\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\\n\"}\n"
+    },
+    {
+      "path": "none-short-tail/clients.jsonl",
+      "sha256": "3962c1fbff105b3ec2ae48a57a2a355bbe6fb386ce5c1d9c1c691eacf15007b1",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Produce.java\", \"127.0.0.1:38807\", \"none\", \"all\", \"1\", \"2048\", \"1000\"], \"exit\": 0, \"operation\": \"before-fault\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"ACK {\\\"partition\\\":1,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":1,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":1,\\\"offset\\\":2,\\\"record\\\":2}\\nACK {\\\"partition\\\":0,\\\"offset\\\":0,\\\"record\\\":0}\\nACK {\\\"partition\\\":0,\\\"offset\\\":1,\\\"record\\\":1}\\nACK {\\\"partition\\\":0,\\\"offset\\\":2,\\\"record\\\":2}\\n\"}\n"
+    },
+    {
+      "path": "none-short-tail/commands.jsonl",
+      "sha256": "a3d59e475e3e545c24601cab4414270c57ac632ff5a08e6dd6f7cb64adec1a46",
+      "text": "{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-short-tail/definition.txt\", \"driver\": \"native\", \"fault\": null}\n{\"command\": [\"target/debug/deps/kascada-07c43374dd3a3027\", \"--exact\", \"bootstrap::tests::readback_tests::kafka_readback_qualification_child\", \"--nocapture\", \"--test-threads=1\"], \"definition\": \"/tmp/kas23-faults-native-repair1/none-short-tail/definition.txt\", \"driver\": \"native\", \"fault\": null}\n"
+    },
+    {
+      "path": "none-short-tail/decoders.jsonl",
+      "sha256": "58a1ce1a3f71488211812cc086b0b13454910905c1f2494dbc129d0f88fae3fd",
+      "text": "{\"exit\": 0, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\"}\n"
+    },
+    {
+      "path": "none-short-tail/definition.txt",
+      "sha256": "6f782ab95d1a036b2f3e3f93731f0896b88295e5dabaff6e1bc5960207fac0df",
+      "text": "mode existing\nroot /tmp/kas23-faults-native-repair1/none-short-tail/broker\nidentity 0000000000000000000000000000000b 00000000000000000000000000000016 00000000000000000000000000000021 9\ninternal 0000000000000000000000000000002c\ntopic produce-coordinators 0000000000000000000000000000002c 01010101010101010101010101010101 2 100 1048576 16777216 3600000\ntopic produce-events 00000000000000000000000000000037 02020202020202020202020202020202 2 100 1048576 16777216 3600000\nlistener produce 127.0.0.1:49063 127.0.0.1 42247\n"
+    },
+    {
+      "path": "none-short-tail/exits.jsonl",
+      "sha256": "397d127cf113d5c9d45bd007ed9f461cb3422bf4ad9f0e3c433d3e450ee34e04",
+      "text": "{\"exit\": -9, \"killed\": true, \"phase\": \"fault\", \"stderr\": \"\", \"stdout\": \"\"}\n{\"exit\": 0, \"killed\": false, \"phase\": \"recovery\", \"stderr\": \"\", \"stdout\": \"ok\\n\\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 495 filtered out; finished in 6.52s\\n\\n\"}\n"
+    },
+    {
+      "path": "none-short-tail/mutations.jsonl",
+      "sha256": "2c844bdd5f8aa0669a2db26fafb2706dbc6e0dcaec9a617f9095af488806614a",
+      "text": "{\"after_sha256\": \"7beb79f463c95e2104e74c7db21f7169b48d4ce61ec6b4cd053393270473c183\", \"before_sha256\": \"6c1683d9d9e44a45069ec85ed27edad6734c9935f168beff937e19e6d22955e8\", \"kind\": \"stopped-fixture-short-tail-after-SIGKILL\"}\n"
+    },
+    {
+      "path": "none-short-tail/readbacks.jsonl",
+      "sha256": "3b26874557bf0f60a09be424ba857e5a98abae97aee94f463c5ff7e1287bb836",
+      "text": "{\"command\": [\"java\", \"-cp\", \"/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar\", \"/home/jason/repos/kascada-wt-kas-23-readback-20261015/tools/produce/Readback.java\", \"127.0.0.1:42247\", \"3\", \"2048\"], \"exit\": 0, \"phase\": \"after-fault-recovery\", \"stderr\": \"SLF4J: Failed to load class \\\"org.slf4j.impl.StaticLoggerBinder\\\".\\nSLF4J: Defaulting to no-operation (NOP) logger implementation\\nSLF4J: See http://www.slf4j.org/codes.html#StaticLoggerBinder for further details.\\n\", \"stdout\": \"READBACK_OK read_uncommitted 3\\nREADBACK_OK read_committed 3\\n\"}\n"
+    },
+    {
+      "path": "none-short-tail/receipts.jsonl",
+      "sha256": "577386bb4b6340e771228e7bf011505bf35ee53e2bb6ccbe65aa7b8e88b53840",
+      "text": "{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p0-base0\", \"partition\": 0, \"requested_codec\": \"none\", \"shard\": 0, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n{\"acks\": \"all\", \"attributes\": 0, \"base\": 0, \"client\": \"java\", \"codec\": \"none\", \"content_hash_scope\": \"native-payload\", \"content_sha256\": \"50ca095e4e6df08a6ac4a66d0580b93bfb0054c6769502392b37e211a4fc5b64\", \"group_sequence\": null, \"image_sha256\": null, \"kind\": \"wire_ack\", \"last\": 2, \"magic\": 2, \"observation\": \"successful-client-delivery-callback-and-wire-response\", \"operation\": \"before-fault-p1-base0\", \"partition\": 1, \"requested_codec\": \"none\", \"shard\": 1, \"source_generation\": null, \"source_sha256\": \"a52dff12a7bac18eaf1d8c1e91bb39a7d99fd76f3ac11427aabe49707c572585\"}\n"
+    },
+    {
+      "path": "none-short-tail/verification.jsonl",
+      "sha256": "b9083843e423513881a134eb0a803a1d8cf1084861a6cc131e7e09da9c46cfde",
+      "text": "{\"0\": {\"c\": 3, \"observed\": 1, \"retained\": 1}, \"1\": {\"c\": 3, \"observed\": 1, \"retained\": 1}}\n"
+    }
+  ]
+}

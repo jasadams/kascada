@@ -1,0 +1,3 @@
+{"marker": "Kafka discovery ready", "stdout": "\nrunning 1 test\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\n"}
+{"marker": "FAULT_RESULT", "stdout": "FAULT_RESULT 2 true\n"}
+{"marker": "Kafka discovery ready", "stdout": "\nrunning 1 test\ntest bootstrap::tests::readback_tests::kafka_readback_qualification_child ... Kafka discovery ready: qualification child\n"}

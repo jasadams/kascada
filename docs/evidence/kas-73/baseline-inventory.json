@@ -1,0 +1,96 @@
+[
+  {
+    "driver": "polling",
+    "name": "java",
+    "argv": [
+      "python3",
+      "tools/produce/qualify_faults.py",
+      "--test-binary",
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "--jars",
+      "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "--driver",
+      "polling",
+      "--output",
+      "/tmp/kas73-baseline-polling"
+    ],
+    "exit": 1
+  },
+  {
+    "driver": "polling",
+    "name": "recovery",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "storage::recovery::",
+      "--nocapture"
+    ],
+    "exit": 0
+  },
+  {
+    "driver": "polling",
+    "name": "roll",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "roll",
+      "--nocapture"
+    ],
+    "exit": 0
+  },
+  {
+    "driver": "polling",
+    "name": "bootstrap",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "bootstrap::",
+      "--nocapture"
+    ],
+    "exit": 0
+  },
+  {
+    "driver": "native",
+    "name": "java",
+    "argv": [
+      "python3",
+      "tools/produce/qualify_faults.py",
+      "--test-binary",
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "--jars",
+      "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "--driver",
+      "native",
+      "--output",
+      "/tmp/kas73-baseline-native"
+    ],
+    "exit": 1
+  },
+  {
+    "driver": "native",
+    "name": "recovery",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "storage::recovery::",
+      "--nocapture"
+    ],
+    "exit": 0
+  },
+  {
+    "driver": "native",
+    "name": "roll",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "roll",
+      "--nocapture"
+    ],
+    "exit": 0
+  },
+  {
+    "driver": "native",
+    "name": "bootstrap",
+    "argv": [
+      "target/debug/deps/kascada-07c43374dd3a3027",
+      "bootstrap::",
+      "--nocapture"
+    ],
+    "exit": 0
+  }
+]

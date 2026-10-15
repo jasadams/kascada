@@ -306,7 +306,7 @@ impl AppendHandle {
         use super::super::recovery;
         authority.0.validate(&owner)?;
         authority.1.validate(&owner)?;
-        let recovered = recovery::replay_and_resynchronize_stable(
+        let recovered = recovery::recover_and_resynchronize_stable(
             owner,
             io.clone(),
             root,
