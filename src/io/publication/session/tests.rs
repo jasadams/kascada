@@ -496,38 +496,25 @@ fn panic_qualification(
             } else {
                 gate.wait_entered().await;
             }
+            let mut native_release = None;
             if native {
                 assert_eq!(std::fs::read(path.join(".intent.tmp")).unwrap(), b"intent");
                 ctx.file_helpers()
                     .dispatch(Block(blocker.clone()))
                     .map_err(|_| error("fixture helper queue full"))?;
+                let submitted = FixturePublicationGate::new();
+                native_release = Some(submitted.release_on_drop());
+                *session.owner.get().native_submission.borrow_mut() = Some(submitted.clone());
                 gate.release();
                 blocker.wait_entered().await;
-                let deadline = std::time::Instant::now() + Duration::from_secs(5);
-                loop {
-                    // Write has completed at the fixture boundary. This records
-                    // the following real Source Sync opcode before worker unwind,
-                    // without asserting a kernel CQE or fallback path.
-                    let active = session.owner.get().physical.backing_native_for_test();
-                    if active {
-                        break;
-                    }
-                    assert!(
-                        std::time::Instant::now() < deadline,
-                        "actual opcode not submitted"
-                    );
-                    let mut yielded = false;
-                    poll_fn(|cx| {
-                        if yielded {
-                            Poll::Ready(())
-                        } else {
-                            yielded = true;
-                            cx.waker().wake_by_ref();
-                            Poll::Pending
-                        }
-                    })
-                    .await;
-                }
+                compio::time::timeout(Duration::from_secs(5), submitted.wait_entered())
+                    .await
+                    .expect("actual opcode not submitted");
+                // Deliberately let the controller miss the original transient
+                // observation window. The worker's exact poll boundary retains
+                // the submitted opcode, even if completion becomes ready.
+                compio::time::sleep(Duration::from_millis(10)).await;
+                assert!(session.owner.get().physical.backing_native_for_test());
             }
             let descriptors = ctx.counts().budget(Count::FileDescriptors).used();
             if open && !native {
@@ -570,6 +557,7 @@ fn panic_qualification(
                 session.fixture_panic_worker();
             }
             let result = poll_fn(|cx| session.poll_stage(0, cx)).await;
+            drop(native_release);
             if helper {
                 assert!(ctx.validate(&ctx.token()).is_err());
                 let done = result.map_err(error)?;
@@ -928,7 +916,10 @@ fn concrete_preflight_ledger_compares_same_three_physical_plans() {
             // AtomicU64 growth-obligation observation adds eight funded bytes
             // per candidate; task, helper and descriptor counts are unchanged.
             assert_eq!(standalone.bytes-before.bytes,796520);
-            assert_eq!(shared.bytes-before.bytes,543072);
+            // KAS-76's test-only submission latch is an inline RefCell with
+            // one optional gate reference, funded as part of the Owner backing.
+            let submission_latch = size_of::<RefCell<Option<FixturePublicationGate>>>() as u64;
+            assert_eq!(shared.bytes-before.bytes,543072 + submission_latch);
         }
         drop((session,observer));
         assert_eq!(ctx.memory().pool(Pool::Native).used(),before);
@@ -977,7 +968,10 @@ fn two_partition_preflights_keep_work_counts_independent_and_refund_exactly() {
         assert_eq!(two.items - before.items, 2 * (one.items - before.items));
         assert_eq!(two.items - before.items, 70);
         #[cfg(all(target_arch = "x86_64", target_os = "linux", target_env = "gnu"))]
-        assert_eq!(two.bytes - before.bytes, 1086144);
+        assert_eq!(
+            two.bytes - before.bytes,
+            1086144 + 2 * size_of::<RefCell<Option<FixturePublicationGate>>>() as u64
+        );
         eprintln!(
             "TWO_PARTITION_LEDGER {} items/{} bytes",
             two.items - before.items,

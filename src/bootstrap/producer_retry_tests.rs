@@ -171,16 +171,62 @@ mod relay;
 
 #[test]
 fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fencing() {
+    java_defaults(JavaScenario::LostReplies);
+}
+
+#[test]
+fn producer_retry_real_java_defaults_lost_replies_checkpoint_roll_sigkill_recovery() {
+    java_defaults(JavaScenario::Recovery);
+}
+
+#[test]
+fn producer_retry_real_java_defaults_pending_duplicate_waits_for_actual_sync() {
+    java_defaults(JavaScenario::Pending);
+}
+
+#[test]
+fn producer_retry_real_java_defaults_client_sequence_wrap_and_lost_replies() {
+    java_defaults(JavaScenario::Wrap);
+}
+
+#[derive(PartialEq)]
+enum JavaScenario {
+    LostReplies,
+    Recovery,
+    Pending,
+    Wrap,
+}
+
+fn java_defaults(scenario: JavaScenario) {
+    let crash = scenario == JavaScenario::Recovery;
+    let pending = scenario == JavaScenario::Pending;
+    let wrap = scenario == JavaScenario::Wrap;
+    let _serial = pending.then(|| {
+        PRODUCE_SYNC_SERIAL
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+    });
     use std::io::BufRead;
     use std::process::{Command, Stdio};
     let classpath = pinned_java_classpath();
     let f = Fixture::new();
+    let control = pending.then(|| ProduceSyncControl::install(&f));
     let listener = std::net::TcpListener::bind("127.0.0.1:0").unwrap();
+    let advertised = listener.local_addr().unwrap().port();
+    let mut child = crash.then(|| QualificationBroker::start(&f, advertised));
     let mut d = produce_definition(&f, true, 10);
-    let backend = d.listeners[0].bind.port();
-    d.listeners[0].advertised_port = listener.local_addr().unwrap().port();
-    let broker = ProduceBroker::serve(workers(), d);
-    let relay = relay::Relay::start(listener, backend);
+    let backend = child
+        .as_ref()
+        .map_or(d.listeners[0].bind.port(), |c| c.port);
+    d.listeners[0].advertised_port = advertised;
+    let mut broker = (!crash).then(|| ProduceBroker::serve(workers(), d));
+    let relay = if crash {
+        relay::Relay::start_with_pause(listener, backend, true)
+    } else if pending {
+        relay::Relay::start_with_fault(listener, backend, false, true)
+    } else {
+        relay::Relay::start(listener, backend)
+    };
     // Kill/reap even if a wire assertion fails while Java waits for a command.
     struct Java(std::process::Child, Option<thread::JoinHandle<()>>);
     impl Drop for Java {
@@ -200,6 +246,13 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
                     .join("tools/produce/RetryProducer.java"),
             )
             .arg(format!("127.0.0.1:{}", relay.port))
+            .arg(if wrap {
+                "wrap"
+            } else if pending {
+                "pending"
+            } else {
+                "normal"
+            })
             .stdin(Stdio::piped())
             .stdout(Stdio::piped())
             .stderr(Stdio::piped())
@@ -217,6 +270,81 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
         }
     }));
     let mut acknowledgements = Vec::new();
+    if let Some(control) = control.as_ref() {
+        produce_wait_gate(control);
+        let deadline = Instant::now() + WAIT;
+        while !relay.state.lock().unwrap().pending_partition0_retry {
+            assert!(
+                Instant::now() < deadline,
+                "actual Java reconnect pending retry"
+            );
+            thread::sleep(Duration::from_millis(2));
+        }
+        // The automatic retry carries the original native bytes and sequence;
+        // neither its receipt nor partition0 visibility may precede actual sync.
+        let deadline = Instant::now() + Duration::from_millis(100);
+        while Instant::now() < deadline {
+            if let Ok(line) = rx.recv_timeout(Duration::from_millis(5)) {
+                assert!(line.starts_with("ACK 1 "), "early partition0 ACK: {line}");
+                acknowledgements.push(line);
+            }
+        }
+        assert_eq!(fetch_tests::producer_records(backend, 0), (0, vec![]));
+        assert!(
+            !relay
+                .state
+                .lock()
+                .unwrap()
+                .seen
+                .iter()
+                .any(|v| v.key.partition == 0)
+        );
+        control.release();
+    }
+    if let Some(child) = child.as_mut() {
+        let deadline = Instant::now() + Duration::from_secs(20);
+        loop {
+            let state = relay.state.lock().unwrap();
+            if state.fault_ready {
+                break;
+            }
+            drop(state);
+            assert!(
+                Instant::now() < deadline,
+                "five real committed lost replies"
+            );
+            thread::sleep(Duration::from_millis(2));
+        }
+        let expected: Vec<_> = relay
+            .state
+            .lock()
+            .unwrap()
+            .seen
+            .iter()
+            .filter(|v| v.key.partition == 0)
+            .map(|v| (v.key.pid, v.key.sequence, v.base))
+            .collect();
+        assert!(!expected.is_empty());
+        let originals: Vec<_> = relay
+            .state
+            .lock()
+            .unwrap()
+            .seen
+            .iter()
+            .filter(|v| v.key.partition == 0)
+            .map(|v| v.batch.clone())
+            .collect();
+        records(backend, 0, &originals);
+        child.checkpoint_and_kill(&f, &expected);
+        let mut recovered = lifecycle_definition(&f, false, 12);
+        recovered.listeners[0].bind.set_port(backend);
+        recovered.listeners[0].advertised_port = advertised;
+        broker = Some(ProduceBroker::serve(lifecycle_workers(false), recovered));
+        records(backend, 0, &originals);
+        // An allocation actually committed by Java must stay burned on reboot.
+        assert!(issued(backend) > expected[0].0);
+        relay.state.lock().unwrap().release = true;
+    }
     loop {
         let line = rx
             .recv_timeout(Duration::from_secs(60))
@@ -231,7 +359,16 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
     let (pid, mut first, mut second) = {
         let state = relay.state.lock().unwrap();
         assert!(state.connections >= 2, "actual retry reconnect");
-        assert!((5..=10).contains(&state.lost.len()));
+        if pending {
+            assert_eq!(
+                state.lost.len(),
+                1,
+                "one admitted original; four lost before admission"
+            );
+            assert!(state.pending_partition0_retry);
+        } else {
+            assert!((5..=10).contains(&state.lost.len()));
+        }
         for key in &state.lost {
             assert!(
                 state.seen.iter().any(|v| v.key == *key && v.attempts >= 2),
@@ -239,6 +376,21 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
             );
         }
         assert_eq!(state.seen.len(), 12);
+        if wrap {
+            for partition in 0..2 {
+                let mut rows: Vec<_> = state
+                    .seen
+                    .iter()
+                    .filter(|v| v.key.partition == partition)
+                    .collect();
+                rows.sort_by_key(|v| v.base);
+                assert_eq!(
+                    rows.iter().map(|v| v.key.sequence).collect::<Vec<_>>(),
+                    vec![i32::MAX - 1, i32::MAX, 0, 1, 2, 3],
+                    "actual Java sequence wrap"
+                );
+            }
+        }
         let pid = state.seen[0].key.pid;
         assert!(
             state
@@ -298,12 +450,116 @@ fn producer_retry_real_java_defaults_five_lost_replies_reconnect_and_epoch_fenci
     java.1.take().unwrap().join().unwrap();
     records(backend, 0, &first);
     // Fencing one owner cannot fence the same producer on the other partition.
-    let other = batch(pid, 0, 6);
+    let other = batch(pid, 0, if wrap { 4 } else { 6 });
     assert_eq!(send(backend, 1, &other), (1, 0, 6));
     second.push(other);
     records(backend, 1, &second);
     drop(relay);
-    produce_shutdown(broker);
+    if let Some(control) = control {
+        control.retire();
+    }
+    produce_shutdown(broker.unwrap());
+}
+
+// Exact child processes and reader tasks are reaped even when an assertion fails.
+struct QualificationBroker {
+    child: std::process::Child,
+    reader: Option<thread::JoinHandle<()>>,
+    lines: std::sync::mpsc::Receiver<String>,
+    port: u16,
+}
+impl QualificationBroker {
+    fn start(f: &Fixture, advertised: u16) -> Self {
+        use std::{
+            io::BufRead,
+            process::{Command, Stdio},
+        };
+        let mut child = Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", "bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint", "--ignored", "--nocapture"])
+            .env("KASCADA_PRODUCER_LIFECYCLE_ROOT", &f.0)
+            .env("KASCADA_PRODUCER_QUALIFICATION_ADVERTISED", advertised.to_string())
+            .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
+            .spawn().unwrap();
+        let stdout = child.stdout.take().unwrap();
+        let (tx, lines) = std::sync::mpsc::sync_channel(2);
+        let reader = thread::spawn(move || {
+            for line in std::io::BufReader::new(stdout).lines() {
+                let line = line.unwrap();
+                if line.starts_with("LIFECYCLE_") && tx.send(line).is_err() {
+                    break;
+                }
+            }
+        });
+        let mut result = Self {
+            child,
+            reader: Some(reader),
+            lines,
+            port: 0,
+        };
+        result.port = result
+            .lines
+            .recv_timeout(WAIT)
+            .unwrap()
+            .strip_prefix("LIFECYCLE_READY ")
+            .unwrap()
+            .parse()
+            .unwrap();
+        result
+    }
+    fn checkpoint_and_kill(&mut self, f: &Fixture, expected: &[(i64, i32, i64)]) {
+        let directory =
+            f.0.join("topic-00000000000000000000000000000037-partition-0000000000");
+        let deadline = Instant::now() + WAIT;
+        // Age rolling is actual broker work; inspect its authoritative state.
+        loop {
+            let output = std::process::Command::new("python3").args(["-c",
+                "import sys;sys.path.insert(0,'tools');import publication_oracle as o;s=o.state_snapshot(open(sys.argv[1],'rb').read())['state'];assert s['active']>1"])
+                .arg(directory.join("partition.state")).output().unwrap();
+            if output.status.success() {
+                break;
+            }
+            assert!(Instant::now() < deadline, "actual age roll");
+            thread::sleep(Duration::from_millis(10));
+        }
+        self.child
+            .stdin
+            .as_mut()
+            .unwrap()
+            .write_all(b"checkpoint\n")
+            .unwrap();
+        assert_eq!(
+            self.lines.recv_timeout(WAIT).unwrap(),
+            "LIFECYCLE_CHECKPOINT"
+        );
+        // Independent Python format decoders read the state-referenced immutable
+        // checkpoint, exact retained receipts and broker activity revision.
+        let rows = expected
+            .iter()
+            .map(|(pid, seq, base)| format!("[{pid},{seq},{base}]"))
+            .collect::<Vec<_>>()
+            .join(",");
+        let output = std::process::Command::new("python3").args(["-c",
+            "import sys,json,pathlib;sys.path.insert(0,'tools');import storage_oracle as o,publication_oracle as p;r=pathlib.Path(sys.argv[1]);s=p.state_snapshot((r/'partition.state').read_bytes())['state'];assert s['active']>1 and s['checkpoint_generation']>2;c=o.snapshot((r/('checkpoint-%016x'%s['checkpoint_generation'])).read_bytes())['checkpoint'];e=json.loads(sys.argv[2]);assert c['c']==len(e);assert len(c['producers'])==1;x=c['producers'][0];assert x['pid']==e[0][0] and x['epoch']==0 and x['activity']==len(e) and x['time']>0;assert [(v['first_sequence'],v['last_sequence'],v['base_offset'],v['last_offset']) for v in x['retries']]==[(v[1],v[1],v[2],v[2]) for v in e];print('Java exact retry/activity checkpoint oracle passed')"])
+            .arg(directory).arg(format!("[{rows}]")).output().unwrap();
+        assert!(
+            output.status.success(),
+            "{}",
+            String::from_utf8_lossy(&output.stderr)
+        );
+        self.child.kill().unwrap();
+        use std::os::unix::process::ExitStatusExt;
+        assert_eq!(self.child.wait().unwrap().signal(), Some(9));
+        self.reader.take().unwrap().join().unwrap();
+    }
+}
+impl Drop for QualificationBroker {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+        if let Some(reader) = self.reader.take() {
+            let _ = reader.join();
+        }
+    }
 }
 
 static HISTORY_COMMAND: std::sync::atomic::AtomicU8 = std::sync::atomic::AtomicU8::new(0);
@@ -626,8 +882,11 @@ fn lifecycle_definition(f: &Fixture, format: bool, boot: u8) -> Definition {
 fn producer_lifecycle_child_entrypoint() {
     let root = std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_ROOT").expect("parent root");
     let f = std::mem::ManuallyDrop::new(Fixture(root.into()));
-    let d = lifecycle_definition(&f, true, 10);
-    let port = d.listeners[0].advertised_port;
+    let mut d = lifecycle_definition(&f, true, 10);
+    let port = d.listeners[0].bind.port();
+    if let Ok(advertised) = std::env::var("KASCADA_PRODUCER_QUALIFICATION_ADVERTISED") {
+        d.listeners[0].advertised_port = advertised.parse().unwrap();
+    }
     let _broker = ProduceBroker::serve(
         lifecycle_workers(std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_EXPIRE").is_some()),
         d,

@@ -30,6 +30,12 @@ pub(super) struct State {
     pub seen: Vec<Seen>,
     pub connections: usize,
     armed: bool,
+    pub paused: bool,
+    pub fault_ready: bool,
+    pub release: bool,
+    pub pending: bool,
+    pub pending_batches: Vec<(Key, Vec<u8>)>,
+    pub pending_partition0_retry: bool,
 }
 pub(super) struct Relay {
     pub port: u16,
@@ -39,9 +45,24 @@ pub(super) struct Relay {
 }
 impl Relay {
     pub fn start(listener: TcpListener, backend: u16) -> Self {
+        Self::start_with_fault(listener, backend, false, false)
+    }
+    pub fn start_with_pause(listener: TcpListener, backend: u16, paused: bool) -> Self {
+        Self::start_with_fault(listener, backend, paused, false)
+    }
+    pub fn start_with_fault(
+        listener: TcpListener,
+        backend: u16,
+        paused: bool,
+        pending: bool,
+    ) -> Self {
         let port = listener.local_addr().unwrap().port();
         listener.set_nonblocking(true).unwrap();
-        let state = Arc::new(Mutex::new(State::default()));
+        let state = Arc::new(Mutex::new(State {
+            paused,
+            pending,
+            ..State::default()
+        }));
         let stop = Arc::new(AtomicBool::new(false));
         let (s, done) = (state.clone(), stop.clone());
         let task = thread::spawn(move || {
@@ -146,7 +167,7 @@ impl<'a> Cursor<'a> {
         }
     }
 }
-fn observe(request: &[u8], response: &[u8], state: &Mutex<State>, lost: bool) {
+fn request_batches(request: &[u8]) -> (i32, Vec<(Key, &[u8])>) {
     let mut input = Cursor(request, 0);
     assert_eq!((input.short(), input.short()), (0, 7));
     let correlation = input.int();
@@ -174,6 +195,11 @@ fn observe(request: &[u8], response: &[u8], state: &Mutex<State>, lost: bool) {
         batches.push((key, batch));
     }
     assert_eq!(input.1, request.len());
+    (correlation, batches)
+}
+fn observe(request: &[u8], response: &[u8], state: &Mutex<State>, lost: bool) {
+    let (correlation, batches) = request_batches(request);
+    let count = batches.len() as i32;
     let mut reply = Cursor(response, 0);
     assert_eq!(reply.int(), correlation);
     assert_eq!(reply.int(), 1);
@@ -261,16 +287,70 @@ fn connection(
                 assert_eq!(&r[..2], &[0, 0]);
                 requests.push(r);
             }
+            let pending = state.lock().unwrap().pending;
+            if pending {
+                // Five actual client requests were concurrent, but only the first
+                // reaches the broker. The other four lose transport before
+                // admission; isolate one true pending duplicate without overload.
+                requests.truncate(1);
+                assert!(
+                    request_batches(&requests[0])
+                        .1
+                        .iter()
+                        .all(|(k, _)| k.partition == 0 && k.sequence == 0)
+                );
+                // Preserve exact original client batches before losing transport
+                // interest. Forward it while real segment sync is held.
+                let mut s = state.lock().unwrap();
+                for r in &requests {
+                    for (key, batch) in request_batches(r).1 {
+                        assert!(s.pending_batches.len() < 10);
+                        s.pending_batches.push((key, batch.to_vec()));
+                    }
+                    write(&mut broker, r).unwrap();
+                }
+                drop(s);
+                client.shutdown(Shutdown::Both).unwrap();
+            }
             for r in requests {
-                write(&mut broker, &r).unwrap();
+                if !pending {
+                    write(&mut broker, &r).unwrap();
+                }
                 let response = frame(&mut broker, &stop).expect("actual durable broker reply");
                 observe(&r, &response, &state, true);
             }
-            client.shutdown(Shutdown::Both).unwrap();
+            state.lock().unwrap().fault_ready = true;
+            // KAS-24 holds actual lost replies across checkpoint and process
+            // recovery. The caller releases only once the recovered owner serves.
+            let deadline = Instant::now() + Duration::from_secs(40);
+            while {
+                let s = state.lock().unwrap();
+                s.paused && !s.release
+            } && !stop.load(Ordering::SeqCst)
+            {
+                assert!(Instant::now() < deadline, "bounded recovery pause");
+                thread::sleep(Duration::from_millis(2));
+            }
+            if !pending {
+                client.shutdown(Shutdown::Both).unwrap();
+            }
             return;
         }
         if write(&mut broker, &request).is_err() {
             return;
+        }
+        if produce {
+            let mut s = state.lock().unwrap();
+            if s.pending {
+                for (key, batch) in request_batches(&request).1 {
+                    if let Some((_, original)) = s.pending_batches.iter().find(|(k, _)| *k == key) {
+                        assert_eq!(original, batch, "pending Java retry bytes/sequence");
+                        if key.partition == 0 {
+                            s.pending_partition0_retry = true;
+                        }
+                    }
+                }
+            }
         }
         let Some(response) = frame(&mut broker, &stop) else {
             return;
