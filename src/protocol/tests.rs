@@ -15,13 +15,13 @@ fn api_versions3_literal_header0_and_flexible_body() {
     let n = encode(r, None, None).unwrap();
     let mut out = vec![0; n];
     encode(r, None, Some(&mut out)).unwrap();
-    // Primary schema oracle, including newly activated Produce7 range.
-    assert_eq!(&out[..11], &[0, 0, 0, 54, 0, 0, 0, 123, 0, 0, 7]);
+    // Primary schema oracle, including newly activated InitProducerId3 range.
+    assert_eq!(&out[..11], &[0, 0, 0, 61, 0, 0, 0, 123, 0, 0, 8]);
     assert_eq!(
         &out[11..],
         &[
-            0, 3, 0, 8, 0, 9, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 2, 0, 4, 0, 4, 0, 0,
-            23, 0, 3, 0, 3, 0, 0, 1, 0, 11, 0, 11, 0, 0, 0, 0, 0, 0
+            0, 3, 0, 8, 0, 9, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 22, 0, 3, 0, 3, 0,
+            0, 2, 0, 4, 0, 4, 0, 0, 23, 0, 3, 0, 3, 0, 0, 1, 0, 11, 0, 11, 0, 0, 0, 0, 0, 0
         ]
     );
 }
@@ -31,7 +31,7 @@ fn api_versions_legacy_and_unknown_version_negotiation() {
         let bytes = header(18, version);
         let r = decode(&bytes, 10).unwrap();
         let n = encode(r, None, None).unwrap();
-        assert_eq!(n, if version == 0 { 50 } else { 54 });
+        assert_eq!(n, if version == 0 { 56 } else { 60 });
     }
     let bytes = header(18, 99);
     let r = decode(&bytes, 10).unwrap();
@@ -85,6 +85,7 @@ fn registry_contains_only_activated_apis() {
             (3, 8, 9),
             (18, 0, 3),
             (0, 7, 7),
+            (22, 3, 3),
             (2, 4, 4),
             (23, 3, 3),
             (1, 11, 11)

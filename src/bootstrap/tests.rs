@@ -526,7 +526,7 @@ fn kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect() {
         }
         let response = discovery_reply(&mut stream);
         assert_eq!(&response[..4], &1i32.to_be_bytes());
-        assert_eq!(&response[4..7], &[0, 0, 7]);
+        assert_eq!(&response[4..7], &[0, 0, 8]);
         let response = discovery_reply(&mut stream);
         let mut at = 0;
         fn i32_at(bytes: &[u8], at: &mut usize) -> i32 {

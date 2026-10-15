@@ -164,6 +164,7 @@ pub(crate) async fn issue(
             KnownProducerAuthority {
                 authority: producer_binding,
                 reservation: Some((first, last)),
+                catalog: None,
                 _fixture_disk: None,
             },
         ));
@@ -223,6 +224,7 @@ pub(crate) async fn issue(
         KnownProducerAuthority {
             authority: producer_binding,
             reservation: Some((first, last)),
+            catalog: None,
             _fixture_disk: None,
         },
     ))

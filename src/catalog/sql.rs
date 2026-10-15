@@ -396,6 +396,7 @@ impl Sql {
         self.fence
             .incarnation
             .store(p.incarnation, Ordering::Release);
+        self.fence.producer_high.store(high, Ordering::Release);
         self.fence.revision.store(p.revision, Ordering::Release);
         Ok(())
     }
@@ -839,7 +840,20 @@ impl Sql {
                     params![last, revision],
                 )?;
                 insert_operation(&tx, operation, 2, fp, revision, Some((first, last)))?;
+                #[cfg(test)]
+                if let Some(gate) = &self.gate {
+                    gate.hold();
+                }
+                #[cfg(test)]
+                if let Some((marker, false)) = &self.pause {
+                    tx.cache_flush()?;
+                    pause_for_kill(marker)?;
+                }
                 tx.commit()?;
+                #[cfg(test)]
+                if let Some((marker, true)) = &self.pause {
+                    pause_for_kill(marker)?;
+                }
                 self.publish()?;
                 Ok(CatalogResult::ProducerRange(ProducerReservation {
                     first,
@@ -990,6 +1004,10 @@ impl Sql {
     fn publish(&self) -> Result<(), CatalogError> {
         self.verify_paths()?;
         let p = self.preconditions()?;
+        let high: i64 = self
+            .conn
+            .query_row("SELECT producer_high FROM authority", [], |r| r.get(0))?;
+        self.fence.producer_high.store(high, Ordering::Release);
         self.fence.revision.store(p.revision, Ordering::Release);
         self.fence
             .incarnation

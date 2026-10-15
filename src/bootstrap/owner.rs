@@ -17,6 +17,8 @@ struct Entry {
     _route: Partitions<1>,
     partition: crate::identity::PartitionId,
     binding: Binding,
+    identity: crate::codec::envelope::StorageIdentity,
+    boot: u64,
     prepared: Option<PreparedPartition>,
     handle: Option<AppendHandle>,
     #[cfg(test)]
@@ -27,6 +29,8 @@ pub(super) struct Owner {
     pub(super) io: Rc<IoAdapter>,
     entries: Vec<Entry>,
     _credit: Lease,
+    pub(super) catalog: Option<Catalog>,
+    producers: Option<catalog::ProducerAuthority>,
 }
 impl Owner {
     pub(super) fn new(ctx: &ShardContext) -> Result<Self, WorkerError> {
@@ -45,6 +49,8 @@ impl Owner {
             ctx: ctx.clone(),
             io: IoAdapter::new(ctx).map_err(error)?,
             entries,
+            catalog: None,
+            producers: None,
             _credit: credit,
         })
     }
@@ -105,6 +111,9 @@ impl Owner {
                     #[cfg(test)]
                     let validation_gate = entry.validation_gate.take();
                     let ctx = self.ctx.clone();
+                    let producers = self.producers.clone();
+                    let identity = entry.identity;
+                    let boot = entry.boot;
                     entry
                         ._route
                         .process_prepared(
@@ -136,7 +145,15 @@ impl Owner {
                                     };
                                     let proof = proof.map_err(native_error)?;
                                     if proof.summary().producer_id() >= 0 {
-                                        return Err(59);
+                                        let authority = producers.as_ref().ok_or(59)?;
+                                        authority
+                                            .check(identity, boot, proof.summary().producer_id())
+                                            .map_err(|e| match e {
+                                                catalog::CatalogError::Invalid => 59,
+                                                _ => 5,
+                                            })?;
+                                        // KAS-60 owns supported idempotent Produce activation.
+                                        return Err(43);
                                     }
                                     let appended = handle
                                         .submit(proof, binding, deadline)
@@ -217,6 +234,46 @@ impl Owner {
     }
     async fn execute_inner(&mut self, request: Request) -> Result<Response, WorkerError> {
         match request {
+            Request::ProducerAuthority(authority) => {
+                if self.producers.is_some() || !self.entries.is_empty() {
+                    return Err(error("producer authority already installed"));
+                }
+                self.producers = Some(authority);
+                Ok(Response::ProducerAuthority)
+            }
+            Request::AllocateProducer => {
+                let allocated = async {
+                    let catalog = self.catalog.as_ref().ok_or(catalog::CatalogError::Closed)?;
+                    let result = catalog.submit(Command::View)?.await?;
+                    let CatalogResult::View(view) = result else {
+                        return Err(catalog::CatalogError::Unknown);
+                    };
+                    if view.is_bootstrapping() {
+                        return Err(catalog::CatalogError::Stale);
+                    }
+                    let expected = view.preconditions();
+                    drop(view);
+                    let mut operation = [0u8; 16];
+                    operation[..8].copy_from_slice(&expected.incarnation.to_be_bytes());
+                    operation[8..].copy_from_slice(&expected.revision.to_be_bytes());
+                    let result = catalog
+                        .submit(Command::ReserveProducerIds {
+                            expected,
+                            operation,
+                            count: 1,
+                        })?
+                        .await?;
+                    let CatalogResult::ProducerRange(range) = result else {
+                        return Err(catalog::CatalogError::Unknown);
+                    };
+                    Ok(range.first())
+                }
+                .await;
+                Ok(Response::ProducerId(allocated.map_err(|e| match e {
+                    catalog::CatalogError::Pressure(_) => 14,
+                    _ => 56,
+                })))
+            }
             Request::Fetch {
                 binding,
                 epoch,
@@ -373,6 +430,8 @@ impl Owner {
                 self.entries.push(Entry {
                     _route: route,
                     binding,
+                    identity: intent.identity,
+                    boot,
                     partition: intent.identity.partition,
                     prepared: Some(prepared),
                     handle: None,
@@ -391,6 +450,14 @@ impl Owner {
                     .prepared
                     .take()
                     .ok_or_else(|| error("already started owner"))?;
+                let known = KnownProducerAuthority::catalog(
+                    prepared.owner(),
+                    self.producers
+                        .as_ref()
+                        .ok_or_else(|| error("missing producer authority"))?
+                        .clone(),
+                )
+                .map_err(error)?;
                 #[cfg(test)]
                 let binding = prepared.owner().binding().clone();
                 #[cfg(test)]
@@ -460,7 +527,7 @@ impl Owner {
                 } else if let Some((stage, gate)) = fixture {
                     if stage == super::tests::produce_tests::ProduceHoldStage::Validation {
                         entry.validation_gate = Some(gate);
-                        AppendHandle::start(prepared, self.io.clone())
+                        AppendHandle::start_known(prepared, self.io.clone(), known)
                             .await
                             .map_err(|e| error(e.error))?
                     } else {
@@ -482,12 +549,12 @@ impl Owner {
                         .map_err(|e| error(e.error))?
                     }
                 } else {
-                    AppendHandle::start(prepared, self.io.clone())
+                    AppendHandle::start_known(prepared, self.io.clone(), known)
                         .await
                         .map_err(|e| error(e.error))?
                 };
                 #[cfg(not(test))]
-                let handle = AppendHandle::start(prepared, self.io.clone())
+                let handle = AppendHandle::start_known(prepared, self.io.clone(), known)
                     .await
                     .map_err(|e| error(e.error))?;
                 handle.ready().await.map_err(error)?;
@@ -514,8 +581,14 @@ impl Owner {
                     AuthorityLifecycle::Active,
                 )?;
                 let grant = EpochGrant::catalog(&owner, receipt).map_err(error)?;
-                // Producer identity and API activation remain a separate slice.
-                let known = KnownProducerAuthority::empty(&owner).map_err(error)?;
+                let known = KnownProducerAuthority::catalog(
+                    &owner,
+                    self.producers
+                        .as_ref()
+                        .ok_or_else(|| error("missing producer authority"))?
+                        .clone(),
+                )
+                .map_err(error)?;
                 let opened = self.io.root_directory(&root).map_err(error)?;
                 let directory_root = opened
                     .wait()
@@ -559,6 +632,8 @@ impl Owner {
                 self.entries.push(Entry {
                     _route: route,
                     binding,
+                    identity: intent.identity,
+                    boot,
                     partition: intent.identity.partition,
                     prepared: None,
                     handle: Some(handle),
