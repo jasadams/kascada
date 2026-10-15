@@ -83,7 +83,18 @@ struct Part {
 }
 fn fetch(stream: &mut std::net::TcpStream, p: &Params) -> (i16, i32, Vec<Part>) {
     stream.write_all(&request(p)).unwrap();
-    let b = discovery_reply(stream);
+    // Fetch can return a legal oversized first batch. The discovery oracle's
+    // 64KiB cap applies to control replies, not these native record payloads.
+    use std::io::Read as _;
+    let mut prefix = [0; 4];
+    stream.read_exact(&mut prefix).unwrap();
+    let size = i32::from_be_bytes(prefix);
+    assert!(
+        (4..=1_114_112).contains(&size),
+        "bounded Fetch fixture reply"
+    );
+    let mut b = vec![0; size as usize];
+    stream.read_exact(&mut b).unwrap();
     let mut r = Read(&b, 0);
     assert_eq!(
         r.i32(),
@@ -951,4 +962,24 @@ fn kafka_fetch_control_burst_preserves_same_owner_data_and_cold_owner_progress()
     }
     drop((hot, cold, writer));
     produce_shutdown(broker);
+}
+
+// Shared independent wire oracle for the producer retry qualification. The
+// production Fetch codec is deliberately not used to derive expected results.
+pub(super) fn producer_records(port: u16, partition: i32) -> (i64, Vec<u8>) {
+    let mut stream = discovery_connect(port);
+    let (error, _, mut parts) = fetch(
+        &mut stream,
+        &Params {
+            bytes: 1_048_576,
+            partitions: vec![partition],
+            leader: -1,
+            ..Default::default()
+        },
+    );
+    assert_eq!(error, 0);
+    assert_eq!(parts.len(), 1);
+    let part = parts.pop().unwrap();
+    assert_eq!((part.index, part.error, part.l), (partition, 0, 0));
+    (part.hw, part.records)
 }

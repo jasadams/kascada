@@ -152,8 +152,8 @@ impl Owner {
                                                 catalog::CatalogError::Invalid => 59,
                                                 _ => 5,
                                             })?;
-                                        // KAS-60 owns supported idempotent Produce activation.
-                                        return Err(43);
+                                        // The canonical partition actor owns sequence/epoch
+                                        // admission, durable activity and retry receipts.
                                     }
                                     let appended = handle
                                         .submit(proof, binding, deadline)
@@ -474,7 +474,7 @@ impl Owner {
                             AppendHandle::start_checkpoint_fixture(
                                 prepared,
                                 self.io.clone(),
-                                None,
+                                Some(known),
                                 crate::storage::append::CheckpointPublicationFixture {
                                     fault: Some((
                                         stage as usize,
@@ -490,7 +490,7 @@ impl Owner {
                             AppendHandle::start_roll_fixture(
                                 prepared,
                                 self.io.clone(),
-                                None,
+                                Some(known),
                                 crate::storage::append::PublicationFixture {
                                     fault: Some((
                                         stage as usize,
@@ -511,7 +511,7 @@ impl Owner {
                     AppendHandle::start_roll_fixture(
                         prepared,
                         self.io.clone(),
-                        None,
+                        Some(known),
                         crate::storage::append::PublicationFixture {
                             fault: None,
                             pause: Some((
@@ -534,7 +534,7 @@ impl Owner {
                         AppendHandle::start_sync_fixture(
                             prepared,
                             self.io.clone(),
-                            None,
+                            Some(known),
                             // Bootstrap is group1, ACK prefill group2; preserve
                             // this gate for the actual ENOSPC write in group3.
                             if stage == super::tests::produce_tests::ProduceHoldStage::Enospc {
@@ -704,8 +704,12 @@ fn storage_error(error: crate::storage::StorageError) -> i32 {
     }
 }
 fn append_error(error: crate::storage::append::AppendError) -> i32 {
-    use crate::storage::append::AppendError;
+    use crate::storage::{append::AppendError, reducer::ReducerError};
     match error {
+        AppendError::Reducer(ReducerError::Sequence) => 45,
+        AppendError::Reducer(ReducerError::Epoch) => 47,
+        AppendError::Reducer(ReducerError::Pressure | ReducerError::Busy)
+        | AppendError::Cpu(crate::cpu::CpuFailure::Pressure) => 89,
         AppendError::Expired => 7,
         AppendError::Pressure => 89,
         AppendError::NotReady | AppendError::Closed => 5,
