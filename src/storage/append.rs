@@ -40,8 +40,8 @@ mod driver;
 pub use super::recovery::Origin as RecoveryOrigin;
 pub use checkpoint::CommittedCheckpoint;
 pub use driver::{
-    AppendHandle, AppendRejection, AppendTicket, CheckpointTicket, FlushTicket, ReadbackTicket,
-    RollTicket, StartupStorage,
+    AppendHandle, AppendRejection, AppendTicket, CheckpointTicket, CoordinatorStateTicket,
+    FlushTicket, ReadbackTicket, RollTicket, StartupStorage,
 };
 pub use roll::CommittedRoll;
 #[cfg(test)]
@@ -342,6 +342,10 @@ impl RecoveredHistory {
 // Fixed groups retain source proofs and exact effects through actual IO completion.
 #[allow(clippy::large_enum_variant)]
 enum Effect {
+    Coordinator {
+        prepared: crate::coordinator::owner::Prepared,
+        frame: usize,
+    },
     Producer {
         key: ProducerKey,
         prepared: PreparedEffect,
@@ -462,6 +466,7 @@ struct Core<P = CanonicalCustody> {
     producers_grant: KnownProducerAuthority,
     epochs: OwnedEpochProjection,
     producers: OwnedProducerTable,
+    coordinator: Option<crate::coordinator::owner::Owner>,
     frontiers: AppendFrontiers,
     broker_time: i64,
     committed_broker_time: i64,
@@ -602,6 +607,17 @@ impl Core<CanonicalCustody> {
             .ok_or(AppendError::Damage)?
             .into_live(&partition)
             .await?;
+        let coordinator = if partition.owner().coordinator_role()?.is_some() {
+            if anchor.c != 0 {
+                return Err(AppendError::Damage);
+            }
+            Some(
+                crate::coordinator::owner::Owner::prepare(&ctx)
+                    .map_err(|_| AppendError::Pressure)?,
+            )
+        } else {
+            None
+        };
         Ok(Self {
             partition,
             manifest,
@@ -611,6 +627,7 @@ impl Core<CanonicalCustody> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers: AppendFrontiers {
                 l: anchor.l,
                 a: anchor.c,
@@ -677,6 +694,14 @@ impl Core<PreparedPartition> {
                 .map_err(|_| AppendError::Pressure)?;
             let (history, credit) = crate::buffer::try_fixed_slots(HISTORY_GROUPS, credit)
                 .map_err(|_| AppendError::Pressure)?;
+            let coordinator = if partition.owner().coordinator_role()?.is_some() {
+                Some(
+                    crate::coordinator::owner::Owner::prepare(ctx)
+                        .map_err(|_| AppendError::Pressure)?,
+                )
+            } else {
+                None
+            };
             let checkpoints = checkpoint::CheckpointHistory::prepare(ctx)?;
             let inventory = InventoryPermit::prepare(
                 ctx,
@@ -688,6 +713,7 @@ impl Core<PreparedPartition> {
                 empty,
                 epochs,
                 producers,
+                coordinator,
                 History::new(history),
                 credit,
                 checkpoints,
@@ -695,7 +721,7 @@ impl Core<PreparedPartition> {
             ))
         })
         .await;
-        let (grant, empty, epochs, producers, history, credit, checkpoints, inventory) =
+        let (grant, empty, epochs, producers, coordinator, history, credit, checkpoints, inventory) =
             match resources {
                 Ok(resources) => resources,
                 Err(error) => {
@@ -722,6 +748,7 @@ impl Core<PreparedPartition> {
                 producers_grant: known,
                 epochs,
                 producers,
+                coordinator,
                 frontiers: AppendFrontiers {
                     l: 0,
                     a: 0,
@@ -921,12 +948,26 @@ impl Core<CanonicalCustody> {
         } else {
             None
         };
+        let coordinator = if proof.coordinator().is_some() {
+            match self
+                .coordinator
+                .as_ref()
+                .ok_or(AppendError::Invalid)
+                .and_then(|owner| owner.begin(&proof).map_err(coordinator_error))
+            {
+                Ok(cursor) => Some(cursor),
+                Err(error) => return Err((proof, error)),
+            }
+        } else {
+            None
+        };
         Ok(AdmissionCursor {
             proof,
             binding,
             time,
             deadline,
             lookup,
+            coordinator,
         })
     }
     #[allow(clippy::result_large_err)]
@@ -960,12 +1001,25 @@ impl Core<CanonicalCustody> {
         } else {
             None
         };
+        let coordinator = if let Some(work) = cursor.coordinator.take() {
+            match work.step(self.partition.owner().context()) {
+                Ok(crate::coordinator::owner::Step::Pending(work)) => {
+                    cursor.coordinator = Some(work);
+                    return Ok(AdmissionStep::Pending(cursor));
+                }
+                Ok(crate::coordinator::owner::Step::Ready(candidate)) => Some(candidate),
+                Err(error) => return Err((cursor.proof, coordinator_error(error))),
+            }
+        } else {
+            None
+        };
         Ok(AdmissionStep::Ready(AdmissionReady {
             proof: cursor.proof,
             binding: cursor.binding,
             time: cursor.time,
             deadline: cursor.deadline,
             lookup,
+            coordinator,
         }))
     }
     #[cfg(test)]
@@ -1138,6 +1192,20 @@ impl Core<CanonicalCustody> {
         let native_frame = group.cpu.frame_count();
         let old_len = group.cpu.image_len();
         let position = group.cpu.context().previous_seal_end + old_len as u64 - 104 + 32;
+        let coordinator_binding = if ready.coordinator.is_some() {
+            match crate::coordinator::owner::AppendBinding::capture(
+                &proof,
+                group.source_generation,
+                group.cpu.context().group_sequence,
+                native_frame,
+                base,
+            ) {
+                Ok(binding) => Some(binding),
+                Err(_) => return Err((proof, AppendError::Invalid)),
+            }
+        } else {
+            None
+        };
         let member = match group.cpu.reserve_member(
             self.partition.owner().context(),
             GroupMember::Native {
@@ -1170,7 +1238,27 @@ impl Core<CanonicalCustody> {
         }
         // All complete plans now exist. Entry admission is the last fallible claim;
         // on refusal it preserves projected state and returns the original source.
-        let effect = if let Some(mut row) = row {
+        let effect = if let Some(candidate) = ready.coordinator {
+            let Some(owner) = self.coordinator.as_mut() else {
+                drop(io);
+                drop(disk);
+                return Err((native(member.into_member()), AppendError::Invalid));
+            };
+            match owner.admit(
+                candidate,
+                coordinator_binding.expect("qualified source binding"),
+            ) {
+                Ok(prepared) => Some(Effect::Coordinator {
+                    prepared,
+                    frame: native_frame,
+                }),
+                Err(_) => {
+                    drop(io);
+                    drop(disk);
+                    return Err((native(member.into_member()), AppendError::Invalid));
+                }
+            }
+        } else if let Some(mut row) = row {
             let outcome = match &mut row {
                 Row::Existing(key) => match self.producers.get_mut(key) {
                     Ok(e) => e.admit_batch(transition),
@@ -1320,6 +1408,9 @@ impl Core<CanonicalCustody> {
             .validate_committed(self.partition.owner())?;
         self.producers_grant
             .validate_committed(self.partition.owner())?;
+        if self.coordinator.is_some() && self.partition.owner().coordinator_role()?.is_none() {
+            return Err(AppendError::Offline);
+        }
         let context = completed.group.context();
         if group.source_generation != self.partition.writer.source.generation()
             || context != group.context
@@ -1364,6 +1455,46 @@ impl Core<CanonicalCustody> {
         }
         for cell in group.effects.iter_mut().take(group.effect_count) {
             match cell.take().expect("unpublished ordered effect") {
+                Effect::Coordinator { prepared, frame } => {
+                    let range = group
+                        .batches
+                        .iter()
+                        .flatten()
+                        .find(|r| r.frame == frame)
+                        .ok_or(AppendError::Invalid)?;
+                    let coordinates = crate::coordinator::owner::Coordinates {
+                        source_generation: group.source_generation,
+                        group_sequence: context.group_sequence,
+                        seal_end: completed.group.seal_end(),
+                        command_offset: range.base,
+                        seal_c: context.next_c,
+                    };
+                    let proof = completed
+                        .group
+                        .native_source(frame)
+                        .ok_or(AppendError::Invalid)?;
+                    let binding = crate::coordinator::owner::AppendBinding::capture(
+                        proof,
+                        group.source_generation,
+                        context.group_sequence,
+                        frame,
+                        i64::from_be_bytes(
+                            completed
+                                .group
+                                .native_header(frame)
+                                .ok_or(AppendError::Invalid)?[..8]
+                                .try_into()
+                                .unwrap(),
+                        ),
+                    )
+                    .map_err(|_| AppendError::Offline)?;
+                    self.coordinator
+                        .as_mut()
+                        .ok_or(AppendError::Invalid)?
+                        .publish(prepared, coordinates, binding)
+                        .map_err(|_| AppendError::Offline)?;
+                }
+
                 Effect::Producer { key, prepared } => {
                     let entry = match self.producers.get_mut(&key) {
                         Ok(e) => e,
@@ -1435,6 +1566,7 @@ impl Core<PreparedPartition> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers,
             broker_time,
             committed_broker_time,
@@ -1451,6 +1583,7 @@ impl Core<PreparedPartition> {
                 producers_grant,
                 epochs,
                 producers,
+                coordinator,
                 frontiers,
                 broker_time,
                 committed_broker_time,
@@ -1467,6 +1600,7 @@ impl Core<PreparedPartition> {
                     producers_grant,
                     epochs,
                     producers,
+                    coordinator,
                     frontiers,
                     broker_time,
                     committed_broker_time,
@@ -1490,6 +1624,7 @@ impl Core<InitialInventory> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers,
             broker_time,
             committed_broker_time,
@@ -1505,6 +1640,7 @@ impl Core<InitialInventory> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers,
             broker_time,
             committed_broker_time,
@@ -1522,6 +1658,7 @@ impl Core<InitialInventory> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers,
             broker_time,
             committed_broker_time,
@@ -1537,6 +1674,7 @@ impl Core<InitialInventory> {
             producers_grant,
             epochs,
             producers,
+            coordinator,
             frontiers,
             broker_time,
             committed_broker_time,
@@ -1570,6 +1708,7 @@ struct AdmissionCursor {
     time: i64,
     deadline: Instant,
     lookup: Option<ProducerLookup>,
+    coordinator: Option<crate::coordinator::owner::Cursor>,
 }
 struct AdmissionReady {
     proof: ValidatedNative,
@@ -1577,6 +1716,7 @@ struct AdmissionReady {
     time: i64,
     deadline: Instant,
     lookup: Option<LookupStep>,
+    coordinator: Option<crate::coordinator::owner::Candidate>,
 }
 #[allow(clippy::large_enum_variant)] // Charged in the one actor admission operand.
 enum AdmissionStep {
@@ -1672,3 +1812,13 @@ pub(crate) use checkpoint::PublicationFixture as CheckpointPublicationFixture;
 
 #[cfg(test)]
 mod history_tests;
+
+#[cfg(test)]
+mod coordinator_tests;
+
+fn coordinator_error(error: crate::codec::CodecError) -> AppendError {
+    match error {
+        crate::codec::CodecError::Pressure => AppendError::Pressure,
+        _ => AppendError::Invalid,
+    }
+}

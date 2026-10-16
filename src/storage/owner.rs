@@ -15,7 +15,10 @@ use std::{
     fmt,
     mem::size_of,
     ops::Range,
-    sync::atomic::{AtomicBool, Ordering},
+    sync::{
+        OnceLock,
+        atomic::{AtomicBool, Ordering},
+    },
 };
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -113,6 +116,7 @@ struct ScopeBacking {
     authority: AuthorityInput,
     limits: TopicLimits,
     closed: AtomicBool,
+    role: OnceLock<crate::catalog::PartitionRole>,
 }
 /// Opaque immutable source scope. It pins the unique routing claim and storage
 /// root through CPU execution, abandoned interest and retained proof retirement.
@@ -200,6 +204,41 @@ impl AdmissionScope {
     pub(crate) fn verify_handle(&self, ctx: &ShardContext) -> Result<(), StorageError> {
         self.verify(ctx).map_err(StorageError::Cpu)
     }
+    pub(crate) fn role(&self) -> Result<Option<(u32, u32)>, StorageError> {
+        let role = self.backing.get().role.get().ok_or(StorageError::Scope)?;
+        role.check(self.identity(), self.authority().broker_incarnation())
+            .map_err(|_| StorageError::Scope)
+    }
+    fn install_role(&self, role: crate::catalog::PartitionRole) -> Result<(), StorageError> {
+        role.check(self.identity(), self.authority().broker_incarnation())
+            .map_err(|_| StorageError::Scope)?;
+        match self.backing.get().role.set(role) {
+            Ok(()) => Ok(()),
+            Err(role)
+                if self
+                    .backing
+                    .get()
+                    .role
+                    .get()
+                    .is_some_and(|old| old.same(&role)) =>
+            {
+                Ok(())
+            }
+            Err(_) => Err(StorageError::Scope),
+        }
+    }
+    pub(crate) fn check_native_qualification(
+        &self,
+        ctx: &ShardContext,
+        proof: &ValidatedNative,
+    ) -> Result<(), StorageError> {
+        self.verify_handle(ctx)?;
+        proof.check(ctx).map_err(StorageError::Cpu)?;
+        if self.role()?.is_none() || !proof.scope().is_some_and(|s| self.same(s)) {
+            return Err(StorageError::Scope);
+        }
+        Ok(())
+    }
     pub(crate) fn check_native(
         &self,
         ctx: &ShardContext,
@@ -207,6 +246,9 @@ impl AdmissionScope {
         request: &Binding,
     ) -> Result<(), StorageError> {
         self.verify_handle(ctx)?;
+        if self.role()?.is_some() != proof.coordinator().is_some() {
+            return Err(StorageError::Scope);
+        }
         proof.check(ctx).map_err(StorageError::Cpu)?;
         let binding = self.backing.get().route.binding();
         if ctx.validate(&request.owner).is_err()
@@ -370,6 +412,7 @@ impl PartitionOwner {
                 authority,
                 limits,
                 closed: AtomicBool::new(false),
+                role: OnceLock::new(),
             },
         )
         .map_err(|(_, e)| StorageError::Pressure(e))?;
@@ -382,6 +425,44 @@ impl PartitionOwner {
             phase: Phase::Nonserving,
             _representation: representation,
         })
+    }
+    pub(crate) fn coordinator_role(&self) -> Result<Option<(u32, u32)>, StorageError> {
+        self.scope.role()
+    }
+    pub(crate) fn install_catalog_role(
+        &self,
+        receipt: &crate::catalog::CommittedCreation,
+    ) -> Result<(), StorageError> {
+        let role =
+            crate::catalog::PartitionRole::from_creation(receipt, &self.ctx).map_err(|error| {
+                match error {
+                    crate::catalog::CatalogError::Pressure(error) => StorageError::Pressure(error),
+                    _ => StorageError::Scope,
+                }
+            })?;
+        self.scope.install_role(role)
+    }
+    #[cfg(test)]
+    pub(crate) fn install_fixture_role(
+        &self,
+        internal: bool,
+        buckets: u32,
+    ) -> Result<(), StorageError> {
+        self.scope.install_role(
+            crate::catalog::PartitionRole::fixture(self, internal, buckets).map_err(|error| {
+                match error {
+                    crate::catalog::CatalogError::Pressure(error) => StorageError::Pressure(error),
+                    _ => StorageError::Scope,
+                }
+            })?,
+        )
+    }
+    #[cfg(test)]
+    pub(crate) fn ensure_fixture_role(&self) -> Result<(), StorageError> {
+        if self.scope.backing.get().role.get().is_none() {
+            self.install_fixture_role(false, 1)?;
+        }
+        Ok(())
     }
     pub fn identity(&self) -> StorageIdentity {
         self.scope.backing.get().authority.identity

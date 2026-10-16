@@ -546,6 +546,9 @@ impl Core {
         &self,
         operation: [u8; 16],
     ) -> Result<CapturePreparation, AppendError> {
+        if self.coordinator.is_some() {
+            return Err(AppendError::Invalid);
+        }
         let reservation = self.reserve_checkpoint(operation)?;
         let ctx = self.partition.owner().context();
         if ctx.config().raw().limits.cooperative_bytes < 65536

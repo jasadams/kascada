@@ -34,6 +34,7 @@ enum Request {
         deadline: Instant,
     },
     Flush,
+    CoordinatorState,
     Readback(i64),
     Position(readback::PositionQuery),
     Checkpoint([u8; 16]),
@@ -43,6 +44,7 @@ enum Request {
 enum Reply {
     Native(Result<CommittedAppend, AppendRejection>),
     Flush(Result<AppendFrontiers, AppendError>),
+    CoordinatorState(Result<crate::coordinator::CommittedState, AppendError>),
     Readback(Result<CommittedReadback, AppendError>),
     Checkpoint(Result<checkpoint::CommittedCheckpoint, AppendError>),
     Roll(Result<roll::CommittedRoll, AppendError>),
@@ -61,6 +63,7 @@ enum SlotState {
 }
 #[derive(Clone, Copy)]
 enum ReplyKind {
+    CoordinatorState,
     Native,
     Flush,
     Readback,
@@ -91,6 +94,8 @@ struct MailboxState {
     frontiers: AppendFrontiers,
     #[cfg(test)]
     panic_requested: bool,
+    #[cfg(test)]
+    stop_requested: bool,
     #[cfg(test)]
     position_busy: Option<(bool, bool, bool)>,
     #[cfg(test)]
@@ -153,6 +158,7 @@ struct Ticket {
 }
 pub struct AppendTicket(Ticket);
 pub struct FlushTicket(Ticket);
+pub struct CoordinatorStateTicket(Ticket);
 pub struct ReadbackTicket(Ticket);
 pub struct CheckpointTicket(Ticket);
 pub struct RollTicket(Ticket);
@@ -195,6 +201,8 @@ fn actor_resources(
             frontiers,
             #[cfg(test)]
             panic_requested: false,
+            #[cfg(test)]
+            stop_requested: false,
             #[cfg(test)]
             position_busy: None,
             #[cfg(test)]
@@ -680,6 +688,30 @@ impl AppendHandle {
         .await
     }
     #[cfg(test)]
+    pub(crate) fn fixture_retired(&self) -> bool {
+        self.mailbox
+            .get()
+            .0
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .gate
+            == Gate::Retired
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_stop(&self) {
+        let wake = {
+            let mut state = self
+                .mailbox
+                .get()
+                .0
+                .lock()
+                .unwrap_or_else(|e| e.into_inner());
+            state.stop_requested = true;
+            state.actor.take()
+        };
+        wake_terminal(wake);
+    }
+    #[cfg(test)]
     pub(crate) fn fixture_panic(&self) {
         let wake = {
             let mut state = self
@@ -785,7 +817,9 @@ impl AppendHandle {
         binding: Binding,
         deadline: Instant,
     ) -> Result<AppendTicket, (ValidatedNative, AppendError)> {
-        let error = if let Err(e) = self.admission_gate() {
+        let error = if proof.coordinator().is_some() {
+            Some(AppendError::Invalid)
+        } else if let Err(e) = self.admission_gate() {
             Some(e)
         } else if deadline <= Instant::now() {
             Some(AppendError::Expired)
@@ -807,6 +841,60 @@ impl AppendHandle {
             Err((Request::Native { proof, .. }, e)) => Err((proof, e)),
             Err(_) => unreachable!(),
         }
+    }
+    #[allow(clippy::result_large_err)]
+    pub fn qualify_coordinator(
+        &self,
+        native: ValidatedNative,
+    ) -> Result<CpuReceipt, (ValidatedNative, AppendError)> {
+        if let Err(error) = self.scope.check_native_qualification(&self.ctx, &native) {
+            return Err((native, error.into()));
+        }
+        match self.ctx.cpu().submit(
+            &self.ctx,
+            crate::cpu::CpuWork::QualifyCoordinator { native },
+        ) {
+            Ok(receipt) => Ok(receipt),
+            Err((crate::cpu::CpuWork::QualifyCoordinator { native }, error)) => {
+                Err((native, error.into()))
+            }
+            Err(_) => unreachable!(),
+        }
+    }
+    #[allow(clippy::result_large_err)]
+    pub fn submit_coordinator(
+        &self,
+        qualified: crate::cpu::ValidatedCoordinator,
+        binding: Binding,
+        deadline: Instant,
+    ) -> Result<AppendTicket, (ValidatedNative, AppendError)> {
+        let proof = qualified.native;
+        if let Err(error) = self.admission_gate().and_then(|()| {
+            self.scope
+                .check_native(&self.ctx, &proof, &binding)
+                .map_err(AppendError::from)
+        }) {
+            return Err((proof, error));
+        }
+        if deadline <= Instant::now() {
+            return Err((proof, AppendError::Expired));
+        }
+        match self.enqueue(Request::Native {
+            proof,
+            binding,
+            deadline,
+        }) {
+            Ok(ticket) => Ok(AppendTicket(ticket)),
+            Err((Request::Native { proof, .. }, error)) => Err((proof, error)),
+            Err(_) => unreachable!(),
+        }
+    }
+    pub fn coordinator_state(&self) -> Result<CoordinatorStateTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::CoordinatorState)
+            .map(CoordinatorStateTicket)
+            .map_err(|(_, error)| error)
     }
     pub fn flush(&self) -> Result<FlushTicket, AppendError> {
         self.admission_gate()?;
@@ -921,6 +1009,7 @@ impl AppendHandle {
                 kind: match &request {
                     Request::Native { .. } => ReplyKind::Native,
                     Request::Flush => ReplyKind::Flush,
+                    Request::CoordinatorState => ReplyKind::CoordinatorState,
                     Request::Readback(_) | Request::Position(_) => ReplyKind::Readback,
                     Request::Checkpoint(_) => ReplyKind::Checkpoint,
                     Request::Roll(_) => ReplyKind::Roll,
@@ -1027,6 +1116,15 @@ impl Future for AppendTicket {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.poll_reply(cx).map(|r| match r {
             Reply::Native(r) => r,
+            _ => unreachable!(),
+        })
+    }
+}
+impl Future for CoordinatorStateTicket {
+    type Output = Result<crate::coordinator::CommittedState, AppendError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.poll_reply(cx).map(|reply| match reply {
+            Reply::CoordinatorState(result) => result,
             _ => unreachable!(),
         })
     }
@@ -1274,6 +1372,9 @@ impl Drop for MailboxRetirement {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorState => {
+                            Reply::CoordinatorState(Err(AppendError::Offline))
+                        }
                         ReplyKind::Readback => Reply::Readback(Err(AppendError::Offline)),
                         ReplyKind::Checkpoint => Reply::Checkpoint(Err(AppendError::Offline)),
                         ReplyKind::Roll => Reply::Roll(Err(AppendError::Offline)),
@@ -1590,6 +1691,10 @@ impl Driver {
         Ok(())
     }
     fn observe_roll_trigger(&mut self) -> Result<(), AppendError> {
+        if self.core.coordinator.is_some() {
+            return Ok(());
+        }
+
         let row = self
             .core
             .partition
@@ -2019,6 +2124,9 @@ impl Driver {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorState => {
+                            Reply::CoordinatorState(Err(AppendError::Offline))
+                        }
                         ReplyKind::Readback => Reply::Readback(Err(AppendError::Offline)),
                         ReplyKind::Checkpoint => Reply::Checkpoint(Err(AppendError::Offline)),
                         ReplyKind::Roll => Reply::Roll(Err(AppendError::Offline)),
@@ -2060,6 +2168,19 @@ impl Driver {
                 .panic_requested
         {
             panic!("actor fixture during IO");
+        }
+        #[cfg(test)]
+        if !self.closing
+            && self
+                .retirement
+                .mailbox
+                .get()
+                .0
+                .lock()
+                .unwrap_or_else(|e| e.into_inner())
+                .stop_requested
+        {
+            return Poll::Ready(Event::Stop);
         }
         if !self.closing && Pin::new(&mut self.stop).poll(cx).is_ready() {
             return Poll::Ready(Event::Stop);
@@ -2341,6 +2462,18 @@ impl Driver {
                         }
                     }
                 }
+            }
+            Request::CoordinatorState => {
+                let result = if self.closing {
+                    Err(AppendError::Closed)
+                } else {
+                    self.core
+                        .coordinator
+                        .as_ref()
+                        .ok_or(AppendError::Invalid)
+                        .and_then(|owner| owner.committed().map_err(|_| AppendError::Pressure))
+                };
+                self.reply(index, Reply::CoordinatorState(result));
             }
             Request::Native {
                 proof,
@@ -3073,6 +3206,9 @@ impl Driver {
         }
         // Every IO terminal event is consumed before entering Offline; no
         // succeeding group is dispatched and no projected state is replayed.
+        if let Some(owner) = self.core.coordinator.as_mut() {
+            owner.fence();
+        }
         self.core.partition.owner_mut().fence();
         self.set_gate(Gate::Offline);
         self.fail_replies();
@@ -3264,6 +3400,7 @@ impl Driver {
                     native: Some(proof),
                 })),
                 Request::Flush => Reply::Flush(Err(AppendError::Closed)),
+                Request::CoordinatorState => Reply::CoordinatorState(Err(AppendError::Closed)),
                 Request::Readback(_) | Request::Position(_) => {
                     Reply::Readback(Err(AppendError::Closed))
                 }

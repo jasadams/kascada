@@ -59,6 +59,7 @@ impl Owner {
         slot: &Slot,
         receiver: &mut crate::routing::Receiver<128, 32>,
     ) -> Result<(), WorkerError> {
+        #[allow(clippy::large_enum_variant)] // The paid owner future includes this fixed handoff union.
         enum Next {
             Control(Option<Request>),
             Data(Option<crate::routing::Envelope<128>>),

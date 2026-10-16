@@ -1053,12 +1053,20 @@ impl Sql {
     ) -> Result<CommittedCreation, CatalogError> {
         let intent = self.intent(topic, partition, operation)?;
         let p = self.preconditions()?;
+        let (internal, coordinator_buckets): ([u8; 16], u32) =
+            self.conn
+                .query_row("SELECT internal_topic,buckets FROM authority", [], |r| {
+                    Ok((r.get(0)?, r.get(1)?))
+                })?;
+        let internal_topic = TopicId::from_bytes(internal).map_err(|_| CatalogError::Identity)?;
         Ok(CommittedCreation {
             intent,
             root: self.root.try_clone()?,
             fence: self.fence.clone(),
             boot: p.incarnation,
             observed_revision: p.revision,
+            internal_topic,
+            coordinator_buckets,
             _lease: lease,
         })
     }

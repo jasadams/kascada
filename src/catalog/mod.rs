@@ -149,6 +149,8 @@ pub struct CommittedCreation {
     pub(crate) fence: Arc<Fence>,
     pub(crate) boot: u64,
     pub(crate) observed_revision: u64,
+    internal_topic: TopicId,
+    coordinator_buckets: u32,
     pub(crate) _lease: Credits,
 }
 impl CommittedCreation {
@@ -160,6 +162,94 @@ impl CommittedCreation {
             && self.fence.mutations.load(Ordering::Acquire) == 0
             && self.fence.incarnation.load(Ordering::Acquire) == self.boot
             && self.fence.revision.load(Ordering::Acquire) == self.observed_revision
+    }
+}
+/// Immutable catalog role attestation, retained in the exact storage scope.
+/// Only catalog receipt consumption or isolated test authority can mint it.
+pub(crate) struct PartitionRole {
+    fence: Option<Arc<Fence>>,
+    identity: crate::codec::envelope::StorageIdentity,
+    boot: u64,
+    internal: bool,
+    buckets: u32,
+    _credit: Lease,
+}
+impl PartitionRole {
+    pub(crate) fn from_creation(
+        receipt: &CommittedCreation,
+        ctx: &ShardContext,
+    ) -> Result<Self, CatalogError> {
+        if !receipt.current() || receipt.coordinator_buckets == 0 {
+            return Err(CatalogError::Stale);
+        }
+        let credit = ctx
+            .memory()
+            .pool(Pool::Native)
+            .try_reserve(Capacity::new(size_of::<Self>() as u64, 1))?;
+        let identity = receipt.intent.identity;
+        let internal = identity.partition.topic() == receipt.internal_topic;
+        if internal && identity.partition.index() as u32 >= receipt.coordinator_buckets {
+            return Err(CatalogError::Identity);
+        }
+        Ok(Self {
+            fence: Some(receipt.fence.clone()),
+            identity,
+            boot: receipt.boot,
+            internal,
+            buckets: receipt.coordinator_buckets,
+            _credit: credit,
+        })
+    }
+    pub(crate) fn same(&self, other: &Self) -> bool {
+        self.identity == other.identity
+            && self.boot == other.boot
+            && self.internal == other.internal
+            && self.buckets == other.buckets
+            && match (&self.fence, &other.fence) {
+                (Some(a), Some(b)) => Arc::ptr_eq(a, b),
+                (None, None) => true,
+                _ => false,
+            }
+    }
+    pub(crate) fn check(
+        &self,
+        identity: crate::codec::envelope::StorageIdentity,
+        boot: u64,
+    ) -> Result<Option<(u32, u32)>, CatalogError> {
+        if self.identity != identity
+            || self.boot != boot
+            || self.fence.as_ref().is_some_and(|f| {
+                f.closed.load(Ordering::Acquire)
+                    || f.incarnation.load(Ordering::Acquire) != self.boot
+            })
+        {
+            return Err(CatalogError::Stale);
+        }
+        Ok(self
+            .internal
+            .then_some((identity.partition.index() as u32, self.buckets)))
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture(
+        owner: &crate::storage::PartitionOwner,
+        internal: bool,
+        buckets: u32,
+    ) -> Result<Self, CatalogError> {
+        if buckets == 0 || (internal && owner.identity().partition.index() as u32 >= buckets) {
+            return Err(CatalogError::Identity);
+        }
+        Ok(Self {
+            fence: None,
+            identity: owner.identity(),
+            boot: owner.authority().broker_incarnation(),
+            internal,
+            buckets,
+            _credit: owner
+                .context()
+                .memory()
+                .pool(Pool::Native)
+                .try_reserve(Capacity::new(size_of::<Self>() as u64, 1))?,
+        })
     }
 }
 /// Exact Active partition authority recovered only by the catalog worker.

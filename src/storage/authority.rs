@@ -131,6 +131,7 @@ impl EpochGrant {
         {
             return Err(StorageError::Scope);
         }
+        owner.install_catalog_role(r)?;
         use sha2::{Digest, Sha256};
         let mut hash = Sha256::new();
         hash.update(i.operation);

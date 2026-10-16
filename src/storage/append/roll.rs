@@ -159,6 +159,9 @@ impl Core {
         &self,
         operation: [u8; 16],
     ) -> Result<RollCapturePreparation, AppendError> {
+        if self.coordinator.is_some() {
+            return Err(AppendError::Invalid);
+        }
         self.partition.owner().verify_storage()?;
         let previous = self.manifest;
         let state = previous.roll_metadata(self.frontiers.l);
