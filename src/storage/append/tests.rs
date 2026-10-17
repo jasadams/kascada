@@ -72,6 +72,11 @@ pub(crate) fn launch_test(
         output,
         active: true,
     };
+    // Fund both the original work allocation and the small launch wrapper before
+    // pinning: passing the two-group qualification future inline duplicates its
+    // debug-build stack storage through the generic task-launch boundary.
+    let permit = ctx.reserve_task(size_of_val(&work) + 1024).map_err(error)?;
+    let work = Box::pin(work);
     let future = async move {
         *retirement.output.get().result.borrow_mut() = Some(work.await);
         retirement.active = false;
@@ -80,10 +85,8 @@ pub(crate) fn launch_test(
         }
         Ok(())
     };
-    ctx.reserve_task(size_of_val(&future))
-        .map_err(error)?
-        .launch(future)
-        .map_err(|(_, _, e)| error(e))?;
+    assert!(size_of_val(&future) <= 1024);
+    permit.launch(future).map_err(|(_, _, e)| error(e))?;
     Ok(control)
 }
 pub(crate) async fn wait_test(
@@ -131,7 +134,7 @@ pub(crate) async fn prepared(
     }
     unreachable!()
 }
-async fn native(core: &Core, bytes: &[u8]) -> Result<ValidatedNative, WorkerError> {
+pub(super) async fn native(core: &Core, bytes: &[u8]) -> Result<ValidatedNative, WorkerError> {
     let ctx = core.partition.owner().context();
     let mut input =
         OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Ingress), bytes.len()).map_err(error)?;
@@ -160,7 +163,7 @@ async fn native(core: &Core, bytes: &[u8]) -> Result<ValidatedNative, WorkerErro
     }
     unreachable!()
 }
-async fn group(core: &Core) -> Result<Group, WorkerError> {
+pub(super) async fn group(core: &Core) -> Result<Group, WorkerError> {
     for attempt in 0..4 {
         match core.group(None) {
             Ok(g) => return Ok(g),
@@ -172,7 +175,7 @@ async fn group(core: &Core) -> Result<Group, WorkerError> {
     }
     unreachable!()
 }
-async fn sync(
+pub(super) async fn sync(
     core: &mut Core,
     group: Group,
 ) -> Result<(PublishedGroup, AppendPartsCompletion), WorkerError> {
@@ -226,7 +229,7 @@ async fn sync(
     done.result.as_ref().map_err(error)?;
     Ok((publish, done))
 }
-fn record(
+pub(super) fn record(
     core: &mut Core,
     mut p: PublishedGroup,
     done: AppendPartsCompletion,

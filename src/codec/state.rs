@@ -209,6 +209,9 @@ impl<'a> RecordRef<'a> {
             nested: false,
         }
     }
+    pub(crate) fn field_bytes(self) -> &'a [u8] {
+        self.fields
+    }
     pub fn kind(self) -> RecordKind {
         self.kind
     }

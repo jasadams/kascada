@@ -60,6 +60,7 @@ pub struct ValidatedNative {
     limits: NativeLimits,
     owner: OwnerToken,
     scope: Option<crate::storage::AdmissionScope>,
+    coordinator: Option<CommandType>,
     _credit: Lease,
 }
 impl ValidatedNative {
@@ -87,8 +88,19 @@ impl ValidatedNative {
         }
         Ok(())
     }
+    pub(crate) fn coordinator(&self) -> Option<CommandType> {
+        self.coordinator
+    }
     pub fn summary(&self) -> &NativeSummary {
         &self.summary
+    }
+    pub(crate) fn source_range(&self) -> Range<usize> {
+        self.range.clone()
+    }
+    pub(crate) fn source_pin(
+        &self,
+    ) -> Result<(SharedBuffer, Range<usize>), crate::buffer::BufferError> {
+        Ok((self.input.try_clone()?, self.range.clone()))
     }
     pub fn source(&self) -> &[u8] {
         &self.input.as_slice()[self.range.clone()]
@@ -124,6 +136,17 @@ impl ValidatedNative {
         Ok(())
     }
 }
+/// Exact native source qualified as one complete coordinator command.
+/// Construction is private to the bounded CPU worker; it grants no commitment.
+pub struct ValidatedCoordinator {
+    pub(crate) native: ValidatedNative,
+    pub(crate) command_type: CommandType,
+}
+impl ValidatedCoordinator {
+    pub fn command_type(&self) -> CommandType {
+        self.command_type
+    }
+}
 /// Assigned header plus its exact validated source, still speculative. Neither
 /// this capability nor a CPU completion is a synchronized commit receipt.
 pub struct AssignedNative {
@@ -147,6 +170,7 @@ impl AssignedNative {
         self.validated.check(ctx)
     }
 }
+const _: () = assert!(size_of::<ValidatedCoordinator>() <= size_of::<AssignedNative>());
 pub enum CoordinatorDocument {
     Snapshot,
     Command { key_range: Range<usize> },
@@ -183,6 +207,9 @@ pub enum CpuWork {
         input: SharedBuffer,
         range: Range<usize>,
         document: CoordinatorDocument,
+    },
+    QualifyCoordinator {
+        native: ValidatedNative,
     },
     /// CRC-32C of exactly the selected immutable bytes.
     Checksum {
@@ -239,6 +266,7 @@ impl CpuWork {
             | Self::FrameChecksum { input, range, .. } => Some((input, range)),
             Self::FrameGroup { .. } | Self::Checkpoint { .. } | Self::Roll { .. } => None,
             Self::AssignNative { validated, .. } => Some((&validated.input, &validated.range)),
+            Self::QualifyCoordinator { native } => Some((&native.input, &native.range)),
             Self::ValidateState { input, range, .. }
             | Self::ValidateCoordinator { input, range, .. } => Some((input, range)),
         }
@@ -255,6 +283,7 @@ pub struct CpuStats {
 pub enum CpuValue {
     State(std::result::Result<RecordKind, CodecError>),
     Coordinator(std::result::Result<Option<CommandType>, CodecError>),
+    CoordinatorNative(std::result::Result<ValidatedCoordinator, CodecError>),
     Checksum(u32),
     Serialized(OwnedBuffer),
     Digests(Digests),
@@ -497,6 +526,44 @@ impl Job {
                 )?;
                 Ok(Some(*kind))
             }
+            CpuWork::QualifyCoordinator { native } => {
+                let envelope = crate::codec::coordinator::NativeCommandRef::parse(source)?;
+                let key = KeyRef::decode(envelope.key, limits)?;
+                let command = CommandRef::new(envelope.value, limits.bytes)?;
+                if i64::from_be_bytes(source[27..35].try_into().unwrap()) != command.broker_time
+                    || i64::from_be_bytes(source[35..43].try_into().unwrap()) != command.broker_time
+                {
+                    return Err(CodecError::Semantics);
+                }
+                let scope = native.scope().ok_or(CodecError::Identity)?;
+                let (bucket, buckets) = scope
+                    .role()
+                    .map_err(|_| CodecError::Identity)?
+                    .ok_or(CodecError::Identity)?;
+                if let Some(group) = key.group() {
+                    use sha2::Digest;
+                    let hash = sha2::Sha256::digest(group);
+                    if u64::from_be_bytes(hash[..8].try_into().unwrap()) % u64::from(buckets)
+                        != u64::from(bucket)
+                    {
+                        return Err(CodecError::Identity);
+                    }
+                }
+                let mut validator = CommandValidator::new(command, key, limits, scratch)?;
+                loop {
+                    let progress = validator.step(items, bytes)?;
+                    totals.0 += progress.bytes;
+                    totals.1 += progress.items;
+                    if progress.done {
+                        break;
+                    }
+                    totals.2 += 1;
+                    thread::yield_now();
+                }
+                validator.finish()?;
+                self.coordinator_result = Some(Ok(Some(command.command_type)));
+                Ok(None)
+            }
             CpuWork::ValidateCoordinator {
                 document: CoordinatorDocument::Snapshot,
                 ..
@@ -536,7 +603,7 @@ impl Job {
             CpuWork::ValidateState { .. } => {
                 self.state_result = Some(result.map(|kind| kind.expect("typed record")))
             }
-            CpuWork::ValidateCoordinator { .. } => {
+            CpuWork::ValidateCoordinator { .. } | CpuWork::QualifyCoordinator { .. } => {
                 if result.is_err() {
                     self.coordinator_result = Some(result.map(|_| None));
                 } else if self.coordinator_result.is_none() {
@@ -725,6 +792,7 @@ impl Job {
                         | CpuWork::Roll { .. }
                         | CpuWork::ValidateState { .. }
                         | CpuWork::ValidateCoordinator { .. }
+                        | CpuWork::QualifyCoordinator { .. }
                 )
             ) {
                 self.native_records
@@ -746,6 +814,24 @@ impl Job {
                         .take()
                         .expect("terminal coordinator scan"),
                 ),
+                CpuWork::QualifyCoordinator { .. } => {
+                    let result = self
+                        .coordinator_result
+                        .take()
+                        .expect("terminal coordinator qualification");
+                    CpuValue::CoordinatorNative(result.map(|kind| {
+                        let CpuWork::QualifyCoordinator { mut native } = self.work.take().unwrap()
+                        else {
+                            unreachable!()
+                        };
+                        let command_type = kind.expect("command kind");
+                        native.coordinator = Some(command_type);
+                        ValidatedCoordinator {
+                            native,
+                            command_type,
+                        }
+                    }))
+                }
                 CpuWork::Checksum { .. } | CpuWork::FrameChecksum { .. } => {
                     CpuValue::Checksum(self.crc)
                 }
@@ -776,6 +862,7 @@ impl Job {
                             limits,
                             owner: self.completion.get().owner.clone(),
                             scope,
+                            coordinator: None,
                             _credit: self.proof_credit.take().expect("precharged proof"),
                         }
                     }))
@@ -1351,7 +1438,9 @@ impl CpuHandle {
         };
         let document = matches!(
             work,
-            CpuWork::ValidateState { .. } | CpuWork::ValidateCoordinator { .. }
+            CpuWork::ValidateState { .. }
+                | CpuWork::ValidateCoordinator { .. }
+                | CpuWork::QualifyCoordinator { .. }
         );
         if document && shared.step_bytes < 65536 {
             return Err((work, CpuFailure::InvalidInput));
@@ -1371,6 +1460,18 @@ impl CpuHandle {
         } else {
             None
         };
+        if let CpuWork::QualifyCoordinator { native } = &work {
+            if let Err(error) = native.check(ctx) {
+                return Err((work, error));
+            }
+            if length > ctx.config().raw().limits.internal_command_bytes as usize
+                || !matches!(native.scope().map(|scope| scope.role()), Some(Ok(Some(_))))
+            {
+                return Err((work, CpuFailure::InvalidInput));
+            }
+            state_limits.as_mut().unwrap().bytes =
+                ctx.config().raw().limits.internal_command_bytes as usize;
+        }
         let mut key_bytes = 0;
         if let CpuWork::ValidateCoordinator {
             document: CoordinatorDocument::Command { key_range },
@@ -1705,6 +1806,7 @@ impl CpuHandle {
             work,
             CpuWork::ValidateState { .. }
                 | CpuWork::ValidateCoordinator { .. }
+                | CpuWork::QualifyCoordinator { .. }
                 | CpuWork::FrameGroup { .. }
                 | CpuWork::Checkpoint { .. }
                 | CpuWork::Roll { .. }

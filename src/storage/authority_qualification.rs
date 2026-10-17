@@ -136,6 +136,9 @@ pub(crate) async fn issue(
     last: i64,
     recover: bool,
 ) -> Result<(EpochGrant, KnownProducerAuthority), WorkerError> {
+    // This durable fixture issuer is the supplied-authority counterpart of
+    // catalog grant consumption. Never install fixture authority in production.
+    owner.ensure_fixture_role().map_err(error)?;
     let (temp, name) = names(owner);
     let expected = encode(owner, first, last)?;
     // Both grant representations and execution/root pins precede publication.

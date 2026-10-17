@@ -89,6 +89,30 @@ impl FramedGroup {
     }
     /// Assigned immutable native header from the exact completed frame. Command
     /// frames and out-of-range indices have no native header authority.
+    #[cfg(test)]
+    pub(crate) fn replace_native_source_fixture(
+        &mut self,
+        frame: usize,
+        new: ValidatedNative,
+    ) -> ValidatedNative {
+        let Some(FrameInput::Native { validated, .. }) = self
+            .input
+            .plan
+            .frames
+            .get_mut(frame)
+            .and_then(Option::as_mut)
+        else {
+            panic!("native frame")
+        };
+        assert_eq!(validated.source().len(), new.source().len());
+        std::mem::replace(validated, new)
+    }
+    pub(crate) fn native_source(&self, frame_index: usize) -> Option<&ValidatedNative> {
+        match self.input.plan.frames.get(frame_index)?.as_ref()? {
+            FrameInput::Native { validated, .. } => Some(validated),
+            _ => None,
+        }
+    }
     pub(crate) fn native_header(&self, frame_index: usize) -> Option<&[u8; 61]> {
         let plan = &self.input.plan;
         if !matches!(

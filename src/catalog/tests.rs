@@ -53,7 +53,11 @@ where
 {
     let config = config.validate().unwrap();
     let options = WorkerOptions {
-        driver: DriverMode::Polling,
+        driver: if std::env::var("KASCADA_TEST_DRIVER").as_deref() == Ok("native") {
+            DriverMode::Native
+        } else {
+            DriverMode::Polling
+        },
         startup_policy: StartupPolicy::Fail,
         affinity: None,
         cpu_policy: CpuPolicy::AllowSharing,
@@ -1621,6 +1625,18 @@ fn catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_
         let (root, io, mut c, v) = start(&ctx, &path, format()).await?;
         let expected = v.preconditions();
         drop(v);
+        let v = view(
+            call(
+                &c,
+                Command::CreateTopic {
+                    expected,
+                    definition: definition("producer-user", 55, 5, 1),
+                },
+            )
+            .await?,
+        );
+        let expected = v.preconditions();
+        drop(v);
         let CatalogResult::ProducerRange(range) = call(
             &c,
             Command::ReserveProducerIds {
@@ -1643,9 +1659,9 @@ fn catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_
             &c,
             Command::RecoverCreation {
                 expected,
-                topic: TopicId::new(44).unwrap(),
+                topic: TopicId::new(55).unwrap(),
                 partition: 0,
-                operation: [1; 16],
+                operation: [5; 16],
             },
         )
         .await?
@@ -1754,15 +1770,21 @@ fn catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_
             if closed {
                 c.close();
             }
-            let rejected = handle
-                .submit(
-                    proof(&ctx, &handle, pid, epoch, sequence).await?,
-                    binding.clone(),
-                    Instant::now() + WAIT,
-                )
-                .map_err(|(_, e)| error(e))?
-                .await
-                .expect_err("authority refusal");
+            let rejected = handle.submit(
+                proof(&ctx, &handle, pid, epoch, sequence).await?,
+                binding.clone(),
+                Instant::now() + WAIT,
+            );
+            let rejected = match rejected {
+                Ok(ticket) => ticket.await.expect_err("authority refusal"),
+                Err((proof, error)) => {
+                    assert!(closed, "only catalog closure may refuse before membership");
+                    crate::storage::append::AppendRejection {
+                        error,
+                        native: Some(proof),
+                    }
+                }
+            };
             match (pid, closed) {
                 (_, true) => assert!(matches!(
                     rejected.error,
@@ -1782,6 +1804,256 @@ fn catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_
         }
         drop(handle);
         drop(c);
+        Ok(())
+    });
+}
+
+#[test]
+fn coordinator_catalog_role_consumption_fences_supplied_owner_and_preexisting_proof() {
+    coordinator_catalog_role_consumption(false);
+}
+#[test]
+fn coordinator_catalog_role_credit_pressure_preserves_receipt_and_retry() {
+    coordinator_catalog_role_consumption(true);
+}
+fn coordinator_catalog_role_consumption(exhaust_role_credit: bool) {
+    let f = Fixture::new();
+    f.run(move |ctx, path| async move {
+        let (root, io, c, v) = start(
+            &ctx,
+            &path,
+            OpenMode::Format {
+                identity: identity(),
+                internal_topic: definition("__coordinator", 44, 1, 1),
+            },
+        )
+        .await?;
+        let expected = v.preconditions();
+        drop(v);
+        let CatalogResult::Creation(mut receipt) = call(
+            &c,
+            Command::RecoverCreation {
+                expected,
+                topic: TopicId::new(44).unwrap(),
+                partition: 0,
+                operation: [1; 16],
+            },
+        )
+        .await?
+        else {
+            panic!()
+        };
+        let intent = *receipt.intent();
+        let binding = Binding {
+            partition: intent.identity.partition,
+            owner: ctx.token(),
+            assignment: AssignmentGeneration::new(1).unwrap(),
+            config: intent.config_revision,
+            epoch: intent.creation_epoch,
+        };
+        let authority = AuthorityInput::new(
+            root.identity(),
+            intent.identity,
+            binding.assignment,
+            binding.config,
+            binding.epoch,
+            intent.catalog_revision,
+            expected.incarnation,
+            intent.operation,
+            AuthorityLifecycle::Preparing,
+        )
+        .map_err(error)?;
+        let mut routes = crate::routing::Partitions::<1>::new(&ctx).map_err(error)?;
+        routes.insert(&ctx, binding.clone()).map_err(error)?;
+        let owner = PartitionOwner::bind(
+            &ctx,
+            root.try_clone().map_err(error)?,
+            routes
+                .claim_storage(&ctx, binding.partition)
+                .map_err(error)?,
+            authority,
+            TopicLimits {
+                native_bytes: 1048576,
+                expanded_bytes: 16777216,
+                records: 65536,
+            },
+        )
+        .map_err(error)?;
+        assert!(owner.coordinator_role().is_err());
+        if exhaust_role_credit {
+            let namespace = || {
+                let mut entries: Vec<_> = std::fs::read_dir(&path)
+                    .unwrap()
+                    .map(|entry| entry.unwrap().file_name())
+                    .collect();
+                entries.sort();
+                entries
+            };
+            let before = namespace();
+            let fence = std::sync::Arc::as_ptr(&receipt.fence);
+            let observed_revision = receipt.observed_revision;
+            let budget = ctx.memory().pool(Pool::Native);
+            let held = budget
+                .try_reserve(Capacity::new(budget.limit().bytes - budget.used().bytes, 0))
+                .map_err(error)?;
+            assert!(matches!(
+                owner.install_catalog_role(&receipt),
+                Err(crate::storage::StorageError::Pressure(_))
+            ));
+            let (returned, refusal) = match CreationGrant::from_catalog(&ctx, &owner, receipt) {
+                Ok(_) => panic!("unfunded catalog role accepted"),
+                Err(refusal) => refusal,
+            };
+            assert!(matches!(
+                refusal,
+                crate::storage::creation::CreationError::Pressure(_)
+            ));
+            assert_eq!(std::sync::Arc::as_ptr(&returned.fence), fence);
+            assert_eq!(returned.observed_revision, observed_revision);
+            assert_eq!(returned.intent().identity, intent.identity);
+            assert_eq!(returned.intent().operation, intent.operation);
+            assert!(returned.root.same_root(&root));
+            assert!(returned.current());
+            assert!(owner.coordinator_role().is_err());
+            assert_eq!(namespace(), before);
+            receipt = returned;
+            drop(held);
+            // Retry consumes the exact returned receipt after role credit is available.
+            owner.install_catalog_role(&receipt).map_err(error)?;
+            assert_eq!(owner.coordinator_role().map_err(error)?, Some((0, 1)));
+            assert_eq!(namespace(), before);
+        }
+        let bytes = include_bytes!("../../tools/codec-fixtures/vectors/java-none.batch");
+        let mut input =
+            crate::buffer::OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Ingress), bytes.len())
+                .map_err(error)?;
+        input.as_mut_slice().copy_from_slice(bytes);
+        let input = input
+            .try_share(ctx.memory().pool(Pool::Ingress))
+            .map_err(|(_, e)| error(e))?;
+        let result = owner
+            .validate_native(input, 0..bytes.len())
+            .map_err(|(_, _, e)| error(e))?
+            .await
+            .into_value(&ctx)
+            .map_err(error)?;
+        let crate::cpu::CpuValue::Native(Ok(proof)) = result else {
+            panic!()
+        };
+        assert!(owner.check_native(&proof, &binding).is_err());
+        owner.install_catalog_role(&receipt).map_err(error)?;
+        owner.install_catalog_role(&receipt).map_err(error)?;
+        assert_eq!(owner.coordinator_role().map_err(error)?, Some((0, 1)));
+        let original = receipt.internal_topic;
+        receipt.internal_topic = TopicId::new(999).unwrap();
+        assert!(owner.install_catalog_role(&receipt).is_err());
+        receipt.internal_topic = original;
+        let grant =
+            CreationGrant::from_catalog(&ctx, &owner, receipt).map_err(|(_, e)| error(e))?;
+        assert!(owner.check_native(&proof, &binding).is_err());
+        drop(proof);
+        let response = owner
+            .prepare_empty(grant, &io)
+            .map_err(|(_, _, e)| error(e))?
+            .execute();
+        let prepared = response
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(|e| error(e.error))?;
+        drop(response);
+        let evidence = *prepared.evidence();
+        let v = view(
+            call(
+                &c,
+                Command::RecordPrepared {
+                    expected,
+                    operation: [6; 16],
+                    evidence,
+                },
+            )
+            .await?,
+        );
+        let current = v.preconditions();
+        drop(v);
+        let v = view(
+            call(
+                &c,
+                Command::ActivateTopic {
+                    expected: current,
+                    topic: TopicId::new(44).unwrap(),
+                    operation: [7; 16],
+                    receipts: vec![evidence],
+                },
+            )
+            .await?,
+        );
+        let current = v.preconditions();
+        drop(v);
+        drop(prepared);
+        drop(routes);
+        let CatalogResult::Storage(storage) = call(
+            &c,
+            Command::RecoverStorage {
+                expected: current,
+                topic: TopicId::new(44).unwrap(),
+                partition: 0,
+                operation: [1; 16],
+            },
+        )
+        .await?
+        else {
+            panic!()
+        };
+        let binding = Binding {
+            partition: intent.identity.partition,
+            owner: ctx.token(),
+            assignment: AssignmentGeneration::new(2).unwrap(),
+            config: intent.config_revision,
+            epoch: storage.epoch(),
+        };
+        let authority = AuthorityInput::new(
+            root.identity(),
+            intent.identity,
+            binding.assignment,
+            binding.config,
+            binding.epoch,
+            intent.catalog_revision,
+            current.incarnation,
+            intent.operation,
+            AuthorityLifecycle::Active,
+        )
+        .map_err(error)?;
+        let mut routes = crate::routing::Partitions::<1>::new(&ctx).map_err(error)?;
+        routes.insert(&ctx, binding.clone()).map_err(error)?;
+        let recovered_owner = PartitionOwner::bind(
+            &ctx,
+            root.try_clone().map_err(error)?,
+            routes
+                .claim_storage(&ctx, binding.partition)
+                .map_err(error)?,
+            authority,
+            TopicLimits {
+                native_bytes: 1048576,
+                expanded_bytes: 16777216,
+                records: 65536,
+            },
+        )
+        .map_err(error)?;
+        assert!(recovered_owner.coordinator_role().is_err());
+        let epoch = crate::storage::authority::EpochGrant::catalog(&recovered_owner, storage)
+            .map_err(error)?;
+        assert_eq!(
+            recovered_owner.coordinator_role().map_err(error)?,
+            Some((0, 1))
+        );
+        drop(epoch);
+        drop(recovered_owner);
+        drop(routes);
+        drop(c);
+        drop(root);
+        drop(io);
         Ok(())
     });
 }

@@ -18,6 +18,7 @@ struct State {
     entry_waiter: Option<Waker>,
     release_waiter: Option<Waker>,
     error: Option<i32>,
+    injected_sync_error: Option<i32>,
     first_write: Option<super::super::transfer_tests::Script>,
     trace: Option<super::super::transfer_tests::Trace>,
     boundaries: [Option<Instant>; 5],
@@ -36,6 +37,7 @@ impl SyncGate {
                 entry_waiter: None,
                 release_waiter: None,
                 error: None,
+                injected_sync_error: None,
                 first_write: None,
                 trace: None,
                 boundaries: [None; 5],
@@ -43,6 +45,12 @@ impl SyncGate {
         )
         .map(Self)
         .map_err(|(_, e)| e.into())
+    }
+    pub(crate) fn inject_sync_error(&self, code: i32) {
+        self.0.get().lock().unwrap().injected_sync_error = Some(code);
+    }
+    pub(super) fn take_sync_error(&self) -> Option<i32> {
+        self.0.get().lock().unwrap().injected_sync_error.take()
     }
     pub(crate) fn hold_before_write(&self) {
         self.0.get().lock().unwrap().hold_before_write = true;

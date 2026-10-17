@@ -108,6 +108,13 @@ impl CreationGrant {
         if !valid {
             return Err((receipt, CreationError::Binding));
         }
+        if let Err(error) = owner.install_catalog_role(&receipt) {
+            let error = match error {
+                super::StorageError::Pressure(error) => CreationError::Pressure(error),
+                _ => CreationError::Binding,
+            };
+            return Err((receipt, error));
+        }
         let representation = match ctx
             .memory()
             .pool(crate::resources::Pool::Native)
@@ -215,7 +222,7 @@ pub(crate) mod qualification {
         identity::{BrokerUuid, ClusterId, DirectoryId, PartitionId, TopicId},
         io::{IoAdapter, IoError, publication::PublicationPolicy},
         resources::{Capacity, Pool},
-        storage::{PartitionOwner, Phase},
+        storage::{PartitionOwner, Phase, StorageError},
     };
     use std::{mem::size_of, rc::Rc};
     // Default fixture identity only; every issuer derives its own complete key.
@@ -394,6 +401,10 @@ pub(crate) mod qualification {
         intent: CreationIntent,
     ) -> Result<Draft, CreationError> {
         intent.validate()?;
+        owner.ensure_fixture_role().map_err(|error| match error {
+            StorageError::Pressure(error) => CreationError::Pressure(error),
+            _ => CreationError::Binding,
+        })?;
         ctx.validate(&owner.binding().owner)
             .map_err(|_| CreationError::Binding)?;
         root.validate(ctx)?;
@@ -730,7 +741,35 @@ pub(crate) mod tests {
             + 'static,
         U: Future<Output = Result<(), WorkerError>> + 'static,
     {
-        check_owner_set(path, fixture, config, false, partition, check);
+        check_owner_set(path, fixture, config, false, partition, WAIT, check);
+    }
+    /// Finite qualification deadline for a bounded full-state matrix. Ordinary
+    /// fixtures retain their existing deadline; production runtime is unchanged.
+    pub(crate) fn check_with_timeout<F, U>(path: &Path, timeout: Duration, check: F)
+    where
+        F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
+            + Send
+            + Sync
+            + 'static,
+        U: Future<Output = Result<(), WorkerError>> + 'static,
+    {
+        check_owner_set(
+            path,
+            FixtureOwner {
+                boot: 1,
+                epoch: 7,
+                assignment: 1,
+                shard: 0,
+            },
+            BrokerConfig {
+                shards: 2,
+                ..Default::default()
+            },
+            false,
+            0,
+            timeout,
+            check,
+        );
     }
     /// Both owners run concurrently in one Foundation with distinct partitions and a shared broker root.
     pub(crate) fn check_on_owners<F, U>(path: &Path, config: BrokerConfig, check: F)
@@ -752,6 +791,7 @@ pub(crate) mod tests {
             config,
             true,
             0,
+            WAIT,
             check,
         );
     }
@@ -761,6 +801,7 @@ pub(crate) mod tests {
         config: BrokerConfig,
         all: bool,
         partition: u32,
+        timeout: Duration,
         check: F,
     ) where
         F: Fn(ShardContext, Rc<IoAdapter>, RootLease, PartitionOwner, CreationIntent) -> U
@@ -806,7 +847,7 @@ pub(crate) mod tests {
                 if all || ctx.shard() == shard {
                     let io = IoAdapter::new(&ctx).map_err(error)?;
                     let root = if all && ctx.shard() != 0 {
-                        let deadline = std::time::Instant::now() + WAIT;
+                        let deadline = std::time::Instant::now() + timeout;
                         loop {
                             let result = root_rx.lock().unwrap().try_recv();
                             match result {
@@ -886,8 +927,8 @@ pub(crate) mod tests {
             }
         })
         .unwrap();
-        let done: Vec<_> = (0..expected).map(|_| rx.recv_timeout(WAIT)).collect();
-        let report = f.drain(WAIT).unwrap();
+        let done: Vec<_> = (0..expected).map(|_| rx.recv_timeout(timeout)).collect();
+        let report = f.drain(timeout).unwrap();
         assert!(report.failure.is_none(), "{:?}", report.failure);
         for result in done {
             result.unwrap();
