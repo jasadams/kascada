@@ -255,6 +255,10 @@ simplification queue retains precedence; recovery children are listed in the
 | [KAS-65](https://trakkt.app/issues/KAS-65) | Implement durable classic JoinGroup and SyncGroup generations | KAS-26 | KAS-64 |
 | [KAS-66](https://trakkt.app/issues/KAS-66) | Complete group liveness, managed commits and durable offset expiration | KAS-26 | KAS-65 |
 
+KAS-62 current [integrated acceptance map](evidence/kas-62/README.md) reconciles merged
+KAS-77–79 evidence; fixture authority and the historical unknown Polling timeout
+remain explicit. KAS-63 snapshots and KAS-64 protocol qualification remain downstream.
+
 The current machine-readable [remaining-work plan](evidence/l2/remaining-work-plan.json)
 contains full approved issue descriptions and exact blocking relations, including
 recovery and evidence tasks. [remaining-work-tracker.json](evidence/l2/remaining-work-tracker.json)
