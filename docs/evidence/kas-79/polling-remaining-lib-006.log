@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::reconciliation_custody::tests::retained_reopen_refuses_missing_replacement_links_and_qualified_byte_damage ...
+thread 'kascada-shard-0' (622732) has overflowed its stack
+fatal runtime error: stack overflow, aborting

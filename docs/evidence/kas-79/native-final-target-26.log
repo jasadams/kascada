@@ -1,0 +1,11 @@
+
+running 7 tests
+test affinity_requires_exact_distinct_allowed_owner_assignments ... ok
+test defaults_and_explicit_sharing_preserve_shard_count ... ok
+test fractional_and_ancestor_limits_are_not_rounded_up ... ok
+test maximal_integer_ratios_have_no_float_or_multiplication_overflow ... ok
+test per_thread_affinity_applies_and_reads_back_without_changing_parent ... ok
+test real_linux_discovery_is_a_valid_visible_snapshot ... ok
+test unknown_and_invalid_environment_never_become_unlimited ... ok
+
+test result: ok. 7 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

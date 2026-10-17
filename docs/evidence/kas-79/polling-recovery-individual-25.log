@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::retained_prefix_deletion_and_expired_checkpoint_do_not_resurrect_producers ...
+thread 'kascada-shard-0' (577912) has overflowed its stack
+fatal runtime error: stack overflow, aborting

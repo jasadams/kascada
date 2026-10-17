@@ -102,6 +102,7 @@ pub(crate) struct NonservingReplay {
     pub(super) checkpoint: QualifiedSnapshot,
     pub(super) workspace: ReplayWorkspace,
     pub(super) history: Option<Box<super::append::RecoveredHistory>>,
+    pub(super) coordinator: Option<crate::coordinator::owner::Owner>,
     resume: Option<roll_resume::ResumeFacts>,
     pub(super) active_facts: Option<([u8; 160], [u8; 104], crate::codec::framing_scan::FramingEnd)>,
     pub(super) _credit: Lease,
@@ -241,12 +242,14 @@ pub(crate) fn replay_stable<'a>(
     let work = run(owner, io, directory, origin, None, ReplayMode::Ordinary);
     let credit = pool
         .try_reserve(Capacity::new(
-            (size_of_val(&work) + size_of::<Lease>()) as u64,
+            (size_of_val(&work) + size_of::<Pin<Box<()>>>() + size_of::<Lease>()) as u64,
             1,
         ))
         .map_err(refused)?;
+    // Match synchronized recovery: the paid session frame stays outside caller
+    // futures, preventing its layout from multiplying through generic roots.
     Ok(PaidRun {
-        work,
+        work: Box::pin(work),
         _credit: credit,
     })
 }
@@ -365,6 +368,11 @@ async fn run(
     sync: Option<SyncPath<'_>>,
     mode: ReplayMode,
 ) -> Result<NonservingReplay> {
+    // Isolated supplied-authority fixtures must opt into their explicit test role.
+    #[cfg(test)]
+    owner
+        .ensure_fixture_role()
+        .map_err(|_| RecoveryError::Refused)?;
     let ctx = owner.context().clone();
     let mut custody = ReconciliationCustody::prepare(owner, io.clone(), directory, 645)
         .map_err(|r| refused(r.error))?;
@@ -556,6 +564,21 @@ async fn run(
     {
         return Err(RecoveryError::Refused);
     }
+    let coordinator = custody
+        .owner()
+        .coordinator_role()
+        .map_err(|_| RecoveryError::Refused)?
+        .is_some();
+    if coordinator
+        && (anchor.l != 0
+            || anchor.c != 0
+            || source.generation != 1
+            || source.group_sequence != 0
+            || source.byte_position != 160
+            || pending.is_some())
+    {
+        return Err(RecoveryError::Refused);
+    }
     // State, inventory and exact CP have qualified. Reconcile opaque extents
     // before opening a source, preserving the five-slot descriptor bound. Full
     // source-chain replay below still gates every usable result.
@@ -569,6 +592,9 @@ async fn run(
         origin.broker_time,
     )
     .map_err(refused)?;
+    if coordinator {
+        replay.enable_coordinator().map_err(refused)?;
+    }
     // Only Stable synchronization opts into the declared append-crash model.
     if sync.is_some() {
         if !resume_absent {
@@ -620,6 +646,7 @@ async fn run(
     replay.workspace().map_err(refused)?;
     let active_facts = replay.take_active_facts();
     let history = replay.take_writer_history();
+    let coordinator = replay.take_coordinator().map_err(refused)?;
     drop(replay);
     if existing_successor {
         keys.push(custody.import_next()?.await?);
@@ -651,6 +678,7 @@ async fn run(
         workspace,
         active_facts,
         history,
+        coordinator,
         resume: pending.map(|pending| roll_resume::ResumeFacts {
             pending,
             existing: existing_successor,

@@ -1,0 +1,65 @@
+{
+  "artifact": "/tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "9f36c2a39a23cf2eba18b39e0a82f929b788683faa5a6ad8dfa151bce2671462",
+  "results": [
+    {
+      "driver": "polling",
+      "filter": "replay_scope",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 565 filtered out; finished in 0.01s"
+      ],
+      "log": "docs/evidence/kas-79/polling-scope-repair.log"
+    },
+    {
+      "driver": "polling",
+      "filter": "storage::source_replay::",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 0.12s"
+      ],
+      "log": "docs/evidence/kas-79/polling-source-repair.log"
+    },
+    {
+      "driver": "polling",
+      "filter": "storage::recovery::tests::",
+      "exit": -6,
+      "summary": [],
+      "log": "docs/evidence/kas-79/polling-recovery-repair.log"
+    },
+    {
+      "driver": "native",
+      "filter": "coordinator_recovery",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 554 filtered out; finished in 8.77s"
+      ],
+      "log": "docs/evidence/kas-79/native-coordinator-repair.log"
+    },
+    {
+      "driver": "native",
+      "filter": "replay_scope",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 565 filtered out; finished in 0.01s"
+      ],
+      "log": "docs/evidence/kas-79/native-scope-repair.log"
+    },
+    {
+      "driver": "native",
+      "filter": "storage::source_replay::",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 0.18s"
+      ],
+      "log": "docs/evidence/kas-79/native-source-repair.log"
+    },
+    {
+      "driver": "native",
+      "filter": "storage::recovery::tests::",
+      "exit": -6,
+      "summary": [],
+      "log": "docs/evidence/kas-79/native-recovery-repair.log"
+    }
+  ]
+}

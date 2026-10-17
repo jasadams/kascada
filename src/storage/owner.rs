@@ -122,15 +122,108 @@ struct ScopeBacking {
 /// root through CPU execution, abandoned interest and retained proof retirement.
 pub struct AdmissionScope {
     backing: LeasedArc<ScopeBacking>,
-    operation: Option<Admission<2>>,
+    operation: Option<AcceptedOperation>,
+}
+enum AcceptedOperation {
+    Unique(Admission<2>),
+    Replay {
+        state: Box<ReplayAdmission>,
+        _credit: Lease,
+    },
+}
+struct ReplayAdmission {
+    root: LeasedArc<Admission<2>>,
+    _bytes: Option<Admission<1>>,
+}
+impl ReplayAdmission {
+    fn layout_charge() -> Capacity {
+        Capacity::new(
+            (size_of::<Self>() + size_of::<Box<Self>>() + size_of::<Lease>()) as u64,
+            1,
+        )
+    }
+    fn prepare(
+        ctx: &ShardContext,
+        root: LeasedArc<Admission<2>>,
+        bytes: Option<Admission<1>>,
+    ) -> Result<AcceptedOperation, ReserveError> {
+        let credit = ctx
+            .memory()
+            .pool(Pool::Checkpoint)
+            .try_reserve(Self::layout_charge())?;
+        let layout = std::alloc::Layout::new::<Self>();
+        // SAFETY: the exact nonzero backing and its external owner are precharged.
+        let pointer = unsafe { std::alloc::alloc(layout) }.cast::<Self>();
+        if pointer.is_null() {
+            return Err(ReserveError::Exhausted);
+        }
+        // SAFETY: uniquely owned aligned backing is initialized exactly once;
+        // the box drops/deallocates before the following external layout credit.
+        let state = unsafe {
+            pointer.write(Self {
+                root,
+                _bytes: bytes,
+            });
+            Box::from_raw(pointer)
+        };
+        Ok(AcceptedOperation::Replay {
+            state,
+            _credit: credit,
+        })
+    }
 }
 impl AdmissionScope {
-    pub(crate) fn for_work(&self, ctx: &ShardContext, length: usize) -> Result<Self, ReserveError> {
-        let bytes = (length as u64)
+    fn work_bytes(ctx: &ShardContext, length: usize) -> Result<u64, ReserveError> {
+        (length as u64)
             .checked_add(size_of::<crate::cpu::AssignedNative>() as u64)
             .and_then(|n| n.checked_add(size_of::<AdmissionScope>() as u64))
             .and_then(|n| n.checked_add(ctx.config().raw().limits.terminal_reserve_bytes))
+            .ok_or(ReserveError::Impossible)
+    }
+    pub(crate) fn is_replay(&self) -> bool {
+        matches!(self.operation, Some(AcceptedOperation::Replay { .. }))
+    }
+    fn into_replay(mut self, ctx: &ShardContext) -> Result<Self, ReserveError> {
+        let Some(AcceptedOperation::Unique(admission)) = self.operation.take() else {
+            return Err(ReserveError::Impossible);
+        };
+        let root = LeasedArc::try_new(ctx.memory().pool(Pool::Checkpoint), admission)
+            .map_err(|(_, error)| error)?;
+        self.operation = Some(ReplayAdmission::prepare(ctx, root, None)?);
+        Ok(self)
+    }
+    /// Read-only subwork shares one accepted recovery operation, while every
+    /// retained proof still carries its complete partition-first byte admission.
+    pub(crate) fn for_replay_work(
+        &self,
+        ctx: &ShardContext,
+        length: usize,
+    ) -> Result<Self, ReserveError> {
+        let Some(AcceptedOperation::Replay { state, .. }) = self.operation.as_ref() else {
+            return Err(ReserveError::Impossible);
+        };
+        let bytes = Self::work_bytes(ctx, length)?
+            .checked_add(ReplayAdmission::layout_charge().bytes)
             .ok_or(ReserveError::Impossible)?;
+        let credit = Admission::try_acquire(
+            self.backing.get().route.budget(),
+            Capacity::new(bytes, 0),
+            [(ctx.memory().pool(Pool::Native), Capacity::new(bytes, 1))],
+        )?;
+        Ok(Self {
+            backing: self.backing.try_clone()?,
+            operation: Some(ReplayAdmission::prepare(
+                ctx,
+                state.root.try_clone()?,
+                Some(credit),
+            )?),
+        })
+    }
+    pub(crate) fn for_work(&self, ctx: &ShardContext, length: usize) -> Result<Self, ReserveError> {
+        if self.is_replay() {
+            return Err(ReserveError::Impossible);
+        }
+        let bytes = Self::work_bytes(ctx, length)?;
         let operation = Admission::try_acquire(
             self.backing.get().route.budget(),
             Capacity::new(bytes, 1),
@@ -141,7 +234,7 @@ impl AdmissionScope {
         )?;
         Ok(Self {
             backing: self.backing.try_clone()?,
-            operation: Some(operation),
+            operation: Some(AcceptedOperation::Unique(operation)),
         })
     }
     fn verify(&self, ctx: &ShardContext) -> Result<(), CpuFailure> {
@@ -355,6 +448,11 @@ impl PartitionOwner {
         self.scope.verify(&self.ctx).map_err(StorageError::Cpu)?;
         self.scope
             .for_work(&self.ctx, bytes)
+            .map_err(StorageError::Pressure)
+    }
+    pub(crate) fn admit_replay(&self) -> Result<AdmissionScope, StorageError> {
+        self.admit_storage(0)?
+            .into_replay(&self.ctx)
             .map_err(StorageError::Pressure)
     }
     pub(crate) fn verify_storage(&self) -> Result<(), StorageError> {
@@ -577,3 +675,6 @@ impl Drop for PartitionOwner {
             .store(true, Ordering::Release);
     }
 }
+
+#[cfg(test)]
+mod replay_tests;

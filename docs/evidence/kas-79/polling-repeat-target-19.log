@@ -1,0 +1,9 @@
+
+running 5 tests
+test bounded_planning_and_refusal_preserve_inputs_and_output ... ok
+test coordinator_snapshot_is_preserved_in_bounded_direct_copies ... ok
+test empty_checkpoint_and_fresh_authority_match_independent_literals ... ok
+test pending_roll_and_multiple_inventory_entries_are_complete ... ok
+test populated_checkpoint_serializes_every_typed_field_and_five_wrap_retries ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

@@ -1,0 +1,40 @@
+warning: Missing auto-load script at offset 0 in section .debug_gdb_scripts
+of file /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027.
+Use `info auto-load python-scripts [REGEXP]' to list them.
+[Thread debugging using libthread_db enabled]
+Using host libthread_db library "/lib64/libthread_db.so.1".
+
+running 1 test
+test storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge ... [New Thread 0x7ffff7c5b6c0 (LWP 626293)]
+[New Thread 0x7ffff7a5a6c0 (LWP 626294)]
+[New Thread 0x7ffff78596c0 (LWP 626295)]
+[New Thread 0x7ffff76586c0 (LWP 626296)]
+[New Thread 0x7ffff74576c0 (LWP 626297)]
+[New Thread 0x7ffff72566c0 (LWP 626298)]
+
+Thread 4 "kascada-shard-0" received signal SIGSEGV, Segmentation fault.
+[Switching to Thread 0x7ffff78596c0 (LWP 626295)]
+0x0000555558067d01 in kascada::storage::source_replay::{impl#1}::run_group_inner::{async_fn#0} () at src/storage/source_replay.rs:522
+522	    async fn run_group_inner(&mut self) -> Result<Option<SourcePosition>> {
+#0  0x0000555558067d01 in kascada::storage::source_replay::{impl#1}::run_group_inner::{async_fn#0} () at src/storage/source_replay.rs:522
+#1  0x000055555806ff3a in kascada::storage::source_replay::{impl#1}::run_group::{async_fn#0} () at src/storage/source_replay.rs:514
+#2  0x0000555558126901 in kascada::storage::source_replay::{impl#0}::poll<kascada::storage::source_replay::{impl#1}::run_group::{async_fn_env#0}> (self=..., cx=0x7ffff7718ab0) at src/storage/source_replay.rs:52
+#3  0x0000555558c60166 in kascada::storage::reconciliation_custody::{impl#6}::run::{async_fn#0} () at src/storage/reconciliation_custody.rs:1282
+#4  0x0000555558ca5e81 in kascada::storage::reconciliation_custody::{impl#4}::poll<kascada::storage::reconciliation_custody::{impl#6}::run::{async_fn_env#0}> (self=..., cx=0x7ffff7718ab0) at src/storage/reconciliation_custody.rs:1093
+#5  0x0000555557ddba3a in kascada::storage::reconciliation_custody::tests::retained_inputs::{async_fn#0} () at src/storage/reconciliation_custody/tests.rs:1146
+#6  0x0000555557d7bf07 in kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block#0} () at src/storage/reconciliation_custody/tests.rs:1404
+#7  0x000055555748592b in kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}> () at src/storage/creation.rs:922
+#8  0x0000555556ed5020 in kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block_env#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>> () at src/runtime.rs:634
+0 0x7ffff7659de8 0 kascada::storage::source_replay::{impl#1}::run_group_inner::{async_fn#0}
+1 0x7ffff7675df0 114696 kascada::storage::source_replay::{impl#1}::run_group::{async_fn#0}
+2 0x7ffff7677ae0 7408 kascada::storage::source_replay::{impl#0}::poll<kascada::storage::source_replay::{impl#1}::run_group::{async_fn_env#0}>
+3 0x7ffff7677b20 64 kascada::storage::reconciliation_custody::{impl#6}::run::{async_fn#0}
+4 0x7ffff768c250 83760 kascada::storage::reconciliation_custody::{impl#4}::poll<kascada::storage::reconciliation_custody::{impl#6}::run::{async_fn_env#0}>
+5 0x7ffff768c290 64 kascada::storage::reconciliation_custody::tests::retained_inputs::{async_fn#0}
+6 0x7ffff76a9d50 121536 kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block#0}
+7 0x7ffff76c21d0 99456 kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>
+8 0x7ffff76d8d80 93104 kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure#0}<kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block_env#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>>
+9 0x7ffff76d8dc0 64 core::ops::function::FnOnce::call_once<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block_env#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>>, ()>
+10 0x7ffff76d8e00 64 core::panic::unwind_safe::{impl#23}::call_once<core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>, kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block_env#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>>>
+11 0x7ffff76d8e30 48 std::panicking::catch_unwind::do_call<core::panic::unwind_safe::AssertUnwindSafe<kascada::runtime::caught_pinned::{async_fn#0}::{closure#0}::{closure_env#0}<kascada::storage::creation::tests::check_owner_set::{closure#0}::{async_block_env#0}<kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure_env#0}, kascada::storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge::{closure#0}::{async_block_env#0}>>>, core::task::poll::Poll<core::result::Result<(), kascada::runtime::WorkerError>>>
+12 0x7ffff76d8ea0 112 __rust_try

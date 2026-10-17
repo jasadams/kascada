@@ -190,8 +190,41 @@ fn exercise(case: Case) {
                     },
                 )
                 .map_err(error)?;
-            let accepted = owner.admit_storage(0).map_err(error)?;
+            let accepted = owner.admit_replay().map_err(error)?;
             assert!(accepted.same(&reader.scope));
+            let closing_proof = if case == Case::Closing {
+                let mut bytes =
+                    include_bytes!("../../../tools/codec-fixtures/vectors/java-none.batch")
+                        .to_vec();
+                bytes[12..16].copy_from_slice(&7i32.to_be_bytes());
+                let mut input =
+                    OwnedBuffer::try_zeroed(ctx.memory().pool(Pool::Checkpoint), bytes.len())
+                        .map_err(error)?;
+                input.as_mut_slice().copy_from_slice(&bytes);
+                let input = input
+                    .try_share(ctx.memory().pool(Pool::Checkpoint))
+                    .map_err(|(_, e)| error(e))?;
+                let scope = accepted.for_replay_work(&ctx, bytes.len()).map_err(error)?;
+                let receipt = ctx
+                    .cpu()
+                    .submit(
+                        &ctx,
+                        CpuWork::ValidateNative {
+                            input,
+                            range: 0..bytes.len(),
+                            mode: crate::codec::native::NativeMode::Stored,
+                            scope: Some(scope),
+                        },
+                    )
+                    .map_err(|(_, e)| error(e))?;
+                let CpuValue::Native(Ok(proof)) = receipt.await.into_value(&ctx).map_err(error)?
+                else {
+                    return Err(error("Closing Stored proof fixture"));
+                };
+                Some(proof)
+            } else {
+                None
+            };
             settle(&ctx).await?;
             let mut retained_descriptors = None;
             if case == Case::Pressure {
@@ -301,6 +334,26 @@ fn exercise(case: Case) {
                         assert!(ctx.is_closing());
                         // Exact route remains accepted; subsequent new read may refuse.
                         accepted.validate_accepted(&ctx).map_err(error)?;
+                        assert!(accepted.validate(&ctx).is_err());
+                        assert!(owner.admit_storage(0).is_err());
+                        let proof = closing_proof.as_ref().unwrap();
+                        let (input, range) = proof.source_pin().map_err(error)?;
+                        proof.check_stored(&ctx, &accepted, &input).map_err(error)?;
+                        let scope = accepted
+                            .for_replay_work(&ctx, input.as_slice().len())
+                            .map_err(error)?;
+                        assert!(matches!(
+                            ctx.cpu().submit(
+                                &ctx,
+                                CpuWork::ValidateNative {
+                                    input,
+                                    range,
+                                    mode: crate::codec::native::NativeMode::Stored,
+                                    scope: Some(scope)
+                                }
+                            ),
+                            Err((_, CpuFailure::Closed))
+                        ));
                         assert!(matches!(future.await, Err(ReplayError::Io(_))));
                     } else {
                         assert!(

@@ -13,7 +13,7 @@ use crate::{
 fn error(e: impl std::fmt::Debug) -> WorkerError {
     WorkerError(format!("{e:?}"))
 }
-fn fixture(name: &str) -> Vec<u8> {
+pub(super) fn fixture(name: &str) -> Vec<u8> {
     let text = std::fs::read_to_string(format!(
         "{}/tests/fixtures/storage-v1/{name}.hex",
         env!("CARGO_MANIFEST_DIR")
@@ -27,10 +27,10 @@ fn fixture(name: &str) -> Vec<u8> {
         .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
         .collect()
 }
-fn native(name: &str) -> Vec<u8> {
+pub(super) fn native(name: &str) -> Vec<u8> {
     envelope(&fixture(&format!("{name}-key")), &fixture(name))
 }
-fn envelope(key: &[u8], value: &[u8]) -> Vec<u8> {
+pub(super) fn envelope(key: &[u8], value: &[u8]) -> Vec<u8> {
     let time = CommandRef::new(value, Limits::default().bytes)
         .unwrap()
         .broker_time;
@@ -42,7 +42,7 @@ fn envelope(key: &[u8], value: &[u8]) -> Vec<u8> {
     out[17..21].copy_from_slice(&crc.to_be_bytes());
     out
 }
-async fn qualified(
+pub(super) async fn qualified(
     ctx: &crate::runtime::ShardContext,
     handle: &AppendHandle,
     bytes: &[u8],
@@ -308,7 +308,7 @@ fn rewrite_record(
     }
     out
 }
-fn vector(group: &[u8], parts: &[i32], version: u64, operation: u64) -> Vec<u8> {
+pub(super) fn vector(group: &[u8], parts: &[i32], version: u64, operation: u64) -> Vec<u8> {
     use crate::codec::state::{RecordKind, ValueRef};
     let value = fixture("coordinator-standalone-vector");
     let command = CommandRef::new(&value, Limits::default().bytes).unwrap();
@@ -352,7 +352,7 @@ fn vector(group: &[u8], parts: &[i32], version: u64, operation: u64) -> Vec<u8> 
     key.extend(group_bytes);
     envelope(&key, &command)
 }
-fn topic() -> [u8; 16] {
+pub(super) fn topic() -> [u8; 16] {
     let value = fixture("coordinator-standalone-vector");
     let command = CommandRef::new(&value, Limits::default().bytes).unwrap();
     let crate::codec::state::ValueRef::Uuid(topic) = command
@@ -367,7 +367,7 @@ fn topic() -> [u8; 16] {
     };
     topic
 }
-fn fence_for(topic: [u8; 16]) -> Vec<u8> {
+pub(super) fn fence_for(topic: [u8; 16]) -> Vec<u8> {
     let mut value = fixture("coordinator-topic-fence");
     let command = CommandRef::new(&value, Limits::default().bytes).unwrap();
     let entry = command.entries().next().unwrap().unwrap();

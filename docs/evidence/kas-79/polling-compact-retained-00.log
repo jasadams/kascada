@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge ...
+thread 'kascada-shard-0' (642332) has overflowed its stack
+fatal runtime error: stack overflow, aborting

@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::artifacts::artifact_ceiling_and_nonregular_aliases_refuse_without_fallback_or_mutation ...
+thread 'kascada-shard-0' (578025) has overflowed its stack
+fatal runtime error: stack overflow, aborting

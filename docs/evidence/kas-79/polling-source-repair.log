@@ -1,0 +1,12 @@
+
+running 8 tests
+test storage::source_replay::failure_tests::accepted_metadata_await_refuses_exact_scope_fence ... ok
+test storage::source_replay::failure_tests::closing_retains_accepted_scope_and_drains_metadata_before_new_read_refusal ... ok
+test storage::source_replay::failure_tests::dropped_reader_interest_retains_accepted_metadata_until_actual_join ... ok
+test storage::source_replay::failure_tests::full_native_pre_read_admission_refuses_sticky_and_refunds ... ok
+test storage::source_replay::tests::complete_read_checks_and_semantic_replay_reject_original_file_damage ... ok
+test storage::source_replay::tests::content_bearing_active_source_is_valid_without_sealed_terminal_claim ... ok
+test storage::source_replay::tests::original_owned_files_replay_both_codecs_and_compare_real_retained_checkpoint ... ok
+test storage::source_replay::tests::stored_cpu_proof_rejects_identical_copy_and_producer_or_shifted_range ... ok
+
+test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 0.12s

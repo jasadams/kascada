@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::artifacts::opaque_foreign_orphan_and_interrupted_images_remain_accounted_across_restarts ...
+thread 'kascada-shard-0' (578079) has overflowed its stack
+fatal runtime error: stack overflow, aborting

@@ -607,17 +607,10 @@ impl Core<CanonicalCustody> {
             .ok_or(AppendError::Damage)?
             .into_live(&partition)
             .await?;
-        let coordinator = if partition.owner().coordinator_role()?.is_some() {
-            if anchor.c != 0 {
-                return Err(AppendError::Damage);
-            }
-            Some(
-                crate::coordinator::owner::Owner::prepare(&ctx)
-                    .map_err(|_| AppendError::Pressure)?,
-            )
-        } else {
-            None
-        };
+        let coordinator = replay.coordinator;
+        if partition.owner().coordinator_role()?.is_some() != coordinator.is_some() {
+            return Err(AppendError::Damage);
+        }
         Ok(Self {
             partition,
             manifest,
@@ -1813,6 +1806,8 @@ pub(crate) use checkpoint::PublicationFixture as CheckpointPublicationFixture;
 #[cfg(test)]
 mod history_tests;
 
+#[cfg(test)]
+mod coordinator_recovery_tests;
 #[cfg(test)]
 mod coordinator_tests;
 

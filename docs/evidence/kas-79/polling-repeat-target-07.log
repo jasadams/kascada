@@ -1,0 +1,9 @@
+
+running 5 tests
+test held_worker_full_queue_and_concurrent_close_drain_then_join ... ok
+test helper_cannot_join_itself_but_supervisor_can_join_it ... ok
+test job_panic_is_recorded_without_detaching_or_losing_queued_work ... ok
+test last_external_drop_joins_and_zero_pool_refuses_owned_job ... ok
+test saturated_and_closed_blocking_opcodes_complete_without_owner_spin ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

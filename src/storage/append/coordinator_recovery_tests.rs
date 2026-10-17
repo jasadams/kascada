@@ -1,0 +1,401 @@
+//! Real canonical files and child-process SIGKILL, with independent host oracle.
+use super::{
+    coordinator_tests::{fence_for, native, qualified, topic, vector},
+    tests::{launch_test, prepared, wait_test},
+    *,
+};
+use crate::{
+    runtime::WorkerError,
+    storage::{
+        authority::qualification,
+        creation::tests::{Fixture, check},
+    },
+};
+use std::{
+    io::{BufRead, Write},
+    os::unix::process::ExitStatusExt,
+    path::{Path, PathBuf},
+    process::{Child, Command, Stdio},
+    sync::mpsc,
+    time::Duration,
+};
+const WAIT: Duration = Duration::from_secs(30);
+const DIRECTORY: &str = "topic-02020202020202020202020202020202-partition-0000000000";
+const CHILD: &str = "storage::append::coordinator_recovery_tests::coordinator_recovery_child";
+const ENV: &str = "KASCADA_COORDINATOR_RECOVERY_ROOT";
+fn error(e: impl std::fmt::Debug) -> WorkerError {
+    WorkerError(format!("{e:?}"))
+}
+fn commands() -> Vec<Vec<u8>> {
+    let mut out: Vec<_> = [
+        "issued",
+        "completed",
+        "offset-commit",
+        "terminal",
+        "old-admitted-commit",
+        "offset-expiry",
+        "offset-recreate",
+        "issued-again",
+        "deleted",
+        "standalone-vector",
+    ]
+    .iter()
+    .map(|n| native(&format!("coordinator-{n}")))
+    .collect();
+    // Retain all committed history beyond the disposable 128 recent descriptors.
+    // The third TopicId keeps these updates independent of the later topic fence.
+    for version in 0..130 {
+        out.push(vector(b"long", &[1, 2], version, 3000 + version));
+    }
+    out.push(fence_for(topic()));
+    out
+}
+#[test]
+fn coordinator_recovery_child() {
+    let Some(path) = std::env::var_os(ENV) else {
+        return;
+    };
+    let path = PathBuf::from(path);
+    let (tx, rx) = mpsc::sync_channel(1);
+    let notifier = std::thread::spawn(move || {
+        let observation: String = rx.recv_timeout(WAIT).unwrap();
+        std::fs::write(path.join("live.txt"), observation).unwrap();
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "COORDINATOR_READY").unwrap();
+        out.flush().unwrap();
+    });
+    let path = PathBuf::from(std::env::var_os(ENV).unwrap());
+    check(&path, 1, 7, 1, move |ctx, io, root, owner, intent| {
+        let tx = tx.clone();
+        async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                qualification::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let binding = partition.owner().binding().clone();
+                let handle = AppendHandle::start(partition, io.clone())
+                    .await
+                    .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                for bytes in commands() {
+                    let proof = qualified(&ctx, &handle, &bytes).await?;
+                    handle
+                        .submit_coordinator(proof, binding.clone(), Instant::now() + WAIT)
+                        .map_err(|(_, e)| error(e))?
+                        .await
+                        .map_err(|e| error(e.error))?;
+                }
+                let state = handle
+                    .coordinator_state()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!(state.version(), 141);
+                assert!(matches!(
+                    handle.checkpoint([99; 16]).map_err(error)?.await,
+                    Err(AppendError::Invalid)
+                ));
+                assert!(matches!(
+                    handle.roll([98; 16]).map_err(error)?.await,
+                    Err(AppendError::Invalid)
+                ));
+                tx.try_send(state.fixture_observation()).map_err(error)?;
+                std::future::pending::<()>().await;
+                drop((state, handle, root, io));
+                Ok(())
+            })?;
+            wait_test(task).await
+        }
+    });
+    notifier.join().unwrap();
+}
+struct ChildGuard(Child);
+impl Drop for ChildGuard {
+    fn drop(&mut self) {
+        let _ = self.0.kill();
+        let _ = self.0.wait();
+    }
+}
+fn kill_fixture() -> Fixture {
+    let fixture = Fixture::new();
+    let mut child = ChildGuard(
+        Command::new(std::env::current_exe().unwrap())
+            .args(["--exact", CHILD, "--nocapture", "--test-threads=1"])
+            .env(ENV, &fixture.0)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap(),
+    );
+    let output = child.0.stdout.take().unwrap();
+    let (tx, rx) = mpsc::sync_channel(1);
+    let reader = std::thread::spawn(move || {
+        for line in std::io::BufReader::new(output).lines().take(64) {
+            if line.unwrap().contains("COORDINATOR_READY") {
+                tx.try_send(()).unwrap();
+                return;
+            }
+        }
+    });
+    rx.recv_timeout(WAIT)
+        .expect("child canonical coordinator stage");
+    child.0.kill().unwrap();
+    assert_eq!(child.0.wait().unwrap().signal(), Some(libc::SIGKILL));
+    reader.join().unwrap();
+    fixture
+}
+fn restart(path: &Path, should_pass: bool) -> Option<String> {
+    restart_mode(path, should_pass, 0, false, 1)
+}
+fn restart_mode(
+    path: &Path,
+    should_pass: bool,
+    cancel: u8,
+    pressure: bool,
+    buckets: u32,
+) -> Option<String> {
+    let observation = std::sync::Arc::new(std::sync::Mutex::new(None));
+    let result_observation = observation.clone();
+    check(path, 1, 7, 1, move |ctx, io, root, owner, _| {
+        let observation = observation.clone();
+        async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, buckets).map_err(error)?;
+                let grants = qualification::issue(&ctx, &io, &owner, 42, 46, true).await?;
+                let r = io.root_directory(&root).map_err(error)?;
+                let rd = r
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(r);
+                let r = io
+                    .open_descendant_directory(&rd, &[DIRECTORY])
+                    .map_err(error)?;
+                let dir = r
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(r);
+                let pool = ctx.memory().pool(Pool::Coordinator).clone();
+                let baseline = pool.used();
+                let hold = if pressure {
+                    let limit = pool.limit();
+                    Some(
+                        pool.try_reserve(crate::resources::Capacity::new(
+                            limit.bytes - baseline.bytes,
+                            limit.items - baseline.items,
+                        ))
+                        .map_err(error)?,
+                    )
+                } else {
+                    None
+                };
+                crate::storage::source_replay::COORDINATOR_PAUSE.with(|value| value.set(cancel));
+                let work = AppendHandle::recover(
+                    owner,
+                    io.clone(),
+                    &rd,
+                    &[DIRECTORY],
+                    &dir,
+                    RecoveryOrigin {
+                        epoch: 7,
+                        broker_time: 0,
+                    },
+                    grants,
+                );
+                let result = if cancel == 0 {
+                    work.await
+                } else {
+                    use std::future::Future;
+                    let mut work = Box::pin(work);
+                    std::future::poll_fn(|cx| {
+                        assert!(
+                            work.as_mut().poll(cx).is_pending(),
+                            "recovery escaped before cancellation stage"
+                        );
+                        if crate::storage::source_replay::COORDINATOR_PAUSE
+                            .with(|v| v.get() == cancel + 2)
+                        {
+                            std::task::Poll::Ready(())
+                        } else {
+                            std::task::Poll::Pending
+                        }
+                    })
+                    .await;
+                    drop(work);
+                    crate::storage::source_replay::COORDINATOR_PAUSE.with(|v| v.set(0));
+                    let deadline = Instant::now() + WAIT;
+                    while pool.used() != baseline {
+                        assert!(
+                            Instant::now() < deadline,
+                            "cancelled coordinator credits did not retire"
+                        );
+                        ctx.reap_bounded().map_err(error)?;
+                        yield_turn().await;
+                    }
+                    for count in [
+                        crate::resources::Count::Groups,
+                        crate::resources::Count::Members,
+                        crate::resources::Count::Offsets,
+                    ] {
+                        assert_eq!(ctx.counts().budget(count).used().items, 0);
+                    }
+                    return Ok(());
+                };
+                drop(hold);
+                if pressure {
+                    assert!(matches!(result, Err(AppendError::Pressure)));
+                }
+                if !should_pass {
+                    assert!(result.is_err(), "invalid required history went online");
+                    return Ok(());
+                }
+                let handle = result.map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let state = handle
+                    .coordinator_state()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!(state.version(), 141);
+                // Host receives observer bytes only after the runtime has retired.
+                let observed = state.fixture_observation();
+                *observation.lock().unwrap() = Some(observed);
+                drop((state, handle, dir, rd, root, io));
+                Ok(())
+            })?;
+            wait_test(task).await
+        }
+    });
+    result_observation.lock().unwrap().take()
+}
+#[test]
+fn coordinator_recovery_actual_sigkill_genesis_history_and_independent_oracle() {
+    let fixture = kill_fixture();
+    let recovered = restart(&fixture.0, true).unwrap();
+    let live = std::fs::read_to_string(fixture.0.join("live.txt")).unwrap();
+    assert_eq!(live, recovered);
+    std::fs::write(fixture.0.join("recovered.txt"), recovered).unwrap();
+    let output = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_recovery_oracle.py"
+        ))
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    eprintln!("{}", String::from_utf8_lossy(&output.stdout));
+}
+
+fn rewrite(fixture: &Fixture, mode: &str) {
+    let path = fixture
+        .0
+        .join(DIRECTORY)
+        .join("segment-0000000000000001.log");
+    let result = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_recovery_oracle.py"
+        ))
+        .arg("--rewrite")
+        .arg(path)
+        .arg(mode)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+#[test]
+fn coordinator_recovery_unsupported_required_history_keeps_owner_offline() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "unsupported");
+    restart(&fixture.0, false);
+}
+#[test]
+fn coordinator_recovery_malformed_required_history_keeps_owner_offline() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "malformed");
+    restart(&fixture.0, false);
+}
+#[test]
+fn coordinator_recovery_impossible_required_history_keeps_owner_offline() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "impossible");
+    restart(&fixture.0, false);
+}
+#[test]
+fn coordinator_recovery_native_crc_fault_keeps_owner_offline() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "corrupt-native");
+    restart(&fixture.0, false);
+}
+#[test]
+fn coordinator_recovery_valid_unsealed_tail_is_discarded() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "tail");
+    let expected = std::fs::read_to_string(fixture.0.join("live.txt")).unwrap();
+    assert_eq!(restart(&fixture.0, true).unwrap(), expected);
+}
+#[test]
+fn coordinator_recovery_full32_retained_proofs_apply_only_after_seal() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "full32");
+    let actual = restart(&fixture.0, true).unwrap();
+    assert!(actual.starts_with("V 141\n"));
+    // Reframing changes real fence coordinates, so compare via fresh disk model.
+    std::fs::write(fixture.0.join("recovered.txt"), &actual).unwrap();
+    let result = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_recovery_oracle.py"
+        ))
+        .arg("--reframed")
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+}
+
+#[test]
+fn coordinator_recovery_cancel_full32_proofs_returns_all_coordinator_credits() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "full32");
+    restart_mode(&fixture.0, false, 1, false, 1);
+}
+#[test]
+fn coordinator_recovery_cancel_partially_applied_seal_returns_all_coordinator_credits() {
+    let fixture = kill_fixture();
+    rewrite(&fixture, "full32");
+    restart_mode(&fixture.0, false, 2, false, 1);
+}
+#[test]
+fn coordinator_recovery_pressure_refuses_without_serving() {
+    let fixture = kill_fixture();
+    restart_mode(&fixture.0, false, 0, true, 1);
+}
+#[test]
+fn coordinator_recovery_wrong_bucket_authority_refuses() {
+    let fixture = kill_fixture();
+    restart_mode(&fixture.0, false, 0, false, 2);
+}

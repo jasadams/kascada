@@ -1,0 +1,14 @@
+
+running 10 tests
+test accepted_future_panic_is_unknown_and_never_a_retryable_rejection ... ok
+test bounded_mailbox_returns_no_admission_without_losing_the_envelope ... ok
+test cancellation_expiry_stale_versions_and_partition_pressure_run_no_handler ... ok
+test configured_factory_bounds_and_invalid_ranges_fail_before_any_dispatch ... ok
+test duplicate_destinations_are_rejected_before_dispatch_or_execution ... ok
+test maximum_fanout_preflights_one_shared_megabyte_and_reconciles_all_credit ... ok
+test original_busy_envelope_is_retried_before_acceptance_without_duplicate_preparation ... ok
+test retired_inventory_keeps_partition_identity_and_quota_until_accepted_completion ... ok
+test single_receipt_waiter_parks_and_drop_releases_its_slot ... ok
+test two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.03s

@@ -1,4 +1,5 @@
 //! Original-file replay facts. No physical import, resume or Serving authority.
+mod coordinator;
 use super::{
     AdmissionScope, PartitionOwner, StorageError, reducer::ReducerError,
     replay_workspace::ReplayWorkspace, segment_inventory::StoredFile,
@@ -16,6 +17,7 @@ use crate::{
     resources::{Capacity, Lease, Pool, ReserveError},
     runtime::ShardContext,
 };
+use coordinator::CoordinatorReplay;
 use std::{
     future::Future,
     mem::size_of,
@@ -50,12 +52,15 @@ impl<F: Future> Future for PaidRun<F> {
         unsafe { self.map_unchecked_mut(|s| &mut s.work) }.poll(cx)
     }
 }
-fn paid<F: Future>(pool: &crate::resources::Budget, work: F) -> Result<PaidRun<F>> {
+fn paid<F: Future>(pool: &crate::resources::Budget, work: F) -> Result<PaidRun<Pin<Box<F>>>> {
+    let bytes = size_of::<F>()
+        .checked_add(size_of::<PaidRun<Pin<Box<F>>>>())
+        .ok_or(ReplayError::Damage)?;
     let credit = pool
-        .try_reserve(Capacity::new(size_of::<PaidRun<F>>() as u64, 1))
+        .try_reserve(Capacity::new(bytes as u64, 1))
         .map_err(ReplayError::Pressure)?;
     Ok(PaidRun {
-        work,
+        work: Box::pin(work),
         _credit: credit,
     })
 }
@@ -112,6 +117,7 @@ pub(crate) struct SourceReplay<'w> {
     writer_history: Option<Box<super::append::RecoveredHistory>>,
     active_facts: Option<([u8; 160], [u8; 104], FramingEnd)>,
     historical_group: Option<super::replay_group::GroupReplay>,
+    coordinator: Option<CoordinatorReplay>,
     _representation: Lease,
 }
 impl<'w> SourceReplay<'w> {
@@ -144,7 +150,7 @@ impl<'w> SourceReplay<'w> {
         Ok(Self {
             ctx,
             io,
-            scope: owner.admit_storage(0).map_err(ReplayError::Ownership)?,
+            scope: owner.admit_replay().map_err(ReplayError::Ownership)?,
             workspace,
             source: None,
             previous: None,
@@ -159,6 +165,7 @@ impl<'w> SourceReplay<'w> {
             active_facts: None,
             writer_history: None,
             historical_group: None,
+            coordinator: None,
             _representation: representation,
         })
     }
@@ -192,7 +199,7 @@ impl<'w> SourceReplay<'w> {
             ))
             .map_err(ReplayError::Pressure)?;
         Ok(Self {
-            scope: owner.admit_storage(0).map_err(ReplayError::Ownership)?,
+            scope: owner.admit_replay().map_err(ReplayError::Ownership)?,
             ctx,
             io,
             workspace,
@@ -215,6 +222,7 @@ impl<'w> SourceReplay<'w> {
             active_facts: None,
             writer_history: None,
             historical_group: None,
+            coordinator: None,
             _representation: representation,
         })
     }
@@ -252,7 +260,7 @@ impl<'w> SourceReplay<'w> {
             ))
             .map_err(ReplayError::Pressure)?;
         Ok(Self {
-            scope: owner.admit_storage(0).map_err(ReplayError::Ownership)?,
+            scope: owner.admit_replay().map_err(ReplayError::Ownership)?,
             ctx,
             io,
             workspace,
@@ -269,8 +277,19 @@ impl<'w> SourceReplay<'w> {
             writer_history: history,
             active_facts: None,
             historical_group: None,
+            coordinator: None,
             _representation: representation,
         })
+    }
+    pub(super) fn enable_coordinator(&mut self) -> Result<()> {
+        self.coordinator = Some(CoordinatorReplay::prepare(&self.ctx)?);
+        Ok(())
+    }
+    pub(super) fn take_coordinator(&mut self) -> Result<Option<crate::coordinator::owner::Owner>> {
+        self.coordinator
+            .take()
+            .map(CoordinatorReplay::finish)
+            .transpose()
     }
     pub(super) fn allow_crash_tail(&mut self) {
         self.crash_tail = true;
@@ -327,6 +346,9 @@ impl<'w> SourceReplay<'w> {
         let anchor = self.workspace.anchor().map_err(ReplayError::Reducer)?;
         if anchor.c != end.anchor.c || anchor.leader_epoch != end.anchor.leader_epoch {
             return Err(ReplayError::Damage);
+        }
+        if let Some(coordinator) = self.coordinator.as_mut() {
+            coordinator.discard_tail().await;
         }
         let source = self.source.take().ok_or(ReplayError::Damage)?;
         self.active_facts = Some((
@@ -728,7 +750,7 @@ impl<'w> SourceReplay<'w> {
                         mode: crate::codec::native::NativeMode::Stored,
                         scope: Some(
                             self.scope
-                                .for_work(&self.ctx, payload.as_slice().len())
+                                .for_replay_work(&self.ctx, payload.as_slice().len())
                                 .map_err(ReplayError::Pressure)?,
                         ),
                     };
@@ -762,6 +784,9 @@ impl<'w> SourceReplay<'w> {
                         self.workspace
                             .native(proof.summary())
                             .map_err(ReplayError::Reducer)?;
+                    }
+                    if let Some(coordinator) = self.coordinator.as_mut() {
+                        coordinator.native(&self.ctx, proof, header.ordinal).await?;
                     }
                 }
                 FrameKind::PartitionCommand => {
@@ -804,6 +829,11 @@ impl<'w> SourceReplay<'w> {
                         if anchor.c != seal.next_c || anchor.leader_epoch != seal.leader_epoch {
                             return Err(ReplayError::Damage);
                         }
+                    }
+                    if let Some(coordinator) = self.coordinator.as_mut() {
+                        coordinator
+                            .seal(&self.ctx, source.expected.generation, seal)
+                            .await?;
                     }
                     if let Some(history) = self.writer_history.as_mut() {
                         history
@@ -899,3 +929,8 @@ pub(super) async fn turn() {
 mod failure_tests;
 #[cfg(test)]
 pub(crate) mod tests;
+
+#[cfg(test)]
+thread_local! {
+    pub(crate) static COORDINATOR_PAUSE: std::cell::Cell<u8> = const { std::cell::Cell::new(0) };
+}
