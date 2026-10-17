@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::complete_active_group_with_unknown_prior_reply_is_adopted_and_read_back_exactly ...
+thread 'kascada-shard-0' (578272) has overflowed its stack
+fatal runtime error: stack overflow, aborting

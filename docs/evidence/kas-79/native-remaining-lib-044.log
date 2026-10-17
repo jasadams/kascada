@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::roll_resume::tests::ordinary_resume_postpublication_cancel_and_pressure_fence_and_preserve_retryable_pairs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.15s

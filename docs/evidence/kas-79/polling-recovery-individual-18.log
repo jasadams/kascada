@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::long_required_history_recovers_below_cached_handle_limit_and_retires_on_drop ...
+thread 'kascada-shard-0' (577745) has overflowed its stack
+fatal runtime error: stack overflow, aborting

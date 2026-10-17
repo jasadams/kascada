@@ -1,0 +1,17 @@
+
+running 13 tests
+test bounded_stop_slots_and_task_handles_reject_pressure_and_reuse_dropped_slots ... ok
+test child_future_destructor_panic_does_not_skip_other_admitted_children ... ok
+test child_panic_closes_global_admission_and_drains_stop_woken_siblings ... ok
+test close_wakes_root_and_every_polled_child_stop_waiter ... ok
+test drain_timeout_keeps_ownership_until_accepted_child_finishes ... ok
+test every_owner_reuses_foundation_budgets_and_tracked_tasks_hold_global_credit ... ok
+test ordinary_root_error_closes_and_drains_the_other_owners_child ... ok
+test oversized_root_future_is_rejected_before_factory_construction ... ok
+test partial_startup_affinity_failure_never_runs_factories_and_can_start_again ... ok
+test root_future_destructor_panic_does_not_cancel_admitted_children ... ok
+test startup_helper_tail_stays_funded_after_runtime_exit_until_actual_helper_join ... ok
+test two_real_owners_keep_non_send_state_and_tasks_on_reported_threads ... ok
+test wrong_shard_and_previous_runtime_tokens_are_rejected_without_reusing_authority ... ok
+
+test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.05s

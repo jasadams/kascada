@@ -1,0 +1,10 @@
+Rust build queue: waiting for the machine build slot. [job 004a6fc04f02]
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018)
+rustc-LLVM ERROR: IO failure on output stream: Disk quota exceeded
+error: could not compile `kascada` (lib test)
+
+Caused by:
+  Disk quota exceeded (os error 122)
+
+Caused by:
+  failed to parse process output: `sccache /home/jason/.rustup/toolchains/1.98.0-x86_64-unknown-linux-gnu/bin/rustc --crate-name kascada --edition=2024 src/lib.rs --error-format=json --json=diagnostic-rendered-ansi,artifacts,future-incompat --emit=dep-info,link -C embed-bitcode=no -C debuginfo=2 --test --check-cfg 'cfg(docsrs,test)' --check-cfg 'cfg(feature, values())' -C metadata=660bc25f5d6d6575 -C extra-filename=-07c43374dd3a3027 --out-dir /tmp/kascada-kas79-target/debug/deps -C linker=clang -L dependency=/tmp/kascada-kas79-target/debug/deps --extern compio=/tmp/kascada-kas79-target/debug/deps/libcompio-2783bb9cdeba0dec.rlib --extern crc32c=/tmp/kascada-kas79-target/debug/deps/libcrc32c-3dbbcac30100917b.rlib --extern futures_util=/tmp/kascada-kas79-target/debug/deps/libfutures_util-7331204bf2b35ab8.rlib --extern libc=/tmp/kascada-kas79-target/debug/deps/liblibc-fa2610aeb8d9a25e.rlib --extern lz4_flex=/tmp/kascada-kas79-target/debug/deps/liblz4_flex-fc7ac9e1a32475da.rlib --extern rusqlite=/tmp/kascada-kas79-target/debug/deps/librusqlite-35fad3db962ae97d.rlib --extern sha2=/tmp/kascada-kas79-target/debug/deps/libsha2-2dd6c406101206ab.rlib --extern xxhash_rust=/tmp/kascada-kas79-target/debug/deps/libxxhash_rust-60147d777d941402.rlib -C link-arg=-fuse-ld=mold -L native=/tmp/kascada-kas79-target/debug/build/libsqlite3-sys-0651e8283d951c0f/out` (exit status: 101)

@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::checkpoint_and_complete_crc_valid_structural_damage_refuse ...
+thread 'kascada-shard-0' (577570) has overflowed its stack
+fatal runtime error: stack overflow, aborting

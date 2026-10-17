@@ -1820,3 +1820,39 @@ fn held_truncation_drop_and_pressure_keep_actual_custody() {
 
 #[path = "artifact_tests.rs"]
 mod artifacts;
+
+#[test]
+fn coordinator_recovery_refuses_checkpoint_anchor_without_snapshot() {
+    let f = fixture("none");
+    check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
+        owner.install_fixture_role(true, 1).map_err(error)?;
+        let receipt = io.root_directory(&root).map_err(error)?;
+        let dir = receipt
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(error)?;
+        drop(receipt);
+        let result = replay_stable(
+            owner,
+            io,
+            &dir,
+            Origin {
+                epoch: 7,
+                broker_time: 0,
+            },
+        )
+        .map_err(error)?
+        .await;
+        assert!(matches!(result, Err(RecoveryError::Refused)));
+        assert_eq!(
+            ctx.counts()
+                .budget(crate::resources::Count::Groups)
+                .used()
+                .items,
+            0
+        );
+        Ok(())
+    });
+}

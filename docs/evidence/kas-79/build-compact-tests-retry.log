@@ -1,0 +1,4 @@
+Rust build queue: waiting for the machine build slot. [job 5017adb3e496]
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 53.99s
+  Executable unittests src/lib.rs (/tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027)

@@ -1,0 +1,2930 @@
+[
+  {
+    "seconds": 35.857,
+    "pid": "745492",
+    "fixture": "/tmp/kascada-bootstrap-743320-55",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745492 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3132 0 0 0 5 1 0 0 20 0 8 0 90640482 561360896 8729 18446744073709551615 94206113744948 94206163031582 140726480354048 0 0 0 0 4096 1088 0 0 0 17 1 0 0 0 0 0 94206163865280 94206163890408 94207092449280 140726480362709 140726480362892 140726480362892 140726480367546 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 36.11,
+    "pid": "745492",
+    "fixture": "/tmp/kascada-bootstrap-743320-55",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745492 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3132 0 0 0 6 2 0 0 20 0 8 0 90640482 561360896 8729 18446744073709551615 94206113744948 94206163031582 140726480354048 0 0 0 0 4096 1088 0 0 0 17 1 0 0 0 0 0 94206163865280 94206163890408 94207092449280 140726480362709 140726480362892 140726480362892 140726480367546 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 36.363,
+    "pid": "745492",
+    "fixture": "/tmp/kascada-bootstrap-743320-55",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745492 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3132 0 0 0 7 2 0 0 20 0 8 0 90640482 561360896 8729 18446744073709551615 94206113744948 94206163031582 140726480354048 0 0 0 0 4096 1088 0 0 0 17 1 0 0 0 0 0 94206163865280 94206163890408 94207092449280 140726480362709 140726480362892 140726480362892 140726480367546 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 36.616,
+    "pid": "745492",
+    "fixture": "/tmp/kascada-bootstrap-743320-55",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745492 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3132 0 0 0 8 2 0 0 20 0 8 0 90640482 561360896 8729 18446744073709551615 94206113744948 94206163031582 140726480354048 0 0 0 0 4096 1088 0 0 0 17 1 0 0 0 0 0 94206163865280 94206163890408 94207092449280 140726480362709 140726480362892 140726480362892 140726480367546 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 36.869,
+    "pid": "745492",
+    "fixture": "/tmp/kascada-bootstrap-743320-55",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745492 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3138 0 0 0 19 4 0 0 20 0 8 0 90640482 561360896 8793 18446744073709551615 94206113744948 94206163031582 140726480354048 0 0 0 0 4096 1088 0 0 0 17 1 0 0 0 0 0 94206163865280 94206163890408 94207092449280 140726480362709 140726480362892 140726480362892 140726480367546 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 3,
+          "state": {
+            "high_water": 3,
+            "l": 0,
+            "active": 3,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 3,
+                "terminal_c": 15,
+                "end": 12200,
+                "sequence": 6
+              },
+              {
+                "generation": 3,
+                "base": 15,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-55/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 37.122,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.72265625,
+      3.9345703125,
+      4.34765625
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 1373 0 0 0 0 0 0 0 20 0 8 0 90640624 550973440 6703 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": []
+  },
+  {
+    "seconds": 37.373,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.66455078125,
+      3.8857421875,
+      4.32958984375
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3108 0 0 0 14 3 0 0 20 0 8 0 90640624 561360896 8698 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 37.627,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.66455078125,
+      3.8857421875,
+      4.32958984375
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3108 0 0 0 31 5 0 0 20 0 8 0 90640624 561360896 8698 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 37.881,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.66455078125,
+      3.8857421875,
+      4.32958984375
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3108 0 0 0 48 7 0 0 20 0 8 0 90640624 561360896 8698 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 38.133,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.66455078125,
+      3.8857421875,
+      4.32958984375
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3108 0 0 0 65 10 0 0 20 0 8 0 90640624 561360896 8698 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 38.386,
+    "pid": "745542",
+    "fixture": "/tmp/kascada-bootstrap-743320-56",
+    "loadavg": [
+      1.66455078125,
+      3.8857421875,
+      4.32958984375
+    ],
+    "process": "745542 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 3111 0 0 0 85 13 0 0 20 0 8 0 90640624 561360896 8730 18446744073709551615 94638735382580 94638784669214 140732535510576 0 0 0 0 4096 1088 0 0 0 17 2 0 0 0 0 0 94638785502912 94638785528040 94639141937152 140732535516337 140732535516520 140732535516520 140732535521210 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 5,
+          "state": {
+            "high_water": 4,
+            "l": 0,
+            "active": 3,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 3,
+                "terminal_c": 3,
+                "end": 2872,
+                "sequence": 3
+              },
+              {
+                "generation": 3,
+                "base": 3,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 4,
+            "checkpoint_c": 3,
+            "checkpoint_sequence": 3,
+            "checkpoint_position": 2872,
+            "checkpoint_sha256": "9a1a9a62e8b60913430062469d62469bb6c394638fd21a52e3da8aa9787df12a"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-56/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 43.904,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2814 0 0 0 3 1 0 0 20 0 8 0 90641293 561360896 8251 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 44.156,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2814 0 0 0 5 1 0 0 20 0 8 0 90641293 561360896 8251 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 44.409,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2814 0 0 0 6 1 0 0 20 0 8 0 90641293 561360896 8251 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 44.662,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2814 0 0 0 8 1 0 0 20 0 8 0 90641293 561360896 8251 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 44.916,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2814 0 0 0 17 2 0 0 20 0 8 0 90641293 561360896 8251 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 45.169,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2829 0 0 0 18 3 0 0 20 0 8 0 90641293 561360896 8315 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 45.422,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2970 0 0 0 25 3 0 0 20 0 8 0 90641293 561360896 8475 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 45.675,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2970 0 0 0 26 3 0 0 20 0 8 0 90641293 561360896 8475 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 45.928,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2970 0 0 0 34 5 0 0 20 0 8 0 90641293 561360896 8475 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  },
+  {
+    "seconds": 46.181,
+    "pid": "745898",
+    "fixture": "/tmp/kascada-bootstrap-743320-61",
+    "loadavg": [
+      1.85205078125,
+      3.8876953125,
+      4.32763671875
+    ],
+    "process": "745898 (kascada-07c4337) S 743320 743288 743288 0 -1 4194304 2970 0 0 0 36 5 0 0 20 0 8 0 90641293 561360896 8475 18446744073709551615 94757102733364 94757152019998 140735645463568 0 0 0 0 4096 1088 0 0 0 17 6 0 0 0 0 0 94757152853696 94757152878824 94757773836288 140735645469861 140735645470044 140735645470044 140735645474746 0\n",
+    "states": [
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "00000000000000000000000000000037",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 1,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+          }
+        }
+      },
+      {
+        "path": "/tmp/kascada-bootstrap-743320-61/topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+        "decoded": {
+          "identities": [
+            "0000000000000000000000000000000b",
+            "0000000000000000000000000000002c",
+            "00000000000000000000000000000016",
+            "00000000000000000000000000000021"
+          ],
+          "partition": 0,
+          "revision": 1,
+          "state": {
+            "high_water": 2,
+            "l": 0,
+            "active": 1,
+            "inventory": [
+              {
+                "generation": 1,
+                "base": 0,
+                "status": 2,
+                "terminal_c": -1,
+                "end": 0,
+                "sequence": 0
+              }
+            ],
+            "checkpoint_generation": 2,
+            "checkpoint_c": 0,
+            "checkpoint_sequence": 0,
+            "checkpoint_position": 160,
+            "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+          }
+        }
+      }
+    ]
+  }
+]

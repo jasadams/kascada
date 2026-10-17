@@ -1,0 +1,296 @@
+{
+  "exit": 0,
+  "artifact_sha256": "25f08e2646a42df6ea2b67871e18d5a6780abdee2f2f6a59bf8d70352eb75719",
+  "artifact_unchanged": true,
+  "observations": [
+    {
+      "seconds": 0.0,
+      "test_pid": 742014,
+      "loadavg": [
+        2.23193359375,
+        4.73095703125,
+        4.62109375
+      ],
+      "states": [],
+      "children": "PID STAT COMMAND"
+    },
+    {
+      "seconds": 0.537,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 1,
+            "state": {
+              "high_water": 2,
+              "l": 0,
+              "active": 1,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 2,
+              "checkpoint_c": 0,
+              "checkpoint_sequence": 0,
+              "checkpoint_position": 160,
+              "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742037 Sl   /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027 --exact bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint --ignored --nocapture\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal"
+    },
+    {
+      "seconds": 1.069,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 1,
+            "state": {
+              "high_water": 2,
+              "l": 0,
+              "active": 1,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 2,
+              "checkpoint_c": 0,
+              "checkpoint_sequence": 0,
+              "checkpoint_position": 160,
+              "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742037 Sl   /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027 --exact bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint --ignored --nocapture\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal"
+    },
+    {
+      "seconds": 1.607,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 1,
+            "state": {
+              "high_water": 2,
+              "l": 0,
+              "active": 1,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 2,
+              "checkpoint_c": 0,
+              "checkpoint_sequence": 0,
+              "checkpoint_position": 160,
+              "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742037 Sl   /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027 --exact bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint --ignored --nocapture\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal"
+    },
+    {
+      "seconds": 2.138,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 1,
+            "state": {
+              "high_water": 2,
+              "l": 0,
+              "active": 1,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 2,
+              "checkpoint_c": 0,
+              "checkpoint_sequence": 0,
+              "checkpoint_position": 160,
+              "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742037 Sl   /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027 --exact bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint --ignored --nocapture\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal\n 742108 R    python3 -c import sys;sys.path.insert(0,'tools');import publication_oracle as o;s=o.state_snapshot(open(sys.argv[1],'rb').read())['state'];assert s['active']>1 /tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state"
+    },
+    {
+      "seconds": 2.668,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 1,
+            "state": {
+              "high_water": 2,
+              "l": 0,
+              "active": 1,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 2,
+              "checkpoint_c": 0,
+              "checkpoint_sequence": 0,
+              "checkpoint_position": 160,
+              "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742037 Sl   /tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027 --exact bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint --ignored --nocapture\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal"
+    },
+    {
+      "seconds": 3.197,
+      "test_pid": 742014,
+      "loadavg": [
+        2.29345703125,
+        4.7021484375,
+        4.6123046875
+      ],
+      "states": [
+        {
+          "path": "/tmp/kascada-bootstrap-742014-1/topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+          "decoded": {
+            "identities": [
+              "0000000000000000000000000000000b",
+              "00000000000000000000000000000037",
+              "00000000000000000000000000000016",
+              "00000000000000000000000000000021"
+            ],
+            "partition": 0,
+            "revision": 5,
+            "state": {
+              "high_water": 4,
+              "l": 0,
+              "active": 3,
+              "inventory": [
+                {
+                  "generation": 1,
+                  "base": 0,
+                  "status": 3,
+                  "terminal_c": 5,
+                  "end": 165605,
+                  "sequence": 6
+                },
+                {
+                  "generation": 3,
+                  "base": 5,
+                  "status": 2,
+                  "terminal_c": -1,
+                  "end": 0,
+                  "sequence": 0
+                }
+              ],
+              "checkpoint_generation": 4,
+              "checkpoint_c": 5,
+              "checkpoint_sequence": 6,
+              "checkpoint_position": 165605,
+              "checkpoint_sha256": "176cea9392cd1a296e61f4ed0ff073c89643524e080cdba02884295266b35fd2"
+            }
+          }
+        }
+      ],
+      "children": "PID STAT COMMAND\n 742047 Sl   java --class-path /tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/tools/produce/RetryProducer.java 127.0.0.1:39277 normal"
+    }
+  ]
+}

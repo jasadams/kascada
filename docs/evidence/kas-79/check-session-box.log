@@ -1,0 +1,152 @@
+Rust build queue: waiting for the machine build slot. [job 5e8771380821]
+Found 74 Cargo targets; free 99.7 GiB.
+Cleaning /home/jason/repos/kyomi/target: --maxsize 8198017024B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-143-bounded-readers-implementation/target: --maxsize 5135519744B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-143-bounded-readers-implementation/target"
+Cleaning /home/jason/repos/rust-olap/.claude/worktrees/pinot-on-iceberg/target: --maxsize 4932636672B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap/.claude/worktrees/pinot-on-iceberg/target"
+Cleaning /home/jason/repos/streamr/target: --maxsize 4308131840B
+[INFO] Cleaned nothing from "/home/jason/repos/streamr/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-149-disk-primary-keys/target: --maxsize 4057489408B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-149-disk-primary-keys/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-147-recovery-20261010/target: --maxsize 4053975040B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-147-recovery-20261010/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-168-ingestion-budget-20261011/target: --maxsize 3800588288B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-168-ingestion-budget-20261011/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-167-memory-foundation-20261011/target: --maxsize 3790381056B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-167-memory-foundation-20261011/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/feature/fla-147-worker-memory/target: --maxsize 2680422400B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/feature/fla-147-worker-memory/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/ticket-agent/fla-133-02e1c152/target: --maxsize 2471682048B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/ticket-agent/fla-133-02e1c152/target"
+Cleaning /home/jason/repos/data-pipeline-poc/dashboard/target: --maxsize 1603694592B
+[INFO] Cleaned nothing from "/home/jason/repos/data-pipeline-poc/dashboard/target"
+Cleaning /home/jason/repos/kyomi-wt-kyo-432-oauth-mutation/target: --maxsize 896454656B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-wt-kyo-432-oauth-mutation/target"
+Cleaning /home/jason/repos/kyomi-connect/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-connect/target"
+Cleaning /home/jason/repos/rust-olap/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap/target"
+Cleaning /home/jason/repos/chartml/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/chartml/target"
+Cleaning /home/jason/repos/krausen/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/krausen/target"
+Cleaning /home/jason/repos/tane/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/tane/target"
+Cleaning /home/jason/repos/kascada/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada/target"
+Cleaning /home/jason/repos/kode/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kode/target"
+Cleaning /home/jason/repos/kascada-wt-kas-23-readback-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-23-readback-20261015/target"
+Cleaning /home/jason/repos/trakkt-wt-github-enablement/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-github-enablement/target"
+Cleaning /home/jason/repos/trakkt/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt/target"
+Cleaning /home/jason/repos/trakkt-wt-github-duplicates-20261010/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-github-duplicates-20261010/target"
+Cleaning /home/jason/repos/trakkt-wt-direct-install-20261010/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-direct-install-20261010/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-10076-copy-link/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-10076-copy-link/target"
+Cleaning /home/jason/repos/kyomi/apps/mcp-chart-app-wasm/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi/apps/mcp-chart-app-wasm/target"
+Cleaning /home/jason/repos/data-pipeline-poc/query-api/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/data-pipeline-poc/query-api/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-164-activity-filters/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-164-activity-filters/target"
+Cleaning /home/jason/repos/quackstats/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/quackstats/target"
+Cleaning /home/jason/repos/trakkt-worktrees/github-status-history-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-worktrees/github-status-history-20261015/target"
+Cleaning /home/jason/repos/arcstream-backup-20260528/query-api/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream-backup-20260528/query-api/target"
+Cleaning /home/jason/repos/arcstream/query-api/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream/query-api/target"
+Cleaning /home/jason/repos/rust-olap-worktrees/fla147-recovery-baseline-20261010/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/rust-olap-worktrees/fla147-recovery-baseline-20261010/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-183-empty-state/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-183-empty-state/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-172-link-hover/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-172-link-hover/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-217-add-missing-api-scopes/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-217-add-missing-api-scopes/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-163-via-attribution/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-163-via-attribution/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-220-unify-search/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-220-unify-search/target"
+Cleaning /home/jason/repos/radio-bridge/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/radio-bridge/target"
+Cleaning /home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-23-qualification-resume-20261015/target"
+Cleaning /home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-79-coordinator-recovery-20261018/target"
+Cleaning /home/jason/repos/kascada-wt-kas-24-producer-qualification-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-24-producer-qualification-20261015/target"
+Cleaning /home/jason/repos/kascada-wt-kas-76-native-unwind-20261016/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-76-native-unwind-20261016/target"
+Cleaning /home/jason/repos/kascada-wt-kas-61-producer-lifecycle-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-61-producer-lifecycle-20261015/target"
+Cleaning /home/jason/repos/kascada-wt-kas-62-coordinator-commands-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-62-coordinator-commands-20261015/target"
+Cleaning /home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-22-protocol-qualification-20261014/target"
+Cleaning /home/jason/repos/kascada-wt-kas-56-produce-20261014/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-56-produce-20261014/target"
+Cleaning /home/jason/repos/sqlparser-rs/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/sqlparser-rs/target"
+Cleaning /home/jason/repos/kascada/tools/runtime-probe/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada/tools/runtime-probe/target"
+Cleaning /home/jason/repos/arcstream/dashboard/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream/dashboard/target"
+Cleaning /home/jason/repos/kascada-wt-kas-49-artifact-accounting-20261012/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-49-artifact-accounting-20261012/target"
+Cleaning /home/jason/repos/kascada-wt-cpu-baseline-20261012/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-cpu-baseline-20261012/target"
+Cleaning /home/jason/repos/kascada/tools/benchmark/client/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada/tools/benchmark/client/target"
+Cleaning /home/jason/repos/kyomi-worktrees/ticket-agent/kyo-853-c15bf0e4/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-worktrees/ticket-agent/kyo-853-c15bf0e4/target"
+Cleaning /home/jason/repos/kascada-wt-kas-52-receipt-runner-20261013/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-52-receipt-runner-20261013/target"
+Cleaning /home/jason/repos/kascada-wt-kas-75-queue-poison-20261015/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-75-queue-poison-20261015/target"
+Cleaning /home/jason/repos/arcstream-backup-20260528/dashboard/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream-backup-20260528/dashboard/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-10075-project-markdown/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-10075-project-markdown/target"
+Cleaning /home/jason/repos/trakkt-github-status/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-github-status/target"
+Cleaning /home/jason/repos/kascada-wt-kas-20-storage-qualification-20261013/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada-wt-kas-20-storage-qualification-20261013/target"
+Cleaning /home/jason/repos/kyomi-wt-kyo-432-oauth-mutation/apps/mcp-chart-app-wasm/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-wt-kyo-432-oauth-mutation/apps/mcp-chart-app-wasm/target"
+Cleaning /home/jason/repos/kyomi-private/apps/analytics-collector/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-private/apps/analytics-collector/target"
+Cleaning /home/jason/repos/kode/.claude/worktrees/agent-a77ca71b/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kode/.claude/worktrees/agent-a77ca71b/target"
+Cleaning /home/jason/repos/kode-chartml-theming/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kode-chartml-theming/target"
+Cleaning /home/jason/repos/kyomi-worktrees/kyo-929-outbound-mcp-20261017/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-worktrees/kyo-929-outbound-mcp-20261017/target"
+Cleaning /home/jason/repos/data-pipeline-poc/event-producer/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/data-pipeline-poc/event-producer/target"
+Cleaning /home/jason/repos/arcstream/event-producer/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream/event-producer/target"
+Cleaning /home/jason/repos/arcstream-backup-20260528/event-producer/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/arcstream-backup-20260528/event-producer/target"
+Cleaning /home/jason/repos/trakkt-wt-tra-10008-docker-cache/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-tra-10008-docker-cache/target"
+Cleaning /home/jason/repos/kyomi-connect-wt-kyo-377-dry-run-outcome/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kyomi-connect-wt-kyo-377-dry-run-outcome/target"
+Cleaning /home/jason/repos/kascada/vendor/compio-driver/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada/vendor/compio-driver/target"
+Cleaning /home/jason/repos/kascada/vendor/compio-runtime/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/kascada/vendor/compio-runtime/target"
+Cleaning /home/jason/repos/trakkt-wt-callback-fix-20261010/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/trakkt-wt-callback-fix-20261010/target"
+Cleaning /home/jason/repos/chartml-tiny-poc/target: --maxsize 0B
+[INFO] Cleaned nothing from "/home/jason/repos/chartml-tiny-poc/target"
+Cargo caches: 68.6 GiB; free: 99.7 GiB.
+Disk cleanup failed: Cache cleanup could not meet the disk reserve/budget; inspect other disk consumers.

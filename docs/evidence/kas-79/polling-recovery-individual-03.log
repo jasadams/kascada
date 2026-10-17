@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::artifacts::actual_sigkill_publication_artifacts_reconstruct_exact_extents_without_adoption ...
+thread 'kascada-shard-0' (577390) has overflowed its stack
+fatal runtime error: stack overflow, aborting

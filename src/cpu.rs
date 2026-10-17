@@ -120,6 +120,7 @@ impl ValidatedNative {
         .map_err(|_| CpuFailure::StaleOwner)?;
         let limits = &ctx.config().raw().limits;
         if self.mode != NativeMode::Producer
+            || self.scope.as_ref().is_some_and(|scope| scope.is_replay())
             || self.limits.native_bytes > limits.native_batch_bytes as usize
             || self.limits.expanded_bytes > limits.expanded_batch_bytes as usize
             || self.limits.records > limits.records_per_batch as u32
@@ -211,6 +212,10 @@ pub enum CpuWork {
     QualifyCoordinator {
         native: ValidatedNative,
     },
+    /// Replay-only qualification of the exact Stored proof and accepted scope.
+    QualifyStoredCoordinator {
+        native: ValidatedNative,
+    },
     /// CRC-32C of exactly the selected immutable bytes.
     Checksum {
         input: SharedBuffer,
@@ -266,7 +271,9 @@ impl CpuWork {
             | Self::FrameChecksum { input, range, .. } => Some((input, range)),
             Self::FrameGroup { .. } | Self::Checkpoint { .. } | Self::Roll { .. } => None,
             Self::AssignNative { validated, .. } => Some((&validated.input, &validated.range)),
-            Self::QualifyCoordinator { native } => Some((&native.input, &native.range)),
+            Self::QualifyCoordinator { native } | Self::QualifyStoredCoordinator { native } => {
+                Some((&native.input, &native.range))
+            }
             Self::ValidateState { input, range, .. }
             | Self::ValidateCoordinator { input, range, .. } => Some((input, range)),
         }
@@ -526,7 +533,8 @@ impl Job {
                 )?;
                 Ok(Some(*kind))
             }
-            CpuWork::QualifyCoordinator { native } => {
+            CpuWork::QualifyCoordinator { native }
+            | CpuWork::QualifyStoredCoordinator { native } => {
                 let envelope = crate::codec::coordinator::NativeCommandRef::parse(source)?;
                 let key = KeyRef::decode(envelope.key, limits)?;
                 let command = CommandRef::new(envelope.value, limits.bytes)?;
@@ -603,7 +611,9 @@ impl Job {
             CpuWork::ValidateState { .. } => {
                 self.state_result = Some(result.map(|kind| kind.expect("typed record")))
             }
-            CpuWork::ValidateCoordinator { .. } | CpuWork::QualifyCoordinator { .. } => {
+            CpuWork::ValidateCoordinator { .. }
+            | CpuWork::QualifyCoordinator { .. }
+            | CpuWork::QualifyStoredCoordinator { .. } => {
                 if result.is_err() {
                     self.coordinator_result = Some(result.map(|_| None));
                 } else if self.coordinator_result.is_none() {
@@ -793,6 +803,7 @@ impl Job {
                         | CpuWork::ValidateState { .. }
                         | CpuWork::ValidateCoordinator { .. }
                         | CpuWork::QualifyCoordinator { .. }
+                        | CpuWork::QualifyStoredCoordinator { .. }
                 )
             ) {
                 self.native_records
@@ -814,13 +825,15 @@ impl Job {
                         .take()
                         .expect("terminal coordinator scan"),
                 ),
-                CpuWork::QualifyCoordinator { .. } => {
+                CpuWork::QualifyCoordinator { .. } | CpuWork::QualifyStoredCoordinator { .. } => {
                     let result = self
                         .coordinator_result
                         .take()
                         .expect("terminal coordinator qualification");
                     CpuValue::CoordinatorNative(result.map(|kind| {
-                        let CpuWork::QualifyCoordinator { mut native } = self.work.take().unwrap()
+                        let (CpuWork::QualifyCoordinator { mut native }
+                        | CpuWork::QualifyStoredCoordinator { mut native }) =
+                            self.work.take().unwrap()
                         else {
                             unreachable!()
                         };
@@ -1441,6 +1454,7 @@ impl CpuHandle {
             CpuWork::ValidateState { .. }
                 | CpuWork::ValidateCoordinator { .. }
                 | CpuWork::QualifyCoordinator { .. }
+                | CpuWork::QualifyStoredCoordinator { .. }
         );
         if document && shared.step_bytes < 65536 {
             return Err((work, CpuFailure::InvalidInput));
@@ -1460,8 +1474,18 @@ impl CpuHandle {
         } else {
             None
         };
-        if let CpuWork::QualifyCoordinator { native } = &work {
-            if let Err(error) = native.check(ctx) {
+        if let CpuWork::QualifyCoordinator { native }
+        | CpuWork::QualifyStoredCoordinator { native } = &work
+        {
+            let checked = if matches!(&work, CpuWork::QualifyStoredCoordinator { .. }) {
+                native
+                    .scope()
+                    .ok_or(CpuFailure::InvalidInput)
+                    .and_then(|scope| native.check_stored(ctx, scope, &native.input))
+            } else {
+                native.check(ctx)
+            };
+            if let Err(error) = checked {
                 return Err((work, error));
             }
             if length > ctx.config().raw().limits.internal_command_bytes as usize
@@ -1524,6 +1548,10 @@ impl CpuHandle {
         }
         let mut native_limits = None;
         let native = if let CpuWork::ValidateNative { mode, scope, .. } = &work {
+            if *mode != NativeMode::Stored && scope.as_ref().is_some_and(|scope| scope.is_replay())
+            {
+                return Err((work, CpuFailure::InvalidInput));
+            }
             if let Some(scope) = scope
                 && let Err(error) = scope.validate(ctx)
             {
@@ -1807,6 +1835,7 @@ impl CpuHandle {
             CpuWork::ValidateState { .. }
                 | CpuWork::ValidateCoordinator { .. }
                 | CpuWork::QualifyCoordinator { .. }
+                | CpuWork::QualifyStoredCoordinator { .. }
                 | CpuWork::FrameGroup { .. }
                 | CpuWork::Checkpoint { .. }
                 | CpuWork::Roll { .. }

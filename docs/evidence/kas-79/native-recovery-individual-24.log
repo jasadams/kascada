@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::recovered_d_c_requires_all_real_source_state_checkpoint_name_and_root_barriers ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.04s

@@ -1,0 +1,14 @@
+
+running 10 tests
+test abandoned_projection_changes_fence_availability_and_retire_safely ... ok
+test charged_speculative_effects_fifo_duplicates_abort_and_final_identity_retirement ... ok
+test errors_higher_epoch_and_expiry_versions_leave_input_unchanged ... ok
+test expiry_closes_mutation_admission_and_commits_only_exact_prepared_state ... ok
+test failed_factories_and_admission_preserve_all_prior_credits ... ok
+test golden_five_ranges_modular_sequence_and_exact_companion_replay ... ok
+test historical_epoch_transition_preserves_pruned_anchor_and_empty_epoch_replacement ... ok
+test historical_epoch_transition_rejects_invalid_frontiers_and_order ... ok
+test incremental_empty_epochs_l_anchor_pruning_capacity_and_retirement ... ok
+test wrong_executor_refuses_mutation_and_returns_owned_effect_unchanged ... ok
+
+test result: ok. 10 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.01s

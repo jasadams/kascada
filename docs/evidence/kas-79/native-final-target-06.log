@@ -1,0 +1,9 @@
+
+running 5 tests
+test dequeue_between_snapshot_and_wait_registration_cannot_lose_notification ... ok
+test fixed_waiter_slots_exhaust_and_dropped_slots_are_reusable ... ok
+test full_pool_returns_original_owned_job_and_capacity_notification_allows_safe_handoff ... ok
+test panicking_notification_cannot_suppress_later_waiter_or_accepted_job ... ok
+test pending_capacity_wait_wakes_on_close_and_returns_explicit_closed_error ... ok
+
+test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

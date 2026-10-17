@@ -1307,3 +1307,87 @@ fn compare(a: &Row, b: &Row, group: u8, old: usize) -> std::cmp::Ordering {
         (Row::Fence(a), Row::Fence(b)) => a.topic.cmp(&b.topic),
     }
 }
+
+#[cfg(test)]
+impl CommittedState {
+    /// Qualification-only complete raw view, including offsets masked by fences.
+    /// Text allocation is fixture observation, never a production query path.
+    pub(crate) fn fixture_observation(&self) -> String {
+        use std::fmt::Write;
+        fn hex(bytes: &[u8]) -> String {
+            bytes.iter().map(|b| format!("{b:02x}")).collect()
+        }
+        let mut out = format!("V {}\n", self.version());
+        for row in self.root.get().rows() {
+            match row {
+                Row::Group(g) => {
+                    let id = hex(g.identity.get().id.bytes());
+                    let v = g.generation;
+                    writeln!(
+                        out,
+                        "G {id:?} {} {} {} {} {} {}",
+                        v.issued,
+                        v.completed,
+                        v.status,
+                        v.timeout_ms,
+                        hex(&v.operation),
+                        v.broker_time
+                    )
+                    .unwrap();
+                    match g.state.view() {
+                        GroupState::Initial {
+                            managed,
+                            operation,
+                            broker_time,
+                        } => {
+                            writeln!(
+                                out,
+                                "I {id:?} {} {} {broker_time}",
+                                u8::from(managed),
+                                hex(&operation)
+                            )
+                            .unwrap();
+                        }
+                        GroupState::Record(record) => {
+                            writeln!(out, "S {id:?} {}", hex(record.field_bytes())).unwrap();
+                        }
+                    }
+                }
+                Row::Offset(o) => {
+                    let key = o.identity.get().key;
+                    let (group, _) = self.group(key.group).unwrap();
+                    writeln!(
+                        out,
+                        "O {:?} {} {} {}",
+                        hex(group),
+                        hex(&key.topic),
+                        key.partition,
+                        hex(o.value.record(RecordKind::OffsetValue).field_bytes())
+                    )
+                    .unwrap();
+                }
+                Row::Fence(f) => {
+                    let v = f.fence;
+                    let c = f.receipt.get().position.get().unwrap();
+                    writeln!(
+                        out,
+                        "F {} {} {} {} {} {} {} {} {} {}",
+                        hex(&f.topic),
+                        hex(&v.operation),
+                        v.version,
+                        v.delete_revision,
+                        v.broker_time,
+                        u8::from(v.cleanup_complete),
+                        c.source_generation,
+                        c.group_sequence,
+                        c.seal_end,
+                        c.command_offset
+                    )
+                    .unwrap();
+                    writeln!(out, "C {} {}", hex(&f.topic), c.seal_c).unwrap();
+                }
+            }
+        }
+        out
+    }
+}

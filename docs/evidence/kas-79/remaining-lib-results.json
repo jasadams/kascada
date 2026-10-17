@@ -1,0 +1,1294 @@
+[
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-000.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_close_observation_drains_during_actual_runtime_closing",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-001.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_entered_reopen_cancellation_quarantines_and_retires_candidate",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-002.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_failed_close_quarantines_without_refund_or_reopen",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-003.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_primitive_uses_private_qualification_without_owner_bundle_or_wrapper",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-004.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_read_admission_and_detached_interest_block_close_until_actual_retirement",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-005.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_reopen_refuses_missing_replacement_links_and_qualified_byte_damage",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-006.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_same_inode_reopens_reads_and_keeps_one_physical_ledger",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-007.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::retained_transition_pressure_unpolled_drop_and_owner_fence_preserve_custody",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-008.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_active_preparing_and_named_terminal_mismatch_refuse",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.03s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-009.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_changed_source_or_stale_current_state_produces_no_token",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.03s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-010.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_entered_cancellation_retains_failed_custody_and_actual_retirement",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-011.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_finish_after_owner_fence_refuses_and_retains_original_qualification",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-012.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_identical_named_state_through_another_incarnation_cannot_substitute_proof",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-013.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_namespace_alias_and_fenced_owner_refuse_without_custody_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-014.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_outstanding_owned_growth_and_following_claim_block_acceptance",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-015.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_owning_qualification_preserves_exact_identity_bytes_and_charges",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-016.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_preaccept_pressure_wrong_key_and_alias_return_original_custody",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-017.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_preaccepted_read_and_detached_actual_io_block_acceptance",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-018.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_qualification_frame_pressure_and_unpolled_drop_are_reversible",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-019.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::sealed_same_bytes_replaced_name_is_not_adopted_as_original_inode",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-020.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::symlink_directory_and_hardlink_refuse_without_losing_state_ledger",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-021.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_custody::tests::unsupported_small_profile_refuses_exact_owner_before_import_allocations",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-022.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_state::tests::actual_stable_and_interrupted_state_project_original_validated_inventory",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-023.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_state::tests::pressure_incomplete_and_fenced_projection_do_not_expose_partial_fields",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-024.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::reconciliation_state::tests::wrong_snapshot_kind_original_pair_and_ready_scope_are_checked",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-025.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::absent_resume_crash_child_entrypoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-026.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::absent_resume_refuses_missing_required_active_existing_successor_and_changed_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.09s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-027.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::absent_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.13s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-028.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::actual_sigkill_at_each_remaining_boundary_preserves_high_water_and_exact_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.27s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-029.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::actual_sigkill_existing_remaining_boundaries_preserve_high_water_and_exact_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.10s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-030.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::dropped_interest_at_header_barriers_drains_and_preserves_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.07s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-031.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_dropped_interest_at_state_barriers_drains_and_preserves_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-032.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_failed_final_publication_never_claims_a_known_outcome",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.03s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-033.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_header_real_file_name_barriers_gate_active_and_fail_without_publication",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.10s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-034.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_remaining_plan_pressure_refuses_before_any_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-035.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_resume_crash_child_entrypoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-036.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_successor_conflicts_and_nonempty_content_refuse_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.25s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-037.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::existing_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.13s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-038.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::failed_header_or_final_publication_never_claims_a_known_outcome",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-039.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::interrupted_absent_header_publication_resumes_existing_exact_operation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-040.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::ordinary_broker_resume_promotes_exact_pairs_history_and_active_framing_without_double_charge",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.12s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-041.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::ordinary_broker_selector_refuses_missing_active_and_foreign_or_malformed_intent_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-042.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_partial_opaque_suffix_shift_cancellation_preserves_disk_and_fresh_restart",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.12s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-043.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_postpublication_cancel_and_pressure_fence_and_preserve_retryable_pairs",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.20s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-044.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_postpublication_corruption_or_named_inode_replacement_never_exposes_recovery",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-045.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::qualified_optional_extension_cannot_bypass_exact_regenerated_intent_hash",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.03s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-046.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::remaining_plan_pressure_refuses_before_any_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-047.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::recovery::roll_resume::tests::successor_epoch_comes_from_terminal_seal_and_refuses_assignment_below_it",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.07s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-048.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_checkpoint::tests::actual_none_lz4_source_facts_and_all_seven_fields_compare",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-049.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_checkpoint::tests::every_retry_slot_is_compared_without_seeding_from_checkpoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-050.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_checkpoint::tests::exact_array_probe_full_tlv_eof_and_sticky_refusal",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-051.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_checkpoint::tests::nonzero_origin_and_completion_require_no_new_admission",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-052.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_checkpoint::tests::producer_turns_are_indexed_bounded_and_order_is_exact",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-053.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::accepted_workspace_group_and_apply_need_no_fresh_memory_admission",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-054.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::actual_none_lz4_chain_values_flow_through_same_workspace",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-055.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::chronological_full_capacity_refuses_new_before_later_expiry",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-056.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::expiry_before_insert_and_same_pid_recreation_preserve_order",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-057.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::explicit_origin_time_is_preserved_and_never_derived_from_checkpoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-058.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::mid_apply_capacity_error_quarantines_changed_private_values",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-059.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::only_unapplied_unsealed_operands_can_be_discarded",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-060.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::paid_maximum_initialization_pressure_and_partial_disposal_conserve_exact_credit",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-061.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::same_start_epoch_transfers_capacity_but_later_append_refuses",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-062.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::replay_workspace::tests::sorted_shifts_are_persistent_and_zero_budget_or_abandonment_fences",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-063.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::segment_inventory::tests::activation_has_one_ledger_and_generation_qualified_keys_and_separate_cursors",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-064.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::segment_inventory::tests::capacity_and_pressure_refusal_return_original_without_physical_or_memory_change",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-065.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::segment_inventory::tests::grown_obligation_is_refused_as_initial_and_returned_with_full_retained_capacity",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-066.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::segment_inventory::tests::initial_restore_preserves_all_actual_files_ledgers_evidence_and_digest",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-067.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::segment_inventory::tests::preaccepted_attachment_and_activation_need_no_remaining_ordinary_credit",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-068.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::snapshot_inspection::tests::actual_snapshot_damage_is_rejected_before_any_authority_can_be_returned",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-069.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::snapshot_inspection::tests::exact_real_prepared_snapshots_are_read_and_qualified_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.12s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-070.log"
+  },
+  {
+    "driver": "polling",
+    "test": "storage::snapshot_inspection::tests::snapshot_inspection_pressure_refunds_and_fencing_invalidates_accepted_evidence",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-071.log"
+  },
+  {
+    "driver": "polling",
+    "test": "worker_config::tests::cpu_max_is_strict_and_integer_based",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-072.log"
+  },
+  {
+    "driver": "polling",
+    "test": "worker_config::tests::membership_and_mount_roots_are_component_matched",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/polling-remaining-lib-073.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_actual_close_held_helper_cancel_drop_and_pressure_keep_physical_charge",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-000.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_close_observation_drains_during_actual_runtime_closing",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-001.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_entered_reopen_cancellation_quarantines_and_retires_candidate",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-002.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_failed_close_quarantines_without_refund_or_reopen",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-003.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_primitive_uses_private_qualification_without_owner_bundle_or_wrapper",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-004.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_read_admission_and_detached_interest_block_close_until_actual_retirement",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-005.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_reopen_refuses_missing_replacement_links_and_qualified_byte_damage",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-006.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_same_inode_reopens_reads_and_keeps_one_physical_ledger",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-007.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::retained_transition_pressure_unpolled_drop_and_owner_fence_preserve_custody",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-008.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_active_preparing_and_named_terminal_mismatch_refuse",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.03s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-009.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_changed_source_or_stale_current_state_produces_no_token",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-010.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_entered_cancellation_retains_failed_custody_and_actual_retirement",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-011.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_finish_after_owner_fence_refuses_and_retains_original_qualification",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-012.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_identical_named_state_through_another_incarnation_cannot_substitute_proof",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-013.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_namespace_alias_and_fenced_owner_refuse_without_custody_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-014.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_outstanding_owned_growth_and_following_claim_block_acceptance",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-015.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_owning_qualification_preserves_exact_identity_bytes_and_charges",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-016.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_preaccept_pressure_wrong_key_and_alias_return_original_custody",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-017.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_preaccepted_read_and_detached_actual_io_block_acceptance",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-018.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_qualification_frame_pressure_and_unpolled_drop_are_reversible",
+    "exit": -6,
+    "summary": [],
+    "log": "docs/evidence/kas-79/native-remaining-lib-019.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::sealed_same_bytes_replaced_name_is_not_adopted_as_original_inode",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-020.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::symlink_directory_and_hardlink_refuse_without_losing_state_ledger",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-021.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_custody::tests::unsupported_small_profile_refuses_exact_owner_before_import_allocations",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-022.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_state::tests::actual_stable_and_interrupted_state_project_original_validated_inventory",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-023.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_state::tests::pressure_incomplete_and_fenced_projection_do_not_expose_partial_fields",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-024.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::reconciliation_state::tests::wrong_snapshot_kind_original_pair_and_ready_scope_are_checked",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-025.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::absent_resume_crash_child_entrypoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-026.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::absent_resume_refuses_missing_required_active_existing_successor_and_changed_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-027.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::absent_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.09s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-028.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::actual_sigkill_at_each_remaining_boundary_preserves_high_water_and_exact_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.16s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-029.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::actual_sigkill_existing_remaining_boundaries_preserve_high_water_and_exact_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.08s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-030.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::dropped_interest_at_header_barriers_drains_and_preserves_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-031.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_dropped_interest_at_state_barriers_drains_and_preserves_intent",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.04s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-032.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_failed_final_publication_never_claims_a_known_outcome",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-033.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_header_real_file_name_barriers_gate_active_and_fail_without_publication",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.06s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-034.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_remaining_plan_pressure_refuses_before_any_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.04s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-035.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_resume_crash_child_entrypoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-036.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_successor_conflicts_and_nonempty_content_refuse_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.17s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-037.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::existing_successor_resumes_exact_intent_and_reopens_stable_with_newer_owner_epoch",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.10s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-038.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::failed_header_or_final_publication_never_claims_a_known_outcome",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.04s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-039.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::interrupted_absent_header_publication_resumes_existing_exact_operation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-040.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::ordinary_broker_resume_promotes_exact_pairs_history_and_active_framing_without_double_charge",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.10s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-041.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::ordinary_broker_selector_refuses_missing_active_and_foreign_or_malformed_intent_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-042.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_partial_opaque_suffix_shift_cancellation_preserves_disk_and_fresh_restart",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.12s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-043.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_postpublication_cancel_and_pressure_fence_and_preserve_retryable_pairs",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.15s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-044.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::ordinary_resume_postpublication_corruption_or_named_inode_replacement_never_exposes_recovery",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.04s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-045.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::qualified_optional_extension_cannot_bypass_exact_regenerated_intent_hash",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.02s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-046.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::remaining_plan_pressure_refuses_before_any_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-047.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::recovery::roll_resume::tests::successor_epoch_comes_from_terminal_seal_and_refuses_assignment_below_it",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-048.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_checkpoint::tests::actual_none_lz4_source_facts_and_all_seven_fields_compare",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-049.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_checkpoint::tests::every_retry_slot_is_compared_without_seeding_from_checkpoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-050.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_checkpoint::tests::exact_array_probe_full_tlv_eof_and_sticky_refusal",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-051.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_checkpoint::tests::nonzero_origin_and_completion_require_no_new_admission",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-052.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_checkpoint::tests::producer_turns_are_indexed_bounded_and_order_is_exact",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-053.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::accepted_workspace_group_and_apply_need_no_fresh_memory_admission",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-054.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::actual_none_lz4_chain_values_flow_through_same_workspace",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-055.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::chronological_full_capacity_refuses_new_before_later_expiry",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-056.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::expiry_before_insert_and_same_pid_recreation_preserve_order",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-057.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::explicit_origin_time_is_preserved_and_never_derived_from_checkpoint",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-058.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::mid_apply_capacity_error_quarantines_changed_private_values",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-059.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::only_unapplied_unsealed_operands_can_be_discarded",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-060.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::paid_maximum_initialization_pressure_and_partial_disposal_conserve_exact_credit",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-061.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::same_start_epoch_transfers_capacity_but_later_append_refuses",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-062.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::replay_workspace::tests::sorted_shifts_are_persistent_and_zero_budget_or_abandonment_fences",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-063.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::segment_inventory::tests::activation_has_one_ledger_and_generation_qualified_keys_and_separate_cursors",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-064.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::segment_inventory::tests::capacity_and_pressure_refusal_return_original_without_physical_or_memory_change",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-065.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::segment_inventory::tests::grown_obligation_is_refused_as_initial_and_returned_with_full_retained_capacity",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-066.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::segment_inventory::tests::initial_restore_preserves_all_actual_files_ledgers_evidence_and_digest",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-067.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::segment_inventory::tests::preaccepted_attachment_and_activation_need_no_remaining_ordinary_credit",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-068.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::snapshot_inspection::tests::actual_snapshot_damage_is_rejected_before_any_authority_can_be_returned",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.05s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-069.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::snapshot_inspection::tests::exact_real_prepared_snapshots_are_read_and_qualified_without_mutation",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.09s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-070.log"
+  },
+  {
+    "driver": "native",
+    "test": "storage::snapshot_inspection::tests::snapshot_inspection_pressure_refunds_and_fencing_invalidates_accepted_evidence",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-071.log"
+  },
+  {
+    "driver": "native",
+    "test": "worker_config::tests::cpu_max_is_strict_and_integer_based",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-072.log"
+  },
+  {
+    "driver": "native",
+    "test": "worker_config::tests::membership_and_mount_roots_are_component_matched",
+    "exit": 0,
+    "summary": [
+      "test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.00s"
+    ],
+    "log": "docs/evidence/kas-79/native-remaining-lib-073.log"
+  }
+]

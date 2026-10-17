@@ -1,0 +1,69 @@
+{
+  "artifact": "/tmp/kascada-kas79-target/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "cd40307bfb078db62e5acfacefb307498c368a9a1645799c6cb4ee9154fd2a60",
+  "results": [
+    {
+      "driver": "polling",
+      "filter": "coordinator_recovery",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 554 filtered out; finished in 8.91s"
+      ],
+      "log": "docs/evidence/kas-79/polling-coordinator-final-focused.log"
+    },
+    {
+      "driver": "polling",
+      "filter": "replay_scope",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 565 filtered out; finished in 0.01s"
+      ],
+      "log": "docs/evidence/kas-79/polling-scope-final-focused.log"
+    },
+    {
+      "driver": "polling",
+      "filter": "storage::source_replay::",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 0.13s"
+      ],
+      "log": "docs/evidence/kas-79/polling-source-final-focused.log"
+    },
+    {
+      "driver": "native",
+      "filter": "coordinator_recovery",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 13 passed; 0 failed; 0 ignored; 0 measured; 554 filtered out; finished in 8.16s"
+      ],
+      "log": "docs/evidence/kas-79/native-coordinator-final-focused.log"
+    },
+    {
+      "driver": "native",
+      "filter": "replay_scope",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 2 passed; 0 failed; 0 ignored; 0 measured; 565 filtered out; finished in 0.01s"
+      ],
+      "log": "docs/evidence/kas-79/native-scope-final-focused.log"
+    },
+    {
+      "driver": "native",
+      "filter": "storage::source_replay::",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 8 passed; 0 failed; 0 ignored; 0 measured; 559 filtered out; finished in 0.19s"
+      ],
+      "log": "docs/evidence/kas-79/native-source-final-focused.log"
+    },
+    {
+      "driver": "native",
+      "filter": "storage::recovery::tests::",
+      "exit": 0,
+      "summary": [
+        "test result: ok. 29 passed; 0 failed; 0 ignored; 0 measured; 538 filtered out; finished in 2.33s"
+      ],
+      "log": "docs/evidence/kas-79/native-recovery-final-focused.log"
+    }
+  ]
+}

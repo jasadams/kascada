@@ -1,0 +1,8 @@
+
+running 4 tests
+test remote_immutable_holder_blocks_mutability_until_actual_retirement ... ok
+test retained_clone_refuses_without_changing_source_or_credits ... ok
+test sole_reference_returns_exact_original_allocation_and_credit ... ok
+test zero_length_recovery_preserves_dangling_address_and_allocation_lease ... ok
+
+test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s

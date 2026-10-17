@@ -1,0 +1,7 @@
+
+running 3 tests
+test clone_handles_share_one_ceiling_and_concurrent_final_drop_refunds_once ... ok
+test dynamic_backing_survives_handles_until_last_outstanding_lease_retires ... ok
+test failed_dynamic_creation_rolls_back_both_axes ... ok
+
+test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.00s
