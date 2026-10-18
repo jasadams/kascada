@@ -1,0 +1,13 @@
+{
+  "status": "FINAL_REVIEW_PENDING",
+  "scope": "reference capture/design only",
+  "capture04_exit": 0,
+  "root_semantic_audit_exit": 0,
+  "focused_tests": 20,
+  "focused_tests_exit": 0,
+  "workflow_tooling_exit": 0,
+  "full_flink_job": false,
+  "frozen_str65_workload": false,
+  "kascada_transaction_support": false,
+  "missing_local_links": []
+}

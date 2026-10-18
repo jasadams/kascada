@@ -1,0 +1,12 @@
+{
+  "scope": "reference capture infrastructure only",
+  "probe": "mount-probe-01 PASSED actual tmpfs1MiB/128inodes and exact owned cleanup",
+  "static_unit_tests": 18,
+  "static_unit_passes": 18,
+  "prepare_exit": 0,
+  "capture_02": "NOT_LAUNCHED pending affected independent review",
+  "volumes_maximum": 10,
+  "containers_maximum": 7,
+  "network_maximum": 1,
+  "per_mount_limits": "unchanged"
+}

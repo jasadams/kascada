@@ -365,3 +365,22 @@ integration gates cannot be replaced by mocks, ticket status or a passing demo.
 If unchanged-client evidence contradicts an exclusion, record and block it; no
 workaround or unapproved scope expansion. This documentation audit performs no
 new broker qualification and does not mark any milestone complete.
+
+## Approved recoverable transactions — 2026-10-18
+
+[KAS-80](https://trakkt.app/issues/KAS-80) adds the approved transactional
+Flink/Streamr compact-checkpoint recovery mode to the MVP. It retains exact
+client-contract capture/design and full integrated crash/recovery/visibility/
+resource qualification, including the original frozen65-record STR-146 workload.
+The approved implementation order is [KAS-81](https://trakkt.app/issues/KAS-81)
+(durable authority) → [KAS-82](https://trakkt.app/issues/KAS-82) (initialization/
+preparation) → [KAS-83](https://trakkt.app/issues/KAS-83) (recoverable completion)
+→ [KAS-84](https://trakkt.app/issues/KAS-84) (transactional visibility) → parent
+final acceptance → KAS-28's expanded matrix. Parent capture/design is an evidence
+prerequisite, without a circular parent tracker block.
+
+The [current contract/evidence map](evidence/kas-80/README.md) preserves failed
+attempts and the bounded reference capture. Reference success is not Kascada
+transaction support, full Flink-job acceptance or full STR-146 qualification.
+The four children do not include broad administration/compaction. Any newly
+required foundational marker-topic work remains a concrete proposal for approval.

@@ -1,0 +1,16 @@
+[
+  {
+    "exit": 0,
+    "identity": "2a9611b1de5978cde03ea22d9a6801c12415191494accecad51dc1ee1d557712",
+    "kind": "container",
+    "name": "kas80-de78971db3d04e5686aed7be727528dc-probe",
+    "status": "removed"
+  },
+  {
+    "exit": 0,
+    "identity": "kas80-de78971db3d04e5686aed7be727528dc-probe",
+    "kind": "volume",
+    "name": "kas80-de78971db3d04e5686aed7be727528dc-probe",
+    "status": "removed"
+  }
+]
