@@ -382,5 +382,10 @@ prerequisite, without a circular parent tracker block.
 The [current contract/evidence map](evidence/kas-80/README.md) preserves failed
 attempts and the bounded reference capture. Reference success is not Kascada
 transaction support, full Flink-job acceptance or full STR-146 qualification.
-The four children do not include broad administration/compaction. Any newly
-required foundational marker-topic work remains a concrete proposal for approval.
+The four children do not include broad administration/compaction. The user separately
+approved decision-only [KAS-85](https://trakkt.app/issues/KAS-85): its
+[generic compact-only foundation design](design/kas-85-compact-topic-foundation.md)
+records source-grounded invariants and bounded implementation proposals. KAS-85
+blocks parent final compact-marker acceptance, not KAS-81/82. Production compaction
+and all proposed implementation scopes still require separate approval; no such
+tickets are created by this decision. Original parent acceptance remains unchanged.
