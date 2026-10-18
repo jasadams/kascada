@@ -1,0 +1,5 @@
+
+running 1 test
+test disk::owned_growth_tests::growth_observation_follows_reserve_failure_refusal_merge_and_drop ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 603 filtered out; finished in 0.01s

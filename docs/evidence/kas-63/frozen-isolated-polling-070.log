@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::append::roll_trigger_tests::actual_roll_size_committed_content_then_idle_successor ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.43s

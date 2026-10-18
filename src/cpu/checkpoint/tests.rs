@@ -138,7 +138,7 @@ fn actual_cpu_chain_matches_independent_five_modular_literal_and_exact_hashes() 
             .map_err(|(_, _, e)| error(e))?;
         let source = input.plan.producers.as_ptr();
         let outputs = std::array::from_fn::<_, 3, _>(|i| {
-            input.plan.outputs.as_ref().unwrap()[i].as_slice().as_ptr()
+            input.plan.initialization.as_ref().unwrap()[i].allocation_address()
         });
         let (work, e) = match ctx
             .cpu()
@@ -154,7 +154,7 @@ fn actual_cpu_chain_matches_independent_five_modular_literal_and_exact_hashes() 
         assert_eq!(input.plan.producers.as_ptr(), source);
         for (i, address) in outputs.iter().enumerate() {
             assert_eq!(
-                &input.plan.outputs.as_ref().unwrap()[i].as_slice().as_ptr(),
+                &input.plan.initialization.as_ref().unwrap()[i].allocation_address(),
                 address
             );
         }
@@ -277,8 +277,16 @@ fn staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total() {
         let mut input = staging
             .into_input(&ctx, cp, state, scope, 4)
             .map_err(|(_, _, e)| error(e))?;
-        let (_, _, result) = input.step(65536, 128);
-        assert_eq!(result, Some(Err(CpuFailure::InvalidInput)));
+        loop {
+            let (bytes, cells, result) = input.step(65536, 128);
+            assert!(bytes <= 65536 && cells <= 128);
+            assert_eq!(input.plan.producers.as_ptr(), pointer);
+            if let Some(result) = result {
+                assert_eq!(result, Err(CpuFailure::InvalidInput));
+                break;
+            }
+            owner_turn().await;
+        }
         Ok(())
     });
 }
@@ -824,7 +832,12 @@ fn complete_inventory_hash_turns_and_malformed_sources_are_bounded() {
                 assert_eq!(input.plan.inventory.as_ptr(), pointer);
                 if hash_stage {
                     hashing_turns += 1;
-                    assert!(input.plan.index - before <= 42);
+                    let after = if input.plan.stage == 17 {
+                        input.plan.index
+                    } else {
+                        input.plan.inventory.len()
+                    };
+                    assert!(after - before <= 42);
                 }
                 if let Some(done) = done {
                     done.map_err(error)?;
@@ -894,4 +907,105 @@ fn complete_inventory_hash_turns_and_malformed_sources_are_bounded() {
             Ok(())
         });
     }
+}
+
+#[test]
+fn internal_replacement_rejects_cut_that_excludes_exact_checkpoint_anchor() {
+    // Both candidates satisfy the scalar L <= C check. Only the second keeps
+    // the exact generation/position anchor in the encoded surviving suffix.
+    for count in [2, 3] {
+        // Digest the independent inventory encoding rather than the reducer.
+        let mut rows = Vec::new();
+        rows.extend_from_slice(&(count as u32).to_le_bytes());
+        for i in 0..count {
+            let row = inventory_row(i, count);
+            rows.extend_from_slice(&row.generation.to_le_bytes());
+            rows.extend_from_slice(&row.base.to_le_bytes());
+            rows.push(row.status);
+            rows.extend_from_slice(&[0; 7]);
+            rows.extend_from_slice(&row.terminal_c.to_le_bytes());
+            rows.extend_from_slice(&row.terminal_seal_end.to_le_bytes());
+            rows.extend_from_slice(&row.terminal_group_sequence.to_le_bytes());
+        }
+        let digest: [u8; 32] = Sha256::digest(&rows).into();
+        let fixture = Fixture::new();
+        check(&fixture.0, 1, 9, 1, move |ctx, _, _, owner, _| async move {
+            let scope = owner.admit_storage(0).map_err(error)?;
+            let (mut cp, state) = inventory_metadata(scope.identity(), count, digest);
+            cp.l = 14;
+            let mut staging = CheckpointStaging::prepare(&ctx, 1, 2, count).map_err(error)?;
+            fill_inventory(&mut staging, count).await;
+            staging.set_internal_replacement(1, 14);
+            let input = staging
+                .into_input(&ctx, cp, state, scope, 5)
+                .map_err(|(_, _, e)| error(e))?;
+            let receipt = ctx
+                .cpu()
+                .submit(&ctx, CpuWork::Checkpoint { input })
+                .map_err(|(_, e)| error(e))?;
+            let value = receipt.await.into_value(&ctx).map_err(error)?;
+            if count == 2 {
+                assert!(matches!(value, CpuValue::Checkpoint(Err(_))));
+            } else {
+                let CpuValue::Checkpoint(Ok(encoded)) = value else {
+                    return Err(error("surviving exact anchor was refused"));
+                };
+                assert_eq!(encoded.replacement_selection(), Some((1, 14)));
+            }
+            Ok(())
+        });
+    }
+}
+
+#[test]
+fn coordinator_whole_staging_ceiling_refuses_before_outputs_and_retries_without_leak() {
+    let text = include_str!("../../../tests/fixtures/storage-v1/coordinator-final-snapshot.hex");
+    let hex: String = text.split_whitespace().collect();
+    let bytes: Vec<u8> = hex
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|pair| u8::from_str_radix(std::str::from_utf8(pair).unwrap(), 16).unwrap())
+        .collect();
+    let fixture = Fixture::new();
+    check(&fixture.0, 1, 9, 1, move |ctx, _, _, owner, _| {
+        let bytes = bytes.clone();
+        async move {
+            let scope = owner.admit_storage(0).map_err(error)?;
+            let (cp, state) = metadata(scope.identity());
+            let pool = ctx.memory().pool(Pool::Checkpoint);
+            let baseline = pool.used();
+            let mut staging = prepare(&ctx, 1, 2).map_err(error)?;
+            let mut snapshot = OwnedBuffer::try_zeroed(pool, bytes.len()).map_err(error)?;
+            snapshot.as_mut_slice().copy_from_slice(&bytes);
+            staging.set_coordinator(snapshot.try_share(pool).map_err(|(_, e)| error(e))?);
+            // The intermediate alone is tiny. The full ceiling must also account
+            // for capture representations and all simultaneous outputs/workspace.
+            staging.set_capture_overhead(ctx.config().raw().limits.snapshot_staging_bytes);
+            let before = pool.used();
+            let (mut staging, scope, failure) = match staging.into_input(&ctx, cp, state, scope, 5)
+            {
+                Err(failed) => failed,
+                Ok(_) => return Err(error("whole staging ceiling was ignored")),
+            };
+            assert!(matches!(failure, CpuFailure::Pressure));
+            assert_eq!(
+                pool.used(),
+                before,
+                "refusal allocated an output or scratch"
+            );
+            staging.set_capture_overhead(0);
+            let input = staging
+                .into_input(&ctx, cp, state, scope, 5)
+                .map_err(|(_, _, e)| error(e))?;
+            assert!(
+                pool.used().bytes > before.bytes,
+                "retry did not admit all outputs"
+            );
+            drop(input);
+            assert_eq!(pool.used(), baseline);
+            Ok(())
+        }
+    });
 }

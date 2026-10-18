@@ -1,5 +1,14 @@
 //! Fixed owner-private metadata physical chain. No serializer or owner installation.
 use super::AppendError;
+#[cfg(test)]
+thread_local! {
+    static PUBLICATION_FAILURE: std::cell::Cell<Option<(usize, crate::io::publication::PublicationStage, i32)>> = const { std::cell::Cell::new(None) };
+}
+#[cfg(test)]
+pub(super) fn fixture_failure_observed()
+-> Option<(usize, crate::io::publication::PublicationStage, i32)> {
+    PUBLICATION_FAILURE.with(|value| value.take())
+}
 use crate::{
     disk::{BoundPendingPhysicalDisk, PhysicalDisk},
     io::{
@@ -255,6 +264,14 @@ pub(super) async fn publish(
                 }
             }
             Err(failure) => {
+                #[cfg(test)]
+                PUBLICATION_FAILURE.with(|value| {
+                    value.set(Some((
+                        index,
+                        failure.stage,
+                        failure.error.raw_os_error().unwrap_or(0),
+                    )))
+                });
                 outcome.artifact_failure = Some(failure);
                 outcome.failure = Some(AppendError::Offline);
                 break;

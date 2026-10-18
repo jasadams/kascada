@@ -60,6 +60,9 @@ struct Entry {
     artifact: bool,
     artifact_disk: Option<crate::disk::PhysicalDisk>,
     artifact_close: Option<crate::io::CloseWait>,
+    artifact_closed: Option<crate::io::PhysicalCloseWitness>,
+    artifact_preparation: Option<super::append::RecoveryPreparation>,
+    artifact_disposal: Option<super::append::RecoveryDisposal>,
 }
 impl Entry {
     fn new(name: &str, class: DiskClass) -> Self {
@@ -77,6 +80,9 @@ impl Entry {
             artifact: false,
             artifact_disk: None,
             artifact_close: None,
+            artifact_closed: None,
+            artifact_preparation: None,
+            artifact_disposal: None,
         }
     }
     fn name(&self) -> &str {
@@ -869,13 +875,14 @@ impl ReconciliationCustody {
             self.entries_mut()[index].artifact_disk = Some(disk);
             self.entries_mut()[index].artifact_close = Some(wait);
             drop(file);
-            (&mut self.entries_mut()[index]
+            let closed = (&mut self.entries_mut()[index]
                 .artifact_close
                 .as_mut()
                 .ok_or(ImportError::Invalid)?)
                 .await
                 .map_err(ImportError::Io)?;
             self.entries_mut()[index].artifact_close.take();
+            self.entries_mut()[index].artifact_closed = Some(closed);
             turn().await;
             // Actual-close observation can precede the local task's join. Reap
             // the runtime's canonical fixed quantum before admitting another
@@ -897,6 +904,166 @@ impl ReconciliationCustody {
         self.owner().verify_storage().map_err(ImportError::Owner)?;
         self.artifacts_reconciled = true;
         self.failed = false;
+        Ok(())
+    }
+    pub(super) async fn reclaim_internal_artifacts(
+        &mut self,
+        authority: &super::recovery::InternalCleanupAuthority,
+        state: &QualifiedSnapshot,
+        checkpoint: &QualifiedSnapshot,
+    ) -> Result<(), ImportError> {
+        if !self.artifacts_reconciled || !authority.validate(self.owner(), state, checkpoint) {
+            return Err(ImportError::Invalid);
+        }
+        for index in self.authoritative..self.entries().len() {
+            let name = {
+                let entry = &self.entries()[index];
+                let mut name = [0u8; 255];
+                name[..entry.len as usize].copy_from_slice(entry.name().as_bytes());
+                (name, entry.len as usize)
+            };
+            // Retained ledgers and old close witness survive every fallible
+            // reopen/metadata/namespace preparation in their original entry.
+            let text = std::str::from_utf8(&name.0[..name.1]).map_err(|_| ImportError::Invalid)?;
+            if !super::append::recovery_artifact_excluded(
+                authority,
+                self.owner(),
+                state,
+                checkpoint,
+                text,
+            )
+            .map_err(|_| ImportError::Invalid)?
+            {
+                turn().await;
+                continue;
+            }
+            let receipt = self
+                .io
+                .open_directory_file_read_only(self.directory(), text)
+                .map_err(ImportError::Io)?;
+            let file = receipt
+                .wait()
+                .map_err(ImportError::Io)?
+                .await
+                .map_err(ImportError::Io)?
+                .map_err(ImportError::Io)?;
+            receipt
+                .validate_owner(self.owner().context())
+                .map_err(ImportError::Io)?;
+            drop(receipt);
+            self.entries_mut()[index].unresolved = Some(file);
+            let key = ImportedKey {
+                custody: self.nonce,
+                index,
+            };
+            let receipt = self
+                .io
+                .named_file_metadata(
+                    self.directory(),
+                    self.entries()[index].unresolved.as_ref().unwrap(),
+                    text,
+                )
+                .map_err(ImportError::Io)?;
+            let metadata = receipt
+                .wait()
+                .map_err(ImportError::Io)?
+                .await
+                .map_err(ImportError::Io)?
+                .map_err(ImportError::Io)?;
+            receipt
+                .validate_owner(self.owner().context())
+                .map_err(ImportError::Io)?;
+            drop(receipt);
+            if metadata != self.metadata(key).ok_or(ImportError::Invalid)? || metadata.links != 1 {
+                return Err(ImportError::Invalid);
+            }
+            let identity = self.entries()[index]
+                .unresolved
+                .as_ref()
+                .unwrap()
+                .identity()
+                .map_err(ImportError::Io)?;
+            let closed = self.entries_mut()[index]
+                .artifact_closed
+                .take()
+                .ok_or(ImportError::Invalid)?;
+            if let Err((closed, _identity)) = self.entries_mut()[index]
+                .artifact_disk
+                .as_mut()
+                .ok_or(ImportError::Invalid)?
+                .rebind_closed(closed, identity)
+            {
+                #[cfg(test)]
+                eprintln!(
+                    "qualified excluded artifact rebind refused: name={text}, class={:?}, exact_old_close={}, same_root={}",
+                    self.entries()[index]
+                        .artifact_disk
+                        .as_ref()
+                        .unwrap()
+                        .class(),
+                    self.entries()[index]
+                        .artifact_disk
+                        .as_ref()
+                        .unwrap()
+                        .file_identity()
+                        .is_some_and(|old| closed.matches(old)),
+                    self.entries()[index]
+                        .artifact_disk
+                        .as_ref()
+                        .unwrap()
+                        .file_identity()
+                        .is_some_and(|old| old.root() == _identity.root())
+                );
+                self.entries_mut()[index].artifact_closed = Some(closed);
+                return Err(ImportError::Invalid);
+            }
+            let file = self.entries_mut()[index].unresolved.take().unwrap();
+            let disk = self.entries_mut()[index].artifact_disk.take().unwrap();
+            self.entries_mut()[index].stored = Some(StoredFile::bound(file, disk));
+            let prepared = super::append::prepare_recovery_disposal(
+                authority,
+                self.owner(),
+                &self.io,
+                self.directory(),
+                (state, checkpoint),
+                text,
+                self.entries()[index].stored.as_ref().unwrap(),
+            )
+            .await
+            .map_err(|error| match error {
+                super::append::AppendError::Io(e) => ImportError::Io(e),
+                super::append::AppendError::Pressure => ImportError::Pressure,
+                _ => ImportError::Invalid,
+            })?;
+            let preparation = prepared.ok_or(ImportError::Invalid)?;
+            self.entries_mut()[index].artifact_preparation = Some(preparation);
+            let preparation = self.entries_mut()[index]
+                .artifact_preparation
+                .take()
+                .unwrap();
+            let stored = self.entries_mut()[index].stored.take().unwrap();
+            match preparation.bind(stored) {
+                Ok(disposal) => self.entries_mut()[index].artifact_disposal = Some(disposal),
+                Err((preparation, stored, _error)) => {
+                    self.entries_mut()[index].artifact_preparation = Some(preparation);
+                    self.entries_mut()[index].stored = Some(stored);
+                    return Err(ImportError::Invalid);
+                }
+            }
+            let ctx = self.owner().context().clone();
+            std::future::poll_fn(|cx| {
+                self.entries_mut()[index]
+                    .artifact_disposal
+                    .as_mut()
+                    .unwrap()
+                    .poll(&ctx, cx)
+            })
+            .await
+            .map_err(|_| ImportError::Invalid)?;
+            self.entries_mut()[index].artifact_disposal.take();
+            ctx.reap_bounded().map_err(|_| ImportError::Failed)?;
+            turn().await;
+        }
         Ok(())
     }
     pub(crate) fn accounted(&self) -> bool {

@@ -1,0 +1,19 @@
+
+running 1 test
+test storage::append::driver::tests::actual_tracked_actor_panic_wakes_ready_and_terminal_requests_and_retires_on_joins ... actor layouts: inner=289984 outer=28296 driver=114832 mailbox=28288
+
+thread 'kascada-shard-0' (1490770) panicked at src/storage/append/driver.rs:3215:13:
+actor fixture before initial dispatch
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'kascada-shard-0' (1490774) panicked at src/storage/append/driver.rs:2942:29:
+actor fixture after membership
+
+thread 'kascada-shard-0' (1490778) panicked at src/storage/append/driver.rs:3490:13:
+actor fixture before IO
+
+thread 'kascada-shard-0' (1490782) panicked at src/storage/append/driver.rs:2331:13:
+actor fixture during IO
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.05s

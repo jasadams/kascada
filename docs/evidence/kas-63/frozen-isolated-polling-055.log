@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::append::recovered_tests::recovered_actor_dropped_reply_and_pressure_retain_actual_accepted_sync ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.04s

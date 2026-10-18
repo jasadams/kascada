@@ -1,0 +1,5 @@
+
+running 1 test
+test catalog::tests::catalog_issued_pid_enters_canonical_actor_and_stale_epoch_unknown_and_closed_issuer_refuse ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.03s

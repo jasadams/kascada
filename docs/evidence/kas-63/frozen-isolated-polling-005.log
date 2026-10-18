@@ -1,0 +1,19 @@
+
+running 1 test
+test cpu::checkpoint::tests::staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total ...
+thread 'kascada-shard-0' (1495051) panicked at src/cpu/checkpoint/tests.rs:281:9:
+assertion `left == right` failed
+  left: None
+ right: Some(Err(InvalidInput))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+
+thread 'cpu::checkpoint::tests::staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total' (1495049) panicked at src/storage/creation.rs:932:9:
+Some(WorkerError("local task panicked"))
+FAILED
+
+failures:
+
+failures:
+    cpu::checkpoint::tests::staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

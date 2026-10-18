@@ -16,14 +16,14 @@ pub struct LeasedArc<T> {
 }
 impl<T> LeasedArc<T> {
     pub fn try_new(budget: &Budget, value: T) -> Result<Self, (T, ReserveError)> {
-        let control_bytes = match size_of::<Backing<T>>()
-            .checked_add(2 * size_of::<usize>())
-            .and_then(|bytes| bytes.checked_add(align_of::<Backing<T>>()))
-        {
-            Some(bytes) => bytes,
-            None => return Err((value, ReserveError::Impossible)),
+        let charge = match Self::allocation_charge() {
+            Ok(charge) => charge,
+            Err(e) => return Err((value, e)),
         };
-        let control = match budget.try_reserve(Capacity::new(control_bytes as u64, 1)) {
+        let control = match budget.try_reserve(Capacity::new(
+            charge.bytes - Self::reference_charge().bytes,
+            1,
+        )) {
             Ok(lease) => lease,
             Err(e) => return Err((value, e)),
         };
@@ -56,6 +56,18 @@ impl<T> LeasedArc<T> {
     }
     pub fn get(&self) -> &T {
         &self.inner.as_ref().expect("live leased metadata").value
+    }
+    /// Exact control plus first-reference admission used by try_new; nested
+    /// allocations remain their owner's separately funded responsibility.
+    pub(crate) fn allocation_charge() -> Result<Capacity, ReserveError> {
+        let control = size_of::<Backing<T>>()
+            .checked_add(2 * size_of::<usize>())
+            .and_then(|bytes| bytes.checked_add(align_of::<Backing<T>>()))
+            .ok_or(ReserveError::Impossible)?;
+        Ok(Capacity::new(
+            control as u64 + Self::reference_charge().bytes,
+            1,
+        ))
     }
     pub fn reference_charge() -> Capacity {
         Capacity::new(size_of::<Self>() as u64, 0)

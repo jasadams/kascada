@@ -1,0 +1,6 @@
+
+running 1 test
+test storage::reconciliation_custody::tests::full_maximum_selection_is_copied_without_new_admission_or_opening ... custody Entry=4528 fixed645=2921624 metadata=32 Payload=376 privateRetireFrame=840
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

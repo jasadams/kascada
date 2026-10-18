@@ -1,0 +1,5 @@
+
+running 1 test
+test io::append_parts::tests::distinct_canonical_scope_refuses_even_with_same_partition_root_epoch_and_file ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

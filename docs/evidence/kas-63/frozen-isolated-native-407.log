@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::epoch_owned::tests::new_epoch_commits_during_closing_with_all_later_admission_saturated ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

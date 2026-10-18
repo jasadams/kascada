@@ -1,0 +1,9 @@
+
+running 1 test
+test cpu::dispatch::tests::poisoned_queue_is_recovered_and_supervised_instead_of_permanent_pending ...
+thread 'cpu::dispatch::tests::poisoned_queue_is_recovered_and_supervised_instead_of_permanent_pending' (1475267) panicked at src/cpu/dispatch.rs:351:17:
+qualification queue poison
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

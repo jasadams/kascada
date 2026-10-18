@@ -722,6 +722,35 @@ impl FileIdentity {
         Ok(GrowthIdentity(identity))
     }
 }
+/// Paid unclaimed observer reference. Dropping it has no claim side effect.
+pub(crate) struct CloseObservationReservation {
+    control: LeasedArc<CloseControl>,
+    ctx: ShardContext,
+}
+impl CloseObservationReservation {
+    pub(crate) fn available(&self) -> bool {
+        !self.control.get().claimed.load(Ordering::Acquire)
+    }
+    /// No allocation and no yield. Caller validates distinct descriptor controls
+    /// and availability for a whole accepted lane before claiming any member.
+    #[allow(clippy::result_large_err)]
+    pub(crate) fn claim(self) -> Result<CloseObservation, (Self, IoError)> {
+        if self
+            .control
+            .get()
+            .claimed
+            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
+            .is_err()
+        {
+            return Err((self, IoError::Admission(ReserveError::Exhausted)));
+        }
+        Ok(CloseObservation {
+            control: self.control,
+            ctx: self.ctx,
+        })
+    }
+}
+
 /// One pre-mutation observer of this exact handle's eventual physical close.
 /// It does not keep the descriptor alive and does not consume the close task's
 /// private receipt. Dropping observer interest cannot cancel physical close.
@@ -844,6 +873,13 @@ impl FileHandle {
     /// This ordinary reservation refuses after admission closes; an accepted
     /// observer remains usable during Closing without any new reservation.
     pub fn observe_close(&self) -> Result<CloseObservation, IoError> {
+        self.prepare_close_observation()?
+            .claim()
+            .map_err(|(_, error)| error)
+    }
+    /// Reserve the exact control reference WITHOUT consuming the unique observer.
+    /// Canonical multi-file maintenance can finish all fallible admission first.
+    pub(crate) fn prepare_close_observation(&self) -> Result<CloseObservationReservation, IoError> {
         let core = self.core.get();
         core.adapter
             .ctx
@@ -853,15 +889,7 @@ impl FileHandle {
             return Err(IoError::Closed);
         }
         let control = core.close_control().try_clone()?;
-        if control
-            .get()
-            .claimed
-            .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-            .is_err()
-        {
-            return Err(IoError::Admission(ReserveError::Exhausted));
-        }
-        Ok(CloseObservation {
+        Ok(CloseObservationReservation {
             control,
             ctx: core.adapter.ctx.clone(),
         })

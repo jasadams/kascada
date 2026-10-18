@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::creation::tests::durable_fixture_publication_reopens_before_issuing_grant ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

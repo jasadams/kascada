@@ -69,6 +69,7 @@ impl SegmentKey {
     }
 }
 pub(crate) struct SegmentRow {
+    slot: usize,
     metadata: InventoryEntry,
     header: crate::codec::envelope::SegmentHeader,
     stored: Option<StoredFile>,
@@ -88,6 +89,11 @@ impl SegmentRow {
             "only canonical Active commits update source proof"
         );
         self.terminal = Some(bytes);
+    }
+    pub(super) fn exclusion_file(&self) -> Option<&StoredFile> {
+        self.stored
+            .as_ref()
+            .or_else(|| self.sealed.as_ref()?.object.stored())
     }
     pub(crate) fn stored(&self) -> &StoredFile {
         self.stored.as_ref().expect("pinned Active row")
@@ -227,6 +233,7 @@ async fn retire(control: LeasedArc<Retirement>) -> Result<(), WorkerError> {
 }
 pub(crate) struct SegmentInventory {
     nonce: u64,
+    next_slot: usize,
     backing: Option<Backing>,
     retirement: LeasedArc<Retirement>,
 }
@@ -285,6 +292,7 @@ impl SegmentInventory {
         }
         Ok(Self {
             nonce,
+            next_slot: 0,
             backing: Some(Backing {
                 rows,
                 _credit: credit,
@@ -312,9 +320,16 @@ impl SegmentInventory {
             .ok()?;
         Some(SegmentKey {
             inventory: self.nonce,
-            index,
+            index: self.backing.as_ref()?.rows[index].slot,
             generation,
         })
+    }
+    pub(crate) fn lower_generation_index(&self, generation: u64) -> usize {
+        self.backing
+            .as_ref()
+            .expect("live inventory")
+            .rows
+            .partition_point(|row| row.metadata.generation < generation)
     }
     pub(crate) fn metadata_at(&self, index: usize) -> Option<InventoryEntry> {
         self.backing
@@ -327,15 +342,23 @@ impl SegmentInventory {
         if key.inventory != self.nonce {
             return None;
         }
-        let row = self.backing.as_ref()?.rows.get(key.index)?;
-        (row.metadata.generation == key.generation).then_some(row)
+        let rows = &self.backing.as_ref()?.rows;
+        let index = rows
+            .binary_search_by_key(&key.generation, |r| r.metadata.generation)
+            .ok()?;
+        let row = &rows[index];
+        (row.slot == key.index).then_some(row)
     }
     pub(crate) fn row_mut(&mut self, key: SegmentKey) -> Option<&mut SegmentRow> {
         if key.inventory != self.nonce {
             return None;
         }
-        let row = self.backing.as_mut()?.rows.get_mut(key.index)?;
-        (row.metadata.generation == key.generation).then_some(row)
+        let rows = &mut self.backing.as_mut()?.rows;
+        let index = rows
+            .binary_search_by_key(&key.generation, |r| r.metadata.generation)
+            .ok()?;
+        let row = &mut rows[index];
+        (row.slot == key.index).then_some(row)
     }
     fn insert_initial(&mut self, row: SegmentRow) -> SegmentKey {
         let rows = &mut self.backing.as_mut().expect("live inventory").rows;
@@ -346,6 +369,7 @@ impl SegmentInventory {
             generation: row.metadata.generation,
         };
         rows.push(row); // backing already allocated exactly; never reserve/grow.
+        self.next_slot = 1;
         key
     }
     fn take_initial(&mut self, key: SegmentKey) -> StoredFile {
@@ -395,7 +419,9 @@ impl SegmentInventory {
         }
         if count == 0
             || old.inventory != self.nonce
-            || old.index + 1 != count
+            || self
+                .metadata_at(count - 1)
+                .is_none_or(|r| r.generation != old.generation)
             || self.row(old).is_none_or(|row| row.metadata.status != 2)
             || generation <= old.generation
         {
@@ -430,9 +456,12 @@ impl SegmentInventory {
             || slot.index >= 512
             || !std::ptr::eq(slot.control.get(), self.retirement.get())
             || slot.control.get().roll_generation.get() != Some(generation)
-            || self
-                .row(old)
-                .is_none_or(|r| r.metadata.status != 2 || old.index + 1 != self.len())
+            || self.row(old).is_none_or(|r| {
+                r.metadata.status != 2
+                    || self
+                        .metadata_at(self.len() - 1)
+                        .is_none_or(|r| r.generation != old.generation)
+            })
         {
             return Err(InventoryError::Binding);
         }
@@ -468,14 +497,21 @@ impl SegmentInventory {
         if !valid {
             return Err((slot, stored, InventoryError::Binding));
         }
+        let Some(next_slot) = self.next_slot.checked_add(1) else {
+            return Err((slot, stored, InventoryError::Exhausted));
+        };
         let key = SegmentKey {
             inventory: self.nonce,
-            index: slot.index,
+            index: self.next_slot,
             generation: header.generation,
         };
         let rows = &mut self.backing.as_mut().expect("live inventory").rows;
-        rows[slot.old.index].metadata = sealed;
+        let old_index = rows
+            .binary_search_by_key(&slot.old.generation, |r| r.metadata.generation)
+            .expect("checked old");
+        rows[old_index].metadata = sealed;
         rows.push(SegmentRow {
+            slot: self.next_slot,
             metadata: InventoryEntry {
                 generation: header.generation,
                 base: header.base_offset,
@@ -489,6 +525,7 @@ impl SegmentInventory {
             sealed: None,
             terminal: None,
         });
+        self.next_slot = next_slot;
         slot.control.get().roll_generation.set(None);
         slot.active = false;
         Ok(key)
@@ -602,6 +639,7 @@ impl InventoryPermit {
             _representation,
         } = prepared;
         let active = inventory.insert_initial(SegmentRow {
+            slot: 0,
             metadata: InventoryEntry {
                 generation: evidence.segment_generation(),
                 base: evidence.l(),
@@ -800,6 +838,7 @@ impl InventoryPermit {
                 .unwrap()
                 .rows
                 .push(SegmentRow {
+                    slot: i,
                     metadata: row,
                     header,
                     stored,
@@ -807,6 +846,7 @@ impl InventoryPermit {
                     terminal,
                 });
         }
+        self.inventory.next_slot = rows.len();
         let active = active.ok_or(InventoryError::Binding)?;
         let next_ordinal = if active_facts.2.last_seal_end == 160 {
             0
@@ -1128,3 +1168,129 @@ async fn read_retained_bytes(
 }
 #[cfg(test)]
 mod tests;
+
+/// Preaccepted internal-prefix destination. It uses the SAME funded bounded
+/// inventory retirement on cancellation; no detached Vec destructor walks rows.
+pub(crate) struct PrefixCut {
+    nonce: u64,
+    count: usize,
+    excluded: Option<SegmentInventory>,
+}
+pub(crate) struct ExcludedSources {
+    inventory: SegmentInventory,
+}
+impl PrefixCut {
+    pub(crate) fn prepare(
+        ctx: &ShardContext,
+        inventory: &SegmentInventory,
+    ) -> Result<Self, InventoryError> {
+        Ok(Self {
+            nonce: inventory.nonce,
+            count: inventory.len(),
+            excluded: Some(SegmentInventory::prepare(ctx, 1)?),
+        })
+    }
+    pub(crate) fn backing_charge(&self) -> u64 {
+        self.excluded
+            .as_ref()
+            .unwrap()
+            .backing
+            .as_ref()
+            .unwrap()
+            ._credit
+            .charge()
+            .bytes
+            + (size_of::<Self>() + size_of::<ExcludedSources>() + size_of::<Retirement>()) as u64
+    }
+    pub(crate) fn validate(
+        &self,
+        inventory: &SegmentInventory,
+        cut: usize,
+        anchor: SegmentKey,
+    ) -> Result<(), InventoryError> {
+        if inventory.nonce != self.nonce
+            || inventory.len() != self.count
+            || cut >= self.count
+            || cut > 1
+            || inventory
+                .metadata_at(cut)
+                .is_none_or(|r| r.generation > anchor.generation)
+            || inventory.row(anchor).is_none()
+            || self.excluded.as_ref().unwrap().len() != 0
+        {
+            return Err(InventoryError::Binding);
+        }
+        Ok(())
+    }
+    /// The actor gates all storage admission while this logical transition runs.
+    /// Every swap/move is a separate bounded turn; cancellation keeps BOTH arrays
+    /// inside their preaccepted inventory retirement controls.
+    pub(crate) async fn install(
+        mut self,
+        inventory: &mut SegmentInventory,
+        cut: usize,
+    ) -> ExcludedSources {
+        let count = inventory.len();
+        if cut == 0 {
+            return ExcludedSources {
+                inventory: self.excluded.take().unwrap(),
+            };
+        }
+        // Three bounded reversals implement rotate_left without a history-sized
+        // memmove and preserve every surviving row's immutable slot identity.
+        for (start, end) in [(0, cut), (cut, count), (0, count)] {
+            for index in 0..(end - start) / 2 {
+                inventory
+                    .backing
+                    .as_mut()
+                    .unwrap()
+                    .rows
+                    .swap(start + index, end - 1 - index);
+                super::source_replay::turn().await;
+            }
+        }
+        let excluded = self.excluded.as_mut().unwrap();
+        for _ in 0..cut {
+            let row = inventory.backing.as_mut().unwrap().rows.pop().unwrap();
+            excluded.backing.as_mut().unwrap().rows.push(row);
+            super::source_replay::turn().await;
+        }
+        for index in 0..cut / 2 {
+            excluded
+                .backing
+                .as_mut()
+                .unwrap()
+                .rows
+                .swap(index, cut - 1 - index);
+            super::source_replay::turn().await;
+        }
+        ExcludedSources {
+            inventory: self.excluded.take().unwrap(),
+        }
+    }
+}
+impl ExcludedSources {
+    pub(crate) fn is_empty(&self) -> bool {
+        self.inventory.len() == 0
+    }
+    pub(crate) fn next_generation(&self) -> Option<u64> {
+        self.inventory
+            .backing
+            .as_ref()?
+            .rows
+            .last()
+            .map(|r| r.metadata.generation)
+    }
+    pub(crate) fn take_next(&mut self) -> Option<StoredFile> {
+        let row = self.inventory.backing.as_mut()?.rows.last_mut()?;
+        let file = if row.stored.is_some() {
+            row.stored.take()
+        } else {
+            row.sealed.as_mut()?.object.take_excluded_stored()
+        };
+        if file.is_some() {
+            self.inventory.backing.as_mut()?.rows.pop();
+        }
+        file
+    }
+}

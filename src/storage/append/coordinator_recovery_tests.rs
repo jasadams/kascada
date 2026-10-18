@@ -8,7 +8,7 @@ use crate::{
     runtime::WorkerError,
     storage::{
         authority::qualification,
-        creation::tests::{Fixture, check},
+        creation::tests::{Fixture, check, check_with_timeout},
     },
 };
 use std::{
@@ -26,7 +26,7 @@ const ENV: &str = "KASCADA_COORDINATOR_RECOVERY_ROOT";
 fn error(e: impl std::fmt::Debug) -> WorkerError {
     WorkerError(format!("{e:?}"))
 }
-fn commands() -> Vec<Vec<u8>> {
+pub(super) fn commands() -> Vec<Vec<u8>> {
     let mut out: Vec<_> = [
         "issued",
         "completed",
@@ -75,17 +75,40 @@ fn coordinator_recovery_child() {
                 qualification::issue(&ctx, &io, &owner, 42, 46, false).await?;
                 let partition = prepared(&ctx, &io, &root, owner, intent).await?;
                 let binding = partition.owner().binding().clone();
-                let handle = AppendHandle::start(partition, io.clone())
+                let excluded =
+                    std::env::var("KASCADA_KAS63_EXCLUDED_CRASH").is_ok_and(|v| v == "1");
+                let gate = crate::io::publication::FixturePublicationGate::new();
+                let handle = if excluded {
+                    AppendHandle::start_checkpoint_fixture(
+                        partition,
+                        io.clone(),
+                        None,
+                        checkpoint::PublicationFixture {
+                            fault: None,
+                            after_burn: None,
+                            pause: Some((
+                                2,
+                                crate::io::publication::FixturePublicationBoundary::DirectorySync,
+                                gate.clone(),
+                            )),
+                        },
+                    )
                     .await
-                    .map_err(error)?;
+                } else {
+                    AppendHandle::start(partition, io.clone()).await
+                }
+                .map_err(error)?;
                 handle.ready().await.map_err(error)?;
-                for bytes in commands() {
+                for (index, bytes) in commands().into_iter().enumerate() {
                     let proof = qualified(&ctx, &handle, &bytes).await?;
                     handle
                         .submit_coordinator(proof, binding.clone(), Instant::now() + WAIT)
                         .map_err(|(_, e)| error(e))?
                         .await
                         .map_err(|e| error(e.error))?;
+                    if excluded && index == 9 {
+                        handle.roll([97; 16]).map_err(error)?.await.map_err(error)?;
+                    }
                 }
                 let state = handle
                     .coordinator_state()
@@ -93,14 +116,17 @@ fn coordinator_recovery_child() {
                     .await
                     .map_err(error)?;
                 assert_eq!(state.version(), 141);
-                assert!(matches!(
-                    handle.checkpoint([99; 16]).map_err(error)?.await,
-                    Err(AppendError::Invalid)
-                ));
-                assert!(matches!(
-                    handle.roll([98; 16]).map_err(error)?.await,
-                    Err(AppendError::Invalid)
-                ));
+                // This child deliberately preserves genesis-only history for
+                // its independent source/seal oracle. Snapshot replacement is
+                // exercised by the separate repeated canonical lifecycle test.
+                if excluded {
+                    // Final reference is named but its outcome is still unknown;
+                    // no actor disposal can run before the parent kills us.
+                    let _ticket = handle.checkpoint([99; 16]).map_err(error)?;
+                    gate.wait_entered().await;
+                    tx.try_send(state.fixture_observation()).map_err(error)?;
+                    std::future::pending::<()>().await;
+                }
                 tx.try_send(state.fixture_observation()).map_err(error)?;
                 std::future::pending::<()>().await;
                 drop((state, handle, root, io));
@@ -119,11 +145,18 @@ impl Drop for ChildGuard {
     }
 }
 fn kill_fixture() -> Fixture {
+    kill_fixture_mode(false)
+}
+fn kill_fixture_mode(excluded: bool) -> Fixture {
     let fixture = Fixture::new();
     let mut child = ChildGuard(
         Command::new(std::env::current_exe().unwrap())
             .args(["--exact", CHILD, "--nocapture", "--test-threads=1"])
             .env(ENV, &fixture.0)
+            .env(
+                "KASCADA_KAS63_EXCLUDED_CRASH",
+                if excluded { "1" } else { "0" },
+            )
             .stdin(Stdio::null())
             .stdout(Stdio::piped())
             .stderr(Stdio::inherit())
@@ -156,6 +189,16 @@ fn restart_mode(
     cancel: u8,
     pressure: bool,
     buckets: u32,
+) -> Option<String> {
+    restart_mode_version(path, should_pass, cancel, pressure, buckets, 141)
+}
+fn restart_mode_version(
+    path: &Path,
+    should_pass: bool,
+    cancel: u8,
+    pressure: bool,
+    buckets: u32,
+    version: u64,
 ) -> Option<String> {
     let observation = std::sync::Arc::new(std::sync::Mutex::new(None));
     let result_observation = observation.clone();
@@ -266,7 +309,7 @@ fn restart_mode(
                     .map_err(error)?
                     .await
                     .map_err(error)?;
-                assert_eq!(state.version(), 141);
+                assert_eq!(state.version(), version);
                 // Host receives observer bytes only after the runtime has retired.
                 let observed = state.fixture_observation();
                 *observation.lock().unwrap() = Some(observed);
@@ -398,4 +441,284 @@ fn coordinator_recovery_pressure_refuses_without_serving() {
 fn coordinator_recovery_wrong_bucket_authority_refuses() {
     let fixture = kill_fixture();
     restart_mode(&fixture.0, false, 0, false, 2);
+}
+
+#[test]
+fn coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model() {
+    let fixture = Fixture::new();
+    let (tx, rx) = mpsc::sync_channel(1);
+    // This finite 271-command/135 durable replacement workload needs its own
+    // fixture lifetime under default-parallel qualification. The existing helper
+    // bounds BOTH host completion and fixture drain; every operation/pressure
+    // deadline and every assertion below remains independently enforced.
+    check_with_timeout(&fixture.0, WAIT, move |ctx, io, root, owner, intent| {
+        let tx = tx.clone();
+        async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                qualification::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let binding = partition.owner().binding().clone();
+                let handle = AppendHandle::start(partition, io.clone())
+                    .await
+                    .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let mut inputs = String::new();
+                let mut history = commands();
+                let terminal_fence = history.pop().expect("independent topic fence");
+                // Exceed the former 128 retained checkpoint/source history
+                // boundary using complete repeated replacement lifecycles.
+                for version in 130..260 {
+                    history.push(vector(b"long", &[1, 2], version, 4000 + version));
+                }
+                history.push(terminal_fence);
+                for (index, bytes) in history.into_iter().enumerate() {
+                    let proof = qualified(&ctx, &handle, &bytes).await?;
+                    handle
+                        .submit_coordinator(proof, binding.clone(), Instant::now() + WAIT)
+                        .map_err(|(_, e)| {
+                            error(format!("lifecycle admission index{index}: {e:?}"))
+                        })?
+                        .await
+                        .map_err(|e| {
+                            error(format!("lifecycle append index{index}: {:?}", e.error))
+                        })?;
+                    let f = handle.frontiers();
+                    use std::fmt::Write;
+                    writeln!(
+                        &mut inputs,
+                        "{} {} {} {} {} {}",
+                        index,
+                        f.source_generation,
+                        f.group_sequence,
+                        f.source_position,
+                        f.c,
+                        bytes.iter().map(|b| format!("{b:02x}")).collect::<String>()
+                    )
+                    .map_err(error)?;
+                    if index == 1
+                        || index == 9
+                        || index == 49
+                        || index == 89
+                        || index == 129
+                        || index >= 141
+                    {
+                        // These are ordinary canonical public actor requests;
+                        // pressure waits only for the previous accepted lane.
+                        let old = handle
+                            .coordinator_state()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        let old_observation = old.fixture_observation();
+                        let slots: Vec<_> = (0..64)
+                            .filter_map(|slot| old.group(slot).map(|(id, _)| (slot, id.to_vec())))
+                            .collect();
+                        let deadline = Instant::now() + WAIT;
+                        if index == 1 {
+                            let members = ctx.counts().budget(crate::resources::Count::Members);
+                            let before = members.used();
+                            assert!(before.items > 0);
+                            let hold = members
+                                .try_reserve(crate::resources::Capacity::new(
+                                    0,
+                                    members.limit().items - before.items,
+                                ))
+                                .map_err(error)?;
+                            let disk = ctx.disk().ordinary_used();
+                            assert!(
+                                matches!(
+                                    handle.checkpoint([71; 16]).map_err(error)?.await,
+                                    Err(AppendError::Pressure)
+                                ),
+                                "new member representation bypassed its retained quota"
+                            );
+                            assert_eq!(handle.frontiers().c, 2);
+                            assert_eq!(
+                                ctx.disk().ordinary_used(),
+                                disk,
+                                "prepublication pressure mutated physical objects"
+                            );
+                            assert_eq!(
+                                handle
+                                    .coordinator_state()
+                                    .map_err(error)?
+                                    .await
+                                    .map_err(error)?
+                                    .fixture_observation(),
+                                old_observation
+                            );
+                            drop(hold);
+                            while old.retirement_pending() > 0 {
+                                if Instant::now() >= deadline {
+                                    return Err(error("pressured candidate did not retire"));
+                                }
+                                yield_turn().await;
+                            }
+                            assert_eq!(
+                                members.used(),
+                                before,
+                                "failed rebase leaked member credits"
+                            );
+                        }
+                        loop {
+                            let mut op = [73; 16];
+                            op[14..].copy_from_slice(&(index as u16).to_le_bytes());
+                            match handle.checkpoint(op).map_err(error)?.await {
+                                Ok(cp) => {
+                                    assert_eq!(cp.c, index as i64 + 1);
+                                    break;
+                                }
+                                Err(AppendError::Pressure) if Instant::now() < deadline => {
+                                    yield_turn().await
+                                }
+                                Err(e) => {
+                                    return Err(error(format!(
+                                        "lifecycle checkpoint index{index}: {e:?}"
+                                    )));
+                                }
+                            }
+                        }
+                        let rebased = handle
+                            .coordinator_state()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        assert_eq!(rebased.version(), old.version());
+                        assert_eq!(
+                            rebased.fixture_source_allocations().len(),
+                            1,
+                            "live root still retains native command frames after snapshot"
+                        );
+                        for (slot, id) in slots {
+                            assert_eq!(rebased.group(slot).unwrap().0, id);
+                        }
+                        assert_eq!(
+                            old.fixture_observation(),
+                            old_observation,
+                            "pinned predecessor changed"
+                        );
+                        drop((rebased, old));
+                        loop {
+                            let mut op = [74; 16];
+                            op[14..].copy_from_slice(&(index as u16).to_le_bytes());
+                            match handle.roll(op).map_err(error)?.await {
+                                Ok(_) => break,
+                                Err(AppendError::Pressure) if Instant::now() < deadline => {
+                                    yield_turn().await
+                                }
+                                Err(e) => {
+                                    return Err(error(format!(
+                                        "lifecycle roll index{index}: {e:?}"
+                                    )));
+                                }
+                            }
+                        }
+                    }
+                }
+                // The final fence remains authoritative after all replacements.
+                let before_refusal = handle.frontiers();
+                let bytes = vector(b"long", &[1, 2], 260, 9000);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                let refusal = handle
+                    .submit_coordinator(proof, binding.clone(), Instant::now() + WAIT)
+                    .map_err(|(_, e)| error(e))?
+                    .await;
+                assert!(matches!(
+                    refusal,
+                    Err(AppendRejection {
+                        error: AppendError::Invalid,
+                        ..
+                    })
+                ));
+                assert_eq!(handle.frontiers().a, before_refusal.a);
+                assert_eq!(handle.frontiers().c, before_refusal.c);
+                let state = handle
+                    .coordinator_state()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let live = state.fixture_observation();
+                drop(state);
+                handle.fixture_stop();
+                let deadline = Instant::now() + WAIT;
+                while !handle.fixture_retired() {
+                    if Instant::now() >= deadline {
+                        return Err(error("checkpoint actor failed to retire"));
+                    }
+                    yield_turn().await;
+                }
+                tx.try_send((inputs, live)).map_err(error)?;
+                drop((handle, root, io));
+                Ok(())
+            })?;
+            wait_test(task).await
+        }
+    });
+    let (inputs, live) = rx.recv().unwrap();
+    std::fs::write(fixture.0.join("inputs.txt"), inputs).unwrap();
+    std::fs::write(fixture.0.join("live.txt"), live).unwrap();
+    // A distinct runtime opens the actual surviving canonical files and authority.
+    let recovered = restart_mode_version(&fixture.0, true, 0, false, 1, 271).unwrap();
+    std::fs::write(fixture.0.join("recovered.txt"), recovered).unwrap();
+    let output = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_lifecycle_oracle.py"
+        ))
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    eprintln!("{}", String::from_utf8_lossy(&output.stdout));
+}
+
+#[test]
+fn coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint() {
+    let fixture = kill_fixture_mode(true);
+    let directory = fixture.0.join(DIRECTORY);
+    assert!(directory.join("segment-0000000000000001.log").exists());
+    assert!(directory.join("checkpoint-0000000000000002").exists());
+    // Independently decode all ACTUAL sealed sources before recovery removes
+    // the excluded prefix; this oracle never trusts the Rust snapshot reducer.
+    let result = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_recovery_oracle.py"
+        ))
+        .arg("--multi-live")
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    let recovered = restart(&fixture.0, true).unwrap();
+    std::fs::write(fixture.0.join("recovered.txt"), recovered).unwrap();
+    let result = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_recovery_oracle.py"
+        ))
+        .arg("--observations")
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        result.status.success(),
+        "{}",
+        String::from_utf8_lossy(&result.stderr)
+    );
+    assert!(!directory.join("segment-0000000000000001.log").exists());
+    assert!(!directory.join("checkpoint-0000000000000002").exists());
+    assert!(directory.join("segment-0000000000000003.log").exists());
+    assert!(directory.join("checkpoint-0000000000000004").exists());
 }

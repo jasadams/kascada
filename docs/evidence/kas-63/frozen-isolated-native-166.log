@@ -1,0 +1,7 @@
+
+running 1 test
+test io::publication::session::remaining_tests::concrete_remaining_preclaim_layout_is_reported_without_peak_fit_claim ... remaining_count=1 retained_preclaim_native_bytes_delta=276852 items_delta=15 used=Capacity { bytes: 1164055, items: 66 }; excludes earlier original buffers/predecessor, transient six-guard preparation peak
+remaining_count=2 retained_preclaim_native_bytes_delta=409668 items_delta=23 used=Capacity { bytes: 1296871, items: 74 }; excludes earlier original buffers/predecessor, transient six-guard preparation peak
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

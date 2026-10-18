@@ -1,0 +1,16 @@
+
+running 1 test
+test storage::append::coordinator_recovery_tests::coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint ... recovery qualification at /rustc/88d9e12ae178fab0fb5cc050a94da85685d449ea/library/core/src/ops/function.rs:250:5: Import(Invalid)
+canonical recovery refusal: Import(Invalid)
+
+thread 'storage::append::coordinator_recovery_tests::coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint' (1572895) panicked at src/storage/creation.rs:932:9:
+Some(WorkerError("Damage"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    storage::append::coordinator_recovery_tests::coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 602 filtered out; finished in 0.96s

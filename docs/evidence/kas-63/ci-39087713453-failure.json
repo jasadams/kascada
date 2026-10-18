@@ -1,0 +1,13 @@
+{
+  "run": 39087713453,
+  "head": "414845f2a3564e011d979dced60861f4334da98a",
+  "raw_log_sha256": "b985c19d4be44c0ff99fc7853f9c3d5e0d663a5aee0dda09972aa4557c409567",
+  "gzip_sha256": "358dd47264fb9bb258686103fc7937740a1f6558a4ad5c7c37993eef5cb6d88c",
+  "lib": {
+    "passed": 599,
+    "failed": 1,
+    "ignored": 4
+  },
+  "failure": "lifecycle checkpoint index222: Closed",
+  "diagnosis": "pending exact fixture-lifetime/production progress discrimination"
+}

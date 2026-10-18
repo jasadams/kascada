@@ -1,0 +1,5 @@
+
+running 1 test
+test disk::owned_growth_tests::borrowed_growth_invalidates_owned_anchor_and_identity_pressure_refunds_complete_plan ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

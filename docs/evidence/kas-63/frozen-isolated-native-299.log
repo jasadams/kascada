@@ -1,0 +1,14 @@
+
+running 1 test
+test storage::append::coordinator_recovery_tests::coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model ...
+thread 'storage::append::coordinator_recovery_tests::coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model' (1479502) panicked at src/storage/creation.rs:932:9:
+Some(WorkerError("Invalid"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    storage::append::coordinator_recovery_tests::coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.16s

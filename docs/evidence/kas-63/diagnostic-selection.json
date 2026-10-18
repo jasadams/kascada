@@ -1,0 +1,4 @@
+[
+  "storage::append::coordinator_recovery_tests::coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint",
+  "storage::append::coordinator_recovery_tests::coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model"
+]

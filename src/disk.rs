@@ -513,7 +513,8 @@ impl PhysicalDisk {
             || old.matches(&identity)
             || old.root() != identity.root()
             || old.has_growth_obligations()
-            || self.class() != Some(DiskClass::Log)
+            || identity.has_growth_obligations()
+            || !matches!(self.class(), Some(DiskClass::Log | DiskClass::Temporary))
             || self.pending_destination().is_some()
         {
             return Err((close, identity));
@@ -1064,6 +1065,17 @@ mod owned_growth_tests {
         name: &str,
         temporary: &str,
     ) -> Result<(FileHandle, DirectoryHandle, PhysicalDisk), WorkerError> {
+        object_as(ctx, io, root, budgets, name, temporary, DiskClass::Log).await
+    }
+    async fn object_as(
+        ctx: &ShardContext,
+        io: &Rc<IoAdapter>,
+        root: &RootLease,
+        budgets: &DiskBudgets,
+        name: &str,
+        temporary: &str,
+        class: DiskClass,
+    ) -> Result<(FileHandle, DirectoryHandle, PhysicalDisk), WorkerError> {
         let receipt = io.root_directory(root).map_err(error)?;
         let directory = receipt
             .wait()
@@ -1084,11 +1096,17 @@ mod owned_growth_tests {
                 buffer,
             )
             .map_err(|(_, e)| error(e))?;
-        let mut ledger = budgets
+        let pending = budgets
             .try_preclaim_object(DiskClass::Temporary, 10)
-            .map_err(error)?
-            .preclaim_destination(budgets, DiskClass::Log)
-            .map_err(|(_, e)| error(e))?
+            .map_err(error)?;
+        let pending = if class == DiskClass::Temporary {
+            pending
+        } else {
+            pending
+                .preclaim_destination(budgets, class)
+                .map_err(|(_, e)| error(e))?
+        };
+        let mut ledger = pending
             .bind_file_identity(permit.file_identity().map_err(error)?)
             .retain();
         let receipt = permit.execute();
@@ -1101,9 +1119,11 @@ mod owned_growth_tests {
             .map_err(|_| error("fixture publication"))?;
         drop(receipt);
         let (file, directory, witness) = published.into_parts();
-        ledger
-            .resolve_published(witness)
-            .map_err(|_| error("fixture identity"))?;
+        if class != DiskClass::Temporary {
+            ledger
+                .resolve_published(witness)
+                .map_err(|_| error("fixture identity"))?;
+        }
         Ok((file, directory, ledger))
     }
     fn fixture_disk(bytes: u64) -> DiskBudgets {
@@ -1117,6 +1137,164 @@ mod owned_growth_tests {
                 7,
             ))
             .unwrap()
+    }
+    #[test]
+    fn temporary_closed_rebind_preserves_exact_credit_and_rejects_unqualified_incarnations() {
+        let fixture = Fixture::new();
+        let raw = fixture.0.join("unbound");
+        std::fs::write(&raw, []).unwrap();
+        check(&fixture.0, 1, 7, 1, move |ctx, io, root, _, _| {
+            let raw = raw.clone();
+            async move {
+                let _slots = funded_slots(&ctx);
+                let disk = DiskBudgets::from_limits([100, 100, 100, 100, 100], 100, 20, 4, 0);
+                let (file, directory, mut ledger) = object_as(
+                    &ctx,
+                    &io,
+                    &root,
+                    &disk,
+                    "temporary-rebind",
+                    "temporary-rebind.tmp",
+                    DiskClass::Temporary,
+                )
+                .await?;
+                let old = file.identity().map_err(error)?;
+                let observer = file.observe_close().map_err(error)?;
+                drop(file);
+                let closed = observer.wait().await.map_err(error)?;
+                let receipt = io
+                    .open_directory_file_read_only(&directory, "temporary-rebind")
+                    .map_err(error)?;
+                let candidate = receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(receipt);
+                let identity = candidate.identity().map_err(error)?;
+                let before = disk.ordinary_used();
+                let category = disk.category_used(DiskClass::Temporary);
+                let (closed, _) = ledger
+                    .rebind_closed(closed, old.try_clone().map_err(error)?)
+                    .expect_err("same incarnation must refuse");
+                let receipt = io.open(&raw, false).map_err(error)?;
+                let foreign = receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(receipt);
+                let (closed, _) = ledger
+                    .rebind_closed(closed, foreign.identity().map_err(error)?)
+                    .expect_err("different root binding must refuse");
+                let observer = foreign.observe_close().map_err(error)?;
+                drop(foreign);
+                let foreign_close = observer.wait().await.map_err(error)?;
+                let (foreign_close, _) = ledger
+                    .rebind_closed(foreign_close, identity.try_clone().map_err(error)?)
+                    .expect_err("wrong actual-close witness must refuse");
+                assert!(!foreign_close.matches(&old));
+                drop(foreign_close);
+                let growth = old.claim_growth().map_err(error)?;
+                let (closed, _) = ledger
+                    .rebind_closed(closed, identity.try_clone().map_err(error)?)
+                    .expect_err("old growth remains obligated");
+                drop(growth);
+                let growth = identity.claim_growth().map_err(error)?;
+                let (closed, _) = ledger
+                    .rebind_closed(closed, identity.try_clone().map_err(error)?)
+                    .expect_err("candidate growth remains obligated");
+                drop(growth);
+                ledger
+                    .preclaim_destination(&disk, DiskClass::Log)
+                    .map_err(error)?
+                    .retain();
+                let (closed, _) = ledger
+                    .rebind_closed(closed, identity.try_clone().map_err(error)?)
+                    .expect_err("pending class transition must refuse");
+                drop(ledger.leases.destination.take()); // reversible admission only
+                assert_eq!(disk.ordinary_used(), before);
+                assert_eq!(disk.category_used(DiskClass::Temporary), category);
+                ledger
+                    .rebind_closed(closed, identity)
+                    .map_err(|_| error("qualified temporary binding refused"))?;
+                assert_eq!(ledger.class(), Some(DiskClass::Temporary));
+                assert_eq!(disk.ordinary_used(), before);
+                assert_eq!(disk.category_used(DiskClass::Temporary), category);
+                let observer = candidate.observe_close().map_err(error)?;
+                let receipt = io
+                    .prepare_orphan_unlink(&directory, "temporary-rebind", &candidate)
+                    .map_err(error)?
+                    .execute();
+                let namespace = receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(|e| error(e.error))?;
+                drop(receipt);
+                assert_eq!(
+                    disk.ordinary_used(),
+                    before,
+                    "namespace witness alone cannot refund"
+                );
+                let alias = candidate.try_clone().map_err(error)?;
+                drop(candidate);
+                let mut close = Box::pin(observer.wait());
+                std::future::poll_fn(|cx| {
+                    assert!(close.as_mut().poll(cx).is_pending());
+                    std::task::Poll::Ready(())
+                })
+                .await;
+                assert_eq!(
+                    disk.ordinary_used(),
+                    before,
+                    "held alias retains exact charge"
+                );
+                drop(alias);
+                let closed = close.await.map_err(error)?;
+                ledger
+                    .confirm_removed(namespace, closed)
+                    .map_err(|_| error("matching new-incarnation witnesses refused"))?;
+                assert_eq!(disk.ordinary_used(), Capacity::ZERO);
+                assert_eq!(disk.category_used(DiskClass::Temporary), 0);
+                // Catalog is deliberately outside this descriptor-rebind contract.
+                let (file, directory, mut ledger) = object_as(
+                    &ctx,
+                    &io,
+                    &root,
+                    &disk,
+                    "catalog-rebind",
+                    "catalog-rebind.tmp",
+                    DiskClass::Catalog,
+                )
+                .await?;
+                let observer = file.observe_close().map_err(error)?;
+                drop(file);
+                let closed = observer.wait().await.map_err(error)?;
+                let receipt = io
+                    .open_directory_file_read_only(&directory, "catalog-rebind")
+                    .map_err(error)?;
+                let file = receipt
+                    .wait()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?
+                    .map_err(error)?;
+                drop(receipt);
+                assert!(
+                    ledger
+                        .rebind_closed(closed, file.identity().map_err(error)?)
+                        .is_err()
+                );
+                assert_eq!(ledger.class(), Some(DiskClass::Catalog));
+                assert_eq!(disk.ordinary_used(), Capacity::new(10, 1));
+                assert_eq!(disk.category_used(DiskClass::Catalog), 10);
+                Ok(())
+            }
+        });
     }
     #[test]
     fn recovered_logical_extent_preserves_conservative_charge_and_claim_lineage() {

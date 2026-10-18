@@ -1,0 +1,7 @@
+
+running 1 test
+test io::inventory::manifest_tests::queued_helper_exposes_single_job_namespace_fairness_violation ... namespace queued-helper qualification single_job=false entries_before_queued_job=8 running=1 queued=1 outstanding=2
+namespace queued-helper qualification single_job=true entries_before_queued_job=647 running=1 queued=1 outstanding=2
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.02s
