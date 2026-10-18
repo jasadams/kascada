@@ -1,0 +1,69 @@
+{
+  "base": "3663d03733069b38c58cd1e58b06ba50df84f605",
+  "qualified_child_head": "40da64b1427d66186ccffe64b86c8b3003a59c29",
+  "equal_tree": "5df32c83dcfc2e601ef233206d013166c8120891",
+  "tracked_runtime_fixture_binding": "whole child/base tree equality; only owned documentation changes allowed",
+  "source_paths_verified": 589,
+  "vendor_paths_verified": 145,
+  "source_runtime_sha256": "7ef21645bfc37c76ba7ad17e5f2985d8344a9259d8a6973952100d97be97a5e4",
+  "artifact_sha256_hash_only": "3484585c4af0b1da06ad9532bb81048162de24e574a44cf80819abf3f0eaeded",
+  "artifact_not_executed": true,
+  "matrices": {
+    "native": {
+      "exit": 0,
+      "targets": 29,
+      "passed": 792,
+      "failed": 0,
+      "ignored": 4,
+      "harness": "default parallel; no thread override",
+      "external_bound_seconds": 300,
+      "failure_lines": []
+    },
+    "polling": {
+      "exit": 0,
+      "targets": 29,
+      "passed": 792,
+      "failed": 0,
+      "ignored": 4,
+      "harness": "default parallel; no thread override",
+      "external_bound_seconds": 300,
+      "failure_lines": []
+    }
+  },
+  "decisive_source_locations": {
+    "coordinator_canonical_later_entry_refusal_is_atomic_and_fence_receipt_is_exact": "src/storage/append/coordinator_tests.rs:193",
+    "coordinator_canonical_delayed_sync_lost_interest_pending_versions_and_committed_queries": "src/storage/append/coordinator_tests.rs:68",
+    "coordinator_canonical_source_operation_and_frame_substitution_refuse_after_actual_sync": "src/storage/append/coordinator_tests.rs:919",
+    "coordinator_canonical_reordered_and_duplicate_actual_completions_never_publish_wrong_prefix": "src/storage/append/coordinator_tests.rs:817",
+    "coordinator_complete_snapshot_capture_and_restore_match_independent_native_model": "src/storage/append/coordinator_tests.rs:1211",
+    "coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model": "src/storage/append/coordinator_recovery_tests.rs:447",
+    "coordinator_recovery_qualified_final_exclusion_reclaims_present_old_source_and_checkpoint": "src/storage/append/coordinator_recovery_tests.rs:683",
+    "internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view": "src/storage/append/coordinator_snapshot_tests.rs:663",
+    "coordinator_canonical_maximum_group_shared_prefix_and_single_key_work": "src/storage/append/coordinator_tests.rs:630",
+    "coordinator_canonical_largest_admitted_offset_state_and_single_key_work": "src/storage/append/coordinator_tests.rs:710",
+    "coordinator_recovery_refuses_checkpoint_anchor_without_snapshot": "src/storage/recovery/tests.rs:1825"
+  },
+  "archives": [
+    {
+      "archive": "original-log-bytes.tar.gz",
+      "sha256": "20f2a6d357456955f2ca6cc8b38840ff882dc69956eb60b869f693eeaabcacc5",
+      "raw_and_presentation_files_verified": 1009
+    },
+    {
+      "archive": "ci-repair-rawlogs.tar.gz",
+      "sha256": "891b36e698499ee5e0ee5109e6a9cdb2fb8b7ce851d19beac1ec2019669be5ab",
+      "raw_and_presentation_files_verified": 9
+    }
+  ],
+  "ci": {
+    "run": 39088743691,
+    "head": "40da64b1427d66186ccffe64b86c8b3003a59c29",
+    "conclusion": "success",
+    "jobs": {
+      "Workflow tooling": "success",
+      "Rust checks and polling tests": "success"
+    }
+  },
+  "missing_links": [],
+  "new_runtime_checks": 0
+}

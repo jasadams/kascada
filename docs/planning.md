@@ -259,8 +259,11 @@ KAS-62 current [integrated acceptance map](evidence/kas-62/README.md) reconciles
 KAS-77–79 evidence; fixture authority and the historical unknown Polling timeout
 remain explicit. KAS-63's current [snapshot acceptance map](evidence/kas-63/README.md)
 records canonical capture/rebase, durable replacement and bounded internal
-reclamation evidence; final affected qualification/review is pending. KAS-25 final
-integration and KAS-64 protocol qualification remain downstream gates.
+reclamation evidence. KAS-25's current [integrated qualification map](evidence/kas-25/README.md)
+reconciles the unchanged merged command/snapshot implementation with both full
+default-parallel backend matrices and real restart evidence. KAS-64 and KAS-26
+protocol/client qualification remain downstream gates; transaction work retains
+its separate approved scope.
 
 The current machine-readable [remaining-work plan](evidence/l2/remaining-work-plan.json)
 contains full approved issue descriptions and exact blocking relations, including
