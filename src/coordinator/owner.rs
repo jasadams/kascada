@@ -30,8 +30,9 @@ const ROOTS: usize = 36;
 const GROUPS: usize = 64;
 const OFFSETS: usize = 65536;
 const FENCES: usize = 1024;
+const TRANSACTIONS: usize = 64;
 const CELLS: usize = 64;
-const MAX_ROWS: usize = GROUPS + OFFSETS + FENCES;
+const MAX_ROWS: usize = GROUPS + OFFSETS + FENCES + TRANSACTIONS;
 
 /// Conservative work allowances, charged before each owner operation. CPU byte
 /// statistics use the codec's accounting units, not literal source-read counts.
@@ -251,10 +252,59 @@ impl FenceRow {
         })
     }
 }
+struct TransactionIdentity {
+    id: Slice,
+    _count: LeasedArc<Lease>,
+}
+/// Canonical stable membership identity. Its key backing and count are truly
+/// shared; later state/receipt source bytes remain separately fully charged.
+struct Enrollment {
+    keys: Slice,
+    _count: Lease,
+}
+impl Enrollment {
+    fn view(&self) -> Result<crate::codec::state::ArrayRef<'_>> {
+        crate::codec::state::ArrayRef::new(
+            crate::codec::state::ArrayKind::TransactionPartitions,
+            self.keys.bytes(),
+            Limits::default(),
+        )
+    }
+}
+struct TransactionRow {
+    identity: LeasedArc<TransactionIdentity>,
+    value: Slice,
+    enrollment: Option<LeasedArc<Enrollment>>,
+}
+impl TransactionRow {
+    fn view(&self) -> reducer::Transaction<'_> {
+        reducer::Transaction(
+            self.value.record(RecordKind::TransactionState),
+            self.enrollment
+                .as_ref()
+                .map(|e| e.get().view().expect("qualified enrollment")),
+        )
+    }
+    fn clone_pin(&self) -> Result<Self> {
+        Ok(Self {
+            identity: self
+                .identity
+                .try_clone()
+                .map_err(|_| CodecError::Pressure)?,
+            value: self.value.clone_pin()?,
+            enrollment: self
+                .enrollment
+                .as_ref()
+                .map(|v| v.try_clone().map_err(|_| CodecError::Pressure))
+                .transpose()?,
+        })
+    }
+}
 enum Row {
     Group(GroupRow),
     Offset(OffsetRow),
     Fence(FenceRow),
+    Transaction(TransactionRow),
 }
 impl Row {
     fn clone_pin(&self) -> Result<Self> {
@@ -262,6 +312,7 @@ impl Row {
             Self::Group(r) => Self::Group(r.clone_pin()?),
             Self::Offset(r) => Self::Offset(r.clone_pin()?),
             Self::Fence(r) => Self::Fence(r.clone_pin()?),
+            Self::Transaction(r) => Self::Transaction(r.clone_pin()?),
         })
     }
 }
@@ -336,10 +387,12 @@ async fn retire(custody: LeasedArc<Custody>) -> std::result::Result<(), WorkerEr
         };
         while !backing.rows.is_empty() {
             let before = backing.rows.len();
-            // A full final row graph (identity, state/member/source controls,
-            // immutable backing and quota references) has at most32 edges.
-            // Six rows therefore fit192 edges, including unique nested drops.
-            for _ in 0..6 {
+            // Conservative48-edge row allowance includes TransactionIdentity's
+            // Source/SharedBuffer graph, independent state Source graph and the
+            // extra Enrollment->Source/SharedBuffer/count graph. Each arc has
+            // control/reference leases; each Source owns its byte lease. Four
+            // rows fit192 edges, including unique nested final drops.
+            for _ in 0..4 {
                 if backing.rows.pop().is_none() {
                     break;
                 }
@@ -351,9 +404,9 @@ async fn retire(custody: LeasedArc<Custody>) -> std::result::Result<(), WorkerEr
                     .lock()
                     .unwrap_or_else(|e| e.into_inner());
                 let count = before - backing.rows.len();
-                state.work.references += 32 * count;
+                state.work.references += 48 * count;
                 state.work.bytes += 8192 * count;
-                state.work.max_turn_references = state.work.max_turn_references.max(32 * count);
+                state.work.max_turn_references = state.work.max_turn_references.max(48 * count);
                 state.work.max_turn_bytes = state.work.max_turn_bytes.max(8192 * count);
                 state.work.rows += count;
                 state.work.turns += 1;
@@ -399,6 +452,8 @@ struct RootBuilder {
     offsets: usize,
     fences: usize,
     members: usize,
+    transactions: usize,
+    transaction_members: usize,
 }
 impl Drop for RootBuilder {
     fn drop(&mut self) {
@@ -423,11 +478,17 @@ impl RootBuilder {
             }
             Row::Offset(_) => self.offsets += 1,
             Row::Fence(_) => self.fences += 1,
+            Row::Transaction(t) => {
+                self.transactions += 1;
+                self.transaction_members += t.view().partitions()?.count as usize;
+            }
         }
         if self.groups > GROUPS
             || self.offsets > OFFSETS
             || self.fences > FENCES
             || self.members > 1024
+            || self.transactions > TRANSACTIONS
+            || self.transaction_members > 8192
         {
             return Err(CodecError::Pressure);
         }
@@ -460,7 +521,40 @@ impl RootBuilder {
 pub struct CommittedState {
     root: LeasedArc<Root>,
 }
+/// A one-use live command capability. There is deliberately no production mint
+/// before KAS-82/83 supply fresh allocation/native-marker issuer authority.
+pub(crate) struct TransactionGrant {
+    root: LeasedArc<Root>,
+    source: SharedBuffer,
+    range: Range<usize>,
+    operation: [u8; 16],
+}
+#[cfg(test)]
 impl CommittedState {
+    pub(crate) fn transaction_fixture_grant(
+        &self,
+        proof: &ValidatedNative,
+    ) -> Result<TransactionGrant> {
+        let (source, range) = proof.source_pin().map_err(|_| CodecError::Pressure)?;
+        let native = NativeCommandRef::parse(proof.source())?;
+        let command = CommandRef::new(native.value, Limits::default().bytes)?;
+        Ok(TransactionGrant {
+            root: self.root.try_clone().map_err(|_| CodecError::Pressure)?,
+            source,
+            range,
+            operation: command.operation,
+        })
+    }
+}
+impl CommittedState {
+    pub fn transaction_row(&self, index: usize) -> Option<(&[u8], reducer::Transaction<'_>)> {
+        let rows = self.root.get().rows();
+        let start = rows.partition_point(|r| !matches!(r, Row::Transaction(_)));
+        match rows.get(start.checked_add(index)?)? {
+            Row::Transaction(t) => Some((t.identity.get().id.bytes(), t.view())),
+            _ => None,
+        }
+    }
     pub fn work(&self) -> Work {
         self.root.get().work
     }
@@ -539,8 +633,9 @@ impl CommittedState {
     }
     pub fn fence(&self, topic: [u8; 16]) -> Result<Option<(Fence, Coordinates)>> {
         let rows = self.root.get().rows();
-        let start = rows.partition_point(|r| !matches!(r, Row::Fence(_)));
-        if let Ok(i) = rows[start..].binary_search_by_key(&topic, |r| match r {
+        let start = rows.partition_point(|r| matches!(r, Row::Group(_) | Row::Offset(_)));
+        let end = start + rows[start..].partition_point(|r| matches!(r, Row::Fence(_)));
+        if let Ok(i) = rows[start..end].binary_search_by_key(&topic, |r| match r {
             Row::Fence(f) => f.topic,
             _ => unreachable!(),
         }) {
@@ -650,6 +745,8 @@ impl Owner {
             offsets: 0,
             fences: 0,
             members: 0,
+            transactions: 0,
+            transaction_members: 0,
         })
     }
     pub(crate) fn pending_version(&self) -> u64 {
@@ -679,6 +776,29 @@ impl Owner {
         })
     }
     pub(crate) fn begin(&self, proof: &ValidatedNative) -> Result<Cursor> {
+        self.begin_authorized(proof, None, false)
+    }
+    pub(crate) fn begin_transaction(
+        &self,
+        proof: &ValidatedNative,
+        grant: TransactionGrant,
+    ) -> Result<Cursor> {
+        self.begin_authorized(proof, Some(grant), false)
+    }
+    pub(crate) fn begin_replay(&self, proof: &ValidatedNative) -> Result<Cursor> {
+        let scope = proof.scope().ok_or(CodecError::Identity)?;
+        let (input, _) = proof.source_pin().map_err(|_| CodecError::Pressure)?;
+        proof
+            .check_stored(&self.ctx, scope, &input)
+            .map_err(|_| CodecError::Identity)?;
+        self.begin_authorized(proof, None, true)
+    }
+    fn begin_authorized(
+        &self,
+        proof: &ValidatedNative,
+        grant: Option<TransactionGrant>,
+        replay: bool,
+    ) -> Result<Cursor> {
         if self.offline || proof.coordinator().is_none() {
             return Err(CodecError::Identity);
         }
@@ -688,6 +808,23 @@ impl Owner {
         let native = NativeCommandRef::parse(proof.source())?;
         let limits = Limits::default();
         let command = CommandRef::new(native.value, limits.bytes)?;
+        let transaction = matches!(
+            command.command_type,
+            CommandType::TransactionTransition | CommandType::TransactionRetire
+        );
+        if transaction && !replay {
+            let grant = grant.ok_or(CodecError::Identity)?;
+            let (input, range) = proof.source_pin().map_err(|_| CodecError::Pressure)?;
+            if !std::ptr::eq(grant.root.get(), self.pending.get())
+                || grant.source.as_slice().as_ptr() != input.as_slice().as_ptr()
+                || grant.range != range
+                || grant.operation != command.operation
+            {
+                return Err(CodecError::Identity);
+            }
+        } else if grant.is_some() {
+            return Err(CodecError::Identity);
+        }
         let (input, range) = proof.source_pin().map_err(|_| CodecError::Pressure)?;
         let bytes = self
             .ctx
@@ -744,6 +881,10 @@ impl Owner {
             entry: 32,
             left: command.entry_count,
             next: None,
+            transaction_slot: None,
+            transaction_positions: [0; 3],
+            transaction_checked: false,
+            transaction_removed: false,
             work: Work::default(),
             version: self
                 .pending
@@ -896,6 +1037,10 @@ pub(crate) struct Cursor {
     entry: usize,
     left: u32,
     next: Option<Row>,
+    transaction_slot: Option<usize>,
+    transaction_positions: [usize; 3],
+    transaction_checked: bool,
+    transaction_removed: bool,
     work: Work,
     version: u64,
 }
@@ -958,6 +1103,83 @@ impl Cursor {
         )?;
         let limits = Limits::default();
         let row = match command.command_type {
+            CommandType::TransactionTransition | CommandType::TransactionRetire => {
+                let old = self
+                    .transaction_slot
+                    .and_then(|i| match &self.before.get().rows()[i] {
+                        Row::Transaction(t) => Some(t),
+                        _ => None,
+                    });
+                let next =
+                    reducer::transaction_transition(command, entry, old.map(TransactionRow::view))?;
+                if let Some(next) = next {
+                    let identity = if let Some(old) = old {
+                        old.identity.try_clone().map_err(|_| CodecError::Pressure)?
+                    } else {
+                        let KeyRef::TransactionState(id) = self.key()? else {
+                            return Err(CodecError::Identity);
+                        };
+                        let count = ctx
+                            .counts()
+                            .budget(Count::Transactions)
+                            .try_reserve(Capacity::new(0, 1))
+                            .map_err(|_| CodecError::Pressure)?;
+                        LeasedArc::try_new(
+                            ctx.memory().pool(Pool::Coordinator),
+                            TransactionIdentity {
+                                id: self.source_slice(id)?,
+                                _count: LeasedArc::try_new(
+                                    ctx.memory().pool(Pool::Coordinator),
+                                    count,
+                                )
+                                .map_err(|_| CodecError::Pressure)?,
+                            },
+                        )
+                        .map_err(|_| CodecError::Pressure)?
+                    };
+                    let count = next.partitions()?.count;
+                    let enrollment = if count == 0 {
+                        None
+                    } else if reducer::byte_field(entry, 2)? != 2 {
+                        old.ok_or(CodecError::Identity)?
+                            .enrollment
+                            .as_ref()
+                            .map(|e| e.try_clone().map_err(|_| CodecError::Pressure))
+                            .transpose()?
+                    } else {
+                        let count = ctx
+                            .counts()
+                            .budget(Count::TransactionMembers)
+                            .try_reserve(Capacity::new(0, u64::from(count)))
+                            .map_err(|_| CodecError::Pressure)?;
+                        let field = next
+                            .0
+                            .fields()
+                            .find(|f| f.as_ref().is_ok_and(|f| f.id == 12))
+                            .ok_or(CodecError::MissingField)??;
+                        Some(
+                            LeasedArc::try_new(
+                                ctx.memory().pool(Pool::Coordinator),
+                                Enrollment {
+                                    keys: self.source_slice(field.bytes)?,
+                                    _count: count,
+                                },
+                            )
+                            .map_err(|_| CodecError::Pressure)?,
+                        )
+                    };
+                    Row::Transaction(TransactionRow {
+                        identity,
+                        value: self.source_slice(next.0.field_bytes())?,
+                        enrollment,
+                    })
+                } else {
+                    self.entry = end;
+                    self.left -= 1;
+                    self.transaction_removed = true;
+                    return Ok(None);
+                }
+            }
             CommandType::IssuedGeneration
             | CommandType::CompletedAssignment
             | CommandType::TerminalGroup => {
@@ -1001,7 +1223,9 @@ impl Cursor {
                         Row::Offset(o) => o,
                         _ => unreachable!(),
                     });
-                let fence = rows[last..]
+                let fences_end =
+                    last + rows[last..].partition_point(|r| matches!(r, Row::Fence(_)));
+                let fence = rows[last..fences_end]
                     .binary_search_by_key(&topic, |r| match r {
                         Row::Fence(f) => f.topic,
                         _ => unreachable!(),
@@ -1061,8 +1285,10 @@ impl Cursor {
                     return Err(CodecError::Identity);
                 };
                 let rows = self.before.get().rows();
-                let start = rows.partition_point(|r| !matches!(r, Row::Fence(_)));
-                let old = rows[start..]
+                let start = rows.partition_point(|r| matches!(r, Row::Group(_) | Row::Offset(_)));
+                let fences_end =
+                    start + rows[start..].partition_point(|r| matches!(r, Row::Fence(_)));
+                let old = rows[start..fences_end]
                     .binary_search_by_key(&topic, |r| match r {
                         Row::Fence(f) => f.topic,
                         _ => unreachable!(),
@@ -1230,6 +1456,25 @@ impl Cursor {
                     turn.cells += 1;
                 }
             }
+            if let KeyRef::TransactionState(id) = key {
+                let rows = self.before.get().rows();
+                let start = rows.partition_point(|r| !matches!(r, Row::Transaction(_)));
+                self.next_group = self.next_group.max(start);
+                while self.next_group < rows.len() {
+                    let Row::Transaction(row) = &rows[self.next_group] else {
+                        return Err(CodecError::Semantics);
+                    };
+                    if !turn.reserve(2, 65534) {
+                        return Ok(self.pause(turn));
+                    }
+                    self.work.comparison_bytes += 65534;
+                    if row.identity.get().id.bytes() == id {
+                        self.transaction_slot = Some(self.next_group);
+                        break;
+                    }
+                    self.next_group += 1;
+                }
+            }
             self.phase = Phase::Merge;
             // Never combine a maximum long-key scan with terminal reduction.
             return Ok(self.pause(turn));
@@ -1238,12 +1483,49 @@ impl Cursor {
             if self.work.reductions > 65536
                 || self.work.old_rows > MAX_ROWS
                 || self.work.output_rows > MAX_ROWS
-                || self.work.references > 1581592
-                || self.work.comparison_bytes > 4259710
+                || self.work.references > 1583640
+                || self.work.comparison_bytes > 8453886
             {
                 return Err(CodecError::Pressure);
             }
             if self.next.is_none() && self.left > 0 {
+                if matches!(
+                    self.command()?.command_type,
+                    CommandType::TransactionTransition | CommandType::TransactionRetire
+                ) && !self.transaction_checked
+                {
+                    if !turn.reserve(16, 65536) {
+                        return Ok(self.pause(turn));
+                    }
+                    let command = self.command()?;
+                    let entry = command.entries().next().ok_or(CodecError::MissingField)??;
+                    let old =
+                        self.transaction_slot
+                            .and_then(|i| match &self.before.get().rows()[i] {
+                                Row::Transaction(t) => Some(t.view()),
+                                _ => None,
+                            });
+                    let next = reducer::transaction_transition(command, entry, old)?;
+                    let mut positions = self.transaction_positions;
+                    let done = match next {
+                        None => true,
+                        Some(next) => reducer::transaction_members_step(
+                            reducer::byte_field(entry, 2)?,
+                            old,
+                            next,
+                            &mut positions,
+                        )?,
+                    };
+                    self.transaction_positions = positions;
+                    self.transaction_checked = done;
+                    self.work.references += 16;
+                    self.work.descriptor_allowance += 512;
+                    self.work.decode_allowance += 128;
+                    self.work.schema_allowance += 2048;
+                    if !done {
+                        return Ok(self.pause(turn));
+                    }
+                }
                 let terminal = self.command()?.command_type == CommandType::TerminalGroup;
                 let variable = if terminal { 65534 } else { 0 };
                 if !turn.reserve(16, 768 + 4096 + variable) {
@@ -1285,6 +1567,27 @@ impl Cursor {
                 }
             }
             let old = self.before.get().rows().get(self.old);
+            if self.transaction_removed && self.transaction_slot == Some(self.old) {
+                if !turn.reserve(0, 0) {
+                    return Ok(self.pause(turn));
+                }
+                self.old += 1;
+                self.work.old_rows += 1;
+                self.transaction_removed = false;
+                continue;
+            }
+            if matches!(
+                (old, self.next.as_ref()),
+                (Some(Row::Transaction(_)), Some(Row::Transaction(_)))
+            ) {
+                if turn.cells != 0 {
+                    return Ok(self.pause(turn));
+                }
+                if !turn.reserve(0, 65534) {
+                    return Ok(self.pause(turn));
+                }
+                self.work.comparison_bytes += 65534;
+            }
             let order = match (old, self.next.as_ref()) {
                 (None, None) => {
                     if !turn.reserve(16, 8192) {
@@ -1351,6 +1654,16 @@ fn compare(a: &Row, b: &Row, group: u8, old: usize) -> std::cmp::Ordering {
         (Row::Offset(_), Row::Fence(_)) => std::cmp::Ordering::Less,
         (Row::Fence(_), Row::Offset(_)) => std::cmp::Ordering::Greater,
         (Row::Fence(a), Row::Fence(b)) => a.topic.cmp(&b.topic),
+        (Row::Transaction(a), Row::Transaction(b)) => {
+            let a = a.identity.get().id.bytes();
+            let b = b.identity.get().id.bytes();
+            (a.len() as u32)
+                .to_le_bytes()
+                .cmp(&(b.len() as u32).to_le_bytes())
+                .then_with(|| a.cmp(b))
+        }
+        (Row::Transaction(_), _) => std::cmp::Ordering::Greater,
+        (_, Row::Transaction(_)) => std::cmp::Ordering::Less,
     }
 }
 
@@ -1382,6 +1695,11 @@ impl CommittedState {
                     sources.push(offset.value.source.get().input.as_slice().as_ptr() as usize)
                 }
                 Row::Fence(_) => (),
+                Row::Transaction(t) => {
+                    sources
+                        .push(t.identity.get().id.source.get().input.as_slice().as_ptr() as usize);
+                    sources.push(t.value.source.get().input.as_slice().as_ptr() as usize);
+                }
             }
         }
         sources.sort_unstable();
@@ -1396,6 +1714,15 @@ impl CommittedState {
         let mut out = format!("V {}\n", self.version());
         for row in self.root.get().rows() {
             match row {
+                Row::Transaction(t) => {
+                    writeln!(
+                        out,
+                        "T {} {}",
+                        hex(t.identity.get().id.bytes()),
+                        hex(t.value.bytes())
+                    )
+                    .unwrap();
+                }
                 Row::Group(g) => {
                     let id = hex(g.identity.get().id.bytes());
                     let v = g.generation;

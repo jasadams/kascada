@@ -360,13 +360,39 @@ impl<const N: usize> Dispatch<N> {
         index: usize,
         sender: &Sender<N, Q>,
     ) -> Result<(), SendError> {
+        self.send_context(
+            index,
+            sender,
+            #[cfg(test)]
+            None,
+        )
+    }
+    #[cfg(test)]
+    pub(crate) fn send_witness_context<const Q: usize>(
+        &mut self,
+        index: usize,
+        sender: &Sender<N, Q>,
+        ctx: &ShardContext,
+    ) -> Result<(), SendError> {
+        self.send_context(index, sender, Some(ctx))
+    }
+    fn send_context<const Q: usize>(
+        &mut self,
+        index: usize,
+        sender: &Sender<N, Q>,
+        #[cfg(test)] ctx: Option<&ShardContext>,
+    ) -> Result<(), SendError> {
         let Some(slot) = self.envelopes.get_mut(index) else {
             return Err(SendError::InvalidDestination);
         };
         let Some(envelope) = slot.take() else {
             return Err(SendError::AlreadySettled);
         };
-        match sender.send(envelope) {
+        match sender.send(
+            envelope,
+            #[cfg(test)]
+            ctx,
+        ) {
             Ok(()) => Ok(()),
             Err((envelope, error)) => {
                 *slot = Some(envelope);
@@ -482,12 +508,37 @@ impl<const N: usize, const Q: usize> Sender<N, Q> {
     }
     // Returning the inline envelope preserves rollback without a new allocation.
     #[allow(clippy::result_large_err)]
-    fn send(&self, envelope: Envelope<N>) -> Result<(), (Envelope<N>, NoAdmission)> {
+    fn send(
+        &self,
+        envelope: Envelope<N>,
+        #[cfg(test)] ctx: Option<&ShardContext>,
+    ) -> Result<(), (Envelope<N>, NoAdmission)> {
         let wake = {
             let mut queue = match self.queue.get().state.try_lock() {
                 Ok(q) => q,
                 Err(_) => {
                     crate::resources::increment(&self.queue.get().refusals);
+                    #[cfg(test)]
+                    if let Some(ctx) = ctx {
+                        crate::bootstrap::produce_routing_failure_fixture(
+                            ctx,
+                            &envelope.destination.binding,
+                            "sender-lock-busy",
+                            &NoAdmission::Busy,
+                            Some(crate::bootstrap::ProduceQueueWitness {
+                                lock_busy: true,
+                                queued: None,
+                                high_water: None,
+                                capacity: Q,
+                                refusals: self.queue.get().refusals.load(Ordering::Relaxed),
+                                closed: None,
+                                acceptance: envelope.completion.results.get().acceptance
+                                    [envelope.completion.index]
+                                    .load(Ordering::Acquire),
+                            }),
+                            None,
+                        );
+                    }
                     return Err((envelope, NoAdmission::Busy));
                 }
             };
@@ -497,6 +548,30 @@ impl<const N: usize, const Q: usize> Sender<N, Q> {
             }
             if queue.len == Q {
                 crate::resources::increment(&self.queue.get().refusals);
+                #[cfg(test)]
+                let observation = crate::bootstrap::ProduceQueueWitness {
+                    lock_busy: false,
+                    queued: Some(queue.len),
+                    high_water: Some(queue.high_water),
+                    capacity: Q,
+                    refusals: self.queue.get().refusals.load(Ordering::Relaxed),
+                    closed: Some(queue.closed),
+                    acceptance: envelope.completion.results.get().acceptance
+                        [envelope.completion.index]
+                        .load(Ordering::Acquire),
+                };
+                drop(queue);
+                #[cfg(test)]
+                if let Some(ctx) = ctx {
+                    crate::bootstrap::produce_routing_failure_fixture(
+                        ctx,
+                        &envelope.destination.binding,
+                        "sender-full",
+                        &NoAdmission::Busy,
+                        Some(observation),
+                        None,
+                    );
+                }
                 return Err((envelope, NoAdmission::Busy));
             }
             let index = (queue.head + queue.len) % Q;
@@ -800,7 +875,16 @@ impl<const P: usize> Partitions<P> {
         // Reference metadata is reserved before partition/global execution credits.
         let authority = match partition.quota.try_clone() {
             Ok(quota) => quota,
-            Err(_) => {
+            Err(_error) => {
+                #[cfg(test)]
+                crate::bootstrap::produce_routing_failure_fixture(
+                    ctx,
+                    &envelope.destination.binding,
+                    "routing-control",
+                    &_error,
+                    None,
+                    Some(&partition.quota.get().budget),
+                );
                 envelope
                     .completion
                     .finish(Outcome::Rejected(NoAdmission::Pressure));
@@ -818,6 +902,15 @@ impl<const P: usize> Partitions<P> {
         ) {
             Ok(p) => p,
             Err(error) => {
+                #[cfg(test)]
+                crate::bootstrap::produce_routing_failure_fixture(
+                    ctx,
+                    &envelope.destination.binding,
+                    "routing-task",
+                    &error,
+                    None,
+                    Some(&authority.get().budget),
+                );
                 #[cfg(test)]
                 eprintln!(
                     "Produce source=routing-task error={error:?} partition={:?} native={:?}",
@@ -841,7 +934,16 @@ impl<const P: usize> Partitions<P> {
         }
         let frame = match envelope.completion.results.get().frame.try_clone() {
             Ok(frame) => frame,
-            Err(_) => {
+            Err(_error) => {
+                #[cfg(test)]
+                crate::bootstrap::produce_routing_failure_fixture(
+                    ctx,
+                    &envelope.destination.binding,
+                    "routing-frame",
+                    &_error,
+                    None,
+                    Some(&partition.quota.get().budget),
+                );
                 envelope
                     .completion
                     .finish(Outcome::Rejected(NoAdmission::Pressure));

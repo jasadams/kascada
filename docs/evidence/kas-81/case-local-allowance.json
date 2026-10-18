@@ -1,0 +1,26 @@
+{
+  "source_executable_diff_sha256": "6846312606eefffaace4c7ed6d47f2c8ebc0cadcf9fedcd85d49b2389cd56f3b",
+  "scope": "Only full8192 phaseA/phaseB existing creation::tests::check_with_timeout",
+  "seconds_per_phase": 30,
+  "approval": "Root approved after independent review; generic aggregate fixture guard is not broker protocol contract.",
+  "observations": {
+    "isolated_polling_phaseA_seconds": 6.917754648,
+    "isolated_native_phaseA_seconds": 6.711513934,
+    "isolated_polling_phaseB_seconds": 4.480478872,
+    "isolated_native_phaseB_seconds": 3.929312992,
+    "matrix02_polling": "CP81 5.005s then tx40 Markers Closed before CP82",
+    "matrix02_native": "CP81 3.932s then tx56 Commit reply Closed before CP82",
+    "limitation": "Error elapsed not printed; no exact error-time claim."
+  },
+  "unchanged": [
+    "global WAIT",
+    "per-command30s",
+    "transaction30000ms/1ms",
+    "all resource quotas",
+    "pressure/refund/physical assertions",
+    "same-file recovery",
+    "postStop all budgets zero",
+    "external180s watchdog"
+  ],
+  "reason": "Fixed bounded full-state phases execute256 and128 commands plus native checkpoint/recovery; conservative finite case allowance permits qualification under default-parallel suite load. No production change."
+}

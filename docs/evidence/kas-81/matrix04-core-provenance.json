@@ -1,0 +1,14 @@
+{
+  "artifact": "/home/jason/.cache/kascada-kas81-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "cf4213ec5d22462ab32745fe6c767e8cbdcc8398c99582df211e4f5600380baa",
+  "artifact_bytes": 475542568,
+  "retained_artifact_archive": "/tmp/kascada-kas81-matrix04-cf421.bin.zst",
+  "retained_archive_sha256": "e23ad6a7f32275ed0676182679254953660166f3ba5378c4bb701514b52953b1",
+  "archive_bytes": 61429230,
+  "streaming_decompressed_sha_verified": true,
+  "system_core_original": "/var/lib/systemd/coredump/core.kascada-07c4337.1000.49f15240031b4dc38f2c76866e47c267.3874280.1792322515000000.zst",
+  "retained_owned_compressed_core": "/tmp/kascada-kas81-polling-matrix04.core.zst",
+  "compressed_core_sha256": "a485d248bae7be046d16e2fd2fae8625e9927416d1776b132adec1f74d00f71f",
+  "compressed_core_bytes": 17901861,
+  "note": "System original untouched; owned compressed copies only on tmpfs. No core decompression/GDB yet."
+}

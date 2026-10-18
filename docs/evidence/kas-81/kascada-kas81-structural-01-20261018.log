@@ -1,0 +1,40 @@
+Rust build queue: waiting for the machine build slot. [job 58deea34d5bd]
+   Compiling compio-driver v0.12.5 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018/vendor/compio-driver)
+    Checking compio-runtime v0.12.6 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018/vendor/compio-runtime)
+    Checking compio-net v0.12.5
+    Checking compio-fs v0.12.1
+    Checking compio v0.19.2
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018)
+error[E0061]: this method takes 5 arguments but 4 arguments were supplied
+   --> src/storage/append/tests.rs:942:45
+    |
+942 |                   let (retry, _) = match core.begin_admission(
+    |  _____________________________________________^^^^^^^^^^^^^^^-
+943 | |                     retry,
+944 | |                     binding,
+945 | |                     1235,
+946 | |                     Instant::now() + std::time::Duration::from_secs(5),
+947 | |                 ) {
+    | |_________________- argument #5 of type `Option<TransactionGrant>` is missing
+    |
+note: method defined here
+   --> src/storage/append.rs:920:8
+    |
+920 |     fn begin_admission(
+    |        ^^^^^^^^^^^^^^^
+...
+926 |         transaction: Option<crate::coordinator::owner::TransactionGrant>,
+    |         ----------------------------------------------------------------
+help: provide the argument
+    |
+942 |                 let (retry, _) = match core.begin_admission(
+...
+946 |                     Instant::now() + std::time::Duration::from_secs(5),
+947 ~                     /* Option<TransactionGrant> */,
+948 ~                 ) {
+    |
+
+For more information about this error, try `rustc --explain E0061`.
+error: could not compile `kascada` (lib test) due to 1 previous error
+
+ACTUAL_EXIT=101

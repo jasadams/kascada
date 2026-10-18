@@ -1,0 +1,7 @@
+Rust build queue: waiting for the machine build slot. [job ab59bc363ba0]
+SOURCE_MANIFEST 480 67b0279030e44c45192b48da868da908a610adcaedf8bbd0dde41e02bf1882eb /tmp/kascada-kas81-structural-02-source-20261018.json
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 18.33s
+12 transaction fixtures match; 42 independent negative cases refused
+FMT_EXIT=0 CHECK_EXIT=0 ORACLE_EXIT=0
+ACTUAL_EXIT=0

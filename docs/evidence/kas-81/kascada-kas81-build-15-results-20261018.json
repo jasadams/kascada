@@ -1,0 +1,27 @@
+[
+  {
+    "command": [
+      "cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 2.314569939044304,
+    "available_bytes": 108742393856
+  },
+  {
+    "command": [
+      "cargo",
+      "check",
+      "--locked",
+      "--all-targets",
+      "-p",
+      "kascada"
+    ],
+    "exit": 101,
+    "seconds": 17.861809541936964,
+    "available_bytes": 108742393856
+  }
+]

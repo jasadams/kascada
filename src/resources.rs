@@ -402,9 +402,11 @@ pub enum Count {
     CatalogViews,
     CatalogCommands,
     SnapshotJobs,
+    Transactions,
+    TransactionMembers,
 }
 impl Count {
-    pub const ALL: [Self; 22] = [
+    pub const ALL: [Self; 24] = [
         Self::Connections,
         Self::Requests,
         Self::Topics,
@@ -427,13 +429,15 @@ impl Count {
         Self::CatalogViews,
         Self::CatalogCommands,
         Self::SnapshotJobs,
+        Self::Transactions,
+        Self::TransactionMembers,
     ];
     pub const fn index(self) -> usize {
         self as usize
     }
 }
 pub struct CountBudgets {
-    budgets: [Budget; 22],
+    budgets: [Budget; 24],
 }
 impl CountBudgets {
     pub fn new(config: &crate::config::ValidatedConfig) -> Self {
@@ -461,6 +465,8 @@ impl CountBudgets {
             l.catalog_views,
             l.catalog_commands,
             l.snapshot_jobs,
+            l.transactions,
+            l.transaction_members,
         ];
         Self {
             budgets: array::from_fn(|i| Budget::new(Capacity::new(0, maxima[i]))),

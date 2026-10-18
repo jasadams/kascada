@@ -47,10 +47,13 @@ fn panicking_stop_callback_does_not_skip_other_waiters_or_trap_supervised_joins(
         count: AtomicUsize::new(0),
         panic: false,
     });
+    let close_completed = Arc::new(Mutex::new((false, None::<Waker>)));
+    let worker_close_completed = close_completed.clone();
     let (tx, rx) = mpsc::sync_channel(1);
     let (observe_first, observe_second) = (first.clone(), second.clone());
     let mut foundation = Foundation::start(workers, move |ctx| {
         let (first, second, tx) = (observe_first.clone(), observe_second.clone(), tx.clone());
+        let close_completed = worker_close_completed.clone();
         async move {
             let mut first_stop = ctx.stop()?;
             let mut second_stop = ctx.stop()?;
@@ -66,9 +69,32 @@ fn panicking_stop_callback_does_not_skip_other_waiters_or_trap_supervised_joins(
                     .poll(&mut Context::from_waker(&second_waker))
                     .is_pending()
             );
-            tx.try_send(()).map_err(|e| WorkerError(e.to_string()))?;
-            // A third actual executor waiter must also wake after the panicking one.
-            ctx.stop()?.await;
+            // Publish readiness only once this SAME third Stop has registered the
+            // actual executor waker, then continue polling it through completion.
+            let mut third_stop = ctx.stop()?;
+            let mut announced = false;
+            std::future::poll_fn(|cx| {
+                let result = Pin::new(&mut third_stop).poll(cx);
+                if result.is_pending() && !announced {
+                    tx.try_send(()).expect("host ready receiver remains live");
+                    announced = true;
+                }
+                result
+            })
+            .await;
+            assert!(announced);
+            // Keep the original registrations live until the host finishes its
+            // complete callback walk, including the caught first callback panic.
+            std::future::poll_fn(|cx| {
+                let mut gate = close_completed.lock().unwrap();
+                if gate.0 {
+                    Poll::Ready(())
+                } else {
+                    gate.1 = Some(cx.waker().clone());
+                    Poll::Pending
+                }
+            })
+            .await;
             assert!(
                 Pin::new(&mut first_stop)
                     .poll(&mut Context::from_waker(&first_waker))
@@ -85,6 +111,14 @@ fn panicking_stop_callback_does_not_skip_other_waiters_or_trap_supervised_joins(
     .unwrap();
     rx.recv_timeout(Duration::from_secs(10)).unwrap();
     foundation.close();
+    let wake = {
+        let mut gate = close_completed.lock().unwrap();
+        gate.0 = true;
+        gate.1.take()
+    };
+    if let Some(wake) = wake {
+        wake.wake();
+    }
     let report = foundation.drain(Duration::from_secs(10)).unwrap();
     assert!(
         report

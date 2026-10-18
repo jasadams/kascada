@@ -27,6 +27,10 @@ use std::{
     task::{Poll, Waker},
     time::Duration,
 };
+#[cfg(test)]
+pub(crate) use tests::produce_tests::{
+    ProduceQueueWitness, produce_failure_fixture, produce_routing_failure_fixture,
+};
 fn error(e: impl ToString) -> WorkerError {
     WorkerError(e.to_string())
 }

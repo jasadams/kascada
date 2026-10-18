@@ -1,0 +1,31 @@
+{
+  "executable_staged_diff_sha256": "83001c0ee91845ce57f807b0546361070f94c72f5618fab9430c55ff60479c77",
+  "source_manifest": "kascada-kas81-final-matrix-02-source-20261018.json",
+  "source_manifest_sha256": "83e454c7a564c594322dac5c9e5e8b9c26dbf110a778c6fec28b7737edfb3e9c",
+  "artifact_sha256": "a0e342048db0edce07fb29e37ffa8fbb02f76c94dae62263116ed8bd8a5861bf",
+  "flags": "cargo test --locked --no-fail-fast --all-targets -- --nocapture; default parallel; RUST_BACKTRACE=1",
+  "polling": {
+    "exit": 101,
+    "lib_passed": 649,
+    "lib_failed": 1,
+    "lib_ignored": 4,
+    "lib_seconds": 66.33,
+    "all_other_targets_passed": 28,
+    "all_other_tests_passed": 192,
+    "full_case_failure": "tx40 Markers coordinator_intent admission Closed after CP81 complete elapsed5.005014963s/C128; no resource refusal; no further checkpoint milestone"
+  },
+  "native": {
+    "exit": 101,
+    "lib_passed": 648,
+    "lib_failed": 2,
+    "lib_ignored": 4,
+    "lib_seconds": 59.23,
+    "all_other_targets_passed": 28,
+    "all_other_tests_passed": 192,
+    "full_case_failure": "tx56 Commit submit reply Closed after CP81 complete elapsed3.932346994s/C128; no resource refusal",
+    "independent_failure": "existing metadata9_two_listener_literals_generated_schema_errors_and_restart ProduceBroker::serve System EAGAIN errno11"
+  },
+  "allowance_changed": false,
+  "original_natural_roll56_recurred": false,
+  "baseline_exception_claimed": false
+}

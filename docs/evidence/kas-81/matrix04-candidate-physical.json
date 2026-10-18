@@ -1,0 +1,328 @@
+{
+  "candidate_root": "/tmp/kascada-bootstrap-3874280-42",
+  "identity_limitation": "Unique surviving process-root with1048928-byte partition0 segment and1MiB roll profile; not independently bound to failing fixture dev/inode from core, so candidate only.",
+  "files": [
+    {
+      "path": "catalog.sqlite",
+      "bytes": 57344,
+      "sha256": "5d00ca1e45280724f9fd7d7d21dc10ed150a0a07bba344bc5ee79d6705a53ee7"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000000/checkpoint-0000000000000002",
+      "bytes": 224,
+      "sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000000/partition.state",
+      "bytes": 340,
+      "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log",
+      "bytes": 320,
+      "sha256": "899aa3e52511ae35830356969e21b41690e3c8133fbc8051a050155db50acb44"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000001/checkpoint-0000000000000002",
+      "bytes": 224,
+      "sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000001/partition.state",
+      "bytes": 340,
+      "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+    },
+    {
+      "path": "topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log",
+      "bytes": 320,
+      "sha256": "ad1f13ff4ff9ed28d01dd93565b72cda9839a3cc572c1a9d2c5e17336b18cbc9"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000000/checkpoint-0000000000000002",
+      "bytes": 224,
+      "sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000000/partition.state",
+      "bytes": 436,
+      "sha256": "df10dd432b4fced639677c083840d2bbb3ed3d3adf46589fc13311aca7a7caa9"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log",
+      "bytes": 1048928,
+      "sha256": "76939a74e0b208babd609c54025bdfec0f24649311b947d661784745f346ec68"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log",
+      "bytes": 160,
+      "sha256": "9086c6782aee0a09bbf94e1f15c9a57e2575f08581a8a44288f7414cebaef759"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000001/checkpoint-0000000000000002",
+      "bytes": 224,
+      "sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000001/partition.state",
+      "bytes": 340,
+      "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+    },
+    {
+      "path": "topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log",
+      "bytes": 320,
+      "sha256": "a8f4f61bf3c171e9b154baa77088127fa518a5792b46b8ea459007e22bce6bd7"
+    }
+  ],
+  "validated_state_and_segment_headers": {
+    "topic-0000000000000000000000000000002c-partition-0000000000/partition.state": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "0000000000000000000000000000002c",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 0,
+      "revision": 1,
+      "state": {
+        "high_water": 2,
+        "l": 0,
+        "active": 1,
+        "inventory": [
+          {
+            "generation": 1,
+            "base": 0,
+            "status": 2,
+            "terminal_c": -1,
+            "end": 0,
+            "sequence": 0
+          }
+        ],
+        "checkpoint_generation": 2,
+        "checkpoint_c": 0,
+        "checkpoint_sequence": 0,
+        "checkpoint_position": 160,
+        "checkpoint_sha256": "8c2a491a33636091b49bca44c74d11d7dfbd1f0d39c5144de2da77addfa6f907"
+      },
+      "operation": "01010101010101010101010101010101",
+      "config": 1,
+      "sha256": "3244fa18850c353d743a983a1d44559ff72665cd88d742ba9e1c21e35715579d"
+    },
+    "topic-0000000000000000000000000000002c-partition-0000000000/segment-0000000000000001.log": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "0000000000000000000000000000002c",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 0,
+      "epoch": 0,
+      "generation": 1,
+      "base": 0,
+      "predecessor": 0,
+      "predecessor_c": 0
+    },
+    "topic-0000000000000000000000000000002c-partition-0000000001/partition.state": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "0000000000000000000000000000002c",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 1,
+      "revision": 1,
+      "state": {
+        "high_water": 2,
+        "l": 0,
+        "active": 1,
+        "inventory": [
+          {
+            "generation": 1,
+            "base": 0,
+            "status": 2,
+            "terminal_c": -1,
+            "end": 0,
+            "sequence": 0
+          }
+        ],
+        "checkpoint_generation": 2,
+        "checkpoint_c": 0,
+        "checkpoint_sequence": 0,
+        "checkpoint_position": 160,
+        "checkpoint_sha256": "d81584830364e8cd645c0faba1e4d4f1f0a5e79df28daec5bdeecd2144a81861"
+      },
+      "operation": "01010101010101010101010101010101",
+      "config": 1,
+      "sha256": "d95855571e096ab7306214b7ac678e64d26372e55d421455d8c3ce1b39616b23"
+    },
+    "topic-0000000000000000000000000000002c-partition-0000000001/segment-0000000000000001.log": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "0000000000000000000000000000002c",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 1,
+      "epoch": 0,
+      "generation": 1,
+      "base": 0,
+      "predecessor": 0,
+      "predecessor_c": 0
+    },
+    "topic-00000000000000000000000000000037-partition-0000000000/partition.state": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 0,
+      "revision": 2,
+      "state": {
+        "high_water": 3,
+        "l": 0,
+        "active": 0,
+        "inventory": [
+          {
+            "generation": 1,
+            "base": 0,
+            "status": 3,
+            "terminal_c": 1,
+            "end": 1048928,
+            "sequence": 2
+          },
+          {
+            "generation": 3,
+            "base": 1,
+            "status": 1,
+            "terminal_c": -1,
+            "end": 0,
+            "sequence": 0
+          }
+        ],
+        "checkpoint_generation": 2,
+        "checkpoint_c": 0,
+        "checkpoint_sequence": 0,
+        "checkpoint_position": 160,
+        "checkpoint_sha256": "86c55dc39462150e6d97cf767f1e93ea5efea834b197c4441f670bbbfebaa6f2",
+        "pending_roll": {
+          "operation": "b77a602abec886ae94e13da8f4de8844",
+          "old_generation": 1,
+          "new_generation": 3,
+          "successor_base": 1,
+          "predecessor_c": 1
+        }
+      },
+      "operation": "02020202020202020202020202020202",
+      "config": 1,
+      "sha256": "df10dd432b4fced639677c083840d2bbb3ed3d3adf46589fc13311aca7a7caa9"
+    },
+    "topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000001.log": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 0,
+      "epoch": 0,
+      "generation": 1,
+      "base": 0,
+      "predecessor": 0,
+      "predecessor_c": 0
+    },
+    "topic-00000000000000000000000000000037-partition-0000000000/segment-0000000000000003.log": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 0,
+      "epoch": 0,
+      "generation": 3,
+      "base": 1,
+      "predecessor": 1,
+      "predecessor_c": 1
+    },
+    "topic-00000000000000000000000000000037-partition-0000000001/partition.state": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 1,
+      "revision": 1,
+      "state": {
+        "high_water": 2,
+        "l": 0,
+        "active": 1,
+        "inventory": [
+          {
+            "generation": 1,
+            "base": 0,
+            "status": 2,
+            "terminal_c": -1,
+            "end": 0,
+            "sequence": 0
+          }
+        ],
+        "checkpoint_generation": 2,
+        "checkpoint_c": 0,
+        "checkpoint_sequence": 0,
+        "checkpoint_position": 160,
+        "checkpoint_sha256": "069e2b2cc25508011af2cc2d1d12535d48b2682e022de434c8ce6630532a71d2"
+      },
+      "operation": "02020202020202020202020202020202",
+      "config": 1,
+      "sha256": "337c0f7bd1a7571a422036c3785a36168c2a67850f16b55775c9ea7f254f0a80"
+    },
+    "topic-00000000000000000000000000000037-partition-0000000001/segment-0000000000000001.log": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 1,
+      "epoch": 0,
+      "generation": 1,
+      "base": 0,
+      "predecessor": 0,
+      "predecessor_c": 0
+    }
+  },
+  "archive": "/tmp/kascada-kas81-matrix04-candidate-root42.tar.gz",
+  "archive_sha256": "b6c5d80d0ae9ad8a0d3a794eb2d8d5163f33e30c14ba816ce4d9e1b8d2d027c3",
+  "candidate_partition1_complete_stream": {
+    "header": {
+      "identities": [
+        "0000000000000000000000000000000b",
+        "00000000000000000000000000000037",
+        "00000000000000000000000000000016",
+        "00000000000000000000000000000021"
+      ],
+      "partition": 1,
+      "epoch": 0,
+      "generation": 1,
+      "base": 0,
+      "predecessor": 0,
+      "predecessor_c": 0
+    },
+    "groups": [
+      {
+        "sequence": 1,
+        "previous_end": 160,
+        "first_ordinal": 0,
+        "count": 1,
+        "previous_c": 0,
+        "next_c": 0,
+        "end": 320,
+        "epoch": 0,
+        "rolling_crc": 1320865467
+      }
+    ],
+    "truncate_to": null,
+    "reason": "complete sealed prefix"
+  }
+}

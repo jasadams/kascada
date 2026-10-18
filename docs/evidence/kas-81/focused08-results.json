@@ -1,0 +1,39 @@
+{
+  "source_manifest": "kascada-kas81-build-12-source-20261018.json",
+  "artifact_sha256": "7d59bef52a5ef1aeac392434b4be07921531589ffe612b5f373feb0b48020071",
+  "fixture_phase_allowance_seconds": 30,
+  "external_watchdog_seconds": 180,
+  "exits": {
+    "polling": 0,
+    "native": 0
+  },
+  "case_names": [
+    "coordinator::tests::transaction_sixteen_required_fields_and_unknown_required_fail_closed",
+    "coordinator::tests::transaction_previous_pid_rotation_requires_exhaustion_in_state_and_snapshot",
+    "coordinator::tests::transaction_deadline_stale_identity_and_opposite_decision_refuse",
+    "coordinator::tests::transaction_frozen_commit_retirement_recreation_and_snapshot",
+    "catalog::tests::actual_transaction_rollback_fences_and_reopen_observes_no_guessed_commit",
+    "coordinator::tests::transaction_independent_negative_corpus_executes_rust_validator_and_reducer",
+    "storage::append::coordinator_recovery_tests::transaction_recovery_child",
+    "storage::append::coordinator_recovery_tests::transaction_wrong_bucket_stored_native_recovery_refuses",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_before_decision_write",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_ongoing",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_decision",
+    "storage::append::coordinator_tests::transaction_actual_failed_sync",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_before_decision_sync",
+    "storage::append::coordinator_tests::transaction_actual_failed_write",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_partial_markers",
+    "storage::append::coordinator_tests::transaction_cancel_before_membership",
+    "storage::append::coordinator_tests::transaction_grants_bind_exact_source_capture_and_recreated_identity",
+    "storage::append::coordinator_tests::transaction_canonical_sealed_grant_bypass_refusal_and_complete_snapshot",
+    "storage::append::coordinator_tests::transaction_wrong_bucket_live_native_qualification_refuses",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_terminal_empty_snapshot",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_replaced_snapshot",
+    "storage::append::coordinator_tests::transaction_actual_delayed_sync_lost_interest",
+    "storage::append::coordinator_tests::transaction_actual_delayed_write_lost_interest",
+    "storage::append::coordinator_tests::transaction_identity_quota_churn_last_pin_and_real_group_namespace",
+    "storage::append::coordinator_tests::transaction_full_membership_decisions_snapshot_completion_and_next_cycle"
+  ],
+  "marker_limitation": "Fixture-issued authority and synthetic marker coordinates; not native marker/client compatibility.",
+  "actual_kills_and_reopens": 16
+}

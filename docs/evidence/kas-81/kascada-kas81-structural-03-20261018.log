@@ -1,0 +1,129 @@
+Rust build queue: waiting for the machine build slot. [job e6fa116523dc]
+SOURCE_MANIFEST 480 b30ee07bf89abac941031151c1a1f217c42bbb19ef1298fd4fd9728c684e1e5e
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018)
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:523:41
+    |
+523 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:539:41
+    |
+539 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:562:41
+    |
+562 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:575:41
+    |
+575 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:624:41
+    |
+624 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:644:41
+    |
+644 |                     ctx.counts().budget(Count::TransactionMembers).used().items,
+    |                                         ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:710:48
+    |
+710 |                 assert_eq!(ctx.counts().budget(Count::Transactions).used().items, 64);
+    |                                                ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:769:49
+    |
+769 | ...                   ctx.counts().budget(Count::Transactions).used().items,
+    |                                           ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:783:48
+    |
+783 |                 assert_eq!(ctx.counts().budget(Count::Transactions).used().items, 63);
+    |                                                ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:822:48
+    |
+822 |                 assert_eq!(ctx.counts().budget(Count::Transactions).used().items, 64);
+    |                                                ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+error[E0433]: cannot find type `Count` in this scope
+   --> src/storage/append/coordinator_tests.rs:823:48
+    |
+823 |                 assert_eq!(ctx.counts().budget(Count::Groups).used().items, 1);
+    |                                                ^^^^^ use of undeclared type `Count`
+    |
+help: consider importing this enum
+    |
+  2 + use crate::resources::Count;
+    |
+
+For more information about this error, try `rustc --explain E0433`.
+error: could not compile `kascada` (lib test) due to 11 previous errors
+12 transaction fixtures match; 42 independent negative cases refused
+FMT_EXIT=0 CHECK_EXIT=101 ORACLE_EXIT=0
+ACTUAL_EXIT=101

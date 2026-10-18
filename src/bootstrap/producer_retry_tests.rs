@@ -227,6 +227,12 @@ fn java_defaults(scenario: JavaScenario) {
     } else {
         relay::Relay::start(listener, backend)
     };
+    if crash {
+        use std::os::unix::fs::MetadataExt;
+        if let Ok(metadata) = std::fs::metadata(&f.0) {
+            relay.state.lock().unwrap().witness_root = Some((metadata.dev(), metadata.ino()));
+        }
+    }
     // Kill/reap even if a wire assertion fails while Java waits for a command.
     struct Java(std::process::Child, Option<thread::JoinHandle<()>>);
     impl Drop for Java {
@@ -478,6 +484,7 @@ impl QualificationBroker {
             .args(["--exact", "bootstrap::tests::produce_tests::producer_retry_tests::producer_lifecycle_child_entrypoint", "--ignored", "--nocapture"])
             .env("KASCADA_PRODUCER_LIFECYCLE_ROOT", &f.0)
             .env("KASCADA_PRODUCER_QUALIFICATION_ADVERTISED", advertised.to_string())
+            .env("KASCADA_PRODUCER_QUALIFICATION_WITNESS", "1")
             .stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::inherit())
             .spawn().unwrap();
         let stdout = child.stdout.take().unwrap();
@@ -567,6 +574,29 @@ impl QualificationBroker {
 }
 impl Drop for QualificationBroker {
     fn drop(&mut self) {
+        // Failure-only host handshake on the existing bounded stdout receiver.
+        // Missing acknowledgement/capture is unknown; original failure survives.
+        if thread::panicking() && self.reader.is_some() && matches!(self.child.try_wait(), Ok(None))
+        {
+            let requested = self
+                .child
+                .stdin
+                .as_mut()
+                .is_some_and(|input| input.write_all(b"witness\n").is_ok());
+            if requested {
+                let deadline = Instant::now() + Duration::from_secs(2);
+                for _ in 0..2 {
+                    let Some(remaining) = deadline.checked_duration_since(Instant::now()) else {
+                        break;
+                    };
+                    match self.lines.recv_timeout(remaining) {
+                        Ok(line) if line == "LIFECYCLE_WITNESS_DONE" => break,
+                        Ok(_) => {}
+                        Err(_) => break,
+                    }
+                }
+            }
+        }
         let _ = self.child.kill();
         let _ = self.child.wait();
         if let Some(reader) = self.reader.take() {
@@ -900,12 +930,47 @@ fn producer_lifecycle_child_entrypoint() {
     if let Ok(advertised) = std::env::var("KASCADA_PRODUCER_QUALIFICATION_ADVERTISED") {
         d.listeners[0].advertised_port = advertised.parse().unwrap();
     }
+    let witness_selected = std::env::var_os("KASCADA_PRODUCER_QUALIFICATION_WITNESS").is_some();
+    let witness = if witness_selected {
+        ProduceSyncControl::install_lifecycle_witness(&f)
+    } else {
+        None
+    };
     let _broker = ProduceBroker::serve(
         lifecycle_workers(std::env::var_os("KASCADA_PRODUCER_LIFECYCLE_EXPIRE").is_some()),
         d,
     );
     println!("LIFECYCLE_READY {port}");
     std::io::stdout().flush().unwrap();
+    // Only this explicitly selected child accepts the diagnostic command. Host
+    // emission never runs on a shard and uses the existing pipes/tasks only.
+    if witness_selected {
+        use std::io::BufRead as _;
+        let mut checkpoint = false;
+        let mut dumped = false;
+        for _ in 0..3 {
+            let mut input = String::new();
+            if !matches!(std::io::stdin().lock().take(32).read_line(&mut input), Ok(n) if n > 0) {
+                break;
+            }
+            match input.as_str() {
+                "checkpoint\n" if !checkpoint => {
+                    checkpoint = true;
+                    LIFECYCLE_CHECKPOINT.store(true, Ordering::Release);
+                }
+                "witness\n" if !dumped => {
+                    dumped = true;
+                    if let Some(witness) = witness.as_ref() {
+                        witness.dump_failures();
+                    }
+                    let _ = std::io::stdout().write_all(LIFECYCLE_WITNESS_ACK);
+                    let _ = std::io::stdout().flush();
+                }
+                _ => break,
+            }
+        }
+        panic!("parent must SIGKILL the broker");
+    }
     // Parent owns the process lifetime and kills/reaps this exact child.
     let mut input = String::new();
     std::io::stdin().read_line(&mut input).unwrap();

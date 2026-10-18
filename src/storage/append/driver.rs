@@ -190,6 +190,7 @@ pub(crate) struct CoordinatorIntent {
     seal: CoordinatorIntentSeal,
 }
 struct CoordinatorIntentSeal {
+    transaction: Option<crate::coordinator::owner::TransactionGrant>,
     identity: crate::codec::envelope::StorageIdentity,
     root: crate::storage::root::RootInode,
     assignment: crate::identity::AssignmentGeneration,
@@ -200,6 +201,20 @@ struct CoordinatorIntentSeal {
     version: u64,
     operation: [u8; 16],
     broker_time: i64,
+}
+#[cfg(test)]
+impl CoordinatorIntent {
+    pub(crate) fn authorize_transaction_fixture(
+        &mut self,
+        proof: &crate::cpu::ValidatedCoordinator,
+    ) -> Result<(), AppendError> {
+        self.seal.transaction = Some(
+            self.state
+                .transaction_fixture_grant(&proof.native)
+                .map_err(|_| AppendError::Invalid)?,
+        );
+        Ok(())
+    }
 }
 
 pub struct ReadbackTicket(Ticket);
@@ -864,6 +879,46 @@ impl AppendHandle {
             epoch: self.scope.epoch(),
             frontiers: state.frontiers,
         })
+    }
+    #[cfg(test)]
+    pub(crate) fn witness_failure(&self, phase: &'static str, error: &dyn std::fmt::Debug) {
+        let frontiers = {
+            let Ok(state) = self.mailbox.get().0.try_lock() else {
+                return;
+            };
+            state.frontiers
+        };
+        crate::bootstrap::produce_failure_fixture(
+            &self.ctx,
+            &self.scope,
+            frontiers,
+            false,
+            phase,
+            error,
+            None,
+            None,
+            None,
+        );
+    }
+    #[cfg(test)]
+    pub(crate) fn witness_append_failure(&self, phase: &'static str, error: &AppendError) {
+        let frontiers = {
+            let Ok(state) = self.mailbox.get().0.try_lock() else {
+                return;
+            };
+            state.frontiers
+        };
+        crate::bootstrap::produce_failure_fixture(
+            &self.ctx,
+            &self.scope,
+            frontiers,
+            false,
+            phase,
+            error,
+            witness_errno(error),
+            None,
+            None,
+        );
     }
     pub fn frontiers(&self) -> AppendFrontiers {
         self.mailbox
@@ -1746,7 +1801,36 @@ fn roll_capacity_refusal(error: &AppendError) -> bool {
             ))
     )
 }
+#[cfg(test)]
+fn witness_errno(error: &AppendError) -> Option<i32> {
+    match error {
+        AppendError::Io(
+            IoError::System(error) | IoError::ExistingSynchronization { error, .. },
+        ) => error.raw_os_error(),
+        _ => None,
+    }
+}
 impl Driver {
+    #[cfg(test)]
+    fn witness_failure(
+        &self,
+        phase: &'static str,
+        error: &dyn std::fmt::Debug,
+        errno: Option<i32>,
+        order: Option<u64>,
+    ) {
+        crate::bootstrap::produce_failure_fixture(
+            &self.retirement.ctx,
+            &self.retirement.scope,
+            self.core.frontiers,
+            true,
+            phase,
+            error,
+            errno,
+            self.flight.as_ref().map(Flight::sequence),
+            order,
+        );
+    }
     fn refresh_timer(&mut self) {
         let deadline = [
             self.collection_deadline,
@@ -1945,7 +2029,16 @@ impl Driver {
                 {
                     self.park_automatic_roll(Some(&error));
                 }
-                Err(_) => return Err(AppendError::Offline),
+                Err(_error) => {
+                    #[cfg(test)]
+                    self.witness_failure(
+                        "automatic-checkpoint-capture",
+                        &_error,
+                        witness_errno(&_error),
+                        None,
+                    );
+                    return Err(AppendError::Offline);
+                }
             }
             return Ok(());
         }
@@ -1978,7 +2071,16 @@ impl Driver {
             {
                 self.park_automatic_roll(Some(&error));
             }
-            Err(_) => return Err(AppendError::Offline),
+            Err(_error) => {
+                #[cfg(test)]
+                self.witness_failure(
+                    "automatic-roll-capture",
+                    &_error,
+                    witness_errno(&_error),
+                    None,
+                );
+                return Err(AppendError::Offline);
+            }
         }
         Ok(())
     }
@@ -2406,6 +2508,28 @@ impl Driver {
         }
     }
     fn reply(&self, index: usize, reply: Reply) {
+        #[cfg(test)]
+        if let Reply::Native(Err(rejection)) = &reply {
+            let order = self
+                .retirement
+                .mailbox
+                .get()
+                .0
+                .try_lock()
+                .ok()
+                .and_then(|state| state.slots.get(index).map(|slot| slot.order));
+            crate::bootstrap::produce_failure_fixture(
+                &self.retirement.ctx,
+                &self.retirement.scope,
+                self.core.frontiers,
+                false,
+                "native-ticket-terminal",
+                &rejection.error,
+                witness_errno(&rejection.error),
+                self.flight.as_ref().map(Flight::sequence),
+                order,
+            );
+        }
         self.retirement.mailbox.get().complete(index, reply);
     }
     fn pending(&self, index: usize, group: u64, range: Option<NativeRange>) {
@@ -2890,6 +3014,7 @@ impl Driver {
                         .ok_or(AppendError::Invalid)?
                         .max(self.core.broker_time);
                     let seal = CoordinatorIntentSeal {
+                        transaction: None,
                         root: self.core.partition.owner().root().identity(),
                         assignment: self.core.partition.owner().binding().assignment,
                         config: self.core.partition.owner().binding().config,
@@ -2928,7 +3053,8 @@ impl Driver {
                 deadline,
                 intent,
             } => {
-                if let Some(seal) = intent {
+                let mut transaction = None;
+                if let Some(mut seal) = intent {
                     let valid = seal.identity == self.core.partition.owner().identity()
                         && seal.root == self.core.partition.owner().root().identity()
                         && seal.assignment == binding.assignment
@@ -2965,6 +3091,7 @@ impl Driver {
                         );
                         return Ok(());
                     }
+                    transaction = seal.transaction.take();
                 }
                 if self.closing || deadline <= Instant::now() {
                     self.reply(
@@ -3027,7 +3154,10 @@ impl Driver {
                         return Ok(());
                     }
                 };
-                match self.core.begin_admission(proof, binding, time, deadline) {
+                match self
+                    .core
+                    .begin_admission(proof, binding, time, deadline, transaction)
+                {
                     Ok(cursor) => self.admission = Some(AdmissionWork::Lookup(index, cursor)),
                     Err((proof, error)) => self.reply(
                         index,
@@ -3546,32 +3676,42 @@ impl Driver {
                 self.core.partition.owner().context(),
             ));
         } else {
-            self.observe_roll_trigger()
-                .map_err(|e| WorkerError(e.to_string()))?;
+            self.observe_roll_trigger().map_err(|error| {
+                #[cfg(test)]
+                self.witness_failure("actor-initial-roll", &error, witness_errno(&error), None);
+                WorkerError(error.to_string())
+            })?;
         }
-        self.schedule_expiry()
-            .map_err(|e| WorkerError(e.to_string()))?;
+        self.schedule_expiry().map_err(|error| {
+            #[cfg(test)]
+            self.witness_failure("actor-initial-expiry", &error, witness_errno(&error), None);
+            WorkerError(error.to_string())
+        })?;
         loop {
             // Maintenance gets its own cooperative turn; its eight tracked
             // entries never compose with a Core lookup/history work quantum.
             yield_turn().await;
-            if self
-                .core
-                .partition
-                .owner()
-                .context()
-                .reap_bounded()
-                .is_err()
-            {
+            if let Err(_error) = self.core.partition.owner().context().reap_bounded() {
+                #[cfg(test)]
+                self.witness_failure("actor-reap", &_error, None, None);
                 break;
             }
             yield_turn().await;
-            if self.retire_sources().await.is_err() {
+            if let Err(_error) = self.retire_sources().await {
+                #[cfg(test)]
+                self.witness_failure(
+                    "actor-retire-sources",
+                    &_error,
+                    witness_errno(&_error),
+                    None,
+                );
                 break;
             }
             // One bounded sweep quantum also runs under request pressure;
             // normal events retain their turn between quanta.
-            if self.step_expiry().is_err() {
+            if let Err(_error) = self.step_expiry() {
+                #[cfg(test)]
+                self.witness_failure("actor-step-expiry", &_error, witness_errno(&_error), None);
                 break;
             }
             if self.flight.is_none() {
@@ -3582,7 +3722,9 @@ impl Driver {
                             || self.timer_ready
                             || g.ready(Instant::now()))
                 });
-                if ready && self.freeze().is_err() {
+                if ready && let Err(_error) = self.freeze() {
+                    #[cfg(test)]
+                    self.witness_failure("actor-freeze", &_error, witness_errno(&_error), None);
                     break;
                 }
                 if self.closing
@@ -3598,6 +3740,38 @@ impl Driver {
                 }
             }
             let event = poll_fn(|cx| self.next_event(cx)).await;
+            #[cfg(test)]
+            let failure_phase = match &event {
+                Event::Cpu(_) => "actor-Cpu",
+                Event::Io(_) => "actor-Io",
+                Event::Request(_, _) => "actor-Request",
+                Event::Timer => "actor-Timer",
+                Event::ExpiryStep => "actor-ExpiryStep",
+                Event::Stop => "actor-Stop",
+                Event::Admission => "actor-Admission",
+                Event::ReadDone(_) => "actor-ReadDone",
+                Event::CheckpointStep => "actor-CheckpointStep",
+                Event::CheckpointCpu(_) => "actor-CheckpointCpu",
+                Event::CheckpointIo(_) => "actor-CheckpointIo",
+                Event::CheckpointRetired(_) => "actor-CheckpointRetired",
+                Event::InternalCheckpointPrepare => "actor-InternalCheckpointPrepare",
+                Event::RollDue => "actor-RollDue",
+                Event::RollStep => "actor-RollStep",
+                Event::RollCpu(_) => "actor-RollCpu",
+                Event::RollIo(_) => "actor-RollIo",
+                Event::RollRetired(_) => "actor-RollRetired",
+            };
+            #[cfg(test)]
+            if let Event::Io(Ok(completed)) = &event
+                && let Err(error) = &completed.result
+            {
+                self.witness_failure(
+                    "actor-append-completion",
+                    &(error, completed.failed_stage, completed.bytes_completed),
+                    error.raw_os_error(),
+                    None,
+                );
+            }
             let result = match event {
                 Event::Stop => {
                     self.closing = true;
@@ -3726,7 +3900,9 @@ impl Driver {
                     }
                 }
             };
-            if result.is_err() {
+            if let Err(_error) = result {
+                #[cfg(test)]
+                self.witness_failure(failure_phase, &_error, witness_errno(&_error), None);
                 break;
             }
         }

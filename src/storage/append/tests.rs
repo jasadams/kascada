@@ -944,6 +944,7 @@ fn authority_loss_after_actual_sync_keeps_group_unpublished_and_refuses_reuse() 
                     binding,
                     1235,
                     Instant::now() + std::time::Duration::from_secs(5),
+                    None,
                 ) {
                     Err(rejected) => rejected,
                     Ok(_) => return Err(error("fenced owner accepted retry")),

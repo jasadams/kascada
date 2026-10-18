@@ -1,0 +1,77 @@
+{
+  "source_manifest": "kascada-kas81-build-16-source-20261019.json",
+  "source_manifest_sha256": "5e8630b7e953493526e811e015408ec28f035d0482b6b4d29ad6b027918e6edd",
+  "executable_diff_sha256": "cd31b51958d011c57c9db396e4b9820a19b2d5413cb6f64a21d2455f6e65f415",
+  "artifact_sha256": "b368f24f9e5d8a5eb51073d23f57b9c9244573985a77f9ee9f4fb2045a9cc664",
+  "artifact_inventory": "kascada-kas81-final-matrix-06-prelaunch-20261019.json",
+  "artifact_count": 29,
+  "flags": "--locked --no-fail-fast --all-targets -- --nocapture; default parallel; RUST_BACKTRACE=1",
+  "external_watchdog_seconds_per_driver": 180,
+  "exits": {
+    "polling": 0,
+    "native": 0
+  },
+  "focused_inventory": "kascada-kas81-focused-11-results-20261019.json",
+  "limitations": [
+    "No captured failure witness; historical natural-roll56 and matrix05 code89 causes remain unknown, not fixed",
+    "Fixture-issued transaction grants/marker coordinates qualify state authority; authentic marker execution, wire/catalog issuer integration and visibility belong82/83/84",
+    "Process SIGKILL proof is not power interruption proof",
+    "Independent final evidence review and current-head hosted CI remain pending"
+  ],
+  "polling": {
+    "targets": 29,
+    "passed": 842,
+    "failed": 0,
+    "ignored": 4,
+    "lib_passed": 650,
+    "lib_failed": 0,
+    "lib_seconds": 79.49,
+    "whole_seconds": 83.04714047105517,
+    "witness_output_present": false,
+    "relay_witness_output_present": false,
+    "full8192_milestones": [
+      "full8192 phaseA ready elapsed=17.432059ms",
+      "full8192 phaseA CP81 begin elapsed=3.48784538s C=128",
+      "full8192 phaseA CP81 complete elapsed=3.936476563s C=128",
+      "full8192 phaseA CP82 begin elapsed=10.581049219s C=255",
+      "full8192 phaseA CP82 complete elapsed=10.786291632s C=255",
+      "full8192: exact Ingress refusal preserved; canonical checkpoint/rebase retired backing and retry follows",
+      "full8192 phaseA CP83 begin elapsed=10.814428183s C=256",
+      "full8192 phaseA CP83 and retirement complete elapsed=11.024361664s C=256",
+      "full8192 phaseA CP83: physical native/frame/seal oracle: 256 commands, 64 identities, 1 exact checkpoint(s); replay == recovered",
+      "full8192 phaseB recovered all64 elapsed=998.588556ms C=256",
+      "full8192 phaseB completed/refunded/nextcycles elapsed=3.775255189s C=384",
+      "full8192 phaseB complete/refund/nextcycle: physical native/frame/seal oracle: 384 commands, 64 identities, 1 exact checkpoint(s); replay == recovered"
+    ],
+    "transaction_sigkill_reopens": 8,
+    "transaction_sigkill_qualification": "Seven distinct parent tests require exact SIGKILL+fresh recovery/physical oracle; eighth exact stored wrong-bucket SIGKILL+reopen refuses. Inert child entry is not crash evidence."
+  },
+  "native": {
+    "targets": 29,
+    "passed": 842,
+    "failed": 0,
+    "ignored": 4,
+    "lib_passed": 650,
+    "lib_failed": 0,
+    "lib_seconds": 101.67,
+    "whole_seconds": 106.79555224406067,
+    "witness_output_present": false,
+    "relay_witness_output_present": false,
+    "full8192_milestones": [
+      "full8192 phaseA ready elapsed=12.922131ms",
+      "full8192 phaseA CP81 begin elapsed=3.327003447s C=128",
+      "full8192 phaseA CP81 complete elapsed=3.655931964s C=128",
+      "full8192 phaseA CP82 begin elapsed=11.001713446s C=255",
+      "full8192 phaseA CP82 complete elapsed=11.361858322s C=255",
+      "full8192: exact Ingress refusal preserved; canonical checkpoint/rebase retired backing and retry follows",
+      "full8192 phaseA CP83 begin elapsed=11.402533721s C=256",
+      "full8192 phaseA CP83 and retirement complete elapsed=11.814002435s C=256",
+      "full8192 phaseA CP83: physical native/frame/seal oracle: 256 commands, 64 identities, 1 exact checkpoint(s); replay == recovered",
+      "full8192 phaseB recovered all64 elapsed=1.414430192s C=256",
+      "full8192 phaseB completed/refunded/nextcycles elapsed=5.067873718s C=384",
+      "full8192 phaseB complete/refund/nextcycle: physical native/frame/seal oracle: 384 commands, 64 identities, 1 exact checkpoint(s); replay == recovered"
+    ],
+    "transaction_sigkill_reopens": 8,
+    "transaction_sigkill_qualification": "Seven distinct parent tests require exact SIGKILL+fresh recovery/physical oracle; eighth exact stored wrong-bucket SIGKILL+reopen refuses. Inert child entry is not crash evidence."
+  }
+}

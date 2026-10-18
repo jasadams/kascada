@@ -1,0 +1,65 @@
+{
+  "source_manifest": "kascada-kas81-build-12-source-20261018.json",
+  "executable_diff_sha256": "6846312606eefffaace4c7ed6d47f2c8ebc0cadcf9fedcd85d49b2389cd56f3b",
+  "flags": "--locked --no-fail-fast --all-targets -- --nocapture; default parallel; RUST_BACKTRACE=1",
+  "external_watchdog_seconds_per_driver": 180,
+  "exits": {
+    "polling": 0,
+    "native": 101
+  },
+  "polling": {
+    "targets": 29,
+    "passed": 842,
+    "failed": 0,
+    "ignored": 4,
+    "lib_passed": 650,
+    "lib_failed": 0,
+    "lib_seconds": 115.38,
+    "failed_cases": [],
+    "full8192_milestones": [
+      "full8192 phaseA ready elapsed=20.210344ms",
+      "full8192 phaseA CP81 begin elapsed=4.345051118s C=128",
+      "full8192 phaseA CP81 complete elapsed=4.925611974s C=128",
+      "full8192 phaseA CP82 begin elapsed=15.34769841s C=255",
+      "full8192 phaseA CP82 complete elapsed=15.631753973s C=255",
+      "full8192: exact Ingress refusal preserved; canonical checkpoint/rebase retired backing and retry follows",
+      "full8192 phaseA CP83 begin elapsed=15.679944726s C=256",
+      "full8192 phaseA CP83 and retirement complete elapsed=15.975864053s C=256",
+      "full8192 phaseA CP83: physical native/frame/seal oracle: 256 commands, 64 identities, 1 exact checkpoint(s); replay == recovered",
+      "full8192 phaseB recovered all64 elapsed=1.244593414s C=256",
+      "full8192 phaseB completed/refunded/nextcycles elapsed=4.685974042s C=384",
+      "full8192 phaseB complete/refund/nextcycle: physical native/frame/seal oracle: 384 commands, 64 identities, 1 exact checkpoint(s); replay == recovered"
+    ]
+  },
+  "native": {
+    "targets": 29,
+    "passed": 841,
+    "failed": 1,
+    "ignored": 4,
+    "lib_passed": 649,
+    "lib_failed": 1,
+    "lib_seconds": 96.75,
+    "failed_cases": [
+      "runtime::notification_tests::panicking_stop_callback_does_not_skip_other_waiters_or_trap_supervised_joins"
+    ],
+    "full8192_milestones": [
+      "full8192 phaseA ready elapsed=12.617542ms",
+      "full8192 phaseA CP81 begin elapsed=3.385068224s C=128",
+      "full8192 phaseA CP81 complete elapsed=3.77962126s C=128",
+      "full8192 phaseA CP82 begin elapsed=10.835805773s C=255",
+      "full8192 phaseA CP82 complete elapsed=11.118322756s C=255",
+      "full8192: exact Ingress refusal preserved; canonical checkpoint/rebase retired backing and retry follows",
+      "full8192 phaseA CP83 begin elapsed=11.152308187s C=256",
+      "full8192 phaseA CP83 and retirement complete elapsed=11.375849417s C=256",
+      "full8192 phaseA CP83: physical native/frame/seal oracle: 256 commands, 64 identities, 1 exact checkpoint(s); replay == recovered",
+      "full8192 phaseB recovered all64 elapsed=1.14461441s C=256",
+      "full8192 phaseB completed/refunded/nextcycles elapsed=3.771120713s C=384",
+      "full8192 phaseB complete/refund/nextcycle: physical native/frame/seal oracle: 384 commands, 64 identities, 1 exact checkpoint(s); replay == recovered"
+    ]
+  },
+  "metadata_eagain_recurred": false,
+  "original_natural_roll56_recurred": false,
+  "source_change": "Existing check_with_timeout30s only full8192 A/B; production unchanged",
+  "artifact_sha256": "7d59bef52a5ef1aeac392434b4be07921531589ffe612b5f373feb0b48020071",
+  "source_manifest_sha256": "3e196f8de5b979322a7298c321195bd5771f811e2f0a76542ef102e60493f3de"
+}

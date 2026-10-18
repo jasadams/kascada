@@ -1,0 +1,52 @@
+{
+  "actual_process_kills_planned_per_driver": 8,
+  "artifact": "/home/jason/.cache/kascada-kas81-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "085e9c939151c2377677db13c28b08fd95c3dd21f27d0cf41b9173d7c60351de",
+  "case_count_per_driver": 25,
+  "cases": [
+    "catalog::tests::actual_transaction_rollback_fences_and_reopen_observes_no_guessed_commit",
+    "coordinator::tests::transaction_deadline_stale_identity_and_opposite_decision_refuse",
+    "coordinator::tests::transaction_frozen_commit_retirement_recreation_and_snapshot",
+    "coordinator::tests::transaction_independent_negative_corpus_executes_rust_validator_and_reducer",
+    "coordinator::tests::transaction_previous_pid_rotation_requires_exhaustion_in_state_and_snapshot",
+    "coordinator::tests::transaction_sixteen_required_fields_and_unknown_required_fail_closed",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_before_decision_sync",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_before_decision_write",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_decision",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_ongoing",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_partial_markers",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_replaced_snapshot",
+    "storage::append::coordinator_recovery_tests::transaction_actual_sigkill_terminal_empty_snapshot",
+    "storage::append::coordinator_recovery_tests::transaction_recovery_child",
+    "storage::append::coordinator_recovery_tests::transaction_wrong_bucket_stored_native_recovery_refuses",
+    "storage::append::coordinator_tests::transaction_actual_delayed_sync_lost_interest",
+    "storage::append::coordinator_tests::transaction_actual_delayed_write_lost_interest",
+    "storage::append::coordinator_tests::transaction_actual_failed_sync",
+    "storage::append::coordinator_tests::transaction_actual_failed_write",
+    "storage::append::coordinator_tests::transaction_cancel_before_membership",
+    "storage::append::coordinator_tests::transaction_canonical_sealed_grant_bypass_refusal_and_complete_snapshot",
+    "storage::append::coordinator_tests::transaction_full_membership_decisions_snapshot_completion_and_next_cycle",
+    "storage::append::coordinator_tests::transaction_grants_bind_exact_source_capture_and_recreated_identity",
+    "storage::append::coordinator_tests::transaction_identity_quota_churn_last_pin_and_real_group_namespace",
+    "storage::append::coordinator_tests::transaction_wrong_bucket_live_native_qualification_refuses"
+  ],
+  "child_entry_limit": "transaction_recovery_child returns without a private env in ordinary list; parent invokes exact child for actual SIGKILL scenarios; standalone pass is not crash evidence",
+  "collection": "same pinned artifact, default parallel harness; all independent faults/crash windows separate tests; collect both drivers before repairs",
+  "drivers": [
+    "polling",
+    "native"
+  ],
+  "expected": {
+    "crash": "ongoing,decision,partial markers,snapshot replacement,terminalempty,beforewrite,beforefdatasync; exact current readback+native/frame/seal/checkpoint-source oracle; wrong stored bucket stays offline",
+    "faults": "actual delayed write/sync across deadline with lost interest completes immutable admitted decision; real shortwrite/EIO or syncEIO fences with prior committed prefix; cancellation before membership leaves A/C unchanged; exact AppendError::Io(IoError::System) EIO required",
+    "full_membership": "64x128 exact8192; unchanged decision/timeout/receipt and snapshot progress; terminal empty membership; held oldpin refuses newset, lastpin retirement then changed+same nextsets succeed; exact original Ingress256 refusal preserves state, canonical checkpoint at pressure must recover progress; external pin refusal must increment membership-only exhaustion",
+    "grants": "unsealed/source alias/sameversion crosscapture/removed+recreated identity refuse without A/C mutation",
+    "identity_quota": "65th concurrent refuses before append; >64 lifetime IDs after durable retirement; oldpin retains quota; same-string group+transaction persist independently",
+    "negative_corpus": "Same42 independent Python negative frames execute Rust validator/reducer; standalone and snapshot previousPID rotation permits previousEpoch32767 only"
+  },
+  "marker_authority_limit": "all membership/marker completion coordinates supplied through cfg(test) issuer; actual file writes/sync/faults/process kills are real canonical storage tests, not native partition marker execution or client compatibility",
+  "source_head": "58200a3a7e8b2c60fab48cf6b2123dca0dcbeccd",
+  "source_manifest": "/tmp/kascada-kas81-build-03-source-20261018.json",
+  "source_manifest_sha256": "c4567aa061ec2fdf9d72e2cfc84d044785f5a2d03d8720b6e07c2098a9967ef3",
+  "status": "PRELAUNCH: focused03 scenarios not executed"
+}

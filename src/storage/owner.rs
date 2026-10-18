@@ -281,6 +281,10 @@ impl AdmissionScope {
     pub(crate) fn config(&self) -> u64 {
         self.backing.get().route.binding().config.get()
     }
+    #[cfg(test)]
+    pub(crate) fn diagnostic_binding(&self) -> &Binding {
+        self.backing.get().route.binding()
+    }
     pub(crate) fn root_inode(&self) -> RootInode {
         self.backing.get().root.identity()
     }

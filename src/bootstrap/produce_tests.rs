@@ -232,7 +232,7 @@ fn kafka_produce_acks_zero_preserves_order_and_rejects_without_response() {
 }
 
 // One finite external test-control cell, matched to an isolated physical root.
-// It never carries partition data/state and is absent from production binaries.
+// It retains no native payload/authority; scalar failure witnesses are test-only.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(in crate::bootstrap) enum ProduceHoldStage {
     Enospc,
@@ -240,6 +240,7 @@ pub(in crate::bootstrap) enum ProduceHoldStage {
     Write,
     Validation,
     Namespace,
+    LifecycleWitness,
     CheckpointFault(u8),
     RollFault(u8),
 }
@@ -248,9 +249,358 @@ struct ProduceSyncFixture {
     root: (u64, u64),
     gate: Option<crate::io::append_parts::qualification::SyncGate>,
     namespace: Option<crate::io::publication::FixturePublicationGate>,
+    failures: [Option<ProduceFailureWitness>; 4],
+    registered: [Option<RegisteredFailureScope>; 2],
+    dumped: bool,
 }
 static PRODUCE_SYNC: std::sync::Mutex<Option<ProduceSyncFixture>> = std::sync::Mutex::new(None);
 static PRODUCE_SYNC_SERIAL: std::sync::Mutex<()> = std::sync::Mutex::new(());
+const LIFECYCLE_WITNESS_ACK: &[u8] = b"LIFECYCLE_WITNESS_DONE\n";
+
+#[derive(Clone, Copy)]
+struct RegisteredFailureScope {
+    identity: crate::codec::envelope::StorageIdentity,
+    authority: crate::storage::AuthorityInput,
+    runtime: usize,
+    owner_shard: usize,
+    assignment: u64,
+    config: u64,
+    epoch: i32,
+}
+impl RegisteredFailureScope {
+    fn matches(&self, ctx: &ShardContext, binding: &crate::routing::Binding) -> bool {
+        self.identity.partition == binding.partition
+            && self.runtime == ctx.token().diagnostic_runtime_id()
+            && self.runtime == binding.owner.diagnostic_runtime_id()
+            && self.owner_shard == binding.owner.shard()
+            && self.assignment == binding.assignment.get()
+            && self.config == binding.config.get()
+            && self.epoch == binding.epoch.get()
+    }
+}
+#[derive(Clone, Copy)]
+pub(crate) struct ProduceQueueWitness {
+    pub lock_busy: bool,
+    pub queued: Option<usize>,
+    pub high_water: Option<usize>,
+    pub capacity: usize,
+    pub refusals: u64,
+    pub closed: Option<bool>,
+    pub acceptance: u8,
+}
+
+impl std::fmt::Debug for ProduceQueueWitness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProduceQueueWitness")
+            .field("lock_busy", &self.lock_busy)
+            .field("queued", &self.queued)
+            .field("high_water", &self.high_water)
+            .field("capacity", &self.capacity)
+            .field("refusals", &self.refusals)
+            .field("closed", &self.closed)
+            .field("acceptance", &self.acceptance)
+            .finish()
+    }
+}
+
+// Fixed external fixture observations, never retained broker/source aliases.
+#[derive(Clone, Copy)]
+struct FailureText {
+    bytes: [u8; 768],
+    len: usize,
+    truncated: bool,
+}
+impl FailureText {
+    fn new() -> Self {
+        Self {
+            bytes: [0; 768],
+            len: 0,
+            truncated: false,
+        }
+    }
+}
+impl std::fmt::Write for FailureText {
+    fn write_str(&mut self, text: &str) -> std::fmt::Result {
+        let mut count = text.len().min(self.bytes.len() - self.len);
+        while !text.is_char_boundary(count) {
+            count -= 1;
+        }
+        self.bytes[self.len..self.len + count].copy_from_slice(&text.as_bytes()[..count]);
+        self.len += count;
+        if count != text.len() {
+            self.truncated = true;
+            return Err(std::fmt::Error);
+        }
+        Ok(())
+    }
+}
+impl std::fmt::Debug for FailureText {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("TypedError")
+            .field(
+                "text",
+                &std::str::from_utf8(&self.bytes[..self.len]).unwrap_or("invalid UTF8"),
+            )
+            .field("truncated", &self.truncated)
+            .finish()
+    }
+}
+#[derive(Clone, Copy)]
+struct ProduceFailureWitness {
+    actor: bool,
+    phase: &'static str,
+    root: (u64, u64),
+    identity: crate::codec::envelope::StorageIdentity,
+    authority: crate::storage::AuthorityInput,
+    shard: usize,
+    frontiers: Option<crate::storage::append::AppendFrontiers>,
+    runtime: usize,
+    owner_shard: usize,
+    scope_verified: bool,
+    queue: Option<ProduceQueueWitness>,
+    partition_budget: Option<crate::resources::BudgetSnapshot>,
+    closing: bool,
+    pending_group: Option<u64>,
+    accepted_order: Option<u64>,
+    errno: Option<i32>,
+    error: FailureText,
+    pools: [crate::resources::BudgetSnapshot; Pool::ALL.len()],
+    counts: [crate::resources::BudgetSnapshot; crate::resources::Count::ALL.len()],
+}
+impl std::fmt::Debug for ProduceFailureWitness {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.debug_struct("ProduceFailureWitness")
+            .field("actor", &self.actor)
+            .field("phase", &self.phase)
+            .field("root", &self.root)
+            .field("identity", &self.identity)
+            .field("authority", &self.authority)
+            .field("shard", &self.shard)
+            .field("frontiers", &self.frontiers)
+            .field("runtime", &self.runtime)
+            .field("owner_shard", &self.owner_shard)
+            .field("scope_verified", &self.scope_verified)
+            .field("queue", &self.queue)
+            .field("partition_budget", &self.partition_budget)
+            .field("closing", &self.closing)
+            .field("pending_group", &self.pending_group)
+            .field("accepted_order", &self.accepted_order)
+            .field("errno", &self.errno)
+            .field("error", &self.error)
+            .field("pools", &self.pools)
+            .field("counts", &self.counts)
+            .finish()
+    }
+}
+const _: () = assert!(size_of::<ProduceFailureWitness>() <= 4096);
+const _: () = assert!(size_of::<[Option<ProduceFailureWitness>; 4]>() <= 16384);
+const _: () = assert!(size_of::<ProduceSyncFixture>() <= 16384);
+
+#[allow(clippy::too_many_arguments)] // One bounded, scalar-only diagnostic record.
+pub(crate) fn produce_failure_fixture(
+    ctx: &ShardContext,
+    scope: &crate::storage::AdmissionScope,
+    frontiers: crate::storage::append::AppendFrontiers,
+    actor: bool,
+    phase: &'static str,
+    error: &dyn std::fmt::Debug,
+    errno: Option<i32>,
+    pending_group: Option<u64>,
+    accepted_order: Option<u64>,
+) {
+    let Ok(mut cell) = PRODUCE_SYNC.try_lock() else {
+        return;
+    };
+    let Some(fixture) = cell.as_mut() else {
+        return;
+    };
+    let root = scope.root_inode();
+    let identity = scope.identity();
+    let partition = identity.partition.index();
+    if fixture.root != (root.device(), root.inode())
+        || identity.partition.topic().get() != 55
+        || !(0..=1).contains(&partition)
+    {
+        return;
+    }
+    let binding = scope.diagnostic_binding();
+    match fixture.stage {
+        ProduceHoldStage::Namespace => {}
+        ProduceHoldStage::LifecycleWitness => {
+            let Some(registered) = fixture.registered[partition as usize] else {
+                return;
+            };
+            let authority = scope.authority();
+            if !registered.matches(ctx, binding)
+                || authority.revision() != registered.authority.revision()
+                || authority.operation() != registered.authority.operation()
+                || authority.broker_incarnation() != registered.authority.broker_incarnation()
+                || authority.lifecycle() != registered.authority.lifecycle()
+            {
+                return;
+            }
+        }
+        _ => return,
+    }
+    record_produce_failure(
+        ctx,
+        fixture,
+        identity,
+        scope.authority(),
+        Some(frontiers),
+        actor,
+        phase,
+        error,
+        errno,
+        pending_group,
+        accepted_order,
+        true,
+        binding.owner.shard(),
+        None,
+        None,
+    );
+}
+
+#[allow(clippy::too_many_arguments)] // Same fixed first-error sink for early and owner stages.
+pub(crate) fn produce_routing_failure_fixture(
+    ctx: &ShardContext,
+    binding: &crate::routing::Binding,
+    phase: &'static str,
+    error: &dyn std::fmt::Debug,
+    queue: Option<ProduceQueueWitness>,
+    partition_budget: Option<&crate::resources::Budget>,
+) {
+    let Ok(mut cell) = PRODUCE_SYNC.try_lock() else {
+        return;
+    };
+    let Some(fixture) = cell.as_mut() else {
+        return;
+    };
+    let partition = binding.partition.index();
+    if fixture.stage != ProduceHoldStage::LifecycleWitness
+        || binding.partition.topic().get() != 55
+        || !(0..=1).contains(&partition)
+    {
+        return;
+    }
+    let Some(registered) = fixture.registered[partition as usize] else {
+        return;
+    };
+    if !registered.matches(ctx, binding) {
+        return;
+    }
+    record_produce_failure(
+        ctx,
+        fixture,
+        registered.identity,
+        registered.authority,
+        None,
+        false,
+        phase,
+        error,
+        None,
+        None,
+        None,
+        false,
+        registered.owner_shard,
+        queue,
+        partition_budget,
+    );
+}
+
+#[allow(clippy::too_many_arguments)] // One bounded scalar observation, no retained aliases.
+fn record_produce_failure(
+    ctx: &ShardContext,
+    fixture: &mut ProduceSyncFixture,
+    identity: crate::codec::envelope::StorageIdentity,
+    authority: crate::storage::AuthorityInput,
+    frontiers: Option<crate::storage::append::AppendFrontiers>,
+    actor: bool,
+    phase: &'static str,
+    error: &dyn std::fmt::Debug,
+    errno: Option<i32>,
+    pending_group: Option<u64>,
+    accepted_order: Option<u64>,
+    scope_verified: bool,
+    owner_shard: usize,
+    queue: Option<ProduceQueueWitness>,
+    partition_budget: Option<&crate::resources::Budget>,
+) {
+    use std::fmt::Write;
+    let slot = identity.partition.index() as usize * 2 + usize::from(actor);
+    if fixture.failures[slot].is_some() {
+        return;
+    }
+    // Independently sampled BEFORE formatting; no atomic allocator attribution.
+    let pools = Pool::ALL.map(|pool| ctx.memory().pool(pool).snapshot());
+    let counts = crate::resources::Count::ALL.map(|count| ctx.counts().budget(count).snapshot());
+    let partition_budget = partition_budget.map(crate::resources::Budget::snapshot);
+    let closing = ctx.is_closing();
+    let runtime = ctx.token().diagnostic_runtime_id();
+    let shard = ctx.shard();
+    let mut text = FailureText::new();
+    let _ = write!(&mut text, "{error:?}");
+    fixture.failures[slot] = Some(ProduceFailureWitness {
+        actor,
+        phase,
+        root: fixture.root,
+        identity,
+        authority,
+        shard,
+        frontiers,
+        runtime,
+        owner_shard,
+        scope_verified,
+        queue,
+        partition_budget,
+        closing,
+        pending_group,
+        accepted_order,
+        errno,
+        error: text,
+        pools,
+        counts,
+    });
+}
+
+fn register_lifecycle_failure_scope(
+    ctx: &ShardContext,
+    prepared: &crate::storage::PreparedPartition,
+) {
+    let Ok(mut cell) = PRODUCE_SYNC.try_lock() else {
+        return;
+    };
+    let Some(fixture) = cell.as_mut() else {
+        return;
+    };
+    let root = prepared.root_identity();
+    let owner = prepared.owner();
+    let identity = owner.identity();
+    let binding = owner.binding();
+    let partition = identity.partition.index();
+    if fixture.stage != ProduceHoldStage::LifecycleWitness
+        || fixture.root != (root.device(), root.inode())
+        || identity.partition.topic().get() != 55
+        || !(0..=1).contains(&partition)
+        || binding.owner.diagnostic_runtime_id() != ctx.token().diagnostic_runtime_id()
+        || binding.owner.shard() != ctx.shard()
+    {
+        return;
+    }
+    let slot = &mut fixture.registered[partition as usize];
+    if slot.is_none() {
+        *slot = Some(RegisteredFailureScope {
+            identity,
+            authority: owner.authority(),
+            runtime: ctx.token().diagnostic_runtime_id(),
+            owner_shard: binding.owner.shard(),
+            assignment: binding.assignment.get(),
+            config: binding.config.get(),
+            epoch: binding.epoch.get(),
+        });
+    }
+}
+
 pub(in crate::bootstrap) fn produce_sync_fixture(
     ctx: &ShardContext,
     prepared: &crate::storage::PreparedPartition,
@@ -261,6 +611,7 @@ pub(in crate::bootstrap) fn produce_sync_fixture(
     )>,
     WorkerError,
 > {
+    register_lifecycle_failure_scope(ctx, prepared);
     let root = prepared.root_identity();
     let binding = prepared.owner().binding();
     let mut cell = PRODUCE_SYNC.lock().unwrap_or_else(|e| e.into_inner());
@@ -276,6 +627,7 @@ pub(in crate::bootstrap) fn produce_sync_fixture(
     if matches!(
         f.stage,
         ProduceHoldStage::Namespace
+            | ProduceHoldStage::LifecycleWitness
             | ProduceHoldStage::CheckpointFault(_)
             | ProduceHoldStage::RollFault(_)
     ) {
@@ -327,6 +679,24 @@ pub(in crate::bootstrap) fn produce_publication_fixture(
 }
 pub(super) struct ProduceSyncControl;
 impl ProduceSyncControl {
+    pub(super) fn install_lifecycle_witness(f: &Fixture) -> Option<Self> {
+        use std::os::unix::fs::MetadataExt;
+        let stat = std::fs::metadata(&f.0).ok()?;
+        let mut cell = PRODUCE_SYNC.try_lock().ok()?;
+        if cell.is_some() {
+            return None;
+        }
+        *cell = Some(ProduceSyncFixture {
+            stage: ProduceHoldStage::LifecycleWitness,
+            root: (stat.dev(), stat.ino()),
+            gate: None,
+            namespace: None,
+            failures: [None; 4],
+            registered: [None; 2],
+            dumped: false,
+        });
+        Some(Self)
+    }
     fn install(f: &Fixture) -> Self {
         Self::install_stage(f, ProduceHoldStage::Sync)
     }
@@ -338,6 +708,9 @@ impl ProduceSyncControl {
             root: (stat.dev(), stat.ino()),
             gate: None,
             namespace: None,
+            failures: [None; 4],
+            registered: [None; 2],
+            dumped: false,
         });
         Self
     }
@@ -366,6 +739,61 @@ impl ProduceSyncControl {
             .as_ref()
             .and_then(|f| f.gate.as_ref())
             .and_then(|gate| gate.failure_code())
+    }
+    pub(super) fn dump_failures(&self) {
+        use std::io::Write as _;
+        let captured = PRODUCE_SYNC.lock().ok().and_then(|mut cell| {
+            let fixture = cell.as_mut()?;
+            if fixture.dumped {
+                return None;
+            }
+            fixture.dumped = true;
+            Some((
+                fixture.root,
+                fixture.failures,
+                fixture.stage == ProduceHoldStage::LifecycleWitness,
+            ))
+        });
+        let Some(captured) = captured else {
+            return;
+        };
+        // ONE aggregate bound, including every header and the final receipt.
+        const COMPLETE: &[u8] = b"PRODUCE_FAILURE_WITNESS_END truncated=0\n";
+        const TRUNCATED: &[u8] = b"PRODUCE_FAILURE_WITNESS_END truncated=1\n";
+        let mut bytes = [0u8; 16384];
+        let output_limit = if captured.2 {
+            15360 - LIFECYCLE_WITNESS_ACK.len()
+        } else {
+            16384
+        };
+        let body_limit = output_limit - COMPLETE.len();
+        let (length, truncated) = {
+            let mut output = std::io::Cursor::new(&mut bytes[..body_limit]);
+            let result = (|| -> std::io::Result<()> {
+                output.write_all(b"PRODUCE_FAILURE_WITNESS_BEGIN (absence means unknown)\n")?;
+                {
+                    let (root, records, _) = captured;
+                    // Host-only formatting after failure; no payload/heap inspection.
+                    writeln!(
+                        output,
+                        "fixture_root={root:?}; captured={}; pools={:?}; counts={:?}",
+                        records.iter().flatten().count(),
+                        Pool::ALL,
+                        crate::resources::Count::ALL
+                    )?;
+                    for record in records.iter().flatten() {
+                        writeln!(output, "{record:?}")?;
+                    }
+                }
+                Ok(())
+            })();
+            (output.position() as usize, result.is_err())
+        };
+        let receipt = if truncated { TRUNCATED } else { COMPLETE };
+        bytes[length..length + receipt.len()].copy_from_slice(receipt);
+        let _ = std::io::stderr()
+            .lock()
+            .write_all(&bytes[..length + receipt.len()]);
     }
     fn retire(&self) {
         PRODUCE_SYNC
@@ -741,7 +1169,11 @@ fn kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_di
     other
         .write_all(&produce_wire_request(102, 1, 5000, &[(1, batch)]))
         .unwrap();
-    assert_eq!(produce_results(&mut other, 102), vec![(1, 0, 0)]);
+    let actual = produce_results(&mut other, 102);
+    if actual != vec![(1, 0, 0)] {
+        control.dump_failures();
+    }
+    assert_eq!(actual, vec![(1, 0, 0)]);
     control.release();
     stream
         .set_read_timeout(Some(Duration::from_secs(5)))

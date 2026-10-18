@@ -23,8 +23,277 @@ const WAIT: Duration = Duration::from_secs(30);
 const DIRECTORY: &str = "topic-02020202020202020202020202020202-partition-0000000000";
 const CHILD: &str = "storage::append::coordinator_recovery_tests::coordinator_recovery_child";
 const ENV: &str = "KASCADA_COORDINATOR_RECOVERY_ROOT";
+const TRANSACTION_ENV: &str = "KASCADA_TRANSACTION_RECOVERY_ROOT";
+const TRANSACTION_CHILD: &str =
+    "storage::append::coordinator_recovery_tests::transaction_recovery_child";
 fn error(e: impl std::fmt::Debug) -> WorkerError {
     WorkerError(format!("{e:?}"))
+}
+#[test]
+fn transaction_recovery_child() {
+    let Some(path) = std::env::var_os(TRANSACTION_ENV) else {
+        return;
+    };
+    let path = PathBuf::from(path);
+    let mode = std::env::var("KASCADA_TRANSACTION_RECOVERY_MODE").unwrap();
+    let (tx, rx) = mpsc::sync_channel(1);
+    let output_path = path.clone();
+    let notifier = std::thread::spawn(move || {
+        let observation: String = rx.recv_timeout(WAIT).unwrap();
+        std::fs::write(output_path.join("transaction-live.txt"), observation).unwrap();
+        let mut out = std::io::stdout().lock();
+        writeln!(out, "TRANSACTION_READY").unwrap();
+        out.flush().unwrap();
+    });
+    check(&path, 1, 7, 1, move |ctx, io, root, owner, intent| {
+        let tx = tx.clone();
+        let mode = mode.clone();
+        async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                use super::coordinator_tests::{
+                    TransactionAction as A, TransactionFixture, transaction_submit,
+                };
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                qualification::issue(&ctx, &io, &owner, 42, 46, false).await?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let binding = partition.owner().binding().clone();
+                let gate = crate::io::append_parts::qualification::SyncGate::prepare(&ctx)
+                    .map_err(error)?;
+                if mode == "before-write" {
+                    gate.hold_before_write();
+                }
+                let handle = if matches!(mode.as_str(), "before-write" | "before-sync") {
+                    AppendHandle::start_sync_fixture(
+                        partition,
+                        io.clone(),
+                        None,
+                        4,
+                        gate.try_clone().map_err(error)?,
+                        None,
+                    )
+                    .await
+                } else {
+                    AppendHandle::start(partition, io.clone()).await
+                }
+                .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let mut state = TransactionFixture::new(b"crash".to_vec(), 500);
+                transaction_submit(&ctx, &handle, &binding, &mut state, A::Initialize).await?;
+                transaction_submit(
+                    &ctx,
+                    &handle,
+                    &binding,
+                    &mut state,
+                    A::Enroll { topic: 2, count: 2 },
+                )
+                .await?;
+                if mode == "snapshot" {
+                    handle
+                        .checkpoint([81; 16])
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                }
+                if matches!(mode.as_str(), "before-write" | "before-sync") {
+                    let mut intent = handle
+                        .coordinator_intent()
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                    let (_, bytes) = state.encode(A::Commit, &intent);
+                    let proof = qualified(&ctx, &handle, &bytes).await?;
+                    intent
+                        .authorize_transaction_fixture(&proof)
+                        .map_err(error)?;
+                    let _accepted = handle
+                        .submit_coordinator_intent(
+                            proof,
+                            intent,
+                            binding.clone(),
+                            Instant::now() + WAIT,
+                        )
+                        .map_err(error)?;
+                    gate.entered().await;
+                    let committed = handle
+                        .coordinator_state()
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                    assert_eq!(committed.version(), 2);
+                    tx.try_send(committed.fixture_observation())
+                        .map_err(error)?;
+                    std::future::pending::<()>().await;
+                }
+                if mode != "ongoing" {
+                    transaction_submit(&ctx, &handle, &binding, &mut state, A::Commit).await?;
+                }
+                if matches!(mode.as_str(), "partial" | "snapshot" | "terminal") {
+                    transaction_submit(&ctx, &handle, &binding, &mut state, A::PartialMarkers)
+                        .await?;
+                }
+                if mode == "terminal" {
+                    transaction_submit(&ctx, &handle, &binding, &mut state, A::Markers).await?;
+                    transaction_submit(&ctx, &handle, &binding, &mut state, A::Complete).await?;
+                }
+                if matches!(mode.as_str(), "snapshot" | "terminal") {
+                    handle
+                        .checkpoint([82; 16])
+                        .map_err(error)?
+                        .await
+                        .map_err(error)?;
+                }
+                let state = handle
+                    .coordinator_state()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                tx.try_send(state.fixture_observation()).map_err(error)?;
+                std::future::pending::<()>().await;
+                drop((state, handle, root, io));
+                Ok(())
+            })?;
+            wait_test(task).await
+        }
+    });
+    notifier.join().unwrap();
+}
+
+fn transaction_kill_fixture(mode: &str) -> Fixture {
+    let fixture = Fixture::new();
+    let mut child = ChildGuard(
+        Command::new(std::env::current_exe().unwrap())
+            .args([
+                "--exact",
+                TRANSACTION_CHILD,
+                "--nocapture",
+                "--test-threads=1",
+            ])
+            .env(TRANSACTION_ENV, &fixture.0)
+            .env("KASCADA_TRANSACTION_RECOVERY_MODE", mode)
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::inherit())
+            .spawn()
+            .unwrap(),
+    );
+    let output = child.0.stdout.take().unwrap();
+    let (tx, rx) = mpsc::sync_channel(1);
+    let reader = std::thread::spawn(move || {
+        for line in std::io::BufReader::new(output).lines().take(64) {
+            if line.unwrap().contains("TRANSACTION_READY") {
+                tx.try_send(()).unwrap();
+                return;
+            }
+        }
+    });
+    rx.recv_timeout(WAIT)
+        .expect("child canonical transaction boundary");
+    child.0.kill().unwrap();
+    assert_eq!(child.0.wait().unwrap().signal(), Some(libc::SIGKILL));
+    reader.join().unwrap();
+    fixture
+}
+
+fn transaction_crash_case(mode: &str, version: u64, status: u8) {
+    let fixture = transaction_kill_fixture(mode);
+    let recovered = restart_mode_version(&fixture.0, true, 0, false, 1, version).unwrap();
+    let live = std::fs::read_to_string(fixture.0.join("transaction-live.txt")).unwrap();
+    if mode != "before-sync" {
+        assert_eq!(live, recovered, "{mode}");
+    }
+    let transaction = recovered
+        .lines()
+        .find(|line| line.starts_with("T "))
+        .unwrap();
+    let encoded = transaction.split_whitespace().nth(2).unwrap();
+    // The independent physical-log oracle compares ALL bytes below; this
+    // direct semantic observation additionally fixes the requested outcome.
+    let raw: Vec<u8> = encoded
+        .as_bytes()
+        .as_chunks::<2>()
+        .0
+        .iter()
+        .map(|b| u8::from_str_radix(std::str::from_utf8(b).unwrap(), 16).unwrap())
+        .collect();
+    let record = crate::codec::state::RecordRef::payload(
+        crate::codec::state::RecordKind::TransactionState,
+        &raw,
+    );
+    assert!(
+        matches!(record.field(7,crate::codec::state::Limits::default()).unwrap(),crate::codec::state::ValueRef::U8(v) if v==status)
+    );
+    std::fs::write(fixture.0.join("transaction-recovered.txt"), recovered).unwrap();
+    let output = Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_transaction_oracle.py"
+        ))
+        .arg("--disk")
+        .arg(&fixture.0)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{mode}: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    eprintln!("{mode}: {}", String::from_utf8_lossy(&output.stdout));
+    if matches!(mode, "snapshot" | "terminal") {
+        let count = std::fs::read_dir(fixture.0.join(DIRECTORY))
+            .unwrap()
+            .filter(|entry| {
+                entry
+                    .as_ref()
+                    .unwrap()
+                    .file_name()
+                    .to_string_lossy()
+                    .starts_with("checkpoint-")
+            })
+            .count();
+        assert_eq!(count, 1, "superseded checkpoint must actually retire");
+    }
+}
+
+#[test]
+fn transaction_actual_sigkill_ongoing() {
+    transaction_crash_case("ongoing", 2, 2);
+}
+#[test]
+fn transaction_actual_sigkill_decision() {
+    transaction_crash_case("decision", 3, 3);
+}
+#[test]
+fn transaction_actual_sigkill_partial_markers() {
+    transaction_crash_case("partial", 4, 3);
+}
+#[test]
+fn transaction_actual_sigkill_replaced_snapshot() {
+    transaction_crash_case("snapshot", 4, 3);
+}
+#[test]
+fn transaction_actual_sigkill_terminal_empty_snapshot() {
+    transaction_crash_case("terminal", 6, 5);
+}
+#[test]
+fn transaction_actual_sigkill_before_decision_write() {
+    transaction_crash_case("before-write", 2, 2);
+}
+#[test]
+fn transaction_actual_sigkill_before_decision_sync() {
+    transaction_crash_case("before-sync", 3, 3);
+}
+
+#[test]
+fn transaction_wrong_bucket_stored_native_recovery_refuses() {
+    use sha2::{Digest, Sha256};
+    let hash = u64::from_be_bytes(Sha256::digest(b"crash")[..8].try_into().unwrap());
+    let buckets = (2..32u32)
+        .find(|count| hash % u64::from(*count) != 0)
+        .unwrap();
+    let fixture = transaction_kill_fixture("ongoing");
+    assert!(restart_mode_version(&fixture.0, false, 0, false, buckets, 2).is_none());
 }
 pub(super) fn commands() -> Vec<Vec<u8>> {
     let mut out: Vec<_> = [

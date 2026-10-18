@@ -1,5 +1,16 @@
 # Required v1 state and coordinator registry
 
+KAS-81 extension under implementation: key type5 TransactionState and command
+types7 TransactionTransition/8 TransactionRetire use the exact typed field,
+nullable/status, partition-order and replay registry in
+[the independently reviewed KAS-81 design](kas-81-transaction-authority.md#proposed-frozen-registry).
+Existing types1–4 and commands1–6 retain their bytes. Snapshot ceiling includes
+64 additional concurrent transaction entries. Transaction live issuance requires
+a private one-use command/source/pending-root grant under the existing canonical
+boot/bucket seal; stored replay cannot issue live grants. This registry extension
+does not advertise transaction APIs, authenticate native marker execution or
+establish completed compatibility evidence. KAS-82/83 own production issuers.
+
 Status: KAS-12 v1 registry frozen for codec qualification. This
 closes the required fields in KAS-4/5; it does not implement a catalog,
 coordinator, recovery engine, or Kafka API. The SQL physical schema remains L3.
