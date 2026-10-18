@@ -1,0 +1,17 @@
+Rust build queue: waiting for the machine build slot. [job b161afe23862]
+Traceback (most recent call last):
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 368, in <module>
+    else:capture(a.capture,a.include_str)
+         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 268, in capture
+    broker=owned.create('container',n+'-broker',['podman','run','-d','--log-driver','none','--read-only','--tmpfs','/tmp:rw,size=67108864,nr_inodes=4096','--name',n+'-broker','--label',owned.label,'--network',net,'--network-alias','backend','--tmpfs','/var/lib/redpanda/data:rw,size=2147483648,nr_inodes=8192','--entrypoint','/usr/bin/rpk',BROKER,'redpanda','start','--config=/tmp/redpanda.yaml','--mode=dev-container','--smp=1','--memory=512M','--reserve-memory=0M','--overprovisioned','--kafka-addr=0.0.0.0:9093','--advertise-kafka-addr=proxy:9092'])
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 191, in create
+    return self.call(args,timeout=timeout)
+           ~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 186, in call
+    return self.collect(args,min(timeout,left),**kw)
+           ~~~~~~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 180, in collect
+    if check and (status!=0 or reason):raise ProfileFailure(str((status,reason)))
+                                       ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+ProfileFailure: (125, None)

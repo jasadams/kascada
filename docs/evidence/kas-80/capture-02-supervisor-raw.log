@@ -1,0 +1,9 @@
+Rust build queue: waiting for the machine build slot. [job a6bee646fd5e]
+Traceback (most recent call last):
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 381, in <module>
+    else:capture(a.capture,a.include_str)
+         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 294, in capture
+    assert ready,'reference readiness'
+           ^^^^^
+AssertionError: reference readiness

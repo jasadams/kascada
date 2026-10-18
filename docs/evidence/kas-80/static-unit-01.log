@@ -1,0 +1,112 @@
+test_connection_limit_allocates_no_extra_handler (test_transaction_trace.Streams.test_connection_limit_allocates_no_extra_handler) ... ok
+test_duplicate_correlation_refuses_without_forwarding_duplicate (test_transaction_trace.Streams.test_duplicate_correlation_refuses_without_forwarding_duplicate) ... ERROR
+test_duplicate_correlation_refuses_without_forwarding_duplicate (test_transaction_trace.Streams.test_duplicate_correlation_refuses_without_forwarding_duplicate) ... ERROR
+test_exact_forwarding_and_half_close_drains_reply (test_transaction_trace.Streams.test_exact_forwarding_and_half_close_drains_reply) ... ok
+test_frame_and_pending_limits (test_transaction_trace.Streams.test_frame_and_pending_limits) ... ERROR
+test_global_limit_refuses_before_forward (test_transaction_trace.Streams.test_global_limit_refuses_before_forward) ... ERROR
+test_global_limit_refuses_before_forward (test_transaction_trace.Streams.test_global_limit_refuses_before_forward) ... ERROR
+test_oversize_refused_without_allocation (test_transaction_trace.Streams.test_oversize_refused_without_allocation) ... ok
+test_partial_body_keeps_conservative_preclaim (test_transaction_trace.Streams.test_partial_body_keeps_conservative_preclaim) ... ok
+test_upstream_lost_reply_is_incomplete (test_transaction_trace.Streams.test_upstream_lost_reply_is_incomplete) ... ERROR
+
+======================================================================
+ERROR: test_duplicate_correlation_refuses_without_forwarding_duplicate (test_transaction_trace.Streams.test_duplicate_correlation_refuses_without_forwarding_duplicate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 110, in test_duplicate_correlation_refuses_without_forwarding_duplicate
+    await self.proxy.close();await asyncio.sleep(0)
+    ^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+======================================================================
+ERROR: test_duplicate_correlation_refuses_without_forwarding_duplicate (test_transaction_trace.Streams.test_duplicate_correlation_refuses_without_forwarding_duplicate)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 34, in asyncTearDown
+    await self.proxy.close()
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+======================================================================
+ERROR: test_frame_and_pending_limits (test_transaction_trace.Streams.test_frame_and_pending_limits)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 34, in asyncTearDown
+    await self.proxy.close()
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+======================================================================
+ERROR: test_global_limit_refuses_before_forward (test_transaction_trace.Streams.test_global_limit_refuses_before_forward)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 98, in test_global_limit_refuses_before_forward
+    await self.proxy.close()
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+======================================================================
+ERROR: test_global_limit_refuses_before_forward (test_transaction_trace.Streams.test_global_limit_refuses_before_forward)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 34, in asyncTearDown
+    await self.proxy.close()
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+======================================================================
+ERROR: test_upstream_lost_reply_is_incomplete (test_transaction_trace.Streams.test_upstream_lost_reply_is_incomplete)
+----------------------------------------------------------------------
+Traceback (most recent call last):
+  File "/usr/lib64/python3.14/asyncio/runners.py", line 127, in run
+    return self._loop.run_until_complete(task)
+           ~~~~~~~~~~~~~~~~~~~~~~~~~~~~~^^^^^^
+  File "/usr/lib64/python3.14/asyncio/base_events.py", line 719, in run_until_complete
+    return future.result()
+           ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/test_transaction_trace.py", line 34, in asyncTearDown
+    await self.proxy.close()
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_trace.py", line 174, in close
+    raise Incomplete('unjoined connection tasks')
+transaction_trace.Incomplete: unjoined connection tasks
+
+----------------------------------------------------------------------
+Ran 8 tests in 0.082s
+
+FAILED (errors=6)

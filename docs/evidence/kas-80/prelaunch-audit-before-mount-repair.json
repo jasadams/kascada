@@ -1,0 +1,15 @@
+{
+  "capture_launched": false,
+  "jars_checked": 7,
+  "compiled_fixture_classes": 2,
+  "classfile_major": 61,
+  "str_preserved_sources_checked": 1267,
+  "str_helper_scripts_checked": 2,
+  "derived_str_fixture_files_checked": 5,
+  "current_unit_tests": 18,
+  "current_unit_passes": 18,
+  "missing_links": [],
+  "repair_java_pins_rechecked": 7,
+  "repair_classes_rechecked": 2,
+  "syntax_exit": 0
+}

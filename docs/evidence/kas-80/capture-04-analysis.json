@@ -1,0 +1,323 @@
+{
+  "api_matrix": {
+    "consumer-null-1": [
+      [
+        1,
+        11
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        18,
+        3
+      ]
+    ],
+    "consumer-null-2": [
+      [
+        1,
+        11
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        18,
+        3
+      ]
+    ],
+    "producer-kas80-26724a3cd55e4e73b0722a45fdc777ce-flink": [
+      [
+        0,
+        7
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        10,
+        3
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        22,
+        3
+      ],
+      [
+        24,
+        3
+      ],
+      [
+        26,
+        3
+      ]
+    ],
+    "producer-kas80-26724a3cd55e4e73b0722a45fdc777ce-java": [
+      [
+        0,
+        7
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        10,
+        3
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        22,
+        3
+      ],
+      [
+        24,
+        3
+      ],
+      [
+        26,
+        3
+      ]
+    ],
+    "rdkafka": [
+      [
+        0,
+        7
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        8,
+        7
+      ],
+      [
+        10,
+        2
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        22,
+        3
+      ],
+      [
+        24,
+        0
+      ],
+      [
+        26,
+        1
+      ],
+      [
+        32,
+        1
+      ]
+    ],
+    "rpk": [
+      [
+        0,
+        7
+      ],
+      [
+        1,
+        11
+      ],
+      [
+        2,
+        4
+      ],
+      [
+        3,
+        8
+      ],
+      [
+        18,
+        3
+      ],
+      [
+        19,
+        6
+      ],
+      [
+        22,
+        3
+      ]
+    ]
+  },
+  "flink_resume": {
+    "end_error": 0,
+    "end_request": "00097.frame",
+    "end_response": "00098.frame",
+    "epoch": 0,
+    "no_init_or_payload_replay_in_resume_window": true,
+    "prior_transactional_produce": [
+      "00083.frame",
+      "00087.frame"
+    ],
+    "producer_id": 2,
+    "transactional_id": "kas80-26724a3cd55e4e73b0722a45fdc777ce-flink",
+    "window_lower_monotonic_ns": 937976301402680
+  },
+  "independent_str_readback": [
+    {
+      "final_sha256": "c48e8a4885cee40284180a07b3ef0cf75c8fe9de3c0732f5c17387e8a5f40c6f",
+      "offsets": [
+        1,
+        4,
+        7,
+        8
+      ],
+      "output": 0,
+      "physical_counts": [
+        1,
+        2,
+        4
+      ]
+    },
+    {
+      "final_sha256": "c48e8a4885cee40284180a07b3ef0cf75c8fe9de3c0732f5c17387e8a5f40c6f",
+      "offsets": [
+        1,
+        4,
+        7,
+        8
+      ],
+      "output": 1,
+      "physical_counts": [
+        1,
+        2,
+        4
+      ]
+    }
+  ],
+  "native_restart_clock_basis": "actual /proc worker start ticks and shared kernel monotonic clock; no time namespace configured",
+  "native_resume": [
+    {
+      "end_error": 0,
+      "end_request": "00954.frame",
+      "end_response": "00956.frame",
+      "epoch": 3,
+      "no_init_or_payload_replay_in_resume_window": true,
+      "prior_transactional_produce": [
+        "00708.frame",
+        "00731.frame"
+      ],
+      "producer_id": 5,
+      "transactional_id": "streamr-v4-id-job_mWRPHEVcnl-sink_result_0_9-str146-kas80-26724a3cd55e4e73b0722a45fdc777ce-output-0-0-1",
+      "window_lower_monotonic_ns": 938023530000000
+    },
+    {
+      "end_error": 0,
+      "end_request": "00955.frame",
+      "end_response": "00957.frame",
+      "epoch": 3,
+      "no_init_or_payload_replay_in_resume_window": true,
+      "prior_transactional_produce": [
+        "00709.frame",
+        "00730.frame"
+      ],
+      "producer_id": 6,
+      "transactional_id": "streamr-v4-id-job_mWRPHEVcnl-sink_result_1_11-str146-kas80-26724a3cd55e4e73b0722a45fdc777ce-output-1-0-1",
+      "window_lower_monotonic_ns": 938023530000000
+    }
+  ],
+  "no_reply_unknown": [
+    {
+      "api_key": 3,
+      "api_version": 8,
+      "bytes": 85,
+      "connection": 76,
+      "correlation": 10,
+      "direction": "request",
+      "monotonic_ns": 937992615831121,
+      "raw": "00651.frame",
+      "sha256": "a0503a366f95693174773f49ed9afbc939c39504f9e1ef8d121b071245a771b4"
+    },
+    {
+      "api_key": 3,
+      "api_version": 8,
+      "bytes": 85,
+      "connection": 77,
+      "correlation": 10,
+      "direction": "request",
+      "monotonic_ns": 937992616181784,
+      "raw": "00652.frame",
+      "sha256": "d30479544168b8a2390f6c57a841136b0640d15266f33e7e43b63daebe101154"
+    },
+    {
+      "api_key": 3,
+      "api_version": 8,
+      "bytes": 85,
+      "connection": 122,
+      "correlation": 10,
+      "direction": "request",
+      "monotonic_ns": 938024539228903,
+      "raw": "00996.frame",
+      "sha256": "d30479544168b8a2390f6c57a841136b0640d15266f33e7e43b63daebe101154"
+    },
+    {
+      "api_key": 3,
+      "api_version": 8,
+      "bytes": 85,
+      "connection": 124,
+      "correlation": 10,
+      "direction": "request",
+      "monotonic_ns": 938024685146267,
+      "raw": "00998.frame",
+      "sha256": "a0503a366f95693174773f49ed9afbc939c39504f9e1ef8d121b071245a771b4"
+    },
+    {
+      "api_key": 1,
+      "api_version": 11,
+      "bytes": 52,
+      "connection": 160,
+      "correlation": 3,
+      "direction": "request",
+      "monotonic_ns": 938025298199215,
+      "raw": "01173.frame",
+      "sha256": "9460c8e82201084e11cde75a8f39a938c593c696d3a40398d7d9e06404d01538"
+    },
+    {
+      "api_key": 1,
+      "api_version": 11,
+      "bytes": 52,
+      "connection": 241,
+      "correlation": 3,
+      "direction": "request",
+      "monotonic_ns": 938026789310888,
+      "raw": "01592.frame",
+      "sha256": "229c8e64640cef1347a75c9a5f23371a1d41ece8eb2e8c5b93c170170316499f"
+    }
+  ],
+  "scope": "Reference protocol/recovery contract only; no Kascada/full Flink job/frozen65 workload qualification",
+  "status": "ROOT_AUDIT_PASSED_REQUIRES_INDEPENDENT_REVIEW"
+}

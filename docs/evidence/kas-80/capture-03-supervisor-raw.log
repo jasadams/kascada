@@ -1,0 +1,26 @@
+Rust build queue: waiting for the machine build slot. [job c66adac9f309]
+Traceback (most recent call last):
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 360, in capture
+    assert state['status']=='CAPTURED_REQUIRES_AUDIT',state
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: {'status': 'INCOMPLETE', 'failure': 'Incomplete:connection limit', 'claimed_bytes': 5440197, 'frames': 1014, 'no_reply_unknown': 5, 'limits': {'bytes': 67108864, 'frames': 4096}}
+
+During handling of the above exception, another exception occurred:
+
+Traceback (most recent call last):
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 381, in <module>
+    else:capture(a.capture,a.include_str)
+         ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 366, in capture
+    finally:finalize(owned,result)
+            ~~~~~~~~^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 259, in finalize
+    if cleanup_error:raise cleanup_error
+                     ^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 254, in finalize
+    try:owned.cleanup()
+        ~~~~~~~~~~~~~^^
+  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 226, in cleanup
+    assert all(r['status'] in ('absent','removed') for r in rows),'cleanup incomplete'
+           ~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: cleanup incomplete

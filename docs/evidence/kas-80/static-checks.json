@@ -1,0 +1,111 @@
+[
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "01",
+    "exit": 1,
+    "tests": 8,
+    "passed": 4,
+    "error_records": 6,
+    "log": "static-unit-01.log",
+    "cause": "cleanup cancellation interrupts handler finally",
+    "raw_sha256": "e5b7be4d2ab7750b138e3440e41fac62a985c3a35682c116ca43b76fc14fee85"
+  },
+  {
+    "command": "same selected unit command",
+    "attempt": "02",
+    "exit": 0,
+    "tests": 8,
+    "passed": 8,
+    "log": "static-unit-02.log",
+    "raw_sha256": "f025429916707bf4bb1bc0fd0fb89f55e48022a3c1ec5f4573f7b973e19beb07"
+  },
+  {
+    "command": "same selected unit command plus literal transaction/config schema coverage",
+    "attempt": "03",
+    "exit": 0,
+    "tests": 9,
+    "passed": 9,
+    "log": "static-unit-03.log",
+    "raw_sha256": "6fd74593ac7f4f7749436b97c61d40ec2b6c9244ba26df2c4c38910922c6fd16"
+  },
+  {
+    "command": "python3 tools/compatibility/transaction_contract.py --prepare",
+    "attempt": "01",
+    "exit": 0,
+    "scope": "host25 target; historical, not runtime-compatible qualification",
+    "log": "static-prepare-01.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "command": "same prepare command --release17 compiler variant",
+    "attempt": "02",
+    "exit": 1,
+    "log": "static-prepare-02.log",
+    "cause": "host JRE compiler lacks ct.sym release17 support",
+    "raw_sha256": "7d0aa3538d62bda1db8cb1537b781637b9ce01920d8aab9c46d2e1744ac1ab7d"
+  },
+  {
+    "command": "same prepare command source17/target17/system pinned image JRE17",
+    "attempt": "03",
+    "exit": 0,
+    "log": "static-prepare-03.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "command": "python3 -m py_compile tools/compatibility/{transaction_contract,transaction_trace,test_transaction_trace}.py",
+    "exit": 0
+  },
+  {
+    "command": "python3 tools/compatibility/transaction_contract.py --prepare",
+    "attempt": "04",
+    "exit": 0,
+    "scope": "prelaunch four-record fixture derivation and compatible compiled artifacts",
+    "log": "static-prepare-04.log",
+    "raw_sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
+  },
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "04",
+    "exit": 0,
+    "tests": 9,
+    "passed": 9,
+    "log": "static-unit-04.log",
+    "raw_sha256": "71243d5e4461cccc2e6366faadb4d62c9a04d62a10f73457178f2007f089c3bd"
+  },
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "05",
+    "exit": 0,
+    "tests": 9,
+    "passed": 9,
+    "log": "static-unit-05.log",
+    "raw_sha256": "4d98784882d0aeef98cd7294b9775c7d5e1617e4a076f4ed4359b4bef9c14719"
+  },
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "06",
+    "exit": 0,
+    "tests": 14,
+    "passed": 14,
+    "log": "static-unit-06.log",
+    "raw_sha256": "2a6fee666e6a94c9f5e89882c5e834542d62e875cd5a5cf6842f639c66b8cf9b"
+  },
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "07",
+    "exit": 0,
+    "tests": 16,
+    "passed": 16,
+    "log": "static-unit-07.log",
+    "raw_sha256": "35f2fa3abf52a8f695d751719953e3a4c14a504831892bcf218ab8783e59e628"
+  },
+  {
+    "command": "python3 -m unittest discover -s tools/compatibility -p test_transaction_trace.py -v",
+    "attempt": "08",
+    "exit": 0,
+    "tests": 18,
+    "passed": 18,
+    "log": "static-unit-08.log",
+    "raw_sha256": "4d4b0e8327dcf179174da93f7459cbeb28d9a28ea3d83c9c8f5d6d11e4c5b855"
+  }
+]

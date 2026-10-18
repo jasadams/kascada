@@ -1,0 +1,1 @@
+{"bytes": 1048576, "inodes": 128, "mountinfo": ["2402 2408 0:207 / /probe rw,nosuid,nodev,relatime - tmpfs tmpfs rw,seclabel,size=1024k,nr_inodes=128,uid=1000,gid=1000,inode64\n"]}
