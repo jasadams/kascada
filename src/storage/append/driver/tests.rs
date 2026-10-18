@@ -37,6 +37,9 @@ fn mailbox(budget: &Budget) -> LeasedArc<Mailbox> {
             stop_requested: false,
             position_busy: None,
             source_pause: None,
+            committed_roll: None,
+            retired_roll_generation: 0,
+            capacity_refusals: 0,
             slots: std::array::from_fn(|_| Slot {
                 kind: ReplyKind::Flush,
                 generation: 0,

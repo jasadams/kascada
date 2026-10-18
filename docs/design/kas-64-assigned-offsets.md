@@ -458,3 +458,134 @@ Current completion evidence supersedes the dated pending qualification notes abo
 27 selected cases per driver and both29-target default-parallel matrices pass
 (815 pass,0 fail,4 ignored each), on the exact current reviewed source. Historical
 failed inventories and diagnostics remain unchanged in the current acceptance map.
+
+## CI49 age-roll investigation: controlled regression plan
+
+Current CI49 fails the unchanged real Java recovery case at the age-roll wait.
+The historical KAS-79 UNKNOWN is not a waiver. Two approved unchanged-artifact
+observations do not reproduce it: exact Polling passes; default-parallel Polling
+lib passes623/0/4. Both independently observe valid active1 then active3; context
+also records one FileNotFoundError. This does not identify the CI failure cause.
+Source inspection separately proves a reversible-capacity idle-liveness gap:
+roll deadline is consumed, preflight pressure parks roll_admission_wait, budget
+release has no wake, and only external work clears the park. That counterexample
+must be distinguished from intentional coordinator no-anchor/counter-limit parking.
+
+Owned extension BEFORE edits: src/storage/append/roll_trigger_tests.rs adds one
+real-driver regression beside the unchanged external-work-resumption case;
+src/storage/append/driver.rs gains only cfg(test) reached-boundary support in the
+first phase. Existing design/evidence paths retain diagnostics. No production
+retry correction is bundled with the initial regression.
+
+Reuse the established two-content-source setup: real first automatic roll, actual
+second committed native group, AutomaticOpen fixture gate, exact Checkpoint pool
+exhaustion, and CachedFiles/frontier baseline. Add a one-shot test-only source
+boundary reached ONLY after actual open_source reversible capacity refusal has
+set the park. Installing that second gate while AutomaticOpen is paused proves
+the refusal branch ran, rather than merely sleeping and assuming pressure. Gates
+have finite observed-entry deadlines and release guards. The pool lease remains
+held through this proof; checked refusal leaves exact committed A/D/C/source and
+cached-file custody unchanged. Keep the original external Flush retry test intact.
+
+Then release the refusal gate and exact pressure lease. Issue NO append, flush,
+checkpoint, readback or query request until a finite idle-observation window ends.
+Reading the local immutable frontier snapshot and sleeping does not wake the
+actor. Stop only afterward, with bounded retirement polling: Stop precedes RollDue,
+clears roll flags and closing excludes RollDue, so it cannot manufacture the roll.
+Host-side independent format/CRC/header-chain inspection must find the actual third
+source, exact sealed boundaries, unchanged checkpoint anchor, no pending_roll and
+unchanged native content. The existing fixture requires all Pool/Count credits
+zero after actual worker joins/descriptor closure. The old driver is expected to
+fail the independent successor assertion after clean shutdown, not by hanging.
+
+Selected first check after architecture approval: fresh fmt/locked all-target
+check/project Clippy and artifact pins; ONE new regression on both drivers before
+any repair. Preserve both red outcomes. Only after that evidence, independently
+review a small existing-driver timer/admission correction with bounded retry CPU
+and admission, reversible-prepublication custody/refunds, no extra append path,
+no generic resource watcher, no busy loop, no speculative visibility, no retry
+of unknown/fenced outcomes, and explicit preservation of permanent/no-anchor park
+and owner Stop. CI49 causality remains UNKNOWN unless separately demonstrated.
+
+Red-test refinement before edits: a cfg(test)-only fixed mailbox snapshot records
+CommittedRoll only AFTER Core::apply_roll_publication succeeds; a read-only handle
+getter neither enqueues work nor wakes the actor. Before installing the second
+AutomaticOpen gate or submitting its content, require the first actual receipt
+(old1,new3,C3, source1) within a finite window. This replaces the existing150ms
+assumption as proof of current writer3. After the second committed source3 group,
+AutomaticCapacityPark is reached only on exact AppendError::Pressure AFTER the
+existing preflight park is set. No new production error taxonomy is introduced.
+After credit release, poll only the fixed committed-roll snapshot/frontiers and
+sleep until the finite idle window ends, then Stop/actual retirement. The decisive
+host oracle still requires the third durable source and complete chain; the old
+driver must fail that assertion after clean joins and all-pool/count refunds.
+These two fixed cfg(test) witnesses add no queue, dynamic allocation or API traffic.
+
+Actual-test review requires and now records a generation-specific cfg(test)
+RollRetired-success witness, written only after retirement.poll returned success.
+The first-stage finite wait requires BOTH the committed receipt and matching
+retired generation BEFORE Flush/CachedFiles baseline/second source setup. Flush
+is not used as evidence that metadata retirement completed. The extra scalar
+and original fixed witness are included in the existing mailbox backing charge.
+
+## Proposed existing-timer repair (architecture review before production edits)
+
+The controlled red test now fails identically on both backends after clean joins
+and full Pool/Count refunds; this proves the capacity/refund idle-progress defect,
+not CI49 causality. Owned repair paths are driver.rs, roll_trigger_tests.rs and
+its existing driver/tests.rs initializer support. Also own producer_retry_tests.rs
+ONLY for failure diagnostics at the unchanged age-roll assertion. No new module,
+resource watcher, append path, configuration or client/deadline change is proposed.
+
+Reuse the existing roll_deadline and roll_due/roll_admission_wait state. With
+roll_due=false the deadline remains the original content-age trigger. With a
+pending roll and reversible prepublication capacity refusal, park and set checked
+now+1second in the same field; refresh_timer already arms its minimum. Consuming
+that deadline permits ONE retry. Another refusal must arm another full second;
+there is no immediate retry loop, allocation or queued retry item. Deadline
+arithmetic exhaustion parks rather than fabricating progress. This cadence is
+maintenance admission policy, not a change to segment_ms or request deadlines.
+
+Only Pressure, CPU Pressure, and exhausted ownership/I/O admission qualify. Closed
+variants, Invalid, NotReady, operation/counter exhaustion, both user structural source ceilings (512 and the configured inventory capacity),
+and coordinator no-surviving-anchor/no-progress cases park without a retry deadline.
+The configured inventory capacity is physical_objects.min(512); a smaller ceiling
+cannot self-refund while user retention is absent, so it is not transient pressure.
+Explicit prepublication reply helpers cover automatic capture/CPU/plan refusals;
+manual requests retain their exact response behavior. Accepted publication/lost
+outcome/apply failures keep the existing fence/Offline path and NEVER schedule a
+retry. That path cancels the retry deadline before draining accepted custody.
+Successful roll and Stop already clear/disarm this same field. External work
+cancels only a pending-roll retry deadline, preserving genuine content-age clocks.
+
+A retry timer also re-enables the existing bounded source-retirement step for its
+pending roll: successful open followed by capture refusal can leave a source pin
+responsibility. If its close preparation itself has reversible pressure, repark
+and rearm the same one-second deadline; otherwise pending sources would prevent
+RollDue despite the retry. No accepted close is abandoned and no unknown outcome
+is retried. This remains the same three scalar source responsibilities and one
+existing timer; no generic resource notification/subsystem is introduced.
+
+Preservation checks: keep the red regression assertions unchanged and require it
+green on both backends; add sustained-pressure count evidence (fixed cfg(test)
+scalar, no actor API reads) proving finite attempts at the declared cadence, no
+publication/frontier change while pressure is held, then exact refund/idle roll.
+Exercise Stop while held with no successor after refund, all credits/actual joins,
+and retain the original external-work recovery case. Select existing epoch-only
+and coordinator no-progress, prepublication capacity/cancellation and unknown-I/O
+fencing cases plus the actual Java failed case. Collect each selected case on BOTH
+backends before further repair, then final default-parallel all-target matrices.
+The Java fixture's assertion still uses its existing WAIT and active>1 condition;
+only its final failed-probe stdout/stderr/status, attempts/elapsed, exact path,
+child PID/liveness and known1000ms config become visible on failure. Its normal
+client settings and all commit/checkpoint/restart assertions remain intact.
+
+Current qualification of this correction: independent actual-code review approved
+`aa14dc95375bd0eb1975c52c43fb18759704b5e22a5ae5b33ced7730d067cb94`;
+fmt, locked all-target check, project Clippy and fresh lib compilation exit0.
+The combined original27 and preservation inventory has63 exact passes per backend;
+final default-parallel matrices each have29 targets/818 passes/0 failures/4 ignored.
+[The current evidence map](../evidence/kas-64/README.md) retains both controlled RED
+failures and original CI49 UNKNOWN, and pins the replacement artifact and raw logs.
+This establishes the independent idle-capacity correction, not a proven explanation
+of the original nonreproduced CI interleaving.

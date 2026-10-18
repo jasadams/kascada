@@ -1,0 +1,22 @@
+Rust build queue: waiting for the machine build slot. [job 6014f4763f5e]
+
+running 1 test
+exact capacity refusal witnessed; first writer3, committed C6, CachedFiles unchanged
+idle observation ended: Some(CommittedRoll { old_generation: 1, generation: 3, state_revision: 3, l: 0, c: 3, source: SourcePosition { generation: 1, group_sequence: 2, byte_position: 2696 }, header_sha256: [47, 19, 226, 25, 186, 168, 28, 31, 14, 30, 27, 117, 194, 226, 54, 158, 27, 101, 63, 203, 91, 218, 66, 84, 164, 202, 94, 221, 185, 52, 94, 166], state_sha256: [235, 88, 32, 100, 226, 1, 123, 235, 57, 143, 32, 148, 74, 224, 250, 8, 251, 44, 227, 239, 212, 11, 87, 197, 110, 253, 227, 184, 251, 109, 234, 66] })
+
+thread 'storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle' (2000264) panicked at src/storage/append/roll_trigger_tests.rs:463:5:
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+    assert (state['revision'],s['active'],s['high_water'])==(5,4,4), ('idle refund did not publish third source',state)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('idle refund did not publish third source', {'identities': ['01010101010101010101010101010101', '02020202020202020202020202020202', '03030303030303030303030303030303', '04040404040404040404040404040404'], 'partition': 0, 'revision': 3, 'state': {'high_water': 3, 'l': 0, 'active': 3, 'inventory': [{'generation': 1, 'base': 0, 'status': 3, 'terminal_c': 3, 'end': 2696, 'sequence': 2}, {'generation': 3, 'base': 3, 'status': 2, 'terminal_c': -1, 'end': 0, 'sequence': 0}], 'checkpoint_generation': 2, 'checkpoint_c': 0, 'checkpoint_sequence': 0, 'checkpoint_position': 160, 'checkpoint_sha256': '0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2'}, 'operation': '05050505050505050505050505050505', 'config': 1, 'sha256': 'eb582064e2017beb398f20944ae0fa08fb2ce3efd40b57c56efde3b8fb6dea42'})
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+test storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle ... FAILED
+
+failures:
+
+failures:
+    storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 627 filtered out; finished in 5.11s

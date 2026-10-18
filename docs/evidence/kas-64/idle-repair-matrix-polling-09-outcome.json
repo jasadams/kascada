@@ -1,0 +1,13 @@
+{
+  "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 KASCADA_TEST_DRIVER=polling KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar cargo test --locked --no-fail-fast --all-targets -p kascada",
+  "exit": 0,
+  "counts": {
+    "targets": 29,
+    "passed": 818,
+    "failed": 0,
+    "ignored": 4
+  },
+  "log": "idle-repair-matrix-polling-09.log",
+  "raw_log_sha256": "26588d5d146438cc26a1eabff759cbaf9efc24d637f750117a0ba26ec65742dc",
+  "artifact_sha256": "21008e3f76e6b8d6f3e2a8a885ebdd6079456386e8cd2510d8ed800f89e0e1fe"
+}

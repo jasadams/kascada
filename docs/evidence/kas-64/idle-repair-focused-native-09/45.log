@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::append::coordinator_snapshot_tests::internal_snapshot_final_write_unknown_retains_authority ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 629 filtered out; finished in 0.04s

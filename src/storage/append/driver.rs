@@ -90,6 +90,7 @@ struct Slot {
 pub(super) enum SourceBoundary {
     Retiring,
     AutomaticOpen,
+    AutomaticCapacityPark,
     CheckpointCapture,
     CheckpointPrepublication,
 }
@@ -107,6 +108,12 @@ struct MailboxState {
     stop_requested: bool,
     #[cfg(test)]
     position_busy: Option<(bool, bool, bool)>,
+    #[cfg(test)]
+    committed_roll: Option<roll::CommittedRoll>,
+    #[cfg(test)]
+    retired_roll_generation: u64,
+    #[cfg(test)]
+    capacity_refusals: u64,
     #[cfg(test)]
     source_pause: Option<(
         SourceBoundary,
@@ -243,6 +250,12 @@ fn actor_resources(
             position_busy: None,
             #[cfg(test)]
             source_pause: None,
+            #[cfg(test)]
+            committed_roll: None,
+            #[cfg(test)]
+            retired_roll_generation: 0,
+            #[cfg(test)]
+            capacity_refusals: 0,
         })),
     )
     .map_err(|(_, _)| AppendError::Pressure)?;
@@ -724,6 +737,18 @@ impl AppendHandle {
             }),
         )
         .await
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_committed_roll(&self) -> Option<roll::CommittedRoll> {
+        self.mailbox.get().0.lock().unwrap().committed_roll
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_retired_roll_generation(&self) -> u64 {
+        self.mailbox.get().0.lock().unwrap().retired_roll_generation
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_capacity_refusals(&self) -> u64 {
+        self.mailbox.get().0.lock().unwrap().capacity_refusals
     }
     #[cfg(test)]
     pub(crate) fn fixture_retired(&self) -> bool {
@@ -1707,6 +1732,20 @@ fn checkpoint_preflight_refusal(error: &AppendError) -> bool {
             | AppendError::Ownership(StorageError::Pressure(_) | StorageError::Closed)
     )
 }
+const ROLL_CAPACITY_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
+fn roll_capacity_refusal(error: &AppendError) -> bool {
+    matches!(
+        error,
+        AppendError::Pressure
+            | AppendError::Cpu(CpuFailure::Pressure)
+            | AppendError::Io(IoError::Admission(
+                crate::resources::ReserveError::Exhausted
+            ))
+            | AppendError::Ownership(StorageError::Pressure(
+                crate::resources::ReserveError::Exhausted
+            ))
+    )
+}
 impl Driver {
     fn refresh_timer(&mut self) {
         let deadline = [
@@ -1724,6 +1763,39 @@ impl Driver {
                 self.timer.arm(deadline);
             }
         }
+    }
+    fn park_automatic_roll(&mut self, error: Option<&AppendError>) {
+        self.roll_admission_wait = true;
+        let inventory = &self.core.partition.inventory;
+        let structural_limit = self.core.coordinator.is_none()
+            && (inventory.len() >= 512 || inventory.len() >= inventory.capacity());
+        let retry = self.roll_due
+            && !self.closing
+            && !structural_limit
+            && error.is_some_and(roll_capacity_refusal);
+        self.roll_deadline = if retry {
+            Instant::now().checked_add(ROLL_CAPACITY_RETRY)
+        } else {
+            None
+        };
+        #[cfg(test)]
+        if retry {
+            let mut state = self.retirement.mailbox.get().0.lock().unwrap();
+            state.capacity_refusals = state.capacity_refusals.saturating_add(1);
+        }
+        self.refresh_timer();
+    }
+    fn reply_checkpoint_preflight(&mut self, index: Option<usize>, error: AppendError) {
+        if index.is_none() {
+            self.park_automatic_roll(Some(&error));
+        }
+        self.reply_checkpoint(index, Err(error));
+    }
+    fn reply_roll_preflight(&mut self, index: Option<usize>, error: AppendError) {
+        if index.is_none() {
+            self.park_automatic_roll(Some(&error));
+        }
+        self.reply_roll(index, Err(error));
     }
     fn schedule_expiry(&mut self) -> Result<(), AppendError> {
         let idle = self
@@ -1848,7 +1920,7 @@ impl Driver {
                 .lower_generation_index(anchor.generation())
                 == 0
             {
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(None);
                 return Ok(());
             }
             let mut operation = self.core.automatic_roll_operation()?;
@@ -1871,7 +1943,7 @@ impl Driver {
                     if checkpoint_preflight_refusal(&error)
                         || matches!(error, AppendError::Invalid | AppendError::NotReady) =>
                 {
-                    self.roll_admission_wait = true;
+                    self.park_automatic_roll(Some(&error));
                 }
                 Err(_) => return Err(AppendError::Offline),
             }
@@ -1881,7 +1953,7 @@ impl Driver {
         let operation = match self.core.automatic_roll_operation() {
             Ok(operation) => operation,
             Err(AppendError::Invalid) => {
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(None);
                 return Ok(());
             }
             Err(error) => return Err(error),
@@ -1904,9 +1976,7 @@ impl Driver {
                 if checkpoint_preflight_refusal(&error)
                     || matches!(error, AppendError::Invalid | AppendError::NotReady) =>
             {
-                // Budget release has no generic wake channel. Retry only after
-                // external work arrives; an idle pressured partition has no timer loop.
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(Some(&error));
             }
             Err(_) => return Err(AppendError::Offline),
         }
@@ -1927,7 +1997,7 @@ impl Driver {
                     }
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1956,7 +2026,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_checkpoint(index, Err(error));
+                            self.reply_checkpoint_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -1964,7 +2034,7 @@ impl Driver {
                     },
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1998,7 +2068,7 @@ impl Driver {
                     {
                         Ok(root) => {
                             if let Err(error) = context.complete_rebase(root, &encoded, ctx) {
-                                self.reply_checkpoint(index, Err(error));
+                                self.reply_checkpoint_preflight(index, error);
                             } else {
                                 #[cfg(test)]
                                 self.pause_source(SourceBoundary::CheckpointPrepublication)
@@ -2022,7 +2092,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_checkpoint(index, Err(error));
+                            self.reply_checkpoint_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -2030,7 +2100,7 @@ impl Driver {
                     },
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -2050,7 +2120,7 @@ impl Driver {
             Ok(CpuValue::Checkpoint(Ok(encoded))) => encoded,
             Ok(CpuValue::Checkpoint(Err(error)) | CpuValue::Failed(error)) | Err(error) => {
                 let fatal = !matches!(error, CpuFailure::Pressure | CpuFailure::Closed);
-                self.reply_checkpoint(index, Err(error.into()));
+                self.reply_checkpoint_preflight(index, error.into());
                 return if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -2073,7 +2143,7 @@ impl Driver {
             Ok(None) => self.checkpoint_encoded_ready(index, context, encoded),
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_checkpoint(index, Err(error));
+                self.reply_checkpoint_preflight(index, error);
                 if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -2104,7 +2174,7 @@ impl Driver {
             }
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_checkpoint(index, Err(error));
+                self.reply_checkpoint_preflight(index, error);
                 if fatal {
                     return Err(AppendError::Offline);
                 }
@@ -2168,7 +2238,7 @@ impl Driver {
                     }
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_roll(index, Err(error));
+                        self.reply_roll_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -2194,7 +2264,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_roll(index, Err(error));
+                            self.reply_roll_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -2218,7 +2288,7 @@ impl Driver {
             Ok(CpuValue::Roll(Ok(encoded))) => encoded,
             Ok(CpuValue::Roll(Err(error)) | CpuValue::Failed(error)) | Err(error) => {
                 let fatal = !matches!(error, CpuFailure::Pressure | CpuFailure::Closed);
-                self.reply_roll(index, Err(error.into()));
+                self.reply_roll_preflight(index, error.into());
                 return if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -2241,7 +2311,7 @@ impl Driver {
             }
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_roll(index, Err(error));
+                self.reply_roll_preflight(index, error);
                 if fatal {
                     return Err(AppendError::Offline);
                 }
@@ -2273,6 +2343,16 @@ impl Driver {
                 self.roll_admission_wait = false;
                 self.refresh_timer();
                 self.rolled_source = Some(self.core.partition.committed.source);
+                #[cfg(test)]
+                {
+                    self.retirement
+                        .mailbox
+                        .get()
+                        .0
+                        .lock()
+                        .unwrap()
+                        .committed_roll = Some(committed);
+                }
                 self.reply_roll(index, Ok(committed));
                 self.maintenance = Some(MaintenanceWork::RollRetiring { retirement });
             }
@@ -2633,9 +2713,13 @@ impl Driver {
         Poll::Pending
     }
     async fn request(&mut self, index: usize, request: Request) -> Result<(), AppendError> {
-        // Budget release has no generic wake channel. External work is the only
-        // retry trigger for parked reversible source retirement.
+        // External work may retry parked source retirement. An already-due
+        // automatic roll also has its bounded capacity retry deadline.
         self.source_retirement_wait = false;
+        if self.roll_due {
+            self.roll_deadline = None;
+            self.refresh_timer();
+        }
         self.roll_admission_wait = false;
         self.retire_sources().await?;
         match request {
@@ -3415,6 +3499,13 @@ impl Driver {
                     },
                     Err(error) if checkpoint_preflight_refusal(&error) => {
                         self.source_retirement_wait = true;
+                        if self.roll_due
+                            && (!self.roll_admission_wait || self.roll_deadline.is_some())
+                        {
+                            // Do not turn an established permanent/no-anchor park
+                            // back into a capacity retry during source cleanup.
+                            self.park_automatic_roll(Some(&error));
+                        }
                         return Ok(());
                     }
                     Err(error) => return Err(error),
@@ -3532,6 +3623,9 @@ impl Driver {
                         self.timer_ready = true;
                     }
                     if self.roll_deadline.is_some_and(|deadline| deadline <= now) {
+                        if self.roll_due && self.roll_admission_wait {
+                            self.source_retirement_wait = false;
+                        }
                         self.roll_deadline = None;
                         self.roll_due = true;
                         self.roll_admission_wait = false;
@@ -3584,7 +3678,16 @@ impl Driver {
                         Err(error) => {
                             let error = AppendError::from(error);
                             if checkpoint_preflight_refusal(&error) {
-                                self.roll_admission_wait = true;
+                                self.park_automatic_roll(Some(&error));
+                                #[cfg(test)]
+                                if matches!(error, AppendError::Pressure)
+                                    && self
+                                        .pause_source(SourceBoundary::AutomaticCapacityPark)
+                                        .await
+                                        .is_err()
+                                {
+                                    break;
+                                }
                                 Ok(())
                             } else {
                                 Err(error)
@@ -3597,6 +3700,17 @@ impl Driver {
                 Event::RollIo(completed) => self.roll_io_done(completed),
                 Event::RollRetired(result) => {
                     if result.is_ok() {
+                        #[cfg(test)]
+                        {
+                            self.retirement
+                                .mailbox
+                                .get()
+                                .0
+                                .lock()
+                                .unwrap()
+                                .retired_roll_generation =
+                                self.core.partition.writer.source.generation();
+                        }
                         self.maintenance = None;
                         Ok(())
                     } else {
@@ -3616,6 +3730,8 @@ impl Driver {
                 break;
             }
         }
+        self.roll_deadline = None;
+        self.refresh_timer();
         // Every IO terminal event is consumed before entering Offline; no
         // succeeding group is dispatched and no projected state is replayed.
         if let Some(owner) = self.core.coordinator.as_mut() {

@@ -1,0 +1,62 @@
+{
+  "base": "e5c4425c83498bb748fdcb8f24f348fb1759ddf8",
+  "staged_binary_diff_sha256": "aa14dc95375bd0eb1975c52c43fb18759704b5e22a5ae5b33ced7730d067cb94",
+  "source_manifest": "idle-repair-source-inputs-09.json",
+  "source_manifest_sha256": "7fea1e0153c1f6a89ed8b8b95937fb763ec2178787b8865089212ebb3bcb49e9",
+  "artifact": "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "21008e3f76e6b8d6f3e2a8a885ebdd6079456386e8cd2510d8ed800f89e0e1fe",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)\nbinary: rustc\ncommit-hash: 88d9e12ae178fab0fb5cc050a94da85685d449ea\ncommit-date: 2026-08-18\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.0\nLLVM version: 22.1.8\n",
+  "cargo": "cargo 1.98.0 (797e8a9bc 2026-08-05)\n",
+  "java": "openjdk version \"25.0.3\" 2026-04-21\nOpenJDK Runtime Environment (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9)\nOpenJDK 64-Bit Server VM (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9, mixed mode, sharing)\n",
+  "python": "Python 3.14.4\n",
+  "java_pins": [
+    {
+      "path": "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar",
+      "sha256": "48f38dede69bf2ed3709e270afb6b72fac869651fc258997727dba350333ac64"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/lz4-java-1.8.0.jar",
+      "sha256": "d74a3334fb35195009b338a951f918203d6bbca3d1d359033dc33edd1cadc9ef"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    }
+  ],
+  "checks": [
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo fmt --all -- --check",
+      "exit": 0,
+      "log": "idle-repair-fmt34-check.log",
+      "raw_log_sha256": "d828b1a635ff7e5a243fd64eb0e88514671b776b83c59d5661090491ad56c34c"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "log": "idle-repair-check34.log",
+      "raw_log_sha256": "991ab1b4c7e80d536ef2075dc8b293e3167f768ff8e623203125a41ae5b050c8"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "log": "idle-repair-clippy13.log",
+      "raw_log_sha256": "ae019546859e111d6bf5b9959989fa509c955e588b8c1fe6ceecb27f7ef54b3a"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo test --locked -p kascada --lib --no-run",
+      "exit": 0,
+      "log": "idle-repair-compile35.log",
+      "raw_log_sha256": "d312eb83b6510ba1069fddc412214ba25bf7b06a8783ba0703ae91622145ced4"
+    }
+  ],
+  "environment_overrides": {
+    "RUST_TEST_THREADS": null,
+    "RUST_MIN_STACK": null,
+    "RUSTFLAGS": null,
+    "CARGO_ENCODED_RUSTFLAGS": null
+  },
+  "purpose": "Current reviewed timer repair and unchanged original supported paths; complete both-driver inventory before any further repair",
+  "selection": "idle-repair-selection-09.json",
+  "case_count": 63,
+  "head_before_repair": "31ed41ced39772bacf7f95b0df8e35026898f1b8"
+}

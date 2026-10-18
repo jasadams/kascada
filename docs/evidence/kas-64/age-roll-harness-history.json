@@ -1,0 +1,9 @@
+{
+  "isolated_original_path": "run-age-roll-observer.py",
+  "isolated_preserved_copy": "run-age-roll-observer-isolated.py",
+  "isolated_sha256": "d0463244bf0198bcc5747ffb0f02e18351cd550da2d7c477a454a894a33a9a2a",
+  "isolated_outcome": "age-roll-observer-ci49/outcome.json",
+  "context_harness": "run-age-roll-observer.py",
+  "context_harness_sha256": "ae3bb13bf805d079a8d18d07357d6df15af605e6c4c07bbd59198a5e0b3d607b",
+  "delta": "Only optional --lib-context command selection, unique output directory and recorded mode; same bounds, process identity/root map, probe, cleanup and settings. Two whitelisted environment-presence booleans classify qualification versus expiry children; no environment values retained."
+}

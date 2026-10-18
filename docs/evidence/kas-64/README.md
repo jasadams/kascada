@@ -1,8 +1,8 @@
 # Assigned-offset coordinator qualification
 
-The current KAS-64 source passes all 27 selected cases on both Native and
+The current KAS-64 source passes all 63 selected cases on both Native and
 Polling, plus both default-parallel all-target matrices: each 29 targets,
-815 passes, 0 failures and 4 ignored helper entrypoints exercised by parents.
+818 passes, 0 failures and 4 ignored helper entrypoints exercised by parents.
 [The design](../../design/kas-64-assigned-offsets.md) records
 owned paths, prerequisites, architecture, admission/refusal rules and reviewed
 corrections. This is the one current acceptance map.
@@ -22,27 +22,27 @@ journal. Advertised APIs are FindCoordinator v2–3, OffsetCommit v8 and OffsetF
 | RequireStable, dropped interest, unknown and drain | Actual canonical sync-held cases prove committed queries progress, absent pending keys return 88 only when stable requested, dropped listener interest retains admitted custody, restart recovers committed values; injected synchronization-result EIO gives 15/actual closed outcome with no speculative success and independent bucket progress; shutdown refunds exact pools/counts | Both drivers pass |
 | Actual assigned asynchronous client | Pinned Kafka 3.4 Java normal negotiation/defaults/poll: callback absent while actual sync held, exact callback after release, fetch/restart and new-boot commit; [independent wire oracle](../../../tools/consume/assigned_offsets_wire_oracle.py) matches EVERY successful request vector to [strict catalog/native disk oracle](../../../tools/consume/assigned_offsets_oracle.py) | Both drivers pass |
 | Bounded CPU/bytes/counts and retained custody | [Reply tests](../../../src/replies/coordinator_tests.rs): 8 MiB concurrent preclaims, cancellation/closed/stale ordinal/wrong thread/duplicate install and exact refunds; count-pressure 14/no pending/same-generation retry; [actual selector tests](../../../src/bootstrap/coordinator_lane_tests.rs):32-slot scan bound, ready-ingress fairness, multiple coalesced child wakes, retained-waker resumption, parked quiescence and last-alias credit retirement | Both drivers pass |
-| Integrated regression | Final default-parallel Native/Polling `--no-fail-fast --all-targets` matrices | Both drivers: 29 targets, 815 pass, 0 fail, 4 ignored |
+| Integrated regression | Final default-parallel Native/Polling `--no-fail-fast --all-targets` matrices | Both drivers: 29 targets, 818 pass, 0 fail, 4 ignored |
 
-The exact [27-case selection](focused-selection.json) and [bounded runner](run-focused.py)
+The exact [63-case repair selection](idle-repair-selection-09.json) and [bounded runner](run-idle-repair.py)
 resolve every name exactly once against the verified artifact, require an actual
 single-test pass summary, and preserve every exit/signal/timeout. Current raw
-journals are [Native](focused-native-07/outcomes.json) and
-[Polling](focused-polling-07/outcomes.json): each 27 passes,0 failures/signals/timeouts.
+journals are [Native](idle-repair-focused-native-09/outcomes.json) and
+[Polling](idle-repair-focused-polling-09/outcomes.json): each 63 passes,0 failures/signals/timeouts.
 Focused serial execution does not substitute for the final default-parallel matrix.
 
-[Current provenance](transport-provenance-07.json) binds the reviewed staged boundary,
-[616 source/vendor/runtime inputs](transport-source-inputs-07.json), all 145 vendor files,
+[Current provenance](idle-repair-provenance-09.json) binds the reviewed staged boundary,
+[618 source/vendor/runtime inputs](idle-repair-source-inputs-09.json), all 145 vendor files,
 Java pins, fresh retained artifact and actual fmt/locked all-target check/project
-Clippy/test-compilation exits0. The current executable diff hash, excluding docs,
-is `fc08a09c519b5417cf61363e9951fa35b8a73d5cac23e889a3573d97cbfe1af5`.
+Clippy/test-compilation exits0. The reviewed executable repair delta hash against `31ed41c`, excluding docs,
+is `e1426c4063c062c17dd2f6c667680d27217ce25a1595eb528625023e9515baea`.
 No client, stack, quota, global deadline or CI-parallelism override was used.
 
 Wire evidence survives fixture cleanup under
-[Native boot10](focused-native-07/02-wire/boot10/) and
-[boot12](focused-native-07/02-wire/boot12/), and
-[Polling boot10](focused-polling-07/02-wire/boot10/) and
-[boot12](focused-polling-07/02-wire/boot12/).
+[Native boot10](idle-repair-focused-native-09/02-wire/boot10/) and
+[boot12](idle-repair-focused-native-09/02-wire/boot12/), and
+[Polling boot10](idle-repair-focused-polling-09/02-wire/boot10/) and
+[boot12](idle-repair-focused-polling-09/02-wire/boot12/).
 The bounded transparent observer forwards unchanged frames and correlates by
 connection plus correlation ID. Its complete successful commit ledger, including
 normal poll/close auto-commits and backward 0, independently determines final
@@ -52,6 +52,44 @@ the independently persisted catalog boot for that lifetime (2 then3); every segm
 header matches production catalog cluster/broker/directory/topic/partition authority.
 No-reply outcomes are not silently counted successful. All observer forwarding
 threads actually join; capture files retain frame hashes and forwarding outcomes.
+
+## CI49 and bounded idle-capacity correction
+
+[CI39097573384 raw failure](ci-39097573384-failed-raw.log) records the actual
+age-roll assertion failure (622 passed,1 failed,4 ignored; other targets not run).
+The original assertion discarded Python probe output, so that CI failure's cause
+remains UNKNOWN. The unchanged-artifact [isolated observer](age-roll-observer-ci49/outcome.json)
+and [default-parallel observer](age-roll-observer-ci49-lib-context/outcome.json)
+both passed and observed valid state progressing from active generation 1 to 3.
+These are nonreproductions, not proof of the CI cause. The preserved
+[harness history](age-roll-harness-history.json) binds the exact original inputs.
+
+A separate source counterexample and controlled real-driver experiment establish
+an idle-liveness defect: reversible prepublication capacity refusal parked a due
+roll permanently after its lease was refunded unless external work arrived.
+[Both original RED outcomes](idle-red-outcomes-08.json) are actual101,0 passed,
+1 failed without signals/timeouts. Exact pressure and first-roll retirement
+witnesses passed; independent physical state remained at two sources after idle
+refund. Clean shutdown and all pool/count refunds completed before the oracle.
+
+The reviewed correction reuses the existing roll deadline for one attempt per
+second only after reversible capacity refusal. Both structural inventory ceilings,
+Closed/Invalid/NotReady and coordinator no-anchor/no-progress parks stay disarmed;
+Stop and terminal unknown fencing cancel retry. No new queue/resource watcher or
+append path exists. The unchanged RED case, sustained-pressure cadence/refund,
+Stop-held no-successor, original external-work path, epoch-only dormant behavior,
+snapshot cancellation/unknown custody and original27 assigned-offset cases all
+pass on both drivers. [Real physical exports](idle-repair-focused-native-09/)
+retain the strict state/checkpoint/native oracle results. The producer assertion
+keeps its existing deadline and active>1 condition; failure-only diagnostics now
+retain last probe output/status, elapsed attempts and child liveness.
+
+Current artifact is `21008e3f76e6b8d6f3e2a8a885ebdd6079456386e8cd2510d8ed800f89e0e1fe`.
+Original07 artifact55bd and RED08 artifact6e85 were replaced; their manifests and
+captured evidence remain historical, not claims that those binaries are retained.
+The original [27-case delivery](transport-provenance-07.json) and both
+[Native07](matrix-native-07-outcome.json)/[Polling07](matrix-polling-07-outcome.json)
+815-pass matrices remain preserved.
 
 ## Historical failures and corrections
 
@@ -125,8 +163,8 @@ production cleanup, operation budget, thread count or assertion was weakened.
 
 ## Reproducible audit and raw output custody
 
-[Native final matrix](matrix-native-07-outcome.json) and
-[Polling final matrix](matrix-polling-07-outcome.json) record actual exit0 and exact
+[Native final matrix](idle-repair-matrix-native-09-outcome.json) and
+[Polling final matrix](idle-repair-matrix-polling-09-outcome.json) record actual exit0 and exact
 summary counts. [Qualification history](qualification-history.json) links every
 frozen runtime inventory and diagnostic rather than overwriting failures.
 
@@ -136,7 +174,8 @@ hashes, Java pins, exact selected pass rows, both complete matrix summaries,
 independent wire ledgers, raw archive transformations, local links and staged
 whitespace. [Its recorded result](verification.json) is produced after final staging.
 
-[Raw-log archive/index](raw-log-archive.json) pins compressed original outputs
+[Original raw-log archive/index](raw-log-archive.json) and separate
+[CI-repair raw archive/index](idle-repair-raw-log-archive-09.json) pin compressed original outputs
 and each original SHA256 before presentation cleanup. Only trailing spaces/tabs/CR
 at line ends and surplus blank EOF lines are removed from readable `.log` copies;
 command/output meaning, exits, counts and all source/artifact pins stay unchanged.

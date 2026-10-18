@@ -509,16 +509,29 @@ impl QualificationBroker {
     fn checkpoint_and_kill(&mut self, f: &Fixture, expected: &[(i64, i32, i64)]) {
         let directory =
             f.0.join("topic-00000000000000000000000000000037-partition-0000000000");
-        let deadline = Instant::now() + WAIT;
-        // Age rolling is actual broker work; inspect its authoritative state.
+        let started = Instant::now();
+        let deadline = started + WAIT;
+        let mut attempts = 0u64;
+        // Same WAIT and active>1 oracle; retain the last actual failure evidence.
         loop {
+            attempts += 1;
             let output = std::process::Command::new("python3").args(["-c",
-                "import sys;sys.path.insert(0,'tools');import publication_oracle as o;s=o.state_snapshot(open(sys.argv[1],'rb').read())['state'];assert s['active']>1"])
+                "import sys,json,hashlib;sys.path.insert(0,'tools');import publication_oracle as o;r=open(sys.argv[1],'rb').read();v=o.state_snapshot(r);print(json.dumps(dict(view=v,sha256=hashlib.sha256(r).hexdigest()),sort_keys=True),flush=True);assert v['state']['active']>1"])
                 .arg(directory.join("partition.state")).output().unwrap();
             if output.status.success() {
                 break;
             }
-            assert!(Instant::now() < deadline, "actual age roll");
+            assert!(
+                Instant::now() < deadline,
+                "actual age roll: elapsed={:?} attempts={attempts} segment_ms=1000 path={:?} child_pid={} child_status={:?} oracle_status={} stdout={} stderr={}",
+                started.elapsed(),
+                directory.join("partition.state"),
+                self.child.id(),
+                self.child.try_wait(),
+                output.status,
+                String::from_utf8_lossy(&output.stdout),
+                String::from_utf8_lossy(&output.stderr)
+            );
             thread::sleep(Duration::from_millis(10));
         }
         self.child
