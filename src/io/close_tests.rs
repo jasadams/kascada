@@ -435,3 +435,50 @@ impl FileHandle {
         });
     }
 }
+
+#[test]
+fn unclaimed_close_observation_can_cancel_retry_and_claim_exactly_once() {
+    let fixture = RootFixture::new();
+    std::fs::write(fixture.0.join("rooted"), b"owned").unwrap();
+    fixture.run(|ctx, path| async move {
+        let (_root, io, dir) = directory(&ctx, &path).await?;
+        let receipt = io.open_directory_file(&dir, "rooted").map_err(error)?;
+        let file = receipt
+            .wait()
+            .map_err(error)?
+            .await
+            .map_err(error)?
+            .map_err(error)?;
+        drop(receipt);
+        let identity = file.identity().map_err(error)?;
+        let first = file.prepare_close_observation().map_err(error)?;
+        assert!(first.available());
+        drop(first); // Reversible preparation must not consume the sole claim.
+        let one = file.prepare_close_observation().map_err(error)?;
+        let two = file.prepare_close_observation().map_err(error)?;
+        assert!(one.available() && two.available());
+        let observer = one.claim().map_err(|(_, e)| error(e))?;
+        assert!(!two.available());
+        let (two, error_value) = match two.claim() {
+            Err(failed) => failed,
+            Ok(_) => panic!("duplicate unique close observation accepted"),
+        };
+        assert!(matches!(
+            error_value,
+            IoError::Admission(ReserveError::Exhausted)
+        ));
+        drop(two);
+        let alias = file.try_clone().map_err(error)?;
+        drop(file);
+        let mut wait = observer.wait();
+        poll_fn(|cx| {
+            assert!(Pin::new(&mut wait).poll(cx).is_pending());
+            Poll::Ready(())
+        })
+        .await;
+        drop(alias);
+        let witness = wait.await.map_err(error)?;
+        assert!(witness.matches(&identity));
+        Ok(())
+    });
+}

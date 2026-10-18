@@ -281,8 +281,14 @@ impl<'w> SourceReplay<'w> {
             _representation: representation,
         })
     }
-    pub(super) fn enable_coordinator(&mut self) -> Result<()> {
-        self.coordinator = Some(CoordinatorReplay::prepare(&self.ctx)?);
+    pub(super) async fn enable_coordinator(
+        &mut self,
+        owner: &PartitionOwner,
+        snapshot: &super::snapshot_inspection::QualifiedSnapshot,
+    ) -> Result<()> {
+        let mut coordinator = CoordinatorReplay::prepare(&self.ctx)?;
+        coordinator.restore(&self.ctx, owner, snapshot).await?;
+        self.coordinator = Some(coordinator);
         Ok(())
     }
     pub(super) fn take_coordinator(&mut self) -> Result<Option<crate::coordinator::owner::Owner>> {
@@ -804,6 +810,7 @@ impl<'w> SourceReplay<'w> {
                     source.terminal_bytes[..FRAME_LEN].copy_from_slice(&encoded);
                     source.terminal_bytes[FRAME_LEN..].copy_from_slice(payload.as_slice());
                     let seal = seal.ok_or(ReplayError::Damage)?;
+                    let historical = self.historical_group.is_some();
                     if let Some(group) = self.historical_group.take() {
                         let projection = group.finish(seal).map_err(ReplayError::Reducer)?;
                         self.historical_anchor = Some(projection.anchor());
@@ -832,7 +839,7 @@ impl<'w> SourceReplay<'w> {
                     }
                     if let Some(coordinator) = self.coordinator.as_mut() {
                         coordinator
-                            .seal(&self.ctx, source.expected.generation, seal)
+                            .seal(&self.ctx, source.expected.generation, seal, !historical)
                             .await?;
                     }
                     if let Some(history) = self.writer_history.as_mut() {

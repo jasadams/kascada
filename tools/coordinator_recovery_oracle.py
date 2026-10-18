@@ -14,7 +14,20 @@ from storage_oracle import (CoordinatorModel, command, coordinator_command,
 
 
 def envelope(data):
-    info = native_header(data)
+    """Strict assigned canonical disk envelope; request placeholders refuse."""
+    return _envelope(data, request=False)
+
+
+def request_envelope(data):
+    """NativeCommandPlan input, before broker offset/epoch assignment."""
+    return _envelope(data, request=True)
+
+
+def _envelope(data, request):
+    info = native_header(data, stored=not request)
+    if request:
+        require(info['base'] == 0 and info['epoch'] == -1,
+                'exact unassigned coordinator request placeholders')
     require(info['count'] == 1 and struct.unpack_from('>h', data, 21)[0] == 0,
             'coordinator one uncompressed record')
     require(struct.unpack_from('>i', data, 23)[0] == 0, 'one offset delta')
@@ -54,12 +67,16 @@ def envelope(data):
     return key, value
 
 
-def disk(path):
+def disk(path, model=None):
     data = path.read_bytes()
     header = segment(data[:160])
-    require(header['generation'] == 1 and header['predecessor'] == 0, 'genesis source')
-    model = CoordinatorModel()
-    at, ordinal, previous_end, sequence, frontier = 160, 0, 160, 0, 0
+    if model is None:
+        require(header['generation'] == 1 and header['predecessor'] == 0, 'genesis source')
+        model = CoordinatorModel()
+    else:
+        require(header['predecessor'] == model.disk_generation, 'exact source predecessor generation')
+    require(header['base'] == model.offset + 1, 'exact successor base')
+    at, ordinal, previous_end, sequence, frontier = 160, 0, 160, getattr(model, 'disk_sequence', 0), model.offset + 1
     epoch = header['epoch']
     group, pending = [], []
     while at < len(data):
@@ -99,11 +116,13 @@ def disk(path):
             previous_end, sequence = end, s['sequence']
         require(len(group) <= 32, 'bounded group')
         at = end
-    require(not group and model.offset == 140, 'exact complete committed history')
+    require(not group, 'complete committed source history')
+    model.disk_generation = header['generation']
+    model.disk_sequence = sequence
     return model
 
 
-def observation(path):
+def observation(path, expected_version=141):
     values, fence_c = {}, {}
     version = None
     for line in path.read_text().splitlines():
@@ -135,13 +154,14 @@ def observation(path):
             fence_c[identity] = int(p[2])
     for topic, c in fence_c.items():
         values[key_bytes(4, topic=topic)][10] = c
-    require(version == 141, 'owner version')
+    require(version == expected_version, 'owner version')
     return values
 
 
 def main(root, reframed=False):
     model = disk(root / 'topic-02020202020202020202020202020202-partition-0000000000'
                  / 'segment-0000000000000001.log')
+    require(model.offset == 140, 'exact 141 committed commands')
     names = ('recovered.txt',) if reframed else ('live.txt', 'recovered.txt')
     for name in names:
         actual = observation(root / name)
@@ -214,7 +234,19 @@ def rewrite_history(path, mode):
 
 
 if __name__ == '__main__':
-    if len(sys.argv) == 4 and sys.argv[1] == '--rewrite':
+    if len(sys.argv) == 3 and sys.argv[1] == '--multi-live':
+        root = pathlib.Path(sys.argv[2])
+        directory = root / 'topic-02020202020202020202020202020202-partition-0000000000'
+        model = None
+        for path in sorted(directory.glob('segment-*.log')):
+            model = disk(path, model)
+        require(model.offset == 140, 'all141 actual multi-source commands')
+        require(observation(root / 'live.txt') == model.values, 'live versus independent sealed history')
+        print('Actual multi-source sealed history independently matches complete live projection')
+    elif len(sys.argv) == 3 and sys.argv[1] == '--observations':
+        root = pathlib.Path(sys.argv[2])
+        require(observation(root / 'live.txt') == observation(root / 'recovered.txt'), 'all recovered fields match qualified live history')
+    elif len(sys.argv) == 4 and sys.argv[1] == '--rewrite':
         rewrite_history(pathlib.Path(sys.argv[2]), sys.argv[3])
     elif len(sys.argv) == 3 and sys.argv[1] == '--reframed':
         main(pathlib.Path(sys.argv[2]), reframed=True)

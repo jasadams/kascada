@@ -1502,6 +1502,8 @@ pub struct OrphanUnlinkPermit {
     waiter: CapacityWaiter,
     #[cfg(test)]
     fail_directory_sync: bool,
+    #[cfg(test)]
+    fail_unlink: bool,
 }
 struct UnlinkJob {
     root: RootLease,
@@ -1511,6 +1513,8 @@ struct UnlinkJob {
     output: LeasedArc<Completion<Result<(), UnlinkFailure>>>,
     #[cfg(test)]
     fail_directory_sync: bool,
+    #[cfg(test)]
+    fail_unlink: bool,
 }
 impl Dispatchable for UnlinkJob {
     fn run(self: Box<Self>) {
@@ -1521,6 +1525,10 @@ impl Dispatchable for UnlinkJob {
             stage = UnlinkStage::IdentityVerification;
             verify_named_regular(self.directory_fd, self.file_fd, &self.name)?;
             stage = UnlinkStage::Unlink;
+            #[cfg(test)]
+            if self.fail_unlink {
+                return Err(std::io::Error::from_raw_os_error(libc::EIO));
+            }
             namespace_may_have_changed = true;
             // SAFETY: same-root exact inode/name check immediately precedes unlink.
             // Canonical owner authority excludes concurrent name mutation; this
@@ -1605,10 +1613,18 @@ impl IoAdapter {
             waiter,
             #[cfg(test)]
             fail_directory_sync: false,
+            #[cfg(test)]
+            fail_unlink: false,
         })
     }
 }
 impl OrphanUnlinkPermit {
+    #[cfg(test)]
+    pub(crate) fn fixture_failure(mut self, directory_sync: bool) -> Self {
+        self.fail_directory_sync = directory_sync;
+        self.fail_unlink = !directory_sync;
+        self
+    }
     pub fn execute(self) -> Receipt<Result<NamespaceRetirement, UnlinkFailure>> {
         let Self {
             io,
@@ -1627,6 +1643,8 @@ impl OrphanUnlinkPermit {
             mut waiter,
             #[cfg(test)]
             fail_directory_sync,
+            #[cfg(test)]
+            fail_unlink,
         } = self;
         let helpers = io.ctx.file_helpers().clone();
         io.start(prepared, async move {
@@ -1642,6 +1660,8 @@ impl OrphanUnlinkPermit {
                 output,
                 #[cfg(test)]
                 fail_directory_sync,
+                #[cfg(test)]
+                fail_unlink,
             };
             loop {
                 waiter.reset();

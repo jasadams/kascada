@@ -168,10 +168,14 @@ fn coordinator_canonical_delayed_sync_lost_interest_pending_versions_and_committ
                     };
                     assert!(committed.offset(0, topic, partition).is_some());
                 }
-                assert!(matches!(
-                    handle.checkpoint([9; 16]).map_err(error)?.await,
-                    Err(AppendError::Invalid)
-                ));
+                let snapshot = handle
+                    .checkpoint([9; 16])
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!((snapshot.l, snapshot.c), (0, 1));
+                assert_eq!(committed.version(), 1);
+                assert_eq!(pinned.version(), 0);
                 drop(committed);
                 drop(pinned);
                 drop(handle);
@@ -479,10 +483,8 @@ fn coordinator_canonical_encoded_partition_order_and_committed_topic_fence() {
                         .is_err()
                 );
                 assert_eq!(state.version(), 2);
-                assert!(matches!(
-                    handle.roll([9; 16]).map_err(error)?.await,
-                    Err(AppendError::Invalid)
-                ));
+                let rolled = handle.roll([9; 16]).map_err(error)?.await.map_err(error)?;
+                assert_eq!(rolled.c, 2);
                 drop(old);
                 retirement(&state).await?;
                 drop(state);
@@ -1203,4 +1205,94 @@ fn coordinator_canonical_query_pins_saturate_root_custody_and_release_pressure()
             wait_test(task).await
         },
     );
+}
+
+#[test]
+fn coordinator_complete_snapshot_capture_and_restore_match_independent_native_model() {
+    let files = Fixture::new();
+    let (tx, rx) = std::sync::mpsc::sync_channel(1);
+    check(&files.0, 1, 7, 1, move |ctx, io, root, owner, intent| {
+        let tx = tx.clone();
+        async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                let partition = prepared(&ctx, &io, &root, owner, intent).await?;
+                let binding = partition.owner().binding().clone();
+                let handle = AppendHandle::start(partition, io.clone())
+                    .await
+                    .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                for bytes in super::coordinator_recovery_tests::commands() {
+                    let proof = qualified(&ctx, &handle, &bytes).await?;
+                    handle
+                        .submit_coordinator(
+                            proof,
+                            binding.clone(),
+                            Instant::now() + std::time::Duration::from_secs(30),
+                        )
+                        .map_err(|(_, e)| error(e))?
+                        .await
+                        .map_err(|e| error(e.error))?;
+                }
+                let state = handle
+                    .coordinator_state()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let live = state.fixture_observation();
+                let mut capture =
+                    crate::coordinator::owner::SnapshotCapture::prepare(&ctx, state, 140)
+                        .map_err(error)?;
+                let mut turns = 0;
+                while !capture.step(&ctx).map_err(error)? {
+                    turns += 1;
+                    crate::storage::source_replay::turn().await;
+                }
+                assert!(turns > 20, "capture must yield through full representation");
+                let snapshot = capture.finish().map_err(error)?;
+                let expected = snapshot.as_slice().to_vec(); // Host observation only.
+                let shared = snapshot
+                    .try_share(ctx.memory().pool(Pool::Checkpoint))
+                    .map_err(|(_, e)| error(e))?;
+                let mut restored =
+                    crate::coordinator::owner::Owner::prepare(&ctx).map_err(error)?;
+                let mut cursor = restored
+                    .snapshot_restore(shared, 0..expected.len(), (0, 1))
+                    .map_err(error)?;
+                while !cursor.step(&ctx).map_err(error)? {
+                    crate::storage::source_replay::turn().await;
+                }
+                restored.finish_snapshot_restore(cursor).map_err(error)?;
+                let actual = restored.committed().map_err(error)?.fixture_observation();
+                // Initial scalar and exact typed snapshot forms intentionally
+                // differ. The independent host model normalizes BOTH forms and
+                // compares every persisted field against actual native history.
+                assert_eq!(restored.committed().map_err(error)?.version(), 141);
+                tx.try_send((expected, live, actual)).map_err(error)?;
+                drop((restored, handle, root, io));
+                Ok(())
+            })?;
+            wait_test(task).await
+        }
+    });
+    let (snapshot, live, restored) = rx.recv().unwrap();
+    std::fs::write(files.0.join("coordinator.snapshot"), snapshot).unwrap();
+    std::fs::write(files.0.join("live.txt"), live).unwrap();
+    std::fs::write(files.0.join("restored.txt"), restored).unwrap();
+    let output = std::process::Command::new("python3")
+        .arg(concat!(
+            env!("CARGO_MANIFEST_DIR"),
+            "/tools/coordinator_snapshot_oracle.py"
+        ))
+        .arg(&files.0)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    eprintln!("{}", String::from_utf8_lossy(&output.stdout));
 }

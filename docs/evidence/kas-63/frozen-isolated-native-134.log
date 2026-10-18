@@ -1,0 +1,9 @@
+
+running 1 test
+test io::close_tests::helper_panic_before_raw_transfer_closes_owned_file_and_publishes_task_failed ...
+thread 'compio-helper-0' (1475686) panicked at src/io/close_tests.rs:17:9:
+close fixture before raw descriptor transfer
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

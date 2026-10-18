@@ -1,0 +1,9 @@
+
+running 1 test
+test io::publication::tests::helper_barrier_controller_unwind_releases_waiting_helper ...
+thread 'io::publication::tests::helper_barrier_controller_unwind_releases_waiting_helper' (1476375) panicked at src/io/publication/tests.rs:473:9:
+injected barrier controller failure
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

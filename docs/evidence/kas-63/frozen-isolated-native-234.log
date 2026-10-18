@@ -1,0 +1,9 @@
+
+running 1 test
+test io::reconciliation::tests::observer_panic_before_first_dispatch_cannot_retract_accepted_body ...
+thread 'kascada-shard-0' (1476604) panicked at src/io/helper_custody.rs:189:9:
+qualification reconciliation worker panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

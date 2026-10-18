@@ -43,6 +43,14 @@ impl CommittedReadback {
         self.native.as_ref().map(OwnedBuffer::as_slice)
     }
 }
+#[cfg(test)]
+thread_local! {
+    static SCAN_GATE: std::cell::RefCell<Option<crate::io::publication::FixturePublicationGate>> = const { std::cell::RefCell::new(None) };
+}
+#[cfg(test)]
+pub(super) fn fixture_pause_scan(gate: crate::io::publication::FixturePublicationGate) {
+    SCAN_GATE.with(|slot| *slot.borrow_mut() = Some(gate));
+}
 type Output = Result<CommittedReadback, AppendError>;
 type Work = Pin<Box<dyn Future<Output = Output>>>;
 /// Linear plan, containing all IO, validation workspace, task and terminal credit.
@@ -460,7 +468,11 @@ impl Core {
                 scope,
                 representation,
                 pin,
-                hint,
+                ScanOptions {
+                    hint,
+                    #[cfg(test)]
+                    gate: SCAN_GATE.with(|slot| slot.borrow_mut().take()),
+                },
             );
             let max = size_of_val(&work)
                 .checked_add(IoAdapter::owned_frame_size::<Output, Work>())
@@ -562,6 +574,11 @@ impl Core {
         })
     }
 }
+struct ScanOptions {
+    hint: Option<segment_scan::Hint>,
+    #[cfg(test)]
+    gate: Option<crate::io::publication::FixturePublicationGate>,
+}
 async fn run_scan(
     ctx: ShardContext,
     io: Rc<IoAdapter>,
@@ -569,10 +586,16 @@ async fn run_scan(
     scope: AdmissionScope,
     representation: Lease,
     pin: crate::storage::segment_inventory::SegmentPin,
-    hint: Option<segment_scan::Hint>,
+    options: ScanOptions,
 ) -> Output {
+    #[cfg(test)]
+    if let Some(gate) = options.gate {
+        gate.owner_wait()
+            .await
+            .map_err(|e| AppendError::Io(crate::io::IoError::System(e)))?;
+    }
     let bounds = selected.scan.take().ok_or(AppendError::Invalid)?;
-    let found = segment_scan::run(&ctx, &io, &scope, pin, bounds, hint).await?;
+    let found = segment_scan::run(&ctx, &io, &scope, pin, bounds, options.hint).await?;
     let mut native = None;
     let mut base = None;
     let mut last = None;

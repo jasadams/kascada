@@ -459,7 +459,16 @@ impl RetainedObject {
     pub(super) fn descriptor(&self) -> &DescriptorState {
         &self.descriptor
     }
-    #[cfg(test)]
+    /// Only the canonical internal exclusion path consumes this descriptor/ledger.
+    /// No close or refund occurs here; exact namespace+close witnesses remain due.
+    pub(super) fn take_excluded_stored(&mut self) -> Option<StoredFile> {
+        if !matches!(self.descriptor, DescriptorState::Open) {
+            return None;
+        }
+        let stored = self.stored.take()?;
+        self.descriptor = DescriptorState::Quarantined;
+        Some(stored)
+    }
     pub(super) fn stored(&self) -> Option<&StoredFile> {
         self.stored.as_ref()
     }

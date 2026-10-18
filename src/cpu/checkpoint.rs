@@ -44,6 +44,12 @@ struct Plan {
     scratch: CaptureRows<OwnedProducer>,
     epochs: CaptureRows<EpochEntry>,
     inventory: CaptureRows<InventoryEntry>,
+    coordinator: Option<crate::buffer::SharedBuffer>,
+    capture_overhead: u64,
+    staging_peak: u64,
+    final_start: usize,
+    final_l: Option<i64>,
+    final_inventory_hash: [u8; 32],
     source_found: bool,
     inventory_last_terminal: i64,
     inventory_last_sequence: u64,
@@ -52,6 +58,7 @@ struct Plan {
     state: Option<StateMetadata>,
     outputs: Option<[OwnedBuffer; 3]>,
     workspace: Option<OwnedBuffer>,
+    initialization: Option<[crate::buffer::BufferInitialization; 4]>,
     hashes: [[u8; 32]; 3],
     retries: usize,
     stage: usize,
@@ -87,6 +94,30 @@ impl EncodedCheckpoint {
             .as_ref()
             .unwrap()
             .validate_accepted(ctx)
+    }
+    pub(crate) fn snapshot_pin(&self) -> Result<Option<crate::buffer::SharedBuffer>, CpuFailure> {
+        self.input
+            .plan
+            .coordinator
+            .as_ref()
+            .map(|bytes| bytes.try_clone().map_err(|_| CpuFailure::Pressure))
+            .transpose()
+    }
+    pub(crate) fn staging_peak(&self) -> u64 {
+        self.input.plan.staging_peak
+    }
+    pub(crate) fn replacement_selection(&self) -> Option<(usize, i64)> {
+        self.input
+            .plan
+            .final_l
+            .map(|l| (self.input.plan.final_start, l))
+    }
+    pub(crate) fn replacement_inventory(&self) -> Option<InventoryCaptureSummary> {
+        self.input.plan.final_l.map(|_| InventoryCaptureSummary {
+            structural_version: self.state_metadata().inventory.structural_version + 2,
+            count: (self.input.plan.inventory.len() - self.input.plan.final_start) as u32,
+            expected_encoded_sha256: self.input.plan.final_inventory_hash,
+        })
     }
     pub fn checkpoint_metadata(&self) -> CheckpointMetadata {
         self.input.plan.cp.unwrap()
@@ -201,6 +232,12 @@ impl CheckpointStaging {
             scratch: vector(ctx, producers)?,
             epochs: vector(ctx, epochs)?,
             inventory: vector(ctx, inventory)?,
+            coordinator: None,
+            capture_overhead: 0,
+            staging_peak: 0,
+            final_start: 0,
+            final_l: None,
+            final_inventory_hash: [0; 32],
             source_found: false,
             inventory_last_terminal: 0,
             inventory_last_sequence: 0,
@@ -215,6 +252,7 @@ impl CheckpointStaging {
             state: None,
             outputs: None,
             workspace: None,
+            initialization: None,
             hashes: [[0; 32]; 3],
             retries: 0,
             stage: 0,
@@ -232,6 +270,16 @@ impl CheckpointStaging {
             validation_peaks: (0, 0),
         });
         Ok(Self { plan, credit })
+    }
+    pub(crate) fn set_internal_replacement(&mut self, start: usize, l: i64) {
+        self.plan.final_start = start;
+        self.plan.final_l = Some(l);
+    }
+    pub(crate) fn set_capture_overhead(&mut self, bytes: u64) {
+        self.plan.capture_overhead = bytes;
+    }
+    pub(crate) fn set_coordinator(&mut self, bytes: crate::buffer::SharedBuffer) {
+        self.plan.coordinator = Some(bytes);
     }
     pub fn inventory_mut(&mut self) -> &mut CaptureRows<InventoryEntry> {
         &mut self.plan.inventory
@@ -286,7 +334,11 @@ impl CheckpointInput {
         self.plan.scope.as_ref().unwrap().validate(ctx)?;
         if self.plan.outputs.is_some()
             || cp.identity != self.plan.scope.as_ref().unwrap().identity()
-            || cp.l != state.l
+            || cp.l != self.plan.final_l.unwrap_or(state.l)
+            || self.plan.final_start >= self.plan.inventory.len()
+            || self.plan.final_l.is_some_and(|l| {
+                l < state.l || l > cp.c || self.plan.inventory[self.plan.final_start].base > l
+            })
             || state.state_revision.checked_add(2).is_none()
             || cp.revision == 0
             || state.inventory.count as usize != self.plan.inventory.len()
@@ -302,22 +354,74 @@ impl CheckpointInput {
             .ok_or(CpuFailure::InvalidInput)?;
         let state_len = self
             .plan
-            .state_plan(&state, state.previous_checkpoint)?
+            .state_plan(&state, state.previous_checkpoint, false)?
+            .encoded_len()
+            .checked_add(112)
+            .ok_or(CpuFailure::InvalidInput)?;
+        let final_len = self
+            .plan
+            .state_plan(
+                &state,
+                CheckpointReference {
+                    generation: state.generation_high_water,
+                    c: cp.c,
+                    group_sequence: cp.source.group_sequence,
+                    byte_position: cp.source.byte_position,
+                    sha256: [1; 32],
+                },
+                true,
+            )?
             .encoded_len()
             .checked_add(112)
             .ok_or(CpuFailure::InvalidInput)?;
         let budget = ctx.memory().pool(Pool::Checkpoint);
-        let buffers = [
-            OwnedBuffer::try_zeroed(budget, state_len).map_err(|_| CpuFailure::Pressure)?,
-            OwnedBuffer::try_zeroed(budget, length).map_err(|_| CpuFailure::Pressure)?,
-            OwnedBuffer::try_zeroed(budget, state_len).map_err(|_| CpuFailure::Pressure)?,
-        ];
-        let scratch = ValidationScratch::bytes_for(length.max(state_len) - 112)
+        let scratch = ValidationScratch::bytes_for(length.max(state_len).max(final_len) - 112)
             .map_err(|_| CpuFailure::InvalidInput)?;
-        let workspace =
-            OwnedBuffer::try_zeroed(budget, scratch).map_err(|_| CpuFailure::Pressure)?;
-        self.plan.outputs = Some(buffers);
-        self.plan.workspace = Some(workspace);
+        if let Some(coordinator) = &self.plan.coordinator {
+            let widths = [state_len, length, final_len, scratch];
+            let mut peak = self
+                .credit
+                .charge()
+                .bytes
+                .checked_add(self.plan.capture_overhead)
+                .ok_or(CpuFailure::InvalidInput)?;
+            for credit in [
+                &self.plan.producers._credit,
+                &self.plan.scratch._credit,
+                &self.plan.epochs._credit,
+                &self.plan.inventory._credit,
+            ] {
+                peak = peak
+                    .checked_add(credit.charge().bytes)
+                    .ok_or(CpuFailure::InvalidInput)?;
+            }
+            peak = peak
+                .checked_add(coordinator.retained_charge().bytes)
+                .ok_or(CpuFailure::InvalidInput)?;
+            for width in widths {
+                peak = peak
+                    .checked_add(
+                        OwnedBuffer::charge(width)
+                            .map_err(|_| CpuFailure::InvalidInput)?
+                            .bytes,
+                    )
+                    .ok_or(CpuFailure::InvalidInput)?;
+            }
+            self.plan.staging_peak = peak;
+            if peak > ctx.config().raw().limits.snapshot_staging_bytes {
+                return Err(CpuFailure::Pressure);
+            }
+        }
+        self.plan.initialization = Some([
+            crate::buffer::BufferInitialization::prepare(budget, state_len)
+                .map_err(|_| CpuFailure::Pressure)?,
+            crate::buffer::BufferInitialization::prepare(budget, length)
+                .map_err(|_| CpuFailure::Pressure)?,
+            crate::buffer::BufferInitialization::prepare(budget, final_len)
+                .map_err(|_| CpuFailure::Pressure)?,
+            crate::buffer::BufferInitialization::prepare(budget, scratch)
+                .map_err(|_| CpuFailure::Pressure)?,
+        ]);
         self.plan.cp = Some(cp);
         self.plan.state = Some(state);
         self.plan.retries = retries;
@@ -325,13 +429,23 @@ impl CheckpointInput {
     }
     pub(crate) fn check(&self, ctx: &ShardContext) -> Result<(), CpuFailure> {
         self.plan.scope.as_ref().unwrap().validate(ctx)?;
-        if self.plan.outputs.is_none() {
+        if self.plan.outputs.is_none() && self.plan.initialization.is_none() {
             return Err(CpuFailure::InvalidInput);
         }
         Ok(())
     }
     pub(crate) fn retained_charge(&self) -> u64 {
         self.credit.charge().bytes
+            + self.plan.initialization.as_ref().map_or(0, |a| {
+                a.iter()
+                    .map(|b| OwnedBuffer::charge(b.capacity()).unwrap().bytes)
+                    .sum()
+            })
+            + self
+                .plan
+                .coordinator
+                .as_ref()
+                .map_or(0, |b| OwnedBuffer::charge(b.capacity()).unwrap().bytes)
             + self.plan.producers._credit.charge().bytes
             + self.plan.scratch._credit.charge().bytes
             + self.plan.epochs._credit.charge().bytes
@@ -344,10 +458,15 @@ impl CheckpointInput {
             + 3 * size_of::<OwnedBuffer>() as u64
     }
     pub(crate) fn source_bytes(&self) -> usize {
-        self.plan
-            .outputs
-            .as_ref()
-            .map_or(0, |b| b.iter().map(OwnedBuffer::capacity).sum())
+        self.plan.outputs.as_ref().map_or_else(
+            || {
+                self.plan
+                    .initialization
+                    .as_ref()
+                    .map_or(0, |a| a[..3].iter().map(|b| b.capacity()).sum())
+            },
+            |b| b.iter().map(OwnedBuffer::capacity).sum(),
+        )
     }
     pub(crate) fn finish(self) -> EncodedCheckpoint {
         EncodedCheckpoint { input: self }
@@ -409,7 +528,10 @@ impl Plan {
             source: cp.source,
             epochs: &self.epochs,
             producers: &self.producers,
-            coordinator: &[],
+            coordinator: self
+                .coordinator
+                .as_ref()
+                .map_or(&[], crate::buffer::SharedBuffer::as_slice),
             last_broker_time: cp.last_broker_time,
         }
     }
@@ -417,13 +539,22 @@ impl Plan {
         &'a self,
         s: &StateMetadata,
         checkpoint: CheckpointReference,
+        final_image: bool,
     ) -> Result<enc::Plan<'a>, CpuFailure> {
         let mut planner = enc::Planner::new(
             enc::Payload::PartitionState(enc::PartitionState {
                 generation_high_water: s.generation_high_water,
-                l: s.l,
+                l: if final_image {
+                    self.final_l.unwrap_or(s.l)
+                } else {
+                    s.l
+                },
                 active_generation: s.active_generation,
-                inventory: &self.inventory,
+                inventory: if final_image {
+                    &self.inventory[self.final_start..]
+                } else {
+                    &self.inventory
+                },
                 checkpoint,
                 lifecycle_operation: s.lifecycle_operation,
                 format_config_revision: s.format_config_revision,
@@ -450,6 +581,26 @@ impl Plan {
     fn step_inner(&mut self, bytes: usize, cells: usize) -> Result<bool, CpuFailure> {
         if bytes == 0 || cells == 0 {
             return Err(CpuFailure::InvalidInput);
+        }
+        if let Some(initialization) = self.initialization.as_mut() {
+            let index = self.index;
+            let before = initialization[index].initialized();
+            if initialization[index].step(bytes) {
+                self.index += 1;
+            }
+            self.total_bytes += initialization[index].initialized() - before;
+            self.total_cells += 1;
+            if self.index == 4 {
+                let [a, b, c, d] = self.initialization.take().unwrap();
+                self.outputs = Some([
+                    a.finish().map_err(|_| CpuFailure::InvalidInput)?,
+                    b.finish().map_err(|_| CpuFailure::InvalidInput)?,
+                    c.finish().map_err(|_| CpuFailure::InvalidInput)?,
+                ]);
+                self.workspace = Some(d.finish().map_err(|_| CpuFailure::InvalidInput)?);
+                self.index = 0;
+            }
+            return Ok(false);
         }
         // Stage0 validates the captured retry total, in bounded row cells.
         if self.stage == 0 {
@@ -564,7 +715,8 @@ impl Plan {
                 self.sha
                     .update(&buffer[START + 4 + index * 48..START + 4 + (index + 1) * 48]);
                 if row.generation == cp.source.generation {
-                    if row.base > cp.c
+                    if index < self.final_start
+                        || row.base > cp.c
                         || row.status == 1
                         || (index > 0
                             && (cp.source.group_sequence <= predecessor_sequence
@@ -588,6 +740,36 @@ impl Plan {
                     return Err(CpuFailure::InvalidInput);
                 }
                 self.stage = 18;
+                self.index = 0;
+                self.sha = Sha256::new();
+                return Ok(false);
+            }
+            return Ok(false);
+        }
+        if self.stage == 18 {
+            const START: usize = 112 + 3 * 16 + 8;
+            let count = self.inventory.len() - self.final_start;
+            let initial = self.index == 0;
+            let end = (self.index + (cells / 2).min(bytes.saturating_sub(4) / 48)).min(count);
+            if end == self.index && self.index < count {
+                return Err(CpuFailure::InvalidInput);
+            }
+            let output = self.outputs.as_ref().unwrap()[2].as_slice();
+            if initial {
+                self.sha.update(&output[START..START + 4]);
+                self.total_bytes += 4;
+                self.total_cells += 1;
+            }
+            for index in self.index..end {
+                self.sha
+                    .update(&output[START + 4 + index * 48..START + 4 + (index + 1) * 48]);
+                self.total_bytes += 48;
+                self.total_cells += 1;
+            }
+            self.index = end;
+            if end == count {
+                self.final_inventory_hash = self.sha.clone().finalize().into();
+                self.stage = 19;
                 return Ok(true);
             }
             return Ok(false);
@@ -624,7 +806,7 @@ impl Plan {
                     enc::Plan::owned_checkpoint(self.checkpoint(cp), self.limits, self.retries)
                         .map_err(|_| CpuFailure::InvalidInput)?
                 } else {
-                    self.state_plan(&state, reference)?
+                    self.state_plan(&state, reference, slot == 2)?
                 })
             } else {
                 None

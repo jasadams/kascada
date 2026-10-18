@@ -1,4 +1,6 @@
 //! Sole-shard immutable projections and funded, constant-work final-pin custody.
+#[path = "snapshot.rs"]
+mod snapshot;
 use super::reducer::{self, Before, Effect, Fence, Generation, Group, GroupState};
 use crate::{
     buffer::{SharedBuffer, try_fixed_slots},
@@ -11,6 +13,10 @@ use crate::{
     resources::{Capacity, Count, Lease, Pool},
     runtime::{OwnerToken, ShardContext, WorkerError},
     shared::LeasedArc,
+};
+pub(crate) use snapshot::{
+    Capture as SnapshotCapture, RebaseBasis as SnapshotRebaseBasis, Rebased as SnapshotRebased,
+    Restore as SnapshotRestore,
 };
 use std::{
     future::poll_fn,
@@ -123,7 +129,7 @@ impl Slice {
 }
 struct GroupIdentity {
     id: Slice,
-    _count: Lease,
+    _count: LeasedArc<Lease>,
 }
 enum State {
     Initial {
@@ -214,7 +220,7 @@ impl PartialOrd for OffsetKey {
 }
 struct OffsetIdentity {
     key: OffsetKey,
-    _count: Lease,
+    _count: LeasedArc<Lease>,
 }
 struct OffsetRow {
     identity: LeasedArc<OffsetIdentity>,
@@ -996,7 +1002,14 @@ impl Cursor {
                             .map_err(|_| CodecError::Pressure)?;
                         LeasedArc::try_new(
                             ctx.memory().pool(Pool::Coordinator),
-                            OffsetIdentity { key, _count: count },
+                            OffsetIdentity {
+                                key,
+                                _count: LeasedArc::try_new(
+                                    ctx.memory().pool(Pool::Coordinator),
+                                    count,
+                                )
+                                .map_err(|_| CodecError::Pressure)?,
+                            },
                         )
                         .map_err(|(_, _)| CodecError::Pressure)?
                     }
@@ -1071,7 +1084,8 @@ impl Cursor {
                 ctx.memory().pool(Pool::Coordinator),
                 GroupIdentity {
                     id: self.source_slice(id)?,
-                    _count: count,
+                    _count: LeasedArc::try_new(ctx.memory().pool(Pool::Coordinator), count)
+                        .map_err(|_| CodecError::Pressure)?,
                 },
             )
             .map_err(|(_, _)| CodecError::Pressure)?
@@ -1312,6 +1326,36 @@ fn compare(a: &Row, b: &Row, group: u8, old: usize) -> std::cmp::Ordering {
 impl CommittedState {
     /// Qualification-only complete raw view, including offsets masked by fences.
     /// Text allocation is fixture observation, never a production query path.
+    pub(crate) fn fixture_source_allocations(&self) -> Vec<usize> {
+        let mut sources = Vec::new();
+        for row in self.root.get().rows() {
+            match row {
+                Row::Group(group) => {
+                    sources.push(
+                        group
+                            .identity
+                            .get()
+                            .id
+                            .source
+                            .get()
+                            .input
+                            .as_slice()
+                            .as_ptr() as usize,
+                    );
+                    if let State::Record(value) = &group.state {
+                        sources.push(value.source.get().input.as_slice().as_ptr() as usize);
+                    }
+                }
+                Row::Offset(offset) => {
+                    sources.push(offset.value.source.get().input.as_slice().as_ptr() as usize)
+                }
+                Row::Fence(_) => (),
+            }
+        }
+        sources.sort_unstable();
+        sources.dedup();
+        sources
+    }
     pub(crate) fn fixture_observation(&self) -> String {
         use std::fmt::Write;
         fn hex(bytes: &[u8]) -> String {

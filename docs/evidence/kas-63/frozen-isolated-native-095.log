@@ -1,0 +1,5 @@
+
+running 1 test
+test cpu::retirement_tests::unpublished_dispatch_cancellation_unregisters_and_keeps_ready_backing_charged_to_last_alias ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

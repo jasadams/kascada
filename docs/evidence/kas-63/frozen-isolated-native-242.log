@@ -1,0 +1,9 @@
+
+running 1 test
+test io::reconciliation::tests::worker_panic_latches_public_failure_while_real_helper_and_pins_remain_held ...
+thread 'kascada-shard-0' (1476671) panicked at src/io/helper_custody.rs:189:9:
+qualification reconciliation worker panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

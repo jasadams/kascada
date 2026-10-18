@@ -1,0 +1,14 @@
+
+running 1 test
+test storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_credit_pressure_is_reversible ...
+thread 'storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_credit_pressure_is_reversible' (1479612) panicked at src/storage/creation.rs:932:9:
+Some(WorkerError("Invalid"))
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_credit_pressure_is_reversible
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.06s

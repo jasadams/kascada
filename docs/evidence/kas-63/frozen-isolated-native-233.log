@@ -1,0 +1,6 @@
+
+running 1 test
+test io::reconciliation::tests::launch_refusal_restores_prepared_job_and_allows_exact_retry_without_mutation ... KAS-36 GNU debug test layout [helper box, owner, cell backing, cell alias, token alias, tracked frame, two boxed frames]: [776, 2240, 448, 32, 56, 128, 1160]
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

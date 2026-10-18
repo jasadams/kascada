@@ -1,0 +1,5 @@
+
+running 1 test
+test cpu::retirement_tests::terminal_result_and_watcher_wait_for_actual_job_retirement_before_direct_reuse ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

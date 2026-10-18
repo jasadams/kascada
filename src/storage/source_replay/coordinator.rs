@@ -53,6 +53,48 @@ impl CoordinatorReplay {
             _credit: credit,
         })
     }
+    pub(super) async fn restore(
+        &mut self,
+        ctx: &ShardContext,
+        owner: &crate::storage::PartitionOwner,
+        snapshot: &crate::storage::snapshot_inspection::QualifiedSnapshot,
+    ) -> Result<()> {
+        use crate::codec::state::{Limits, RecordKind, RecordRef, ValueRef};
+        snapshot.validate(owner).map_err(|_| ReplayError::Damage)?;
+        let bytes = snapshot.bytes();
+        let record = RecordRef::payload(RecordKind::Checkpoint, &bytes[112..]);
+        let limits = Limits {
+            bytes: bytes.len(),
+            ..Limits::default()
+        };
+        let ValueRef::CoordinatorSnapshot(payload) = record.field(6, limits).map_err(codec)? else {
+            return Err(ReplayError::Damage);
+        };
+        if payload.is_empty() {
+            if !matches!(record.field(2, limits).map_err(codec)?, ValueRef::I64(0)) {
+                return Err(ReplayError::Damage);
+            }
+            return Ok(());
+        }
+        let start = payload.as_ptr() as usize - bytes.as_ptr() as usize;
+        let input = snapshot.bytes_pin().map_err(|_| ReplayError::Damage)?;
+        let role = owner
+            .coordinator_role()
+            .map_err(|_| ReplayError::Damage)?
+            .ok_or(ReplayError::Damage)?;
+        let mut cursor = self
+            .state
+            .owner
+            .snapshot_restore(input, start..start + payload.len(), role)
+            .map_err(codec)?;
+        while !cursor.step(ctx).map_err(codec)? {
+            turn().await;
+        }
+        self.state
+            .owner
+            .finish_snapshot_restore(cursor)
+            .map_err(codec)
+    }
     pub(super) async fn native(
         &mut self,
         ctx: &ShardContext,
@@ -85,7 +127,12 @@ impl CoordinatorReplay {
         ctx: &ShardContext,
         generation: u64,
         seal: CommitSeal,
+        apply: bool,
     ) -> Result<()> {
+        if !apply {
+            self.discard_tail().await;
+            return Ok(());
+        }
         for index in 0..self.state.len {
             let (proof, ordinal) = self.state.proofs[index].take().ok_or(ReplayError::Damage)?;
             let offset = i64::from_be_bytes(proof.source()[..8].try_into().unwrap());

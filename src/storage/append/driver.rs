@@ -83,6 +83,8 @@ struct Slot {
 pub(super) enum SourceBoundary {
     Retiring,
     AutomaticOpen,
+    CheckpointCapture,
+    CheckpointPrepublication,
 }
 struct MailboxState {
     gate: Gate,
@@ -232,6 +234,8 @@ fn actor_resources(
     ))
 }
 fn recovery_failure(error: super::super::recovery::RecoveryError) -> AppendError {
+    #[cfg(test)]
+    eprintln!("canonical recovery refusal: {error:?}");
     use super::super::recovery::RecoveryError;
     match error {
         RecoveryError::Cpu(CpuFailure::Pressure)
@@ -1302,6 +1306,7 @@ enum Event {
     CheckpointCpu(CpuCompletion),
     CheckpointIo(Result<checkpoint::PublicationOutcome, IoError>),
     CheckpointRetired(Result<(), AppendError>),
+    InternalCheckpointPrepare,
     RollDue,
     RollStep,
     RollCpu(CpuCompletion),
@@ -1402,20 +1407,26 @@ fn wake_terminal(wake: Option<Waker>) {
 #[allow(clippy::large_enum_variant)]
 enum MaintenanceWork {
     CheckpointDraining {
-        index: usize,
+        index: Option<usize>,
         preparation: checkpoint::CapturePreparation,
     },
     CheckpointCapturing {
-        index: usize,
+        index: Option<usize>,
         capture: checkpoint::ActiveCapture,
     },
     CheckpointCpu {
-        index: usize,
+        index: Option<usize>,
         receipt: CpuReceipt,
         context: checkpoint::CaptureContext,
     },
+    CheckpointRebasing {
+        index: Option<usize>,
+        encoded: crate::cpu::EncodedCheckpoint,
+        context: checkpoint::CaptureContext,
+        restore: crate::coordinator::owner::SnapshotRestore,
+    },
     CheckpointIo {
-        index: usize,
+        index: Option<usize>,
         receipt: Receipt<checkpoint::PublicationOutcome>,
     },
     CheckpointRetiring {
@@ -1443,17 +1454,25 @@ enum MaintenanceWork {
     },
 }
 impl MaintenanceWork {
-    fn blocks_native(&self) -> bool {
-        matches!(
-            self,
-            Self::CheckpointDraining { .. }
-                | Self::CheckpointCapturing { .. }
-                | Self::RollDraining { .. }
-                | Self::RollCapturing { .. }
-                | Self::RollCpu { .. }
-                | Self::RollIo { .. }
-                | Self::RollRetiring { .. }
-        )
+    fn blocks_native(&self, coordinator: bool) -> bool {
+        (coordinator
+            && matches!(
+                self,
+                Self::CheckpointCpu { .. }
+                    | Self::CheckpointRebasing { .. }
+                    | Self::CheckpointIo { .. }
+                    | Self::CheckpointRetiring { .. }
+            ))
+            || matches!(
+                self,
+                Self::CheckpointDraining { .. }
+                    | Self::CheckpointCapturing { .. }
+                    | Self::RollDraining { .. }
+                    | Self::RollCapturing { .. }
+                    | Self::RollCpu { .. }
+                    | Self::RollIo { .. }
+                    | Self::RollRetiring { .. }
+            )
     }
 }
 // An Offline actor retains the one attempted maintenance domain, never two
@@ -1691,10 +1710,6 @@ impl Driver {
         Ok(())
     }
     fn observe_roll_trigger(&mut self) -> Result<(), AppendError> {
-        if self.core.coordinator.is_some() {
-            return Ok(());
-        }
-
         let row = self
             .core
             .partition
@@ -1721,6 +1736,48 @@ impl Driver {
         Ok(())
     }
     fn start_automatic_roll(&mut self) -> Result<(), AppendError> {
+        if self.core.coordinator.is_some() && self.core.partition.inventory.len() >= 2 {
+            // A checkpoint can reclaim exactly one oldest source only once a
+            // committed command anchor survives it. Control-only successors
+            // cannot make progress and must never schedule a checkpoint loop.
+            let anchor = self.core.partition.committed.source;
+            if self
+                .core
+                .partition
+                .inventory
+                .lower_generation_index(anchor.generation())
+                == 0
+            {
+                self.roll_admission_wait = true;
+                return Ok(());
+            }
+            let mut operation = self.core.automatic_roll_operation()?;
+            operation[0] ^= 0x43;
+            match self.core.prepare_checkpoint_capture(operation) {
+                Ok(preparation) => {
+                    if self
+                        .collecting
+                        .as_ref()
+                        .is_some_and(|group| group.cpu.frame_count() != 0)
+                    {
+                        self.force_flush = true;
+                    }
+                    self.maintenance = Some(MaintenanceWork::CheckpointDraining {
+                        index: None,
+                        preparation,
+                    });
+                }
+                Err(error)
+                    if checkpoint_preflight_refusal(&error)
+                        || matches!(error, AppendError::Invalid | AppendError::NotReady) =>
+                {
+                    self.roll_admission_wait = true;
+                }
+                Err(_) => return Err(AppendError::Offline),
+            }
+            return Ok(());
+        }
+
         let operation = match self.core.automatic_roll_operation() {
             Ok(operation) => operation,
             Err(AppendError::Invalid) => {
@@ -1755,22 +1812,22 @@ impl Driver {
         }
         Ok(())
     }
-    fn step_checkpoint(&mut self) -> Result<(), AppendError> {
+    async fn step_checkpoint(&mut self) -> Result<(), AppendError> {
         let work = self.maintenance.take().ok_or(AppendError::Invalid)?;
         match work {
             MaintenanceWork::CheckpointDraining { index, preparation } => {
                 if self.closing {
-                    self.reply(index, Reply::Checkpoint(Err(AppendError::Closed)));
+                    self.reply_checkpoint(index, Err(AppendError::Closed));
                     return Ok(());
                 }
-                match preparation.begin(&self.core) {
+                match preparation.begin(&mut self.core).await {
                     Ok(capture) => {
                         self.maintenance =
                             Some(MaintenanceWork::CheckpointCapturing { index, capture })
                     }
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply(index, Reply::Checkpoint(Err(error)));
+                        self.reply_checkpoint(index, Err(error));
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1778,8 +1835,10 @@ impl Driver {
                 }
             }
             MaintenanceWork::CheckpointCapturing { index, mut capture } => {
+                #[cfg(test)]
+                self.pause_source(SourceBoundary::CheckpointCapture).await?;
                 if self.closing {
-                    self.reply(index, Reply::Checkpoint(Err(AppendError::Closed)));
+                    self.reply_checkpoint(index, Err(AppendError::Closed));
                     return Ok(());
                 }
                 match capture.step(&self.core) {
@@ -1797,15 +1856,84 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply(index, Reply::Checkpoint(Err(error)));
+                            self.reply_checkpoint(index, Err(error));
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
                         }
                     },
                     Err(error) => {
-                        self.reply(index, Reply::Checkpoint(Err(error)));
-                        return Err(AppendError::Offline);
+                        let fatal = !checkpoint_preflight_refusal(&error);
+                        self.reply_checkpoint(index, Err(error));
+                        if fatal {
+                            return Err(AppendError::Offline);
+                        }
+                    }
+                }
+            }
+            MaintenanceWork::CheckpointRebasing {
+                index,
+                encoded,
+                mut context,
+                mut restore,
+            } => {
+                if self.closing {
+                    self.reply_checkpoint(index, Err(AppendError::Closed));
+                    return Ok(());
+                }
+                let ctx = self.core.partition.owner().context();
+                let result = restore.step(ctx).map_err(checkpoint::coordinator_error);
+                match result {
+                    Ok(false) => {
+                        self.maintenance = Some(MaintenanceWork::CheckpointRebasing {
+                            index,
+                            encoded,
+                            context,
+                            restore,
+                        })
+                    }
+                    Ok(true) => match restore
+                        .finish_rebase(ctx)
+                        .map_err(checkpoint::coordinator_error)
+                    {
+                        Ok(root) => {
+                            if let Err(error) = context.complete_rebase(root, &encoded, ctx) {
+                                self.reply_checkpoint(index, Err(error));
+                            } else {
+                                #[cfg(test)]
+                                self.pause_source(SourceBoundary::CheckpointPrepublication)
+                                    .await?;
+                                #[cfg(test)]
+                                if self.closing
+                                    || self
+                                        .retirement
+                                        .mailbox
+                                        .get()
+                                        .0
+                                        .lock()
+                                        .unwrap_or_else(|e| e.into_inner())
+                                        .stop_requested
+                                {
+                                    self.reply_checkpoint(index, Err(AppendError::Closed));
+                                    return Ok(());
+                                }
+                                self.checkpoint_encoded_ready(index, context, encoded)?;
+                            }
+                        }
+                        Err(error) => {
+                            let fatal = !checkpoint_preflight_refusal(&error);
+                            self.reply_checkpoint(index, Err(error));
+                            if fatal {
+                                return Err(AppendError::Offline);
+                            }
+                        }
+                    },
+                    Err(error) => {
+                        let fatal = !checkpoint_preflight_refusal(&error);
+                        self.reply_checkpoint(index, Err(error));
+                        if fatal {
+                            return Err(AppendError::Offline);
+                        }
                     }
                 }
             }
@@ -1822,7 +1950,7 @@ impl Driver {
             Ok(CpuValue::Checkpoint(Ok(encoded))) => encoded,
             Ok(CpuValue::Checkpoint(Err(error)) | CpuValue::Failed(error)) | Err(error) => {
                 let fatal = !matches!(error, CpuFailure::Pressure | CpuFailure::Closed);
-                self.reply(index, Reply::Checkpoint(Err(error.into())));
+                self.reply_checkpoint(index, Err(error.into()));
                 return if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -1831,6 +1959,35 @@ impl Driver {
             }
             _ => return Err(AppendError::Invalid),
         };
+        let mut context = context;
+        match context.begin_rebase(&self.core, &encoded) {
+            Ok(Some(restore)) => {
+                self.maintenance = Some(MaintenanceWork::CheckpointRebasing {
+                    index,
+                    encoded,
+                    context,
+                    restore,
+                });
+                Ok(())
+            }
+            Ok(None) => self.checkpoint_encoded_ready(index, context, encoded),
+            Err(error) => {
+                let fatal = !checkpoint_preflight_refusal(&error);
+                self.reply_checkpoint(index, Err(error));
+                if fatal {
+                    Err(AppendError::Offline)
+                } else {
+                    Ok(())
+                }
+            }
+        }
+    }
+    fn checkpoint_encoded_ready(
+        &mut self,
+        index: Option<usize>,
+        context: checkpoint::CaptureContext,
+        encoded: crate::cpu::EncodedCheckpoint,
+    ) -> Result<(), AppendError> {
         match self.core.plan_checkpoint_publication(
             context,
             encoded,
@@ -1847,7 +2004,7 @@ impl Driver {
             }
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply(index, Reply::Checkpoint(Err(error)));
+                self.reply_checkpoint(index, Err(error));
                 if fatal {
                     return Err(AppendError::Offline);
                 }
@@ -1855,7 +2012,7 @@ impl Driver {
         }
         Ok(())
     }
-    fn checkpoint_io_done(
+    async fn checkpoint_io_done(
         &mut self,
         completed: Result<checkpoint::PublicationOutcome, IoError>,
     ) -> Result<(), AppendError> {
@@ -1868,18 +2025,30 @@ impl Driver {
                 // An accepted metadata task lost its terminal outcome. Its
                 // durable prefix is unknown; this is an Offline operation,
                 // never a reversible preflight refusal.
-                self.reply(index, Reply::Checkpoint(Err(AppendError::Offline)));
+                self.reply_checkpoint(index, Err(AppendError::Offline));
                 return Err(AppendError::Offline);
             }
         };
-        match self.core.install_checkpoint(outcome) {
+        match self.core.install_checkpoint(outcome).await {
             Ok((committed, retirement)) => {
-                self.reply(index, Reply::Checkpoint(Ok(committed)));
+                // Atomic install transferred only these exact excluded source
+                // responsibilities to the accepted removal lane. Read-flight
+                // aliases remain live and delay its actual-close witness.
+                for source in [
+                    &mut self.read_source,
+                    &mut self.maintenance_source,
+                    &mut self.rolled_source,
+                ] {
+                    if source.is_some_and(|key| retirement.excludes(key)) {
+                        *source = None;
+                    }
+                }
+                self.reply_checkpoint(index, Ok(committed));
                 self.maintenance = Some(MaintenanceWork::CheckpointRetiring { retirement });
             }
             Err((outcome, error)) => {
                 self.failed_maintenance = Some(FailedMaintenance::Checkpoint(outcome));
-                self.reply(index, Reply::Checkpoint(Err(error)));
+                self.reply_checkpoint(index, Err(error));
                 return Err(AppendError::Offline);
             }
         }
@@ -2014,6 +2183,18 @@ impl Driver {
             }
         }
         Ok(())
+    }
+    fn reply_checkpoint(
+        &mut self,
+        index: Option<usize>,
+        result: Result<checkpoint::CommittedCheckpoint, AppendError>,
+    ) {
+        if index.is_none() && result.is_err() {
+            self.roll_admission_wait = true;
+        }
+        if let Some(index) = index {
+            self.reply(index, Reply::Checkpoint(result));
+        }
     }
     fn reply_roll(
         &mut self,
@@ -2213,7 +2394,8 @@ impl Driver {
                 {
                     return Poll::Ready(Event::CheckpointStep);
                 }
-                MaintenanceWork::CheckpointCapturing { .. } => {
+                MaintenanceWork::CheckpointCapturing { .. }
+                | MaintenanceWork::CheckpointRebasing { .. } => {
                     return Poll::Ready(Event::CheckpointStep);
                 }
                 MaintenanceWork::CheckpointCpu { receipt, .. } => {
@@ -2227,7 +2409,12 @@ impl Driver {
                     }
                 }
                 MaintenanceWork::CheckpointRetiring { retirement } => {
-                    if let Poll::Ready(done) = retirement.poll(cx) {
+                    if retirement.needs_prepare() {
+                        return Poll::Ready(Event::InternalCheckpointPrepare);
+                    }
+                    if let Poll::Ready(done) =
+                        retirement.poll(self.core.partition.owner().context(), cx)
+                    {
                         return Poll::Ready(Event::CheckpointRetired(done));
                     }
                 }
@@ -2315,11 +2502,9 @@ impl Driver {
                             s.state,
                             SlotState::Queued(Request::Readback(_) | Request::Position(_))
                         ))
-                        && !(self
-                            .maintenance
-                            .as_ref()
-                            .is_some_and(MaintenanceWork::blocks_native)
-                            && matches!(s.state, SlotState::Queued(Request::Native { .. })))
+                        && !(self.maintenance.as_ref().is_some_and(|work| {
+                            work.blocks_native(self.core.coordinator.is_some())
+                        }) && matches!(s.state, SlotState::Queued(Request::Native { .. })))
                 })
                 .min_by_key(|(_, s)| s.order)
                 .map(|(i, _)| i);
@@ -2389,8 +2574,10 @@ impl Driver {
                             {
                                 self.force_flush = true;
                             }
-                            self.maintenance =
-                                Some(MaintenanceWork::CheckpointDraining { index, preparation });
+                            self.maintenance = Some(MaintenanceWork::CheckpointDraining {
+                                index: Some(index),
+                                preparation,
+                            });
                         }
                         Err(error) => {
                             // Invalid operation/counter exhaustion is a checked
@@ -3147,9 +3334,17 @@ impl Driver {
                 Event::ReadDone(completed) => self.read_done(completed),
                 Event::Cpu(completed) => self.cpu_done(completed),
                 Event::Io(completed) => self.io_done(completed),
-                Event::CheckpointStep => self.step_checkpoint(),
+                Event::CheckpointStep => self.step_checkpoint().await,
                 Event::CheckpointCpu(completed) => self.checkpoint_cpu_done(completed),
-                Event::CheckpointIo(completed) => self.checkpoint_io_done(completed),
+                Event::CheckpointIo(completed) => self.checkpoint_io_done(completed).await,
+                Event::InternalCheckpointPrepare => {
+                    let Some(MaintenanceWork::CheckpointRetiring { retirement }) =
+                        self.maintenance.as_mut()
+                    else {
+                        unreachable!("matching maintenance event")
+                    };
+                    retirement.prepare_next(&self.core)
+                }
                 Event::RollDue => {
                     #[cfg(test)]
                     if self
@@ -3159,14 +3354,16 @@ impl Driver {
                     {
                         break;
                     }
-                    match self
-                        .core
-                        .partition
-                        .open_source(&self.core.io, self.core.partition.checkpoint_source)
-                        .await
+                    let source = if self.core.coordinator.is_some()
+                        && self.core.partition.inventory.len() >= 2
                     {
+                        self.core.partition.committed.source
+                    } else {
+                        self.core.partition.checkpoint_source
+                    };
+                    match self.core.partition.open_source(&self.core.io, source).await {
                         Ok(()) => {
-                            self.maintenance_source = Some(self.core.partition.checkpoint_source);
+                            self.maintenance_source = Some(source);
                             self.start_automatic_roll()
                         }
                         Err(error) => {

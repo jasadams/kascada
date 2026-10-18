@@ -96,6 +96,35 @@ pub struct Origin {
     pub epoch: i32,
     pub broker_time: i64,
 }
+/// Minted ONLY after complete canonical source/anchor qualification and Stable
+/// synchronization. Snapshot bytes or a read-only diagnostic cannot mint it.
+pub(super) struct InternalCleanupAuthority {
+    identity: crate::codec::envelope::StorageIdentity,
+    root: super::root::RootInode,
+    state: [u8; 32],
+    checkpoint: [u8; 32],
+    state_identity: crate::io::FileIdentity,
+    checkpoint_identity: crate::io::FileIdentity,
+}
+impl InternalCleanupAuthority {
+    pub(super) fn validate(
+        &self,
+        owner: &super::PartitionOwner,
+        state: &QualifiedSnapshot,
+        checkpoint: &QualifiedSnapshot,
+    ) -> bool {
+        owner.verify_storage_accepted().is_ok()
+            && owner.identity() == self.identity
+            && owner.root().identity() == self.root
+            && state.matches_identity(&self.state_identity)
+            && checkpoint.matches_identity(&self.checkpoint_identity)
+            && state.sha256() == self.state
+            && checkpoint.sha256() == self.checkpoint
+            && state.validate(owner).is_ok()
+            && checkpoint.validate(owner).is_ok()
+    }
+}
+
 pub(crate) struct NonservingReplay {
     pub(super) custody: ReconciliationCustody,
     pub(super) state: QualifiedSnapshot,
@@ -185,8 +214,15 @@ impl NonservingReplay {
     }
 }
 type Result<T> = std::result::Result<T, RecoveryError>;
+#[track_caller]
 fn refused<T: Into<RecoveryError>>(error: T) -> RecoveryError {
-    error.into()
+    let error = error.into();
+    #[cfg(test)]
+    eprintln!(
+        "recovery qualification at {}: {error:?}",
+        std::panic::Location::caller()
+    );
+    error
 }
 /// Canonical single-component names have fixed Copy-only backing, so failed
 /// preparation never hides a variable per-string destructor loop on the shard.
@@ -569,16 +605,6 @@ async fn run(
         .coordinator_role()
         .map_err(|_| RecoveryError::Refused)?
         .is_some();
-    if coordinator
-        && (anchor.l != 0
-            || anchor.c != 0
-            || source.generation != 1
-            || source.group_sequence != 0
-            || source.byte_position != 160
-            || pending.is_some())
-    {
-        return Err(RecoveryError::Refused);
-    }
     // State, inventory and exact CP have qualified. Reconcile opaque extents
     // before opening a source, preserving the five-slot descriptor bound. Full
     // source-chain replay below still gates every usable result.
@@ -593,7 +619,10 @@ async fn run(
     )
     .map_err(refused)?;
     if coordinator {
-        replay.enable_coordinator().map_err(refused)?;
+        replay
+            .enable_coordinator(custody.owner(), &checkpoint)
+            .await
+            .map_err(refused)?;
     }
     // Only Stable synchronization opts into the declared append-crash model.
     if sync.is_some() {
@@ -666,6 +695,20 @@ async fn run(
                 .resynchronize_open(key, path.root, path.ancestors)
                 .await?;
         }
+    }
+    if coordinator.is_some() && sync.is_some() {
+        let authority = InternalCleanupAuthority {
+            identity: custody.owner().identity(),
+            root: custody.owner().root().identity(),
+            state: state.sha256(),
+            checkpoint: checkpoint.sha256(),
+            state_identity: state.identity_pin().map_err(RecoveryError::Snapshot)?,
+            checkpoint_identity: checkpoint.identity_pin().map_err(RecoveryError::Snapshot)?,
+        };
+        custody
+            .reclaim_internal_artifacts(&authority, &state, &checkpoint)
+            .await
+            .map_err(refused)?;
     }
     custody
         .owner()

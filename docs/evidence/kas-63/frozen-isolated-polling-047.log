@@ -1,0 +1,6 @@
+
+running 1 test
+test storage::append::enospc_tests::actual_tmpfs_enospc_fences_accepted_actor_without_committed_success ... NOT EXECUTED: real ENOSPC requires isolated KASCADA_APPEND_ENOSPC_ROOT tmpfs
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

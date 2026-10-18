@@ -29,6 +29,9 @@ use crate::{
 use std::{future::poll_fn, mem::size_of, rc::Rc, task::Poll, time::Instant};
 
 mod checkpoint;
+pub(super) use checkpoint::{
+    RecoveryDisposal, RecoveryPreparation, prepare_recovery_disposal, recovery_artifact_excluded,
+};
 mod history;
 mod metadata_chain;
 mod readback;
@@ -1817,3 +1820,6 @@ fn coordinator_error(error: crate::codec::CodecError) -> AppendError {
         _ => AppendError::Invalid,
     }
 }
+
+#[cfg(test)]
+mod coordinator_snapshot_tests;

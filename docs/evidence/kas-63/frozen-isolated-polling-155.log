@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::reconciliation_custody::tests::sealed_changed_source_or_stale_current_state_produces_no_token ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.02s

@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::preparation::namespace_tests::exact_same_intent_partial_temporary_resumes_each_stage_without_temporary_debt ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.06s

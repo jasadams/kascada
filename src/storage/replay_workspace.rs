@@ -195,9 +195,19 @@ impl ReplayWorkspace {
         let ValueRef::Array(producers) = values[4].ok_or(ReducerError::Invalid)? else {
             return Err(ReducerError::Invalid);
         };
-        let ValueRef::CoordinatorSnapshot([]) = values[5].ok_or(ReducerError::Invalid)? else {
+        let ValueRef::CoordinatorSnapshot(coordinator_bytes) =
+            values[5].ok_or(ReducerError::Invalid)?
+        else {
             return Err(ReducerError::Invalid);
         };
+        if !coordinator_bytes.is_empty()
+            && owner
+                .coordinator_role()
+                .map_err(|_| ReducerError::Owner)?
+                .is_none()
+        {
+            return Err(ReducerError::Invalid);
+        }
         let ValueRef::I64(broker_time) = values[6].ok_or(ReducerError::Invalid)? else {
             return Err(ReducerError::Invalid);
         };

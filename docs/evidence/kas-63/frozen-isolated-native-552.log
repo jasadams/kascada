@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::source_replay::tests::original_owned_files_replay_both_codecs_and_compare_real_retained_checkpoint ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.04s

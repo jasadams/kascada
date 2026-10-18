@@ -257,7 +257,10 @@ simplification queue retains precedence; recovery children are listed in the
 
 KAS-62 current [integrated acceptance map](evidence/kas-62/README.md) reconciles merged
 KAS-77–79 evidence; fixture authority and the historical unknown Polling timeout
-remain explicit. KAS-63 snapshots and KAS-64 protocol qualification remain downstream.
+remain explicit. KAS-63's current [snapshot acceptance map](evidence/kas-63/README.md)
+records canonical capture/rebase, durable replacement and bounded internal
+reclamation evidence; final affected qualification/review is pending. KAS-25 final
+integration and KAS-64 protocol qualification remain downstream gates.
 
 The current machine-readable [remaining-work plan](evidence/l2/remaining-work-plan.json)
 contains full approved issue descriptions and exact blocking relations, including

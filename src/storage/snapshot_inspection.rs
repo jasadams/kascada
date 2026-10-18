@@ -1,7 +1,9 @@
 //! Read-only immutable snapshot qualification. No resume or Serving authority.
 use super::{AdmissionScope, PartitionOwner, StorageError};
+#[cfg(test)]
+use crate::buffer::OwnedBuffer;
 use crate::{
-    buffer::{BufferError, OwnedBuffer, SharedBuffer},
+    buffer::{BufferError, SharedBuffer},
     codec::{
         CodecError,
         envelope::{SnapshotHeader, SnapshotKind},
@@ -111,8 +113,17 @@ impl SnapshotInspection {
             return Err(InspectionError::Damage);
         }
         let length = usize::try_from(metadata.length).map_err(|_| InspectionError::Damage)?;
-        let buffer = OwnedBuffer::try_zeroed(self.ctx.memory().pool(Pool::Checkpoint), length)
-            .map_err(InspectionError::Buffer)?;
+        let mut initialization = crate::buffer::BufferInitialization::prepare(
+            self.ctx.memory().pool(Pool::Checkpoint),
+            length,
+        )
+        .map_err(InspectionError::Buffer)?;
+        while !initialization.step(65536) {
+            super::source_replay::turn().await;
+        }
+        let buffer = initialization
+            .finish()
+            .map_err(|_| InspectionError::Damage)?;
         let receipt = self
             .io
             .prepare_read_at(&self.file, buffer, 0)
@@ -233,6 +244,12 @@ impl SnapshotInspection {
 impl QualifiedSnapshot {
     /// Exact original FileCore only; contents or inode equality cannot substitute
     /// a different custody instance. Current named-path binding is separate.
+    pub(crate) fn identity_pin(&self) -> Result<FileIdentity, InspectionError> {
+        self.identity.try_clone().map_err(InspectionError::Io)
+    }
+    pub(crate) fn matches_identity(&self, identity: &FileIdentity) -> bool {
+        self.identity.matches(identity)
+    }
     pub(crate) fn matches_file(&self, file: &FileHandle) -> bool {
         file.matches_identity(&self.identity)
     }
@@ -250,6 +267,9 @@ impl QualifiedSnapshot {
             return Err(InspectionError::Damage);
         }
         Ok(())
+    }
+    pub(crate) fn bytes_pin(&self) -> Result<SharedBuffer, InspectionError> {
+        self.bytes.try_clone().map_err(InspectionError::Buffer)
     }
     pub(crate) fn bytes(&self) -> &[u8] {
         self.bytes.as_slice()

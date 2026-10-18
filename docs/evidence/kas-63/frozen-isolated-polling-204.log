@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::recovery::tests::complete_active_group_with_unknown_prior_reply_is_adopted_and_read_back_exactly ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.04s

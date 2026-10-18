@@ -1,0 +1,9 @@
+
+running 1 test
+test io::inventory::custody_tests::actual_later_helper_panic_closes_installed_cursor_without_mask_success ...
+thread 'compio-helper-0' (1475798) panicked at src/io/inventory.rs:490:9:
+actual inventory helper body panic
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

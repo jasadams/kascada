@@ -1,4 +1,6 @@
 //! Owner-local canonical manifest authority. Creation evidence stays immutable.
+#[path = "../internal_reclaim.rs"]
+mod internal_reclaim;
 use super::*;
 use crate::codec::state::{CheckpointReference, InventoryEntry, SourcePosition};
 use crate::{
@@ -228,7 +230,7 @@ impl Reservation {
             CheckpointMetadata {
                 identity,
                 revision: self.checkpoint_revision,
-                l: boundary.l,
+                l: boundary.replacement_l,
                 c: boundary.c,
                 source: boundary.source,
                 last_broker_time: boundary.broker_time,
@@ -257,6 +259,7 @@ pub(super) struct CapturePreparation {
     writer: Option<SourcePin>,
     snapshot: Lease,
     credit: Lease,
+    prefix_cut: Option<super::super::segment_inventory::PrefixCut>,
 }
 pub(super) struct ActiveCapture {
     reservation: Reservation,
@@ -264,6 +267,7 @@ pub(super) struct ActiveCapture {
     staging: CheckpointStaging,
     producer: ProducerCaptureCursor,
     epoch: EpochCaptureCursor,
+    coordinator: Option<crate::coordinator::owner::SnapshotCapture>,
     producer_done: bool,
     epoch_done: bool,
     inventory_index: usize,
@@ -277,6 +281,11 @@ pub(super) struct CaptureContext {
     source_key: SegmentKey,
     _source: super::super::segment_inventory::SegmentPin,
     _snapshot: Lease,
+    replacement_inventory: Option<InventoryCaptureSummary>,
+    rebased: Option<crate::coordinator::owner::SnapshotRebased>,
+    rebase_basis: Option<crate::coordinator::owner::SnapshotRebaseBasis>,
+    disposal_lane: Option<internal_reclaim::Lane>,
+    prefix_cut: Option<super::super::segment_inventory::PrefixCut>,
     _credit: Lease,
 }
 /// File pins are accepted before the drain; exact identity is checked against
@@ -302,6 +311,60 @@ impl SourcePin {
     }
 }
 impl CaptureContext {
+    pub(super) fn begin_rebase(
+        &mut self,
+        core: &Core,
+        encoded: &EncodedCheckpoint,
+    ) -> Result<Option<crate::coordinator::owner::SnapshotRestore>, AppendError> {
+        let Some(basis) = self.rebase_basis.take() else {
+            return Ok(None);
+        };
+        // The existing CPU has fully validated this immutable snapshot as part
+        // of the complete encoded checkpoint before constructing any rows.
+        encoded.check(core.partition.owner().context())?;
+        let remaining = core
+            .partition
+            .owner()
+            .context()
+            .config()
+            .raw()
+            .limits
+            .snapshot_staging_bytes
+            .checked_sub(encoded.staging_peak())
+            .ok_or(AppendError::Pressure)?;
+        if remaining < crate::buffer::SharedBuffer::reference_charge().bytes {
+            return Err(AppendError::Pressure);
+        }
+        let input = encoded.snapshot_pin()?.ok_or(AppendError::Damage)?;
+        let role = core
+            .partition
+            .owner()
+            .coordinator_role()?
+            .ok_or(AppendError::Damage)?;
+        let range = 0..input.capacity();
+        core.coordinator
+            .as_ref()
+            .ok_or(AppendError::Damage)?
+            .snapshot_rebase(input, range, role, basis, remaining)
+            .map(Some)
+            .map_err(coordinator_error)
+    }
+    pub(super) fn complete_rebase(
+        &mut self,
+        root: crate::coordinator::owner::SnapshotRebased,
+        encoded: &EncodedCheckpoint,
+        ctx: &ShardContext,
+    ) -> Result<(), AppendError> {
+        if encoded
+            .staging_peak()
+            .checked_add(root.staging_bytes())
+            .is_none_or(|peak| peak > ctx.config().raw().limits.snapshot_staging_bytes)
+        {
+            return Err(AppendError::Pressure);
+        }
+        self.rebased = Some(root);
+        Ok(())
+    }
     fn check_source(&self, core: &Core) -> Result<(), AppendError> {
         let row = core
             .partition
@@ -350,7 +413,7 @@ fn check_inventory(core: &Core, previous: Manifest) -> Result<(), AppendError> {
     Ok(())
 }
 impl CapturePreparation {
-    pub(super) fn begin(self, core: &Core) -> Result<ActiveCapture, AppendError> {
+    pub(super) async fn begin(self, core: &mut Core) -> Result<ActiveCapture, AppendError> {
         let boundary = core.checkpoint_boundary()?;
         check_inventory(core, self.reservation.previous)?;
         let key = core.partition.committed.source;
@@ -360,6 +423,52 @@ impl CapturePreparation {
             self.writer
                 .filter(|p| p.key == key)
                 .ok_or(AppendError::Invalid)?
+        };
+        let disposal_lane = if core.coordinator.is_some() {
+            let old = self.reservation.previous.checkpoint.generation;
+            let mut name = *b"checkpoint-0000000000000000";
+            name[11..].copy_from_slice(&hex_u64(old));
+            let checkpoint = internal_reclaim::Unclaimed::prepare(
+                core.partition.owner().context(),
+                &core.io,
+                core.partition.directory(),
+                std::str::from_utf8(&name).expect("ASCII generation"),
+                &core.partition.checkpoint,
+            )?;
+            let source = if boundary.replacement_start != 0 {
+                let generation = core
+                    .partition
+                    .inventory
+                    .metadata_at(0)
+                    .ok_or(AppendError::Damage)?
+                    .generation;
+                let key = core
+                    .partition
+                    .inventory
+                    .key_for_generation(generation)
+                    .ok_or(AppendError::Damage)?;
+                core.partition.open_source(&core.io, key).await?;
+                let mut name = *b"segment-0000000000000000.log";
+                name[8..24].copy_from_slice(&hex_u64(generation));
+                let stored = core
+                    .partition
+                    .inventory
+                    .row(key)
+                    .and_then(|row| row.exclusion_file())
+                    .ok_or(AppendError::Damage)?;
+                Some(internal_reclaim::Unclaimed::prepare(
+                    core.partition.owner().context(),
+                    &core.io,
+                    core.partition.directory(),
+                    std::str::from_utf8(&name).expect("ASCII generation"),
+                    stored,
+                )?)
+            } else {
+                None
+            };
+            Some(internal_reclaim::Lane::new(checkpoint, source)?)
+        } else {
+            None
         };
         let producer = core
             .producers
@@ -371,6 +480,11 @@ impl CapturePreparation {
             .map_err(|(_, e)| AppendError::Reducer(e))?;
         let context = CaptureContext {
             reservation: None,
+            replacement_inventory: None,
+            rebased: None,
+            rebase_basis: None,
+            disposal_lane,
+            prefix_cut: self.prefix_cut,
             boundary,
             source_key: source.key,
             _source: source.file,
@@ -378,7 +492,14 @@ impl CapturePreparation {
             _credit: self.credit,
         };
         context.check_source(core)?;
+        let coordinator = core
+            .coordinator
+            .as_ref()
+            .map(|owner| owner.snapshot_capture(boundary.c - 1))
+            .transpose()
+            .map_err(coordinator_error)?;
         Ok(ActiveCapture {
+            coordinator,
             reservation: self.reservation,
             boundary,
             staging: self.staging,
@@ -411,6 +532,22 @@ impl ActiveCapture {
                 .step(&core.epochs, self.staging.epochs_mut(), 64)?;
             return Ok(false);
         }
+        if let Some(capture) = self.coordinator.as_mut() {
+            if capture
+                .step(core.partition.owner().context())
+                .map_err(coordinator_error)?
+            {
+                let capture = self.coordinator.take().unwrap();
+                let (bytes, basis) = capture.finish_with_basis().map_err(coordinator_error)?;
+                let ctx = core.partition.owner().context();
+                let input = bytes
+                    .try_share(ctx.memory().pool(Pool::Checkpoint))
+                    .map_err(|_| AppendError::Pressure)?;
+                self.context.rebase_basis = Some(basis);
+                self.staging.set_coordinator(input);
+            }
+            return Ok(false);
+        }
         if !self.inventory_done {
             let count = self.reservation.previous.inventory.count as usize;
             let output = self.staging.inventory_mut();
@@ -436,7 +573,10 @@ impl ActiveCapture {
         }
         Ok(self.inventory_done)
     }
-    pub(super) fn dispatch(self, core: &Core) -> Result<(CpuReceipt, CaptureContext), AppendError> {
+    pub(super) fn dispatch(
+        mut self,
+        core: &Core,
+    ) -> Result<(CpuReceipt, CaptureContext), AppendError> {
         check_inventory(core, self.reservation.previous)?;
         self.context.check_source(core)?;
         if !self.producer_done || !self.epoch_done || !self.inventory_done {
@@ -455,6 +595,12 @@ impl ActiveCapture {
         {
             return Err(AppendError::Damage);
         }
+        if core.coordinator.is_some() {
+            self.staging.set_internal_replacement(
+                self.boundary.replacement_start,
+                self.boundary.replacement_l,
+            );
+        }
         let (cp, state) = self
             .reservation
             .metadata(self.boundary, core.partition.owner().identity());
@@ -462,7 +608,10 @@ impl ActiveCapture {
         let input = self
             .staging
             .into_input(ctx, cp, state, self.scope, producer.retries)
-            .map_err(|(_, _, e)| AppendError::Cpu(e))?;
+            .map_err(|(_, _, e)| match e {
+                crate::cpu::CpuFailure::Pressure => AppendError::Pressure,
+                e => AppendError::Cpu(e),
+            })?;
         let receipt = ctx
             .cpu()
             .submit(ctx, CpuWork::Checkpoint { input })
@@ -540,15 +689,14 @@ pub(super) struct CaptureBoundary {
     pub(super) c: i64,
     pub(super) source: SourcePosition,
     pub(super) broker_time: i64,
+    pub(super) replacement_start: usize,
+    pub(super) replacement_l: i64,
 }
 impl Core {
     pub(super) fn prepare_checkpoint_capture(
         &self,
         operation: [u8; 16],
     ) -> Result<CapturePreparation, AppendError> {
-        if self.coordinator.is_some() {
-            return Err(AppendError::Invalid);
-        }
         let reservation = self.reserve_checkpoint(operation)?;
         let ctx = self.partition.owner().context();
         if ctx.config().raw().limits.cooperative_bytes < 65536
@@ -572,12 +720,23 @@ impl Core {
             ))
             .map_err(|_| AppendError::Pressure)?;
         let scope = self.partition.owner().admit_storage(0)?;
-        let staging = CheckpointStaging::prepare(
+        let mut staging = CheckpointStaging::prepare(
             ctx,
             self.producers.capture_row_capacity(),
             self.epochs.len(),
             reservation.previous.inventory.count as usize,
         )?;
+        let prefix_cut = if self.coordinator.is_some() {
+            Some(
+                super::super::segment_inventory::PrefixCut::prepare(ctx, &self.partition.inventory)
+                    .map_err(|_| AppendError::Pressure)?,
+            )
+        } else {
+            None
+        };
+        staging.set_capture_overhead(
+            credit.charge().bytes + prefix_cut.as_ref().map_or(0, |cut| cut.backing_charge()),
+        );
         let producer = self.producers.preclaim_committed_capture()?;
         let epoch = self.epochs.preclaim_committed_capture()?;
         check_inventory(self, reservation.previous)?;
@@ -597,6 +756,7 @@ impl Core {
             writer,
             snapshot,
             credit,
+            prefix_cut,
         })
     }
     pub(super) fn reserve_checkpoint(
@@ -637,7 +797,34 @@ impl Core {
         {
             return Err(AppendError::Damage);
         }
+        let mut replacement_start = 0;
+        let mut replacement_l = self.frontiers.l;
+        if self.coordinator.is_some() {
+            replacement_start = self
+                .partition
+                .inventory
+                .lower_generation_index(self.partition.committed.source.generation())
+                .min(1);
+            if replacement_start > 0 {
+                let previous = self
+                    .partition
+                    .inventory
+                    .metadata_at(replacement_start - 1)
+                    .ok_or(AppendError::Damage)?;
+                if previous.status != 3 || previous.terminal_c > self.frontiers.c {
+                    return Err(AppendError::Damage);
+                }
+            }
+            let row = self
+                .partition
+                .inventory
+                .metadata_at(replacement_start)
+                .ok_or(AppendError::Damage)?;
+            replacement_l = row.base.max(self.frontiers.l);
+        }
         Ok(CaptureBoundary {
+            replacement_start,
+            replacement_l,
             l: self.frontiers.l,
             c: self.frontiers.c,
             source: SourcePosition {
@@ -673,6 +860,22 @@ impl Core {
         if encoded.checkpoint_metadata() != cp || encoded.state_metadata() != state {
             return Err(AppendError::Invalid);
         }
+        let selection = if self.coordinator.is_some() {
+            Some((boundary.replacement_start, boundary.replacement_l))
+        } else {
+            None
+        };
+        if encoded.replacement_selection() != selection {
+            return Err(AppendError::Invalid);
+        }
+        if let Some(summary) = encoded.replacement_inventory()
+            && (summary.count as usize
+                != self.partition.inventory.len() - boundary.replacement_start
+                || summary.structural_version != reservation.final_structural_version)
+        {
+            return Err(AppendError::Invalid);
+        }
+        context.replacement_inventory = encoded.replacement_inventory();
         let (buffers, hashes, _, _) = encoded.into_parts();
         if self.manifest != reservation.previous
             || boundary.l != self.frontiers.l
@@ -788,9 +991,30 @@ impl Core {
             )
             .map_err(|_| AppendError::Pressure)?;
         let output = self.io.precharge_owned()?;
-        // The single current-state observer is the last fallible claim: unlike
-        // unused prospective FileCores, its claim must survive a valid retry.
-        outcome.chain.closes[0] = Some(self.partition.state.file().observe_close()?);
+        // Reserve every observer reference before ANY unique observer claim.
+        let state_identity = self.partition.state.file().identity()?;
+        let state_observer = self.partition.state.file().prepare_close_observation()?;
+        if !state_observer.available()
+            || outcome
+                ._capture
+                .disposal_lane
+                .as_ref()
+                .is_some_and(|lane| !lane.available() || !lane.distinct_from(&state_identity))
+        {
+            return Err(AppendError::Damage);
+        }
+        // There is no yield or allocation between checking and claiming controls.
+        if let Some(lane) = outcome._capture.disposal_lane.as_mut()
+            && lane.claim_all().is_err()
+        {
+            outcome.chain.failure = Some(AppendError::Offline);
+        }
+        if outcome.chain.failure.is_none() {
+            match state_observer.claim() {
+                Ok(observer) => outcome.chain.closes[0] = Some(observer),
+                Err((_reservation, _error)) => outcome.chain.failure = Some(AppendError::Offline),
+            }
+        }
         let work = publish(ctx, plans, pending, outcome);
         Ok(PublicationPlan {
             io: self.io.clone(),
@@ -801,11 +1025,22 @@ impl Core {
     }
 
     #[allow(clippy::result_large_err)]
-    pub(super) fn install_checkpoint(
+    pub(super) async fn install_checkpoint(
         &mut self,
         mut outcome: PublicationOutcome,
     ) -> Result<(CommittedCheckpoint, Retirement), (PublicationOutcome, AppendError)> {
         let validate = (|| {
+            if let Some(owner) = self.coordinator.as_ref() {
+                let root = outcome
+                    ._capture
+                    .rebased
+                    .as_ref()
+                    .ok_or(AppendError::Damage)?;
+                if !owner.matches_rebased(root, outcome.boundary.c) {
+                    return Err(AppendError::Damage);
+                }
+            }
+
             self.partition.owner().verify_storage_accepted()?;
             outcome
                 .chain
@@ -829,6 +1064,14 @@ impl Core {
             }
             check_inventory(self, outcome.reservation.previous)?;
             outcome._capture.check_source(self)?;
+            if let Some(cut) = outcome._capture.prefix_cut.as_ref() {
+                cut.validate(
+                    &self.partition.inventory,
+                    outcome.boundary.replacement_start,
+                    outcome._capture.source_key,
+                )
+                .map_err(|_| AppendError::Damage)?;
+            }
             for index in 0..3 {
                 let file = outcome.chain.files[index]
                     .as_ref()
@@ -850,6 +1093,33 @@ impl Core {
         if let Err(error) = validate {
             return Err((outcome, error));
         }
+        let excluded_key = if outcome.boundary.replacement_start == 1 {
+            let generation = self
+                .partition
+                .inventory
+                .metadata_at(0)
+                .expect("validated source cut")
+                .generation;
+            Some(
+                self.partition
+                    .inventory
+                    .key_for_generation(generation)
+                    .expect("validated source key"),
+            )
+        } else {
+            None
+        };
+        let excluded = if let Some(cut) = outcome._capture.prefix_cut.take() {
+            Some(
+                cut.install(
+                    &mut self.partition.inventory,
+                    outcome.boundary.replacement_start,
+                )
+                .await,
+            )
+        } else {
+            None
+        };
         let checkpoint = CheckpointReference {
             generation: outcome.reservation.generation,
             c: outcome.boundary.c,
@@ -864,11 +1134,16 @@ impl Core {
                 outcome.chain.physical[1].take().expect("validated"),
             ),
         );
-        let (old_checkpoint, old_checkpoint_disk) = old_checkpoint.into_parts();
-        self.checkpoints.files.push(RetainedCheckpoint {
-            _file: old_checkpoint,
-            _disk: old_checkpoint_disk,
-        });
+        let internal_checkpoint = if self.coordinator.is_some() {
+            Some(old_checkpoint)
+        } else {
+            let (old_checkpoint, old_checkpoint_disk) = old_checkpoint.into_parts();
+            self.checkpoints.files.push(RetainedCheckpoint {
+                _file: old_checkpoint,
+                _disk: old_checkpoint_disk,
+            });
+            None
+        };
         let old_state = std::mem::replace(
             &mut self.partition.state,
             super::super::segment_inventory::StoredFile::bound(
@@ -882,20 +1157,51 @@ impl Core {
             revision: outcome.reservation.final_revision,
             checkpoint_revision: outcome.reservation.checkpoint_revision,
             high_water: outcome.reservation.generation,
-            inventory: InventoryCaptureSummary {
-                structural_version: outcome.reservation.final_structural_version,
-                ..self.manifest.inventory
-            },
+            inventory: outcome
+                ._capture
+                .replacement_inventory
+                .unwrap_or(InventoryCaptureSummary {
+                    structural_version: outcome.reservation.final_structural_version,
+                    ..self.manifest.inventory
+                }),
             checkpoint,
             checkpoint_source: outcome.boundary.source,
             hash: outcome.chain.hashes[2],
             ..self.manifest
         };
+        if self.coordinator.is_some() {
+            let mut prune = match self
+                .epochs
+                .begin_prune(outcome.boundary.replacement_l, self.frontiers.c)
+            {
+                Ok(prune) => prune,
+                Err(error) => return Err((outcome, AppendError::Reducer(error))),
+            };
+            loop {
+                match prune.step(64) {
+                    Ok(true) => break,
+                    Ok(false) => super::super::source_replay::turn().await,
+                    Err(error) => return Err((outcome, AppendError::Reducer(error))),
+                }
+            }
+            self.frontiers.l = outcome.boundary.replacement_l;
+        }
+        if let Some(owner) = self.coordinator.as_mut() {
+            let rebased = outcome
+                ._capture
+                .rebased
+                .take()
+                .expect("validated prebuilt root");
+            if let Err((rebased, error)) = owner.install_rebased(rebased, outcome.boundary.c) {
+                outcome._capture.rebased = Some(rebased);
+                return Err((outcome, coordinator_error(error)));
+            }
+        }
         let committed = CommittedCheckpoint {
             generation: checkpoint.generation,
             state_revision: self.manifest.revision,
             checkpoint_revision: self.manifest.checkpoint_revision,
-            l: outcome.boundary.l,
+            l: outcome.boundary.replacement_l,
             c: checkpoint.c,
             source: outcome.boundary.source,
             checkpoint_sha256: checkpoint.sha256,
@@ -915,6 +1221,11 @@ impl Core {
         Ok((
             committed,
             Retirement {
+                old_checkpoint: internal_checkpoint,
+                excluded_key,
+                excluded,
+                removal: None,
+                pending_preparation: None,
                 state: super::metadata_chain::StateRetirement {
                     closes: closes.map(Some),
                     physical: [Some(old_state_disk), Some(burn_disk)],
@@ -929,12 +1240,94 @@ impl Core {
 }
 
 pub(super) struct Retirement {
+    excluded_key: Option<SegmentKey>,
+    old_checkpoint: Option<super::super::segment_inventory::StoredFile>,
+    excluded: Option<super::super::segment_inventory::ExcludedSources>,
+    removal: Option<internal_reclaim::Removal>,
+    pending_preparation: Option<internal_reclaim::Preparation>,
     state: super::metadata_chain::StateRetirement,
     _outcome: PublicationOutcome,
 }
 impl Retirement {
-    pub(super) fn poll(&mut self, cx: &mut Context<'_>) -> Poll<Result<(), AppendError>> {
-        self.state.poll(cx)
+    /// Exact inventory nonce/immutable slot/generation responsibility now owned
+    /// by this accepted removal lane, including every read-flight alias.
+    pub(super) fn excludes(&self, key: SegmentKey) -> bool {
+        self.excluded_key == Some(key)
+    }
+    pub(super) fn needs_prepare(&self) -> bool {
+        self.removal.is_none()
+            && (self.old_checkpoint.is_some()
+                || self
+                    .excluded
+                    .as_ref()
+                    .is_some_and(|sources| !sources.is_empty()))
+    }
+    pub(super) fn prepare_next(&mut self, core: &Core) -> Result<(), AppendError> {
+        if self.removal.is_some() {
+            return Err(AppendError::Invalid);
+        }
+        let index = usize::from(self.old_checkpoint.is_none());
+        if index == 1 {
+            let generation = self
+                .excluded
+                .as_ref()
+                .and_then(|sources| sources.next_generation())
+                .ok_or(AppendError::Damage)?;
+            if generation >= core.partition.checkpoint_source.generation() {
+                return Err(AppendError::Damage);
+            }
+        }
+        let preparation = self
+            ._outcome
+            ._capture
+            .disposal_lane
+            .as_mut()
+            .and_then(|lane| lane.take(index))
+            .ok_or(AppendError::Damage)?;
+        let stored = self
+            .old_checkpoint
+            .take()
+            .or_else(|| self.excluded.as_mut()?.take_next())
+            .ok_or(AppendError::Damage)?;
+        match preparation.bind_after_exclusion(stored) {
+            Ok(removal) => self.removal = Some(removal),
+            Err((preparation, stored, error)) => {
+                self.pending_preparation = Some(preparation);
+                self.old_checkpoint = Some(stored);
+                return Err(error);
+            }
+        }
+        Ok(())
+    }
+    pub(super) fn poll(
+        &mut self,
+        ctx: &ShardContext,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<(), AppendError>> {
+        // Displaced metadata has independent namespace/close witnesses. A read
+        // pin on an excluded source must not prevent its bounded retirement.
+        let state = self.state.poll(cx);
+        #[cfg(test)]
+        if matches!(state, Poll::Ready(Ok(()))) {
+            FIXTURE_STATE_RETIRED.with(|value| value.set(true));
+        }
+        if let Poll::Ready(Err(error)) = state {
+            return Poll::Ready(Err(error));
+        }
+        if let Some(removal) = self.removal.as_mut() {
+            match removal.poll(ctx, cx) {
+                Poll::Pending => return Poll::Pending,
+                Poll::Ready(Err(error)) => return Poll::Ready(Err(error)),
+                Poll::Ready(Ok(())) => {
+                    self.removal.take();
+                }
+            }
+        }
+        if self.needs_prepare() {
+            cx.waker().wake_by_ref();
+            return Poll::Pending;
+        }
+        state
     }
 }
 
@@ -950,6 +1343,14 @@ async fn publish(
         chain,
         _capture,
     } = outcome;
+    if chain.failure.is_some() {
+        return PublicationOutcome {
+            reservation,
+            boundary,
+            chain,
+            _capture,
+        };
+    }
     let expectation = super::metadata_chain::Stage0Expectation::Checkpoint {
         generation: reservation.generation,
         burn_hash: chain.hashes[0],
@@ -993,3 +1394,158 @@ mod panic_tests;
 
 #[cfg(test)]
 mod crash_tests;
+
+pub(super) fn coordinator_error(error: crate::codec::CodecError) -> AppendError {
+    match error {
+        crate::codec::CodecError::Pressure => AppendError::Pressure,
+        _ => AppendError::Invalid,
+    }
+}
+
+/// Opaque prepared disposal admitted only through qualified canonical recovery.
+pub(in crate::storage) struct RecoveryPreparation {
+    preparation: internal_reclaim::Preparation,
+}
+pub(in crate::storage) struct RecoveryDisposal {
+    removal: internal_reclaim::Removal,
+}
+impl RecoveryPreparation {
+    #[allow(clippy::result_large_err)]
+    pub(in crate::storage) fn bind(
+        self,
+        stored: super::super::segment_inventory::StoredFile,
+    ) -> Result<
+        RecoveryDisposal,
+        (
+            Self,
+            super::super::segment_inventory::StoredFile,
+            AppendError,
+        ),
+    > {
+        self.preparation
+            .bind_after_exclusion(stored)
+            .map(|removal| RecoveryDisposal { removal })
+            .map_err(|(preparation, stored, error)| (Self { preparation }, stored, error))
+    }
+}
+impl RecoveryDisposal {
+    pub(in crate::storage) fn poll(
+        &mut self,
+        ctx: &ShardContext,
+        cx: &mut Context<'_>,
+    ) -> Poll<Result<(), AppendError>> {
+        self.removal.poll(ctx, cx)
+    }
+}
+/// Read-only snapshot qualification is insufficient: the recovery module mints
+/// this opaque authority only after exact source/seal replay AND Stable sync.
+pub(in crate::storage) async fn prepare_recovery_disposal(
+    authority: &super::super::recovery::InternalCleanupAuthority,
+    owner: &super::super::PartitionOwner,
+    io: &Rc<IoAdapter>,
+    directory: &crate::io::publication::DirectoryHandle,
+    snapshots: (
+        &super::super::snapshot_inspection::QualifiedSnapshot,
+        &super::super::snapshot_inspection::QualifiedSnapshot,
+    ),
+    name: &str,
+    stored: &super::super::segment_inventory::StoredFile,
+) -> Result<Option<RecoveryPreparation>, AppendError> {
+    let (state, checkpoint) = snapshots;
+    if !recovery_artifact_excluded(authority, owner, state, checkpoint, name)? {
+        return Ok(None);
+    }
+    let unclaimed =
+        internal_reclaim::Unclaimed::prepare(owner.context(), io, directory, name, stored)?;
+    if !unclaimed.available() {
+        return Err(AppendError::Damage);
+    }
+    let preparation = unclaimed.claim().map_err(|(_unclaimed, error)| error)?;
+    Ok(Some(RecoveryPreparation { preparation }))
+}
+
+/// Eligibility is checked before reopening an artifact and repeated before
+/// claiming its unique close observation. Unreferenced alone is insufficient.
+pub(in crate::storage) fn recovery_artifact_excluded(
+    authority: &super::super::recovery::InternalCleanupAuthority,
+    owner: &super::super::PartitionOwner,
+    state: &super::super::snapshot_inspection::QualifiedSnapshot,
+    checkpoint: &super::super::snapshot_inspection::QualifiedSnapshot,
+    name: &str,
+) -> Result<bool, AppendError> {
+    use crate::codec::state::{ArrayItem, Limits, RecordKind, RecordRef, ValueRef};
+    if !authority.validate(owner, state, checkpoint) || owner.coordinator_role()?.is_none() {
+        return Err(AppendError::Damage);
+    }
+    let record = RecordRef::payload(RecordKind::PartitionState, &state.bytes()[112..]);
+    let limits = Limits {
+        bytes: state.bytes().len(),
+        ..Limits::default()
+    };
+    let ValueRef::U64(high) = record.field(1, limits).map_err(coordinator_error)? else {
+        return Err(AppendError::Damage);
+    };
+    let ValueRef::CheckpointReference(reference) =
+        record.field(5, limits).map_err(coordinator_error)?
+    else {
+        return Err(AppendError::Damage);
+    };
+    if reference.sha256 != checkpoint.sha256() {
+        return Err(AppendError::Damage);
+    }
+    let generation = if name.len() == 27 && name.starts_with("checkpoint-") {
+        let Ok(generation) = u64::from_str_radix(&name[11..], 16) else {
+            return Ok(false);
+        };
+        if generation == 0 || generation > high || generation == reference.generation {
+            return Ok(false);
+        }
+        generation
+    } else if name.len() == 28 && name.starts_with("segment-") && name.ends_with(".log") {
+        let Ok(generation) = u64::from_str_radix(&name[8..24], 16) else {
+            return Ok(false);
+        };
+        let ValueRef::Array(inventory) = record.field(4, limits).map_err(coordinator_error)? else {
+            return Err(AppendError::Damage);
+        };
+        let Some(Ok(ArrayItem::Inventory(first))) = inventory.iter().next() else {
+            return Err(AppendError::Damage);
+        };
+        // Only the durable excluded prefix, never an omitted successor guess.
+        if generation == 0 || generation >= first.generation || generation > high {
+            return Ok(false);
+        }
+        generation
+    } else {
+        return Ok(false);
+    };
+    let _ = generation;
+    Ok(true)
+}
+
+#[cfg(test)]
+pub(super) fn fixture_reclaim_failure(code: u8) {
+    internal_reclaim::fixture_failure(code);
+}
+#[cfg(test)]
+pub(super) fn fixture_reclaim_progress()
+-> (u8, Option<(u8, crate::io::publication::UnlinkStage, i32)>) {
+    internal_reclaim::fixture_progress()
+}
+#[cfg(test)]
+pub(super) fn fixture_reclaim_reset() {
+    FIXTURE_STATE_RETIRED.with(|value| value.set(false));
+    internal_reclaim::fixture_reset();
+}
+
+#[cfg(test)]
+pub(super) fn fixture_reclaim_source_bytes() -> u64 {
+    internal_reclaim::fixture_source_bytes()
+}
+
+#[cfg(test)]
+thread_local! { static FIXTURE_STATE_RETIRED: std::cell::Cell<bool> = const { std::cell::Cell::new(false) }; }
+#[cfg(test)]
+pub(super) fn fixture_state_retired() -> bool {
+    FIXTURE_STATE_RETIRED.with(|value| value.get())
+}

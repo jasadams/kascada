@@ -1,0 +1,9 @@
+{
+  "pid": 1479733,
+  "driver": "native",
+  "case": "storage::append::coordinator_snapshot_tests::internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view",
+  "external_timeout": true,
+  "deadline_seconds": 60,
+  "signal_sent": 15,
+  "reason": "parent-authorized known held-read await hang; runner default300 overridden"
+}

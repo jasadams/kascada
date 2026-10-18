@@ -1,0 +1,5 @@
+
+running 1 test
+test storage::append::history_tests::segment_history_exact_five_complete_receipts_after_eviction_and_recovery_both_codecs ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 1.62s

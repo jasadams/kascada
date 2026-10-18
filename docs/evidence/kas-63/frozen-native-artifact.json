@@ -1,0 +1,12 @@
+{
+  "artifact": "/home/jason/.cache/kascada-kas63-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+  "sha256": "def0198db6e96f5f4ba2fb7508bcda5792f7a177ca597d48efdbc4e65d00b8fd",
+  "all_589_source_vendor_paths_unchanged": true,
+  "source_partial_sha256": "4b68b9f02a1518b40a13f05cbc524d131ea9eec1bdc9a0c169db14223fe69044",
+  "vendor_sha256": "f113d2f495dc00e617cf2cbebf370e08049f655137fcf31ff0171746d144219f",
+  "complete_provenance": "frozen-complete-provenance.json",
+  "built_by": "frozen-native-relocated-inventory.log",
+  "compile_exit": 0,
+  "compile_elapsed": "1m22s",
+  "relocation": "Root exclusive-guard relocation own unused target; original tmpfs Native attempt exited101 os122 before runtime. Source/profile/toolchain/stack/quota unchanged."
+}

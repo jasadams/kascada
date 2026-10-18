@@ -142,6 +142,86 @@ impl OwnedBuffer {
         }
     }
 }
+/// Paid byte allocation which cannot expose a slice until every byte has been
+/// initialized. Cancellation deallocates without reading uninitialized bytes.
+pub(crate) struct BufferInitialization {
+    pointer: NonNull<u8>,
+    capacity: usize,
+    initialized: usize,
+    credit: Option<Lease>,
+}
+impl BufferInitialization {
+    pub(crate) fn prepare(budget: &Budget, capacity: usize) -> Result<Self, BufferError> {
+        let credit = budget.try_reserve(OwnedBuffer::charge(capacity)?)?;
+        let pointer = if capacity == 0 {
+            NonNull::dangling()
+        } else {
+            let layout = Layout::array::<u8>(capacity).map_err(|_| BufferError::InvalidLayout)?;
+            // SAFETY: exact nonzero layout and credit precede allocation. No
+            // reference or slice is formed until bounded initialization finishes.
+            NonNull::new(unsafe { alloc(layout) }).ok_or(BufferError::AllocationFailed)?
+        };
+        Ok(Self {
+            pointer,
+            capacity,
+            initialized: 0,
+            credit: Some(credit),
+        })
+    }
+    pub(crate) fn capacity(&self) -> usize {
+        self.capacity
+    }
+    #[cfg(test)]
+    pub(crate) fn allocation_address(&self) -> usize {
+        self.pointer.as_ptr() as usize
+    }
+    pub(crate) fn initialized(&self) -> usize {
+        self.initialized
+    }
+    pub(crate) fn step(&mut self, maximum: usize) -> bool {
+        let end = self.initialized.saturating_add(maximum).min(self.capacity);
+        // SAFETY: this is the uniquely owned allocated range; write_bytes does
+        // not read its previous contents and never exceeds the allocation.
+        unsafe {
+            self.pointer
+                .as_ptr()
+                .add(self.initialized)
+                .write_bytes(0, end - self.initialized);
+        }
+        self.initialized = end;
+        end == self.capacity
+    }
+    pub(crate) fn finish(mut self) -> Result<OwnedBuffer, Self> {
+        if self.initialized != self.capacity {
+            return Err(self);
+        }
+        let output = OwnedBuffer {
+            pointer: self.pointer,
+            capacity: self.capacity,
+            _lease: self.credit.take().unwrap(),
+        };
+        self.capacity = 0;
+        Ok(output)
+    }
+}
+// SAFETY: exclusive ownership transfers the allocation; no uninitialized slice
+// is exposed. Shared access cannot mutate or read allocation contents.
+unsafe impl Send for BufferInitialization {}
+unsafe impl Sync for BufferInitialization {}
+impl Drop for BufferInitialization {
+    fn drop(&mut self) {
+        if self.capacity != 0 {
+            // SAFETY: same exact nonzero layout, unique owner, no reads required.
+            unsafe {
+                dealloc(
+                    self.pointer.as_ptr(),
+                    Layout::array::<u8>(self.capacity).unwrap(),
+                );
+            }
+        }
+    }
+}
+
 impl fmt::Debug for OwnedBuffer {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         f.debug_struct("OwnedBuffer")
@@ -171,8 +251,17 @@ pub struct SharedBuffer {
     reference: Lease,
 }
 impl SharedBuffer {
-    fn reference_charge() -> Capacity {
+    pub(crate) fn reference_charge() -> Capacity {
         Capacity::new(size_of::<Self>() as u64, 0)
+    }
+    pub(crate) fn retained_charge(&self) -> Capacity {
+        let backing = self.inner.as_ref().expect("live shared buffer");
+        Capacity::new(
+            backing.buffer._lease.charge().bytes
+                + backing._control.charge().bytes
+                + self.reference.charge().bytes,
+            1,
+        )
     }
     pub fn try_clone(&self) -> Result<Self, BufferError> {
         let reference = self
@@ -395,5 +484,48 @@ mod shared_tests {
         drop((another, shared, alias));
         assert_eq!(references.used(), Capacity::ZERO);
         assert_eq!(allocation.used(), Capacity::ZERO);
+    }
+}
+
+#[cfg(test)]
+mod initialization_tests {
+    use super::*;
+    #[test]
+    fn partial_initialization_cannot_escape_and_cancel_refunds_exact_allocation() {
+        let budget = Budget::new(Capacity::new(200_000, 1));
+        let mut init = BufferInitialization::prepare(&budget, 131_073).unwrap();
+        let used = budget.used();
+        assert_eq!(init.initialized(), 0);
+        assert!(!init.step(65_536));
+        assert_eq!(init.initialized(), 65_536);
+        let mut init = match init.finish() {
+            Err(init) => init,
+            Ok(_) => panic!("partial bytes escaped"),
+        };
+        assert_eq!(budget.used(), used);
+        assert!(!init.step(65_536));
+        assert_eq!(init.initialized(), 131_072);
+        drop(init);
+        assert_eq!(budget.used(), Capacity::ZERO);
+        let mut init = BufferInitialization::prepare(&budget, 131_073).unwrap();
+        assert!(!init.step(65_536));
+        assert!(!init.step(65_536));
+        assert!(init.step(65_536));
+        let buffer = init
+            .finish()
+            .unwrap_or_else(|_| panic!("complete initialization"));
+        assert_eq!(budget.used(), used);
+        assert!(buffer.as_slice().iter().all(|byte| *byte == 0));
+        drop(buffer);
+        assert_eq!(budget.used(), Capacity::ZERO);
+    }
+    #[test]
+    fn initialization_pressure_does_not_spend_or_allocate() {
+        let budget = Budget::new(Capacity::new(100, 1));
+        assert!(matches!(
+            BufferInitialization::prepare(&budget, 131_073),
+            Err(BufferError::Reservation(_))
+        ));
+        assert_eq!(budget.used(), Capacity::ZERO);
     }
 }

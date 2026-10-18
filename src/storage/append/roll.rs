@@ -159,10 +159,12 @@ impl Core {
         &self,
         operation: [u8; 16],
     ) -> Result<RollCapturePreparation, AppendError> {
-        if self.coordinator.is_some() {
-            return Err(AppendError::Invalid);
-        }
         self.partition.owner().verify_storage()?;
+        if self.coordinator.is_some() && self.partition.inventory.len() >= 2 {
+            // A replacement checkpoint must retire the oldest source before
+            // another internal roll is admitted. User retention is unchanged.
+            return Err(AppendError::Pressure);
+        }
         let previous = self.manifest;
         let state = previous.roll_metadata(self.frontiers.l);
         if operation == [0; 16] || operation == state.lifecycle_operation {

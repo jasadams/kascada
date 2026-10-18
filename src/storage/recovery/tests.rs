@@ -1824,6 +1824,8 @@ mod artifacts;
 #[test]
 fn coordinator_recovery_refuses_checkpoint_anchor_without_snapshot() {
     let f = fixture("none");
+    let original_state = std::fs::read(f.0.join("partition.state")).unwrap();
+    let original_checkpoint = std::fs::read(f.0.join("checkpoint-0000000000000007")).unwrap();
     check(&f.0, 1, 7, 1, |ctx, io, root, owner, _| async move {
         owner.install_fixture_role(true, 1).map_err(error)?;
         let receipt = io.root_directory(&root).map_err(error)?;
@@ -1845,7 +1847,12 @@ fn coordinator_recovery_refuses_checkpoint_anchor_without_snapshot() {
         )
         .map_err(error)?
         .await;
-        assert!(matches!(result, Err(RecoveryError::Refused)));
+        assert!(matches!(
+            result,
+            Err(RecoveryError::Source(
+                crate::storage::source_replay::ReplayError::Damage
+            ))
+        ));
         assert_eq!(
             ctx.counts()
                 .budget(crate::resources::Count::Groups)
@@ -1853,6 +1860,20 @@ fn coordinator_recovery_refuses_checkpoint_anchor_without_snapshot() {
                 .items,
             0
         );
+        for count in [
+            crate::resources::Count::Members,
+            crate::resources::Count::Offsets,
+        ] {
+            assert_eq!(ctx.counts().budget(count).used().items, 0);
+        }
         Ok(())
     });
+    assert_eq!(
+        std::fs::read(f.0.join("partition.state")).unwrap(),
+        original_state
+    );
+    assert_eq!(
+        std::fs::read(f.0.join("checkpoint-0000000000000007")).unwrap(),
+        original_checkpoint
+    );
 }

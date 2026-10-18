@@ -1,0 +1,5 @@
+
+running 1 test
+test disk::retirement_tests::legacy_confirmed_refund_and_conservative_drop_each_retire_once ... ok
+
+test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

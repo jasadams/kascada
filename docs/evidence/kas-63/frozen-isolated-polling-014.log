@@ -1,0 +1,6 @@
+
+running 1 test
+test storage::append::coordinator_snapshot_tests::internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view ...
+thread 'storage::append::coordinator_snapshot_tests::internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view' (1497271) panicked at src/storage/creation.rs:931:39:
+called `Result::unwrap()` on an `Err` value: WorkerError("drain deadline expired; worker handles remain owned")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
