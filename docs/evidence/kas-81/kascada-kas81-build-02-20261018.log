@@ -1,0 +1,8 @@
+Rust build queue: waiting for the machine build slot. [job 94ff0087be39]
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018)
+    Finished `dev` profile [unoptimized + debuginfo] target(s) in 19.86s
+SOURCE_MANIFEST 480 f86025493b1c973bb95e7c507254bb680cec5fb0ef9697f3dab9ff8a1e70786a
+   Compiling kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-81-durable-transaction-authority-20261018)
+    Finished `test` profile [unoptimized + debuginfo] target(s) in 1m 08s
+FMT_EXIT=0 CLIPPY_EXIT=0 BUILD_EXIT=0
+ACTUAL_EXIT=0

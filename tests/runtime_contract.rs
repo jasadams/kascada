@@ -622,7 +622,7 @@ fn every_owner_reuses_foundation_budgets_and_tracked_tasks_hold_global_credit() 
             .map_err(error)?;
             let memory: [Budget; 8] =
                 std::array::from_fn(|i| ctx.memory().pool(Pool::ALL[i]).clone());
-            let counts: [Budget; 22] =
+            let counts: [Budget; Count::ALL.len()] =
                 std::array::from_fn(|i| ctx.counts().budget(Count::ALL[i]).clone());
             tx.try_send((ctx.shard(), memory, counts)).map_err(error)?;
             ctx.stop()?.await;

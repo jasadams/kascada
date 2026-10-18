@@ -505,7 +505,11 @@ async fn produce(
             dispatch.reject(i, NoAdmission::StaleBinding);
             continue;
         };
-        if let Err(e) = dispatch.send(i, &slot.get().data) {
+        #[cfg(test)]
+        let sent = dispatch.send_witness_context(i, &slot.get().data, ctx);
+        #[cfg(not(test))]
+        let sent = dispatch.send(i, &slot.get().data);
+        if let Err(e) = sent {
             let reason = match e {
                 crate::routing::SendError::NoAdmission(reason) => reason,
                 _ => NoAdmission::StaleBinding,
@@ -529,6 +533,31 @@ async fn produce(
     for (i, outcome) in outcomes.iter().enumerate().take(request.count) {
         if results[i].0 != 0 {
             continue;
+        }
+        #[cfg(test)]
+        if matches!(
+            outcome,
+            Some(Outcome::Rejected(NoAdmission::Busy | NoAdmission::Pressure))
+                | Some(Outcome::OperationFailed(89))
+        ) && let Some(partition) = request.partitions.iter().flatten().nth(i)
+            && let Some(binding) = discovery
+                .topics
+                .iter()
+                .find(|t| t.name == partition.topic)
+                .and_then(|t| {
+                    t.routes
+                        .iter()
+                        .find(|b| b.partition.index() == partition.index)
+                })
+        {
+            crate::bootstrap::produce_routing_failure_fixture(
+                ctx,
+                binding,
+                "network-outcome89",
+                outcome,
+                None,
+                None,
+            );
         }
         results[i] = match outcome {
             Some(Outcome::Completed(offset)) => (0, i64::try_from(*offset).map_err(error)?),

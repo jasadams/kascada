@@ -125,11 +125,14 @@ impl Owner {
                         crate::protocol::coordinator::turn().await;
                         continue;
                     };
-                    let handle = entry
-                        .handle
-                        .as_ref()
-                        .ok_or(5)
-                        .and_then(|h| h.try_clone().map_err(append_error));
+                    let handle = entry.handle.as_ref().ok_or(5).and_then(|h| {
+                        let result = h.try_clone();
+                        #[cfg(test)]
+                        let result = result.inspect_err(|error| {
+                            h.witness_append_failure("handle-clone", error);
+                        });
+                        result.map_err(append_error)
+                    });
                     #[cfg(test)]
                     let validation_gate = entry.validation_gate.take();
                     let ctx = self.ctx.clone();
@@ -157,14 +160,36 @@ impl Owner {
                                     if let Some(gate) = validation_gate {
                                         gate.wait_release().await;
                                     }
-                                    let validation = handle
-                                        .validate_native(frame, range)
-                                        .map_err(|(_, _, e)| storage_error(e))?;
+                                    let validation = handle.validate_native(frame, range).map_err(
+                                        |(_, _, error)| {
+                                            #[cfg(test)]
+                                            handle.witness_failure("validation-admission", &error);
+                                            storage_error(error)
+                                        },
+                                    )?;
                                     let value =
-                                        validation.await.into_value(&ctx).map_err(|_| 56)?;
+                                        validation.await.into_value(&ctx).map_err(|_error| {
+                                            #[cfg(test)]
+                                            handle
+                                                .witness_failure("validation-completion", &_error);
+                                            56
+                                        })?;
                                     let crate::cpu::CpuValue::Native(proof) = value else {
+                                        #[cfg(test)]
+                                        match &value {
+                                            crate::cpu::CpuValue::Failed(error) => handle
+                                                .witness_failure("validation-value-Failed", error),
+                                            _ => handle.witness_failure(
+                                                "validation-value-kind",
+                                                &std::mem::discriminant(&value),
+                                            ),
+                                        }
                                         return Err(56);
                                     };
+                                    #[cfg(test)]
+                                    let proof = proof.inspect_err(|error| {
+                                        handle.witness_failure("validation-native", error);
+                                    });
                                     let proof = proof.map_err(native_error)?;
                                     if proof.summary().producer_id() >= 0 {
                                         let authority = producers.as_ref().ok_or(59)?;
@@ -179,7 +204,12 @@ impl Owner {
                                     }
                                     let appended = handle
                                         .submit(proof, binding, deadline)
-                                        .map_err(|(_, e)| append_error(e))?;
+                                        .map_err(|(_, error)| {
+                                            #[cfg(test)]
+                                            handle
+                                                .witness_append_failure("submit-admission", &error);
+                                            append_error(error)
+                                        })?;
                                     Ok::<_, i32>(appended)
                                 }
                                 .await;

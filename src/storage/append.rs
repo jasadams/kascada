@@ -923,6 +923,7 @@ impl Core<CanonicalCustody> {
         binding: Binding,
         time: i64,
         deadline: Instant,
+        transaction: Option<crate::coordinator::owner::TransactionGrant>,
     ) -> Result<AdmissionCursor, (ValidatedNative, AppendError)> {
         if let Err(e) = self.partition.owner().check_native(&proof, &binding) {
             return Err((proof, e.into()));
@@ -950,8 +951,13 @@ impl Core<CanonicalCustody> {
                 .coordinator
                 .as_ref()
                 .ok_or(AppendError::Invalid)
-                .and_then(|owner| owner.begin(&proof).map_err(coordinator_error))
-            {
+                .and_then(|owner| {
+                    match transaction {
+                        Some(grant) => owner.begin_transaction(&proof, grant),
+                        None => owner.begin(&proof),
+                    }
+                    .map_err(coordinator_error)
+                }) {
                 Ok(cursor) => Some(cursor),
                 Err(error) => return Err((proof, error)),
             }
@@ -1029,7 +1035,7 @@ impl Core<CanonicalCustody> {
         time: i64,
         deadline: Instant,
     ) -> Result<Admission, (ValidatedNative, AppendError)> {
-        let mut cursor = self.begin_admission(proof, request.clone(), time, deadline)?;
+        let mut cursor = self.begin_admission(proof, request.clone(), time, deadline, None)?;
         loop {
             match self.step_admission(cursor, 128)? {
                 AdmissionStep::Pending(c) => {

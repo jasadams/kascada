@@ -1,0 +1,53 @@
+[
+  {
+    "command": [
+      "cargo",
+      "fmt",
+      "--all",
+      "--",
+      "--check"
+    ],
+    "exit": 0,
+    "seconds": 1.9989629960618913,
+    "available_bytes": 120011702272
+  },
+  {
+    "command": [
+      "cargo",
+      "check",
+      "--locked",
+      "--all-targets",
+      "-p",
+      "kascada"
+    ],
+    "exit": 0,
+    "seconds": 17.322808426921256,
+    "available_bytes": 120011702272
+  },
+  {
+    "command": [
+      "cargo",
+      "clippy",
+      "--locked",
+      "--all-targets",
+      "--",
+      "-D",
+      "warnings"
+    ],
+    "exit": 0,
+    "seconds": 19.551253080018796,
+    "available_bytes": 120011702272
+  },
+  {
+    "command": [
+      "cargo",
+      "test",
+      "--locked",
+      "--all-targets",
+      "--no-run"
+    ],
+    "exit": 0,
+    "seconds": 68.18942054302897,
+    "available_bytes": 120017424384
+  }
+]

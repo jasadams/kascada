@@ -1,0 +1,14 @@
+{
+  "observed_utc": "2026-10-18T12:40:28.334057+00:00",
+  "available_bytes": 106327240704,
+  "reserve_bytes": 107374182400,
+  "deficit_bytes": 1046941696,
+  "approved_full_diff_sha256": "3ab2d5174bc89c88557e14898481a562b8269a2bb00fb1402e46eac648ee39f9",
+  "approved_executable_diff_sha256": "6a2c66e82b8ca1694961f0418c2512778e86cb5068027206a07e603a91069fba",
+  "manifest": "response89-witness-source-20261018.json",
+  "manifest_inputs": 480,
+  "manifest_mismatches": [],
+  "compiler_or_test_command_launched": false,
+  "status": "BLOCKED before compiler launch: fresh free bytes below unchanged reserve; no stale-artifact execution",
+  "commands_active": false
+}

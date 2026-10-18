@@ -3,7 +3,7 @@ use super::state::{Limits, RecordKind, RecordRef, ShapeValidator, ValueRef};
 use super::{CodecError as E, Reader, Result};
 
 pub const COMMAND_BYTES: usize = 1_048_576;
-pub const SNAPSHOT_ENTRIES: u32 = 65_536 + 128 + 1_024;
+pub const SNAPSHOT_ENTRIES: u32 = 65_536 + 128 + 1_024 + 64;
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum KeyRef<'a> {
     GroupGeneration(&'a [u8]),
@@ -14,6 +14,7 @@ pub enum KeyRef<'a> {
         partition: i32,
     },
     TopicFence([u8; 16]),
+    TransactionState(&'a [u8]),
 }
 fn identity(r: &mut Reader<'_>) -> Result<[u8; 16]> {
     let id = r.take(16)?.try_into().unwrap();
@@ -46,6 +47,7 @@ impl<'a> KeyRef<'a> {
                 partition: r.i32()?,
             },
             4 => Self::TopicFence(identity(&mut r)?),
+            5 => Self::TransactionState(group(&mut r, limits)?),
             _ => return Err(E::Version),
         };
         r.finish()?;
@@ -59,7 +61,14 @@ impl<'a> KeyRef<'a> {
             Self::GroupGeneration(g) | Self::GroupState(g) | Self::Offset { group: g, .. } => {
                 Some(g)
             }
-            Self::TopicFence(_) => None,
+            Self::TopicFence(_) | Self::TransactionState(_) => None,
+        }
+    }
+    /// Routing may share a bucket; semantic namespaces never share a row.
+    pub fn routing_id(self) -> Option<&'a [u8]> {
+        match self {
+            Self::TransactionState(id) => Some(id),
+            _ => self.group(),
         }
     }
     pub fn record_kind(self) -> RecordKind {
@@ -68,6 +77,7 @@ impl<'a> KeyRef<'a> {
             Self::GroupState(_) => RecordKind::GroupState,
             Self::Offset { .. } => RecordKind::OffsetValue,
             Self::TopicFence(_) => RecordKind::TopicFence,
+            Self::TransactionState(_) => RecordKind::TransactionState,
         }
     }
 }
@@ -80,6 +90,8 @@ pub enum CommandType {
     OffsetCommitVector = 4,
     OffsetExpiryVector = 5,
     TopicIncarnationFence = 6,
+    TransactionTransition = 7,
+    TransactionRetire = 8,
 }
 impl CommandType {
     pub fn entry_kind(self) -> RecordKind {
@@ -90,6 +102,8 @@ impl CommandType {
             Self::OffsetCommitVector => RecordKind::OffsetCommit,
             Self::OffsetExpiryVector => RecordKind::OffsetExpiry,
             Self::TopicIncarnationFence => RecordKind::TopicIncarnationFence,
+            Self::TransactionTransition => RecordKind::TransactionTransition,
+            Self::TransactionRetire => RecordKind::TransactionRetire,
         }
     }
 }
@@ -117,6 +131,8 @@ impl<'a> CommandRef<'a> {
             4 => CommandType::OffsetCommitVector,
             5 => CommandType::OffsetExpiryVector,
             6 => CommandType::TopicIncarnationFence,
+            7 => CommandType::TransactionTransition,
+            8 => CommandType::TransactionRetire,
             _ => return Err(E::Version),
         };
         let operation = identity(&mut r)?;
@@ -159,6 +175,10 @@ impl<'a> CommandRef<'a> {
                 KeyRef::GroupState(_),
             )
             | (CommandType::TopicIncarnationFence, KeyRef::TopicFence(_)) => Ok(()),
+            (
+                CommandType::TransactionTransition | CommandType::TransactionRetire,
+                KeyRef::TransactionState(id),
+            ) if !id.is_empty() => Ok(()),
             _ => Err(E::Semantics),
         }
     }
@@ -332,6 +352,7 @@ pub(crate) struct SnapshotScan<'a> {
     offset_count: u32,
     fence_count: u32,
     member_count: u32,
+    transaction_count: u32,
     command_offset: i64,
     limits: Limits,
 }
@@ -352,6 +373,7 @@ impl<'a> SnapshotScan<'a> {
             offset_count: 0,
             fence_count: 0,
             member_count: 0,
+            transaction_count: 0,
             command_offset: snapshot.command_offset,
             limits,
         }
@@ -359,7 +381,7 @@ impl<'a> SnapshotScan<'a> {
     pub(crate) fn step(&mut self) -> Result<ScanStep<'a>> {
         if let Some(mut p) = self.pending.take() {
             if !p.utf8_done {
-                if let Some(group) = p.key.group() {
+                if let Some(group) = p.key.routing_id() {
                     std::str::from_utf8(group).map_err(|_| E::Semantics)?;
                 }
                 p.utf8_done = true;
@@ -367,6 +389,15 @@ impl<'a> SnapshotScan<'a> {
                 return Ok(ScanStep::Pending);
             }
             match p.key {
+                KeyRef::TransactionState(id) => {
+                    if id.is_empty() {
+                        return Err(E::Identity);
+                    }
+                    self.transaction_count += 1;
+                    if self.transaction_count > 64 {
+                        return Err(E::Pressure);
+                    }
+                }
                 KeyRef::GroupGeneration(group) => {
                     if self.group_count == 64 {
                         return Err(E::Pressure);
@@ -521,7 +552,9 @@ pub fn validate_entry(
         return Err(E::Semantics);
     }
     match key {
-        KeyRef::GroupGeneration(group) | KeyRef::GroupState(group) => {
+        KeyRef::GroupGeneration(group)
+        | KeyRef::GroupState(group)
+        | KeyRef::TransactionState(group) => {
             if !matches!(entry.field(1,limits)?,ValueRef::String(g) if g==group) {
                 return Err(E::Identity);
             }
@@ -537,6 +570,7 @@ pub fn validate_entry(
         CommandType::CompletedAssignment | CommandType::TerminalGroup => Some((3, 10, 11)),
         CommandType::OffsetCommitVector => Some((5, 7, 6)),
         CommandType::OffsetExpiryVector => Some((8, 7, 8)),
+        CommandType::TransactionTransition => Some((7, 14, 15)),
         _ => None,
     };
     if let Some((field, op, time)) = nested {
@@ -592,7 +626,7 @@ impl<'a, 's> CommandValidator<'a, 's> {
     ) -> Result<Self> {
         if limits.string_bytes > 32767
             || key
-                .group()
+                .routing_id()
                 .is_some_and(|group| group.len() > limits.string_bytes)
             || command.entry_count == 0
             || command.entry_count > 65536
@@ -640,7 +674,7 @@ impl<'a, 's> CommandValidator<'a, 's> {
     }
     fn step_inner(&mut self, max_items: usize, max_bytes: usize) -> Result<super::state::Progress> {
         if !self.key_validated {
-            let bytes = if let Some(group) = self.key.group() {
+            let bytes = if let Some(group) = self.key.routing_id() {
                 std::str::from_utf8(group).map_err(|_| E::Semantics)?;
                 group.len()
             } else {

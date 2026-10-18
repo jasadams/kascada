@@ -1,0 +1,7 @@
+{
+  "approved_executable_sha256": "18a80bf4803aaf8e7055838dbe5654767456c9d72fb30d4e953349bc432e421a",
+  "formatted_executable_sha256": "ddf045101410acb8ac67bfb3502a84bc04eb6911bb20b5293d69a9c452532566",
+  "only_changed_path": "src/bootstrap/produce_tests.rs",
+  "whitespace_normalized_equal": true,
+  "patch": "--- approved/produce_tests.rs\n+++ formatted/produce_tests.rs\n@@ -544,7 +544,9 @@\n         };\n         let receipt = if truncated { TRUNCATED } else { COMPLETE };\n         bytes[length..length + receipt.len()].copy_from_slice(receipt);\n-        let _ = std::io::stderr().lock().write_all(&bytes[..length + receipt.len()]);\n+        let _ = std::io::stderr()\n+            .lock()\n+            .write_all(&bytes[..length + receipt.len()]);\n     }\n     fn retire(&self) {\n         PRODUCE_SYNC\n"
+}

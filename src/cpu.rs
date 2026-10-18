@@ -548,7 +548,7 @@ impl Job {
                     .role()
                     .map_err(|_| CodecError::Identity)?
                     .ok_or(CodecError::Identity)?;
-                if let Some(group) = key.group() {
+                if let Some(group) = key.routing_id() {
                     use sha2::Digest;
                     let hash = sha2::Sha256::digest(group);
                     if u64::from_be_bytes(hash[..8].try_into().unwrap()) % u64::from(buckets)

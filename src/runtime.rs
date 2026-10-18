@@ -300,6 +300,10 @@ impl OwnerToken {
             .close(Some(WorkerError("CPU completion waker panicked".into())));
     }
 
+    #[cfg(test)]
+    pub(crate) fn diagnostic_runtime_id(&self) -> usize {
+        Arc::as_ptr(&self.run) as usize
+    }
     pub fn shard(&self) -> usize {
         self.shard
     }

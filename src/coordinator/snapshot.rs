@@ -136,7 +136,7 @@ impl Capture {
                 }
             }
             3 => self.row += 1,
-            4 => self.row += 1,
+            4 | 5 => self.row += 1,
             _ => (),
         }
         self.entry = false;
@@ -154,7 +154,8 @@ impl Capture {
                 3 => {
                     if self.group == self.groups {
                         self.kind = 4;
-                        self.row = rows.partition_point(|r| !matches!(r, Row::Fence(_)));
+                        self.row =
+                            rows.partition_point(|r| matches!(r, Row::Group(_) | Row::Offset(_)));
                         continue;
                     }
                     let slot = self.order[self.group];
@@ -173,7 +174,11 @@ impl Capture {
                     self.group += 1;
                     self.row = self.groups;
                 }
-                4 if self.row < rows.len() => return Some((self.row, 4)),
+                4 if matches!(rows.get(self.row), Some(Row::Fence(_))) => {
+                    return Some((self.row, 4));
+                }
+                4 => self.kind = 5,
+                5 if self.row < rows.len() => return Some((self.row, 5)),
                 _ => return None,
             }
         }
@@ -328,6 +333,12 @@ fn parts<'a>(
     let row = &state.root.get().rows()[index];
     let mut suffix = [0; 20];
     match row {
+        Row::Transaction(t) => Ok((
+            [0; 16],
+            t.identity.get().id.bytes(),
+            suffix,
+            t.value.bytes(),
+        )),
         Row::Group(g) => {
             let id = g.identity.get().id.bytes();
             let mut w = FieldWriter::new(scalar);
@@ -678,6 +689,11 @@ impl Restore {
                     + LeasedArc::<Source>::reference_charge().bytes
             }
             Row::Fence(_) => LeasedArc::<Receipt>::reference_charge().bytes,
+            Row::Transaction(_) => {
+                LeasedArc::<TransactionIdentity>::reference_charge().bytes
+                    + LeasedArc::<Source>::reference_charge().bytes
+                    + LeasedArc::<Enrollment>::reference_charge().bytes
+            }
         };
         self.admit_staging(ctx, cost)?;
         let basis = self.rebase.as_ref().unwrap();
@@ -726,13 +742,29 @@ impl Restore {
                 })
             }
             Row::Fence(old) => {
-                let index = candidate[last..]
+                let end = last + candidate[last..].partition_point(|r| matches!(r, Row::Fence(_)));
+                let index = candidate[last..end]
                     .binary_search_by_key(&old.topic, |r| match r {
                         Row::Fence(f) => f.topic,
                         _ => unreachable!(),
                     })
                     .map_err(|_| CodecError::Identity)?;
                 candidate[last + index].clone_pin()?
+            }
+            Row::Transaction(old) => {
+                let start = candidate.partition_point(|r| !matches!(r, Row::Transaction(_)));
+                let original_start =
+                    original.partition_point(|r| !matches!(r, Row::Transaction(_)));
+                let row = candidate
+                    .get(start + self.reordered - original_start)
+                    .ok_or(CodecError::Identity)?;
+                let Row::Transaction(new) = row else {
+                    return Err(CodecError::Identity);
+                };
+                if old.identity.get().id.bytes() != new.identity.get().id.bytes() {
+                    return Err(CodecError::Identity);
+                }
+                row.clone_pin()?
             }
         };
         self.ordered.as_mut().unwrap().push(row)?;
@@ -807,9 +839,99 @@ impl Restore {
                 }
             }
             KeyRef::TopicFence(_) => arc_bytes::<Receipt>()?,
+            KeyRef::TransactionState(_) => {
+                arc_bytes::<TransactionIdentity>()?
+                    + 2 * LeasedArc::<Source>::reference_charge().bytes
+                    + arc_bytes::<Enrollment>()?
+            }
         };
         self.admit_staging(ctx, representation)?;
         let row = match key {
+            KeyRef::TransactionState(id) => {
+                if self.states != self.groups {
+                    return Err(CodecError::Semantics);
+                }
+                use sha2::{Digest, Sha256};
+                let hash = Sha256::digest(id);
+                if self.role.1 == 0
+                    || u64::from_be_bytes(hash[..8].try_into().unwrap()) % u64::from(self.role.1)
+                        != u64::from(self.role.0)
+                {
+                    return Err(CodecError::Identity);
+                }
+                let count = if let Some(basis) = self.rebase.as_ref() {
+                    let original = basis.before.get().rows();
+                    let start = original.partition_point(|r| !matches!(r, Row::Transaction(_)));
+                    let index = self.builder.as_ref().unwrap().transactions;
+                    let Some(Row::Transaction(old)) = original.get(start + index) else {
+                        return Err(CodecError::Identity);
+                    };
+                    if old.identity.get().id.bytes() != id {
+                        return Err(CodecError::Identity);
+                    }
+                    old.identity
+                        .get()
+                        ._count
+                        .try_clone()
+                        .map_err(|_| CodecError::Pressure)?
+                } else {
+                    let count = ctx
+                        .counts()
+                        .budget(Count::Transactions)
+                        .try_reserve(Capacity::new(0, 1))
+                        .map_err(|_| CodecError::Pressure)?;
+                    LeasedArc::try_new(ctx.memory().pool(Pool::Coordinator), count)
+                        .map_err(|_| CodecError::Pressure)?
+                };
+                let identity = LeasedArc::try_new(
+                    ctx.memory().pool(Pool::Coordinator),
+                    TransactionIdentity {
+                        id: self.slice(id)?,
+                        _count: count,
+                    },
+                )
+                .map_err(|_| CodecError::Pressure)?;
+                let count = reducer::Transaction::record(value).partitions()?.count;
+                let enrollment = if count == 0 {
+                    None
+                } else if let Some(basis) = self.rebase.as_ref() {
+                    let original = basis.before.get().rows();
+                    let start = original.partition_point(|r| !matches!(r, Row::Transaction(_)));
+                    let index = self.builder.as_ref().unwrap().transactions;
+                    let Some(Row::Transaction(old)) = original.get(start + index) else {
+                        return Err(CodecError::Identity);
+                    };
+                    old.enrollment
+                        .as_ref()
+                        .map(|e| e.try_clone().map_err(|_| CodecError::Pressure))
+                        .transpose()?
+                } else {
+                    let count = ctx
+                        .counts()
+                        .budget(Count::TransactionMembers)
+                        .try_reserve(Capacity::new(0, u64::from(count)))
+                        .map_err(|_| CodecError::Pressure)?;
+                    let field = value
+                        .fields()
+                        .find(|f| f.as_ref().is_ok_and(|f| f.id == 12))
+                        .ok_or(CodecError::MissingField)??;
+                    Some(
+                        LeasedArc::try_new(
+                            ctx.memory().pool(Pool::Coordinator),
+                            Enrollment {
+                                keys: self.slice(field.bytes)?,
+                                _count: count,
+                            },
+                        )
+                        .map_err(|_| CodecError::Pressure)?,
+                    )
+                };
+                Some(Row::Transaction(TransactionRow {
+                    identity,
+                    value: self.slice(value.field_bytes())?,
+                    enrollment,
+                }))
+            }
             KeyRef::GroupGeneration(id) => {
                 if self.groups == GROUPS || self.states != 0 {
                     return Err(CodecError::Semantics);

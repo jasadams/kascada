@@ -36,6 +36,8 @@ pub(super) struct State {
     pub pending: bool,
     pub pending_batches: Vec<(Key, Vec<u8>)>,
     pub pending_partition0_retry: bool,
+    pub witness_root: Option<(u64, u64)>,
+    witness_emitted: bool,
 }
 pub(super) struct Relay {
     pub port: u16,
@@ -220,6 +222,35 @@ fn observe(request: &[u8], response: &[u8], state: &Mutex<State>, lost: bool) {
             assert!(!lost);
             assert_eq!(base, -1);
             continue;
+        }
+        if code != 0
+            && !s.witness_emitted
+            && let Some(root) = s.witness_root
+        {
+            use sha2::{Digest, Sha256};
+            // One scalar-only host record; no payload copy or changed assertion.
+            let hash = Sha256::digest(batch);
+            let mut hex = [0u8; 64];
+            const DIGITS: &[u8; 16] = b"0123456789abcdef";
+            for (index, byte) in hash.iter().enumerate() {
+                hex[index * 2] = DIGITS[(byte >> 4) as usize];
+                hex[index * 2 + 1] = DIGITS[(byte & 15) as usize];
+            }
+            let hash = std::str::from_utf8(&hex).unwrap_or("unknown");
+            s.witness_emitted = true;
+            let mut bytes = [0u8; 1024];
+            let (formatted, length) = {
+                let mut output = std::io::Cursor::new(bytes.as_mut_slice());
+                let formatted = writeln!(
+                    output,
+                    "PRODUCE_RELAY_FAILURE parent_root={root:?} correlation={correlation} partition={partition} pid={} epoch={} sequence={} native_sha256={hash} code={code} base={base} lost_reply_phase={lost}; root association is parent-only, child authority requires child witness",
+                    key.pid, key.epoch, key.sequence
+                );
+                (formatted, output.position() as usize)
+            };
+            if formatted.is_ok() {
+                let _ = std::io::stderr().lock().write_all(&bytes[..length]);
+            }
         }
         assert_eq!(code, 0, "real Java Produce refusal");
         if let Some(prior) = s.seen.iter_mut().find(|v| v.key == *key) {

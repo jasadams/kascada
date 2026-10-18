@@ -150,7 +150,7 @@ impl CoordinatorReplay {
             let binding =
                 AppendBinding::capture(&proof, generation, seal.group_sequence, frame, offset)
                     .map_err(codec)?;
-            let mut cursor = self.state.owner.begin(&proof).map_err(codec)?;
+            let mut cursor = self.state.owner.begin_replay(&proof).map_err(codec)?;
             let candidate = loop {
                 match cursor.step(ctx).map_err(codec)? {
                     Step::Pending(next) => {

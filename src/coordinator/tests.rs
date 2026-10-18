@@ -478,6 +478,9 @@ fn all_six_commands_match_frozen_normalized_state_and_stale_expiry_refuses() {
                     matches!(entry.value.field(5,limits).unwrap(),ValueRef::Bool(v) if v==actual.cleanup_complete)
                 );
             }
+            KeyRef::TransactionState(_) => {
+                panic!("group-only frozen history unexpectedly contains transactions")
+            }
         }
     }
 }
@@ -492,6 +495,171 @@ fn field_bytes(record: crate::codec::state::RecordRef<'_>) -> Vec<(u16, &[u8])> 
             (f.id, f.bytes)
         })
         .collect()
+}
+
+fn transaction_apply<'a>(
+    bytes: &'a [u8],
+    key: &'a [u8],
+    old: Option<Transaction<'a>>,
+) -> Result<Option<Transaction<'a>>, crate::codec::CodecError> {
+    let limits = Limits::default();
+    let command = CommandRef::new(bytes, limits.bytes)?;
+    let decoded_key = KeyRef::decode(key, limits)?;
+    let mut scratch = vec![0; ValidationScratch::bytes_for(bytes.len())?];
+    let mut validator = CommandValidator::new(command, decoded_key, limits, &mut scratch)?;
+    while !validator.step(256, 65536)?.done {}
+    validator.finish()?;
+    let entry = command.entries().next().unwrap()?;
+    let after = transaction_transition(command, entry, old)?;
+    if let Some(after) = after {
+        let mut positions = [0; 3];
+        for _ in 0..258 {
+            if transaction_members_step(
+                crate::coordinator::reducer::byte_field(entry, 2)?,
+                old,
+                after,
+                &mut positions,
+            )? {
+                return Ok(Some(after));
+            }
+        }
+        panic!("bounded two-way membership continuation did not finish");
+    }
+    Ok(None)
+}
+
+#[test]
+fn transaction_frozen_commit_retirement_recreation_and_snapshot() {
+    let key = fixture("transaction-key");
+    let input = [
+        "ready",
+        "enroll",
+        "decide",
+        "progress",
+        "complete",
+        "retire",
+        "ready-again",
+    ]
+    .map(|n| fixture(&format!("transaction-{n}")));
+    let mut state = None;
+    for (index, bytes) in input.iter().enumerate() {
+        state = transaction_apply(bytes, &key, state).unwrap();
+        if index == 4 {
+            let state = state.unwrap();
+            assert_eq!(
+                (
+                    state.pid().unwrap(),
+                    state.epoch().unwrap(),
+                    state.revision().unwrap(),
+                    state.cycle().unwrap(),
+                    state.status().unwrap()
+                ),
+                (41, 0, 5, 1, 5)
+            );
+            let raw = fixture("transaction-final-snapshot");
+            let snapshot =
+                crate::codec::coordinator::SnapshotRef::new(&raw, Limits::default()).unwrap();
+            let mut scratch = vec![0; ValidationScratch::bytes_for(raw.len()).unwrap()];
+            let mut validation = snapshot.validator(Limits::default(), &mut scratch).unwrap();
+            while !validation.step(256, 65536).unwrap().done {}
+            validation.finish_document().unwrap();
+            let entry = snapshot.entries(Limits::default()).next().unwrap().unwrap();
+            assert!(matches!(entry.key, KeyRef::TransactionState(b"shared")));
+            assert_eq!(entry.value.field_bytes(), state.0.field_bytes());
+        }
+        if index == 5 {
+            assert!(state.is_none());
+        }
+    }
+    let recreated = state.unwrap();
+    assert_eq!(
+        (
+            recreated.pid().unwrap(),
+            recreated.revision().unwrap(),
+            recreated.cycle().unwrap()
+        ),
+        (42, 1, 0)
+    );
+    assert!(transaction_apply(&input[5], &key, state).is_err());
+    let transaction_key = KeyRef::decode(&key, Limits::default()).unwrap();
+    assert_eq!(transaction_key.group(), None);
+    assert_eq!(transaction_key.routing_id(), Some(b"shared".as_slice()));
+    let mut group_key = key.clone();
+    group_key[2..4].copy_from_slice(&2u16.to_le_bytes());
+    assert_eq!(
+        KeyRef::decode(&group_key, Limits::default())
+            .unwrap()
+            .group(),
+        Some(b"shared".as_slice())
+    );
+}
+
+#[test]
+fn transaction_deadline_stale_identity_and_opposite_decision_refuse() {
+    let key = fixture("transaction-key");
+    let input = [
+        "ready",
+        "enroll",
+        "late-commit",
+        "stale-commit",
+        "timeout",
+        "decide",
+    ]
+    .map(|n| fixture(&format!("transaction-{n}")));
+    let initialized = transaction_apply(&input[0], &key, None).unwrap();
+    let ongoing = transaction_apply(&input[1], &key, initialized).unwrap();
+    assert!(transaction_apply(&input[2], &key, ongoing).is_err());
+    assert!(transaction_apply(&input[3], &key, ongoing).is_err());
+    let abort = transaction_apply(&input[4], &key, ongoing).unwrap();
+    assert_eq!(abort.unwrap().status().unwrap(), 4);
+    assert!(transaction_apply(&input[5], &key, abort).is_err());
+}
+
+#[test]
+fn transaction_sixteen_required_fields_and_unknown_required_fail_closed() {
+    use crate::codec::{
+        CodecError, FieldWriter,
+        state::{RecordKind, RecordRef},
+    };
+    let raw = fixture("transaction-ready");
+    let command = CommandRef::new(&raw, 1048576).unwrap();
+    let entry = command.entries().next().unwrap().unwrap();
+    let ValueRef::Record(state) = entry.field(7, Limits::default()).unwrap() else {
+        panic!()
+    };
+    let validate = |raw: &[u8]| {
+        let record = RecordRef::nested(RecordKind::TransactionState, raw)?;
+        let mut scratch = vec![0; ValidationScratch::bytes_for(raw.len())?];
+        let mut validator = record.validator(Limits::default(), &mut scratch)?;
+        while !validator.step(256, 65536)?.done {}
+        validator.finish().map(|_| ())
+    };
+    for missing in [0, 15, 16] {
+        let mut bytes = vec![0; 2048];
+        bytes[..4].copy_from_slice(&[1, 0, 0, 0]);
+        let mut writer = FieldWriter::new(&mut bytes[4..]);
+        for field in state.fields() {
+            let field = field.unwrap();
+            if field.id != missing {
+                writer.field(field.id, true, field.bytes).unwrap();
+            }
+        }
+        let end = writer.finish().unwrap() + 4;
+        bytes.truncate(end);
+        if missing == 0 {
+            assert_eq!(validate(&bytes), Ok(()));
+            let mut unknown = bytes.clone();
+            unknown.extend_from_slice(&[17, 0, 1, 0, 0, 0, 0, 0]);
+            assert_eq!(validate(&unknown), Err(CodecError::UnknownRequired));
+            let mut duplicate = bytes.clone();
+            duplicate.extend_from_slice(&[16, 0, 1, 0, 0, 0, 0, 0]);
+            assert!(validate(&duplicate).is_err());
+            bytes[0] = 2;
+            assert_eq!(validate(&bytes), Err(CodecError::Version));
+        } else {
+            assert_eq!(validate(&bytes), Err(CodecError::MissingField));
+        }
+    }
 }
 
 /// Pure-slice caller contract: collect all candidate effects before exposing any.
@@ -643,4 +811,112 @@ fn envelope_copy_is_bounded_and_malformed_framing_refuses() {
     );
     assert!(NativeCommandPlan::new(1, 1, -1, 1_048_576).is_err());
     assert!(NativeCommandPlan::new(1, 1, 0, 63).is_err());
+}
+
+#[test]
+fn transaction_independent_negative_corpus_executes_rust_validator_and_reducer() {
+    let output = std::process::Command::new("python3")
+        .arg(format!(
+            "{}/tools/coordinator_transaction_oracle.py",
+            env!("CARGO_MANIFEST_DIR")
+        ))
+        .arg("--corpus")
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    let decode = |hex: &str| -> Vec<u8> {
+        assert_eq!(hex.len() % 2, 0);
+        hex.as_bytes()
+            .as_chunks::<2>()
+            .0
+            .iter()
+            .map(|v| u8::from_str_radix(std::str::from_utf8(v).unwrap(), 16).unwrap())
+            .collect()
+    };
+    let key = fixture("transaction-key");
+    let corpus = String::from_utf8(output.stdout).unwrap();
+    let mut count = 0;
+    for line in corpus.lines() {
+        let fields: Vec<_> = line.split('\t').collect();
+        assert_eq!(fields.len(), 3);
+        let raw = decode(fields[1]);
+        let prior = (fields[2] != "-").then(|| decode(fields[2]));
+        let old = prior.as_ref().map(|bytes| {
+            Transaction::record(
+                crate::codec::state::RecordRef::nested(
+                    crate::codec::state::RecordKind::TransactionState,
+                    bytes,
+                )
+                .unwrap(),
+            )
+        });
+        assert!(
+            transaction_apply(&raw, &key, old).is_err(),
+            "independent negative {} accepted",
+            fields[0]
+        );
+        count += 1;
+    }
+    assert_eq!(count, 42);
+}
+
+#[test]
+fn transaction_previous_pid_rotation_requires_exhaustion_in_state_and_snapshot() {
+    use crate::codec::state::{RecordKind, RecordRef};
+    let raw = fixture("transaction-ready");
+    let command = CommandRef::new(&raw, Limits::default().bytes).unwrap();
+    let entry = command.entries().next().unwrap().unwrap();
+    let ValueRef::Record(original) = entry.field(7, Limits::default()).unwrap() else {
+        panic!()
+    };
+    let key = fixture("transaction-key");
+    for epoch in [0i32, 32766, 32767] {
+        let mut bytes = vec![0; 2048];
+        bytes[..4].copy_from_slice(&[1, 0, 0, 0]);
+        let mut writer = crate::codec::FieldWriter::new(&mut bytes[4..]);
+        for field in original.fields() {
+            let field = field.unwrap();
+            let mut replacement = vec![1];
+            match field.id {
+                3 => replacement.extend_from_slice(&40i64.to_le_bytes()),
+                4 => replacement.extend_from_slice(&epoch.to_le_bytes()),
+                _ => replacement = field.bytes.to_vec(),
+            }
+            writer.field(field.id, true, &replacement).unwrap();
+        }
+        let len = writer.finish().unwrap() + 4;
+        bytes.truncate(len);
+        let validate = || -> Result<(), crate::codec::CodecError> {
+            let record = RecordRef::nested(RecordKind::TransactionState, &bytes)?;
+            let mut scratch = vec![0; ValidationScratch::bytes_for(bytes.len())?];
+            let mut validation = record.validator(Limits::default(), &mut scratch)?;
+            while !validation.step(256, 65536)?.done {}
+            validation.finish().map(|_| ())
+        };
+        assert_eq!(validate().is_ok(), epoch == 32767, "state epoch={epoch}");
+        let mut snapshot = vec![1, 0, 0, 0];
+        snapshot.extend_from_slice(&0i64.to_le_bytes());
+        snapshot.extend_from_slice(&1u32.to_le_bytes());
+        snapshot.extend_from_slice(&(key.len() as u32).to_le_bytes());
+        snapshot.extend_from_slice(&key);
+        snapshot.extend_from_slice(&(bytes.len() as u32).to_le_bytes());
+        snapshot.extend_from_slice(&bytes);
+        let validate_snapshot = || -> Result<(), crate::codec::CodecError> {
+            let snapshot =
+                crate::codec::coordinator::SnapshotRef::new(&snapshot, Limits::default())?;
+            let mut scratch = vec![0; ValidationScratch::bytes_for(bytes.len() + key.len() + 24)?];
+            let mut validation = snapshot.validator(Limits::default(), &mut scratch)?;
+            while !validation.step(256, 65536)?.done {}
+            validation.finish_document()
+        };
+        assert_eq!(
+            validate_snapshot().is_ok(),
+            epoch == 32767,
+            "snapshot epoch={epoch}"
+        );
+    }
 }

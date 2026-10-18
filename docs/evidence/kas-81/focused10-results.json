@@ -1,0 +1,32 @@
+{
+  "source_manifest": "kascada-kas81-build-14-source-20261018.json",
+  "artifact_sha256": "4f6be03e5ba70cb51c0ecd2370b16c51ba2fb69fb7ef5d5726e7adb033b9c763",
+  "case": "bootstrap::tests::produce_tests::kafka_produce_natural_roll_namespace_barrier_withholds_next_ack_until_real_directory_sync",
+  "external_watchdog_seconds_per_driver": 60,
+  "exits": {
+    "polling": 0,
+    "native": 0
+  },
+  "polling": {
+    "summaries": [
+      [
+        "1",
+        "0",
+        "0",
+        "0.30"
+      ]
+    ],
+    "witness_output_present": false
+  },
+  "native": {
+    "summaries": [
+      [
+        "1",
+        "0",
+        "0",
+        "0.29"
+      ]
+    ],
+    "witness_output_present": false
+  }
+}

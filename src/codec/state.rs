@@ -30,6 +30,10 @@ pub enum RecordKind {
     PreparedStorageReceipt,
     FenceReceipt,
     CleanupEntry,
+    TransactionState,
+    TransactionPartition,
+    TransactionTransition,
+    TransactionRetire,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ArrayKind {
@@ -44,6 +48,7 @@ pub enum ArrayKind {
     Fences,
     Cleanup,
     Replicas,
+    TransactionPartitions,
 }
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub enum ValueKind {
@@ -85,6 +90,18 @@ impl RecordKind {
         use RecordKind as R;
         use ValueKind as V;
         match self {
+            R::TransactionState => {
+                fields![1:"producerId"=>V::I64,2:"producerEpoch"=>V::I16,3:"previousProducerId"=>V::NullableI64,4:"previousEpoch"=>V::NullableI32,5:"revision"=>V::U64,6:"cycle"=>V::U64,7:"status"=>V::U8,8:"timeoutMs"=>V::I32,9:"startTime"=>V::NullableI64,10:"deadline"=>V::NullableI64,11:"retireAfter"=>V::NullableI64,12:"partitions"=>V::Array(A::TransactionPartitions),13:"reason"=>V::U8,14:"operation"=>V::Uuid,15:"brokerTime"=>V::I64,16:"retentionMs"=>V::I64]
+            }
+            R::TransactionPartition => {
+                fields![1:"topicId"=>V::Uuid,2:"partition"=>V::I32,3:"markerComplete"=>V::Bool,4:"markerOffset"=>V::I64,5:"sourceGeneration"=>V::U64,6:"groupSequence"=>V::U64,7:"sealEnd"=>V::U64,8:"sealC"=>V::I64]
+            }
+            R::TransactionTransition => {
+                fields![1:"transactionalId"=>V::String,2:"action"=>V::U8,3:"expectedRevision"=>V::U64,4:"expectedProducerId"=>V::I64,5:"expectedEpoch"=>V::I16,6:"expectedCycle"=>V::U64,7:"nextState"=>V::Record(R::TransactionState)]
+            }
+            R::TransactionRetire => {
+                fields![1:"transactionalId"=>V::String,2:"expectedRevision"=>V::U64,3:"expectedProducerId"=>V::I64,4:"expectedEpoch"=>V::I16,5:"expectedCycle"=>V::U64,6:"expectedRetireAfter"=>V::I64]
+            }
             R::PartitionState => {
                 fields![1:"generationHighWater"=>V::U64,2:"L"=>V::I64,3:"activeGeneration"=>V::U64,4:"inventory"=>V::Array(A::Inventory),5:"checkpoint"=>V::CheckpointReference,6:"lifecycleOperation"=>V::Uuid,7:"formatConfigRevision"=>V::U64,8:"pendingRoll"=>V::PendingRoll]
             }
@@ -426,6 +443,9 @@ pub struct ArrayRef<'a> {
     body: &'a [u8],
 }
 impl<'a> ArrayRef<'a> {
+    pub(crate) fn record_bytes(self) -> &'a [u8] {
+        self.body
+    }
     pub fn new(kind: ArrayKind, bytes: &'a [u8], limits: Limits) -> Result<Self> {
         let mut r = Reader::new(bytes);
         let count = r.u32()?;
@@ -437,6 +457,7 @@ impl<'a> ArrayRef<'a> {
             ArrayKind::Members => (limits.members, 8),
             ArrayKind::Protocols => ((limits.bytes / 8).try_into().map_err(|_| E::Overflow)?, 8),
             ArrayKind::Partitions
+            | ArrayKind::TransactionPartitions
             | ArrayKind::Prepared
             | ArrayKind::Fences
             | ArrayKind::Cleanup => (limits.partitions, 8),
@@ -600,6 +621,7 @@ impl<'a> ArrayIter<'a> {
                     ArrayKind::Prepared => RecordKind::PreparedStorageReceipt,
                     ArrayKind::Fences => RecordKind::FenceReceipt,
                     ArrayKind::Cleanup => RecordKind::CleanupEntry,
+                    ArrayKind::TransactionPartitions => RecordKind::TransactionPartition,
                     _ => unreachable!(),
                 };
                 ArrayItem::Record(RecordRef::nested(record, r.take(length)?)?)
@@ -654,6 +676,7 @@ struct ArrayFrame<'a> {
     cleared: usize,
     last_name: Option<&'a [u8]>,
     last_index: Option<i32>,
+    last_transaction_partition: Option<([u8; 16], [u8; 4])>,
 }
 // The fixed stack is charged before admission. Boxing a frame would introduce
 // an uncharged allocation and weaken the explicit depth/memory bound.
@@ -894,6 +917,7 @@ impl<'a, 's> ShapeValidator<'a, 's> {
                                 cleared: 0,
                                 last_name: None,
                                 last_index: None,
+                                last_transaction_partition: None,
                             }))?,
                             ValueRef::CoordinatorSnapshot(v) if !v.is_empty() => self.push(
                                 Frame::Coordinator(super::coordinator::SnapshotScan::new(
@@ -911,7 +935,7 @@ impl<'a, 's> ShapeValidator<'a, 's> {
                         }
                         items += 1;
                         bytes = VALIDATION_QUANTUM;
-                        let required = (1u16 << f.record.kind.fields().len()) - 1;
+                        let required = u16::MAX >> (16 - f.record.kind.fields().len());
                         if f.seen != required {
                             return Err(E::MissingField);
                         }
@@ -1032,6 +1056,31 @@ impl<'a, 's> ShapeValidator<'a, 's> {
         })
     }
     fn record_done(&mut self, child: RecordFrame<'a>) -> Result<()> {
+        if child.record.kind == RecordKind::TransactionPartition {
+            let ValueRef::Uuid(topic) = value(&child.values, 1)? else {
+                return Err(E::Semantics);
+            };
+            let partition = i32::try_from(num(&child.values, 2)?).map_err(|_| E::Overflow)?;
+            if self.depth > 0
+                && let Some(Frame::Array(array)) = &mut self.stack[self.depth - 1]
+            {
+                let key = (topic, partition.to_le_bytes());
+                if array
+                    .last_transaction_partition
+                    .is_some_and(|old| old >= key)
+                {
+                    return Err(E::Order);
+                }
+                array.last_transaction_partition = Some(key);
+            }
+            if self.depth >= 2
+                && let Some(Frame::Record(parent)) = &mut self.stack[self.depth - 2]
+                && parent.record.kind == RecordKind::TransactionState
+                && matches!(value(&child.values, 3)?, ValueRef::Bool(true))
+            {
+                parent.facts.active += 1;
+            }
+        }
         if child.record.kind == RecordKind::GroupState
             && num(&child.values, 2)? == 2
             && !child.leader_found
@@ -1306,6 +1355,95 @@ fn validate_record(
     use RecordKind as R;
     use ValueRef as V;
     match kind {
+        R::TransactionState => {
+            let status = num(v, 7)?;
+            if num(v, 1)? < 0 || num(v, 2)? < 0 || !(1..=6).contains(&status) || num(v, 15)? < 0 {
+                return Err(E::Semantics);
+            }
+            nonzero(v, &[5, 8, 16])?;
+            let previous = match (value(v, 3)?, value(v, 4)?) {
+                (V::NullableI64(None), V::NullableI32(None)) => false,
+                (V::NullableI64(Some(pid)), V::NullableI32(Some(epoch)))
+                    if pid >= 0
+                        && (0..=32767).contains(&epoch)
+                        && ((i128::from(pid) == num(v, 1)?
+                            && i128::from(epoch) + 1 == num(v, 2)?)
+                            || (i128::from(pid) < num(v, 1)?
+                                && epoch == i32::from(i16::MAX)
+                                && num(v, 2)? == 0)) =>
+                {
+                    true
+                }
+                _ => return Err(E::Semantics),
+            };
+            let optional_time = |id| match value(v, id)? {
+                V::NullableI64(t) if t.is_none_or(|t| t >= 0) => Ok(t),
+                _ => Err(E::Semantics),
+            };
+            let start = optional_time(9)?;
+            let deadline = optional_time(10)?;
+            let retirement = optional_time(11)?;
+            let reason = num(v, 13)?;
+            if status == 1 {
+                if start.is_some() || deadline.is_some() || count(v, 12)? != 0 || reason != 0 {
+                    return Err(E::Semantics);
+                }
+            } else if previous
+                || (status <= 4 && count(v, 12)? == 0)
+                || (status >= 5 && count(v, 12)? != 0)
+                || num(v, 6)? == 0
+                || start.is_none()
+                || deadline.map(i128::from) != start.map(|s| i128::from(s) + num(v, 8).unwrap())
+                || i128::from(start.unwrap()) > num(v, 15)?
+                || !match status {
+                    2 => reason == 0,
+                    3 | 5 => reason == 1,
+                    _ => (1..=3).contains(&reason),
+                }
+            {
+                return Err(E::Semantics);
+            }
+            if status == 1 || status >= 5 {
+                if retirement.map(i128::from) != Some(num(v, 15)? + num(v, 16)?) {
+                    return Err(E::Semantics);
+                }
+            } else if retirement.is_some() {
+                return Err(E::Semantics);
+            }
+        }
+        R::TransactionPartition => {
+            if num(v, 2)? < 0 {
+                return Err(E::Semantics);
+            }
+            let complete = matches!(value(v, 3)?, V::Bool(true));
+            if complete {
+                nonzero(v, &[5, 6, 7])?;
+                if num(v, 4)? < 0 || num(v, 4)? >= num(v, 8)? {
+                    return Err(E::Semantics);
+                }
+            } else if num(v, 4)? != -1 || [5, 6, 7, 8].into_iter().any(|id| num(v, id) != Ok(0)) {
+                return Err(E::Semantics);
+            }
+        }
+        R::TransactionTransition => {
+            if !(1..=6).contains(&num(v, 2)?) || num(v, 4)? < -1 || num(v, 5)? < -1 {
+                return Err(E::Semantics);
+            }
+            match value(v, 1)? {
+                V::String(id) if !id.is_empty() => (),
+                _ => return Err(E::Identity),
+            }
+        }
+        R::TransactionRetire => {
+            nonzero(v, &[2])?;
+            if num(v, 3)? < 0 || num(v, 4)? < 0 || num(v, 6)? < 0 {
+                return Err(E::Semantics);
+            }
+            match value(v, 1)? {
+                V::String(id) if !id.is_empty() => (),
+                _ => return Err(E::Identity),
+            }
+        }
         R::PartitionState => {
             nonzero(v, &[1, 7])?;
             if num(v, 2)? < 0 {
@@ -1665,6 +1803,12 @@ fn validate_facts(frame: &RecordFrame<'_>) -> Result<()> {
     let v = &frame.values;
     let f = &frame.facts;
     match frame.record.kind {
+        RecordKind::TransactionState => {
+            let status = num(v, 7)?;
+            if status == 2 && f.active != 0 {
+                return Err(E::Semantics);
+            }
+        }
         RecordKind::PartitionState => {
             let ValueRef::PendingRoll(roll) = value(v, 8)? else {
                 return Err(E::Semantics);

@@ -593,6 +593,8 @@ fn production_count_factory_has_all_twenty_two_distinct_default_quotas() {
         (Count::CatalogViews, 4),
         (Count::CatalogCommands, 8),
         (Count::SnapshotJobs, 2),
+        (Count::Transactions, 64),
+        (Count::TransactionMembers, 8192),
     ];
     assert_eq!(Count::ALL.len(), expected.len());
     for (i, (kind, maximum)) in expected.iter().copied().enumerate() {
