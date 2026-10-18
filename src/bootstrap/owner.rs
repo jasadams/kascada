@@ -10,7 +10,14 @@ use crate::{
         creation::{CreationGrant, CreationIntent},
     },
 };
-use std::rc::Rc;
+use std::{
+    rc::Rc,
+    sync::{
+        Arc, Mutex,
+        atomic::{AtomicBool, Ordering},
+    },
+    task::{Wake, Waker},
+};
 type OwnerOperation<'a> =
     std::pin::Pin<Box<dyn std::future::Future<Output = Result<Response, WorkerError>> + 'a>>;
 struct Entry {
@@ -21,6 +28,7 @@ struct Entry {
     boot: u64,
     prepared: Option<PreparedPartition>,
     handle: Option<AppendHandle>,
+    coordinator_jobs: [Option<super::coordinator::Job>; 2],
     #[cfg(test)]
     validation_gate: Option<crate::io::append_parts::qualification::SyncGate>,
 }
@@ -31,6 +39,10 @@ pub(super) struct Owner {
     _credit: Lease,
     pub(super) catalog: Option<Catalog>,
     producers: Option<catalog::ProducerAuthority>,
+    job_next: usize,
+    job_left: usize,
+    job_wake: Arc<JobWake>,
+    job_waker: Waker,
 }
 impl Owner {
     pub(super) fn new(ctx: &ShardContext) -> Result<Self, WorkerError> {
@@ -45,12 +57,18 @@ impl Owner {
             .map_err(error)?;
         let mut entries = Vec::new();
         entries.try_reserve_exact(capacity).map_err(error)?;
+        let job_wake = JobWake::new(ctx.memory().pool(Pool::Native))?;
+        let job_waker = Waker::from(job_wake.clone());
         Ok(Self {
+            job_wake,
+            job_waker,
             ctx: ctx.clone(),
             io: IoAdapter::new(ctx).map_err(error)?,
             entries,
             catalog: None,
             producers: None,
+            job_next: 0,
+            job_left: 0,
             _credit: credit,
         })
     }
@@ -59,34 +77,36 @@ impl Owner {
         slot: &Slot,
         receiver: &mut crate::routing::Receiver<128, 32>,
     ) -> Result<(), WorkerError> {
-        #[allow(clippy::large_enum_variant)] // The paid owner future includes this fixed handoff union.
-        enum Next {
-            Control(Option<Request>),
-            Data(Option<crate::routing::Envelope<128>>),
-        }
         let mut data_first = false;
         loop {
             data_first = !data_first;
             self.ctx.reap_bounded()?;
             let next = {
+                let entries = &mut self.entries;
+                let job_next = &mut self.job_next;
+                let job_left = &mut self.job_left;
+                let job_wake = &self.job_wake;
+                let job_waker = &self.job_waker;
                 let control = slot.next(&self.ctx);
                 let data = receiver.receive();
                 let mut control = std::pin::pin!(control);
                 let mut data = std::pin::pin!(data);
                 poll_fn(|cx| {
-                    use std::future::Future;
-                    if data_first && let Poll::Ready(r) = data.as_mut().poll(cx) {
-                        return Poll::Ready(Ok(Next::Data(r)));
-                    }
-                    if let Poll::Ready(r) = control.as_mut().poll(cx) {
-                        return Poll::Ready(r.map(Next::Control));
-                    }
-                    data.as_mut().poll(cx).map(|r| Ok(Next::Data(r)))
+                    select_work(
+                        cx,
+                        data_first,
+                        |cx| poll_job(entries, job_next, job_left, job_wake, job_waker, cx),
+                        control.as_mut(),
+                        data.as_mut(),
+                    )
                 })
                 .await?
             };
             match next {
                 Next::Control(None) | Next::Data(None) => break,
+                Next::Job => {
+                    crate::protocol::coordinator::turn().await;
+                }
                 Next::Control(Some(request)) => {
                     let result = match self.execute(request) {
                         Ok(future) => future.await,
@@ -102,6 +122,7 @@ impl Owner {
                         .find(|e| e.partition == envelope.destination.binding.partition)
                     else {
                         envelope.reject(crate::routing::NoAdmission::StaleBinding);
+                        crate::protocol::coordinator::turn().await;
                         continue;
                     };
                     let handle = entry
@@ -168,7 +189,29 @@ impl Owner {
                         .await?;
                 }
             }
+            crate::protocol::coordinator::turn().await;
         }
+        // Stop new admissions first, retain every accepted lane until the
+        // canonical actor and response custody reach an actual terminal result.
+        while self
+            .entries
+            .iter()
+            .any(|e| e.coordinator_jobs.iter().any(Option::is_some))
+        {
+            poll_fn(|cx| {
+                poll_job(
+                    &mut self.entries,
+                    &mut self.job_next,
+                    &mut self.job_left,
+                    &self.job_wake,
+                    &self.job_waker,
+                    cx,
+                )
+            })
+            .await;
+            crate::protocol::coordinator::turn().await;
+        }
+        self.job_wake.detach();
         receiver.close();
         Ok(())
     }
@@ -235,6 +278,43 @@ impl Owner {
     }
     async fn execute_inner(&mut self, request: Request) -> Result<Response, WorkerError> {
         match request {
+            Request::Coordinator {
+                binding,
+                input,
+                discovery,
+                commit,
+            } => {
+                self.ctx.validate(&binding.owner)?;
+                let entry = self
+                    .entries
+                    .iter_mut()
+                    .find(|e| e.partition == binding.partition)
+                    .ok_or_else(|| error("unknown coordinator bucket"))?;
+                if entry.binding.assignment != binding.assignment
+                    || entry.binding.config != binding.config
+                    || entry.binding.epoch != binding.epoch
+                {
+                    return Ok(Response::Coordinator(Err(16)));
+                }
+                let lane = usize::from(!commit);
+                if entry.coordinator_jobs[lane].is_some() {
+                    return Ok(Response::Coordinator(Err(14)));
+                }
+                let handle = entry
+                    .handle
+                    .as_ref()
+                    .ok_or_else(|| error("coordinator nonserving"))?
+                    .try_clone()
+                    .map_err(error)?;
+                match super::coordinator::prepare(&self.ctx, handle, binding, input, discovery) {
+                    Ok((job, completion)) => {
+                        entry.coordinator_jobs[lane] = Some(job);
+                        self.job_wake.signal();
+                        Ok(Response::Coordinator(Ok(completion)))
+                    }
+                    Err(_) => Ok(Response::Coordinator(Err(14))),
+                }
+            }
             Request::ProducerAuthority(authority) => {
                 if self.producers.is_some() || !self.entries.is_empty() {
                     return Err(error("producer authority already installed"));
@@ -436,6 +516,7 @@ impl Owner {
                     partition: intent.identity.partition,
                     prepared: Some(prepared),
                     handle: None,
+                    coordinator_jobs: [None, None],
                     #[cfg(test)]
                     validation_gate: None,
                 });
@@ -465,7 +546,20 @@ impl Owner {
                 let fixture =
                     super::tests::produce_tests::produce_sync_fixture(&self.ctx, &prepared)?;
                 #[cfg(test)]
-                let handle = if let Some(stage) =
+                let handle = if let Some(gate) =
+                    super::tests::coordinator_tests::sync_fixture(&self.ctx, &prepared)?
+                {
+                    AppendHandle::start_sync_fixture(
+                        prepared,
+                        self.io.clone(),
+                        Some(known),
+                        2,
+                        gate,
+                        None,
+                    )
+                    .await
+                    .map_err(error)?
+                } else if let Some(stage) =
                     super::tests::produce_tests::produce_publication_fixture(&prepared)
                 {
                     use super::tests::produce_tests::ProduceHoldStage;
@@ -638,6 +732,7 @@ impl Owner {
                     partition: intent.identity.partition,
                     prepared: None,
                     handle: Some(handle),
+                    coordinator_jobs: [None, None],
                     #[cfg(test)]
                     validation_gate: None,
                 });
@@ -647,7 +742,114 @@ impl Owner {
     }
 }
 
-struct PaidFuture<F> {
+// Child wakes must survive synthetic registration-sweep wakes being coalesced.
+// The paid control outlives Owner when an accepted receipt retains its Waker.
+struct JobWake {
+    dirty: AtomicBool,
+    parent: Mutex<Option<Waker>>,
+    _credit: Lease,
+}
+impl JobWake {
+    fn new(budget: &crate::resources::Budget) -> Result<Arc<Self>, WorkerError> {
+        let bytes = size_of::<Self>() + 2 * size_of::<usize>() + std::mem::align_of::<Self>();
+        let credit = budget
+            .try_reserve(Capacity::new(bytes as u64, 1))
+            .map_err(error)?;
+        Ok(Arc::new(Self {
+            dirty: AtomicBool::new(true),
+            parent: Mutex::new(None),
+            _credit: credit,
+        }))
+    }
+    fn register(&self, parent: &Waker) {
+        let old = {
+            let mut slot = self.parent.lock().unwrap_or_else(|e| e.into_inner());
+            if slot.as_ref().is_some_and(|old| old.will_wake(parent)) {
+                return;
+            }
+            slot.replace(parent.clone())
+        };
+        drop(old);
+    }
+    fn signal(&self) {
+        self.dirty.store(true, Ordering::Release);
+        let parent = self
+            .parent
+            .lock()
+            .unwrap_or_else(|e| e.into_inner())
+            .clone();
+        if let Some(parent) = parent {
+            parent.wake();
+        }
+    }
+    fn detach(&self) {
+        let old = self.parent.lock().unwrap_or_else(|e| e.into_inner()).take();
+        drop(old);
+    }
+}
+impl Wake for JobWake {
+    fn wake(self: Arc<Self>) {
+        self.signal();
+    }
+    fn wake_by_ref(self: &Arc<Self>) {
+        self.signal();
+    }
+}
+impl Drop for Owner {
+    fn drop(&mut self) {
+        self.job_wake.detach();
+    }
+}
+
+/// One child poll and at most32 slots per turn. Only real child wakes/admissions
+/// start another full sweep; empty-tail wakes cannot consume their dirty latch.
+fn poll_job(
+    entries: &mut [Entry],
+    next: &mut usize,
+    left: &mut usize,
+    wake: &JobWake,
+    child: &Waker,
+    cx: &mut std::task::Context<'_>,
+) -> Poll<()> {
+    wake.register(cx.waker());
+    let total = entries.len() * 2;
+    if total == 0 {
+        return Poll::Pending;
+    }
+    if *left == 0 {
+        if !wake.dirty.swap(false, Ordering::AcqRel) {
+            return Poll::Pending;
+        }
+        *left = total;
+    }
+    let mut scanned = 0;
+    while *left != 0 && scanned < 32 {
+        scanned += 1;
+        let index = *next % total;
+        *next = (index + 1) % total;
+        *left -= 1;
+        if let Some(job) = entries[index / 2].coordinator_jobs[index % 2].as_mut() {
+            if job
+                .as_mut()
+                .poll(&mut std::task::Context::from_waker(child))
+                .is_ready()
+            {
+                entries[index / 2].coordinator_jobs[index % 2] = None;
+                if *left != 0 || wake.dirty.load(Ordering::Acquire) {
+                    cx.waker().wake_by_ref();
+                }
+                return Poll::Ready(());
+            }
+            break;
+        }
+    }
+    if *left != 0 || wake.dirty.load(Ordering::Acquire) {
+        cx.waker().wake_by_ref();
+    }
+    Poll::Pending
+}
+
+pub(super) struct PaidFuture<F> {
     future: F,
     _credit: Lease,
 }
@@ -660,7 +862,7 @@ impl<F: std::future::Future> std::future::Future for PaidFuture<F> {
     }
 }
 #[inline(never)]
-fn paid_pin<F>(
+pub(super) fn paid_pin<F>(
     future: F,
     budget: &crate::resources::Budget,
 ) -> Result<std::pin::Pin<Box<PaidFuture<F>>>, WorkerError> {
@@ -734,4 +936,40 @@ impl std::future::Future for ProduceTerminal {
             }),
         }
     }
+}
+
+#[cfg(test)]
+#[path = "coordinator_lane_tests.rs"]
+mod coordinator_lane_tests;
+
+#[allow(clippy::large_enum_variant)] // The paid owner future includes this fixed handoff union.
+enum Next {
+    Control(Option<Request>),
+    Data(Option<crate::routing::Envelope<128>>),
+    Job,
+}
+fn select_work<C, D>(
+    cx: &mut std::task::Context<'_>,
+    data_first: bool,
+    jobs: impl FnOnce(&mut std::task::Context<'_>) -> Poll<()>,
+    mut control: std::pin::Pin<&mut C>,
+    mut data: std::pin::Pin<&mut D>,
+) -> Poll<Result<Next, WorkerError>>
+where
+    C: std::future::Future<Output = Result<Option<Request>, WorkerError>>,
+    D: std::future::Future<Output = Option<crate::routing::Envelope<128>>>,
+{
+    if jobs(cx).is_ready() {
+        return Poll::Ready(Ok(Next::Job));
+    }
+    if data_first && let Poll::Ready(r) = data.as_mut().poll(cx) {
+        return Poll::Ready(Ok(Next::Data(r)));
+    }
+    if let Poll::Ready(r) = control.as_mut().poll(cx) {
+        return Poll::Ready(r.map(Next::Control));
+    }
+    if let Poll::Ready(r) = data.as_mut().poll(cx) {
+        return Poll::Ready(Ok(Next::Data(r)));
+    }
+    Poll::Pending
 }

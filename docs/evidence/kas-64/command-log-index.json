@@ -1,0 +1,404 @@
+[
+  {
+    "original_path": "/tmp/kascada-kas64-activation-check13.log",
+    "retained_log": "structural13.log",
+    "raw_sha256": "980ccf234a948eafa65354817321f7ce6de70204cca4f9d3a650eae8dc4afbc8",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-activation-clippy03.log",
+    "retained_log": "clippy03.log",
+    "raw_sha256": "2099cb2efb7e25bbaf4b88d9b8227f8821cb39d8b29774ae6a1dcbc3e5d22e6c",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-activation-fmt13.log",
+    "retained_log": "fmt13.log",
+    "raw_sha256": "f03559330204abf453d4f4b0327722776f6da60d6319bb8c81e91a40267d21f3",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-activation-test-compile14.log",
+    "retained_log": "test-compile14.log",
+    "raw_sha256": "3c8f0465c1f1e331fa0c799a952960a8b5c3059495db08e2a6ed2ab98968b209",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-batch2-check-final.log",
+    "retained_log": "structural-09.log",
+    "raw_sha256": "48cbdbc4d30381b02275110c6efbef556039b6c54d16d03af9e25baeb417bbc2",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-batch2-check.log",
+    "retained_log": "structural-08.log",
+    "raw_sha256": "932f4af44d3f83e16863e660c10fb1dce583473a68573112fef2c028c569e241",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-correction-check11.log",
+    "retained_log": "structural11.log",
+    "raw_sha256": "592adff5629300d6a1d93d6b3f8e4adc3b2b8e4d2d2a64843708ad2f5e6f621a",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-correction-check12.log",
+    "retained_log": "structural12.log",
+    "raw_sha256": "d5ab414029e38303c10550a2c92d1b28f9806f7902d9a1b9838c30c7d3ffccca",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-correction-clippy02.log",
+    "retained_log": "clippy02.log",
+    "raw_sha256": "73539d6bf0acc2e572065c1e164cf084f4816d2333e92b80f657bc5351b918ab",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-correction-fmt12.log",
+    "retained_log": "fmt12.log",
+    "raw_sha256": "f1451761342eadd916981ad5ea776564ea7fea7c0843254fb9b2b7fabd9769aa",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-draft-check.log",
+    "retained_log": "structural-04.log",
+    "raw_sha256": "61bec7b902336ccc0eb0c4e2f8d1931efd5cf539fa561ee8f46cdde5b6b9ec44",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-draft-check2.log",
+    "retained_log": "structural-05.log",
+    "raw_sha256": "1dd43efd97c1066e2ff195ed08a73f1c30aa69c786bd8a8221298196a2c99c06",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-draft-check3.log",
+    "retained_log": "structural-06.log",
+    "raw_sha256": "f460cec7a4bfaed1a5095a06af2538a5f5d9d02ea44ddab24d36207f9c99bc29",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-draft-check4.log",
+    "retained_log": "structural-07.log",
+    "raw_sha256": "642cd6b7a3bced7b8590c66de8693b7347093c8d6255f97f8bdffc2ee07eaacc",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-check19.log",
+    "retained_log": "final-fixture-check19.log",
+    "raw_sha256": "50238cc6b08456e261db579126464df228e74f2d8b196e2aefb42f1ea91c23df",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-check20.log",
+    "retained_log": "final-fixture-check20.log",
+    "raw_sha256": "23457a28912f90a5d2f289381edb154cadfcd20d9b7c62d9a5a326ee354482ec",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-clippy06.log",
+    "retained_log": "final-fixture-clippy06.log",
+    "raw_sha256": "a00e442263e3d86da71cc4fb26fe2335e2efde5e08d12166fb167cf78346ba45",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-clippy07.log",
+    "retained_log": "final-fixture-clippy07.log",
+    "raw_sha256": "17b04fed4260dcc79ef5cf4557ace1c43f41d190e5923afb90ce298432208dc3",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-fmt19.log",
+    "retained_log": "final-fixture-fmt19.log",
+    "raw_sha256": "f2d12373bf99e9d4e764bb82ddc9fae24afd0666360221db85a6e2750200945a",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-fmt20.log",
+    "retained_log": "final-fixture-fmt20.log",
+    "raw_sha256": "b6de254454dcd26f8de3b42534ba9a002aa25bddcb9d6ea845242c0e66d7e659",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-final-fixture-test-compile21.log",
+    "retained_log": "final-fixture-test-compile21.log",
+    "raw_sha256": "b4779b5debd41d6908c37fcd80ce15691b219f756cb18c0d97c17ae69f444745",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-native-01.log",
+    "retained_log": "focused-native-01-runner.log",
+    "raw_sha256": "03536b9724b165b501a7a8b2f5cb2f20c36ef40a69c0bfc7205b1f5c4275717d",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-native-02.log",
+    "retained_log": "focused-native-02-runner.log",
+    "raw_sha256": "3cf38fa9df12d68b8e35586144f25279d8604a4e7809278f63b10933a1f1689e",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-native-03.log",
+    "retained_log": "focused-native-03-runner.log",
+    "raw_sha256": "5d0e403e58d7b2e87c2992c4f8feb3761cd4313e41083a92f1af8b31a35d9a18",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-native-05.log",
+    "retained_log": "focused-native-05-wrapper.log",
+    "raw_sha256": "8adfcbb6b0b51ea03e0f727ef69ecadad4d2d240fcd9edd498fd37e3ee88e0d6",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-native-07.log",
+    "retained_log": "focused-native-07-wrapper.log",
+    "raw_sha256": "c57ff4f3e2e195374579a3851742f243ac24edf33e0655c0283a99c575d17b44",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-polling-01.log",
+    "retained_log": "focused-polling-01-runner.log",
+    "raw_sha256": "52a9877c92b8daf01f48abfedaf6233b2f91aefcaa910a0dfd7c43ef22c51395",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-polling-02.log",
+    "retained_log": "focused-polling-02-runner.log",
+    "raw_sha256": "65f26b08fe6499795c0feb9e48e896b373361233309dd1bc3bb9b0f306669a81",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-polling-03.log",
+    "retained_log": "focused-polling-03-runner.log",
+    "raw_sha256": "714ff4b8a7853b8881871c8ff979b4889707b9a79c5c122bb7293372b96d162c",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-polling-05.log",
+    "retained_log": "focused-polling-05-wrapper.log",
+    "raw_sha256": "6e120d2fd7b58c73fac0fff338fb380b43fec02a5a4f01a2bf3bde791296386c",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-focused-polling-07.log",
+    "retained_log": "focused-polling-07-wrapper.log",
+    "raw_sha256": "9db70a75e093eba2dc0f7e0b7a99ef74a7798ccb0efaafe83637510847094556",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-lib-default-parallel-native06-diagnostic-wrapper.log",
+    "retained_log": "lib-default-parallel-native06-diagnostic-wrapper.log",
+    "raw_sha256": "2cd4addfc8fc17ba4db6892f3d2ad5bcac4f9068b0b6489faa4506851e2dfe78",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-matrix-native-05.log",
+    "retained_log": "matrix-native-05.log",
+    "raw_sha256": "125ce21c8f32dea136033b97768af79c045092020cca35fb868051f86a444ca3",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-matrix-native-07.log",
+    "retained_log": "matrix-native-07.log",
+    "raw_sha256": "8310d16898311a0d2934aec50759a75a7fa0ee2e6e448aa16c7fe52b154600db",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-matrix-polling-05.log",
+    "retained_log": "matrix-polling-05.log",
+    "raw_sha256": "86c5569b97d6bf3010a99e45775ef2ac5d270fce7c9d7187df8f1a5b7502a60d",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-matrix-polling-07.log",
+    "retained_log": "matrix-polling-07.log",
+    "raw_sha256": "1e54760b89c9bd8643f06ef04fdcacef1a5921de8a2832e294b2819852fdab95",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-native06-core-info.log",
+    "retained_log": "lib-default-parallel-native06-core-info.log",
+    "raw_sha256": "aeca24154a520c6a5f34340cdcbf0b69c81b526cd463c47b82b9d74b49320dc4",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-diagnostic03-native.log",
+    "retained_log": "prefix-backtrace-native03.log",
+    "raw_sha256": "e362c2511c0d984f7aefba1bbb2fe27f81e46fcf162095a07cc859feeec191f0",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-check22.log",
+    "retained_log": "prefix-phase-check22.log",
+    "raw_sha256": "ccc8aa1b1d10f8647eeb79f3d997ef8e1902ea43b5dfd8c9d1e134133d89084d",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-check23.log",
+    "retained_log": "prefix-phase-check23.log",
+    "raw_sha256": "a498ce9b546f255b10bb1ca1b367a1320b9a11130bc4642a369a498f60e5eec9",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-clippy08.log",
+    "retained_log": "prefix-phase-clippy08.log",
+    "raw_sha256": "4d1a898d467c19c218cc3d16c2134901f766dca1288c8ade16deb0e2654f9796",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-clippy09.log",
+    "retained_log": "prefix-phase-clippy09.log",
+    "raw_sha256": "27862639b1e0c677d20dc1eeff3968772fc965745e8080bfd8e2910fcab71a2e",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-diagnostic04-native.log",
+    "retained_log": "prefix-phase-diagnostic04-native.log",
+    "raw_sha256": "6327b31e44d9c271fc8785d1c1a6ce40429de4a0952fc9decc2780f4005ab229",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-fmt22.log",
+    "retained_log": "prefix-phase-fmt22.log",
+    "raw_sha256": "2e7e20a4a1000ffe52dbfab5ab2e64cea4a76e4ed1e534e6e24716b216cffc0d",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-fmt23.log",
+    "retained_log": "prefix-phase-fmt23.log",
+    "raw_sha256": "3d5699217e20d8640283dcaf8c87678b4967a206de44f15b0074cc328062b162",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-prefix-phase-test-compile24.log",
+    "retained_log": "command-logs/kascada-kas64-prefix-phase-test-compile24.log",
+    "raw_sha256": "47343a27106ab3d658ea3851e051d52791155f7f337da910dd1094a9122fa69f",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-review-check.log",
+    "retained_log": "structural-10.log",
+    "raw_sha256": "58f4727358ecba3dc251272f239dc99142647cb195c6c6bf5e049ec6c2b18bc5",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-review-clippy.log",
+    "retained_log": "clippy-01.log",
+    "raw_sha256": "31cec9442c660d27b17e67553685ff27c97354819ddd62f36c5dd5cfd49ab0c2",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-check27.log",
+    "retained_log": "command-logs/kascada-kas64-transport-check27.log",
+    "raw_sha256": "c9765debaa9868cbde783a596927fb0839c9a006d60ee1aa8143f4852352b97b",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-check28.log",
+    "retained_log": "transport-check28.log",
+    "raw_sha256": "b8168280d6a88bb0e22621f503bf671c7a76925528c476ea62ba001b73cc0fe5",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-clippy11.log",
+    "retained_log": "transport-clippy11.log",
+    "raw_sha256": "2d895cf1c2bc7da65fbab9330cc56cec7ff865966d057e7a2ce9f6ca036c7087",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-fmt27.log",
+    "retained_log": "command-logs/kascada-kas64-transport-fmt27.log",
+    "raw_sha256": "8072d65d831a3ebf867d12d2ea50101f02b9d9e817009a0ecb09df726dd5ad93",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-fmt28.log",
+    "retained_log": "transport-fmt28.log",
+    "raw_sha256": "21b1b3d58fa2f0734db925cc0ecce65ade1eedb4b71a85868aa418603daed137",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-transport-test-compile29.log",
+    "retained_log": "transport-test-compile29.log",
+    "raw_sha256": "d41d1648ad6dbc8a996808eb1c649cbe54b1ac6bb5de17df7925802f6a0379e7",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wake-check25.log",
+    "retained_log": "wake-check25.log",
+    "raw_sha256": "41ec65812f222180cd32ba3b72582089169315a48534d5b6dee7165398f46c80",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wake-clippy10.log",
+    "retained_log": "wake-clippy10.log",
+    "raw_sha256": "bfe8bed49910de9b62fd77bd29bbc663beb7c2f4e68819916dc9d668993eb0fe",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wake-fmt25-check.log",
+    "retained_log": "wake-fmt25-check.log",
+    "raw_sha256": "8628138ffa4b653d284f02448ae8c10a0e3098134b84b66d04bf9ff48277c04e",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wake-fmt25.log",
+    "retained_log": "command-logs/kascada-kas64-wake-fmt25.log",
+    "raw_sha256": "0e4536713b192250ea627666cef82cbb61f1571bd2ea8d80d1f1390dfdddc983",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wake-test-compile26.log",
+    "retained_log": "wake-test-compile26.log",
+    "raw_sha256": "36f5faf94b56e1c1fe82ab018457440331cccfaab58efb0aa3279311552188ab",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-check15.log",
+    "retained_log": "structural15.log",
+    "raw_sha256": "da61d1acfa59c3909853ae2eb8536cdd955556098823d6d2c18a4e4330849619",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-check17.log",
+    "retained_log": "wire-check17.log",
+    "raw_sha256": "903e49fe5d11d697cef9fb24a3734c91e48dea667d40bb1bcb05103fa14f3310",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-clippy04.log",
+    "retained_log": "command-logs/kascada-kas64-wire-clippy04.log",
+    "raw_sha256": "96eb753de4721ccedcc4ccf0d716a08c699a2dd782f92ad2a2d6677c1a930b62",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-clippy05.log",
+    "retained_log": "wire-clippy05.log",
+    "raw_sha256": "6f333ad54cc65d66464a9a54534971ff3d4432c8f1f4df33cab6881db176e13a",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-fmt15.log",
+    "retained_log": "fmt15.log",
+    "raw_sha256": "29de40ccf43b53185d2c774f8199b9fb511c31d0749fe8570c6d0cb288bf9d0e",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-fmt17.log",
+    "retained_log": "wire-fmt17.log",
+    "raw_sha256": "1e973377a7cc42cc48e60534e08ed9de8552d0750470bf33a63d372fb9878afe",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-test-compile16.log",
+    "retained_log": "wire-test-compile16.log",
+    "raw_sha256": "e8a7a295809b84f6125134f2027016aac457e2b35a7e17dc77fbad92ce32103b",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  },
+  {
+    "original_path": "/tmp/kascada-kas64-wire-test-compile18.log",
+    "retained_log": "wire-test-compile18.log",
+    "raw_sha256": "ec7dd8f206c75d99f527f2126a84313100edf306a291016b65a9f18d3eba8384",
+    "note": "raw pin; actual exit remains in command journal/provenance/tool receipt, not inferred"
+  }
+]

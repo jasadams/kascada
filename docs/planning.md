@@ -261,8 +261,11 @@ remain explicit. KAS-63's current [snapshot acceptance map](evidence/kas-63/READ
 records canonical capture/rebase, durable replacement and bounded internal
 reclamation evidence. KAS-25's current [integrated qualification map](evidence/kas-25/README.md)
 reconciles the unchanged merged command/snapshot implementation with both full
-default-parallel backend matrices and real restart evidence. KAS-64 and KAS-26
-protocol/client qualification remain downstream gates; transaction work retains
+default-parallel backend matrices and real restart evidence. KAS-64
+[assigned-offset qualification](evidence/kas-64/README.md) now records its production
+catalog-backed coordinator/API implementation, real assigned-client restart and
+both complete default-parallel backend matrices.
+KAS-26 subscribed/managed-group integration remains downstream; transaction work retains
 its separate approved scope.
 
 The current machine-readable [remaining-work plan](evidence/l2/remaining-work-plan.json)

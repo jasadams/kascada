@@ -67,11 +67,11 @@ impl<'a> Reader<'a> {
         }
         Err(Error::Invalid)
     }
-    fn compact_string(&mut self) -> Result<&'a str, Error> {
+    pub(super) fn compact_string(&mut self) -> Result<&'a str, Error> {
         let n = self.varint()?.checked_sub(1).ok_or(Error::Invalid)? as usize;
         std::str::from_utf8(self.take(n)?).map_err(|_| Error::Invalid)
     }
-    fn tags(&mut self) -> Result<(), Error> {
+    pub(super) fn tags(&mut self) -> Result<(), Error> {
         let n = self.varint()? as usize;
         if n > self.input.len().saturating_sub(self.at) / 2 {
             return Err(Error::Invalid);
@@ -223,7 +223,7 @@ impl Writer<'_> {
         self.i16(i16::try_from(s.len()).map_err(|_| Error::Invalid)?)?;
         self.bytes(s.as_bytes())
     }
-    fn array(&mut self, count: usize, flexible: bool) -> Result<(), Error> {
+    pub(super) fn array(&mut self, count: usize, flexible: bool) -> Result<(), Error> {
         if flexible {
             self.varint(
                 u32::try_from(count)
@@ -235,7 +235,7 @@ impl Writer<'_> {
             self.i32(i32::try_from(count).map_err(|_| Error::Invalid)?)
         }
     }
-    fn text(&mut self, text: &str, flexible: bool) -> Result<(), Error> {
+    pub(super) fn text(&mut self, text: &str, flexible: bool) -> Result<(), Error> {
         if flexible {
             self.array(text.len(), true)?;
             self.bytes(text.as_bytes())
@@ -243,7 +243,7 @@ impl Writer<'_> {
             self.string(text)
         }
     }
-    fn varint(&mut self, mut n: u32) -> Result<(), Error> {
+    pub(super) fn varint(&mut self, mut n: u32) -> Result<(), Error> {
         loop {
             let b = (n & 127) as u8;
             n >>= 7;

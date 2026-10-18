@@ -1,0 +1,14 @@
+{
+  "exit": 0,
+  "log": "matrix-native-07.log",
+  "raw_log_sha256": "8310d16898311a0d2934aec50759a75a7fa0ee2e6e448aa16c7fe52b154600db",
+  "artifact_sha256": "55bd8e5ee9ce145a30cffc72608da948956cc7dd0865d52cb092a77578cdfc83",
+  "lib_terminal_summary": true,
+  "counts": {
+    "targets": 29,
+    "passed": 815,
+    "failed": 0,
+    "ignored": 4
+  },
+  "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 KASCADA_TEST_DRIVER=native KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar cargo test --locked --no-fail-fast --all-targets -p kascada"
+}

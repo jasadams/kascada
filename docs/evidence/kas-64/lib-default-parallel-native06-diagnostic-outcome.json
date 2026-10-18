@@ -1,0 +1,34 @@
+{
+  "command": [
+    "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+    "--nocapture"
+  ],
+  "artifact_sha256": "aa02c4ac5621ef231840518f541ee162f3b0bcc6210698c33c0b10aa93193b62",
+  "source_manifest": "wake-source-inputs-05.json",
+  "diagnostic_environment": {
+    "KASCADA_TEST_DRIVER": "native",
+    "RUST_BACKTRACE": "1"
+  },
+  "external_bound_seconds": 300,
+  "core_limit": [
+    -1,
+    -1
+  ],
+  "core_pattern": "|/usr/lib/systemd/systemd-coredump %P %u %g %s %t %c %h %d %F",
+  "log": "lib-default-parallel-native06-diagnostic.log",
+  "pid": 1910847,
+  "process_group": 1910847,
+  "exit": -6,
+  "signal": 6,
+  "timeout": false,
+  "elapsed_seconds": 25.273,
+  "raw_log_sha256": "2ef5920cec24a1fa08c99d79931f0749a2af2cbad3c14e63ae02071d353f6741",
+  "core_info_log": "lib-default-parallel-native06-core-info.log",
+  "core_info_sha256": "aeca24154a520c6a5f34340cdcbf0b69c81b526cd463c47b82b9d74b49320dc4",
+  "core_info_command": "coredumpctl --no-pager info 1910847",
+  "core_info_exit": 0,
+  "confirmed_panic": "bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect tests.rs531 compact ApiVersions count expected8 actual11",
+  "abort_context": "same thread1911099 Broker/Foundation drop while unwinding; StopSignal request invokes compio Remote schedule AbortOnPanic",
+  "diagnostic_runner": "run-lib-diagnostic.py",
+  "diagnostic_runner_sha256": "4f68283359a61a51b823a18f5f98361a3b0cbf76e4b6b5f3c490774a31d0b9af"
+}

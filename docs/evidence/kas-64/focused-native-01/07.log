@@ -1,0 +1,14 @@
+
+running 1 test
+test bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates ...
+thread 'bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates' (1816122) panicked at src/bootstrap/produce_tests.rs:61:59:
+called `Result::unwrap()` on an `Err` value: WorkerError("partition preparation: Io(Admission(Exhausted))")
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 624 filtered out; finished in 0.04s

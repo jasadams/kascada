@@ -1,0 +1,44 @@
+Rust build queue: waiting for the machine build slot. [job 8ab13e8faa08]
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018)
+error[E0277]: `append::driver::AppendRejection` doesn't implement `Debug`
+   --> src/storage/append/driver/tests.rs:673:25
+    |
+673 | /                         handle
+674 | |                             .submit_coordinator_intent(proof, valid, binding, end)
+675 | |                             .map_err(error)?
+676 | |                             .await
+677 | |                             .map_err(error)?;
+    | |___________________________________________^ unsatisfied trait bound
+    |
+help: the trait `Debug` is not implemented for `append::driver::AppendRejection`
+   --> src/storage/append/driver.rs:139:1
+    |
+139 | pub struct AppendRejection {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: add `#[derive(Debug)]` to `append::driver::AppendRejection` or manually `impl Debug for append::driver::AppendRejection`
+note: required by a bound in `append::driver::tests::canonical_same_version_real_cross_bucket_intent_and_qualified_proof_cannot_substitute::error`
+   --> src/storage/append/driver/tests.rs:625:22
+    |
+625 |     fn error(e: impl std::fmt::Debug) -> WorkerError {
+    |                      ^^^^^^^^^^^^^^^ required by this bound in `error`
+
+error[E0277]: `append::driver::AppendRejection` doesn't implement `Debug`
+   --> src/storage/append/driver/tests.rs:677:38
+    |
+677 | ...                   .map_err(error)?;
+    |                                ^^^^^ unsatisfied trait bound
+    |
+help: the trait `Debug` is not implemented for `append::driver::AppendRejection`
+   --> src/storage/append/driver.rs:139:1
+    |
+139 | pub struct AppendRejection {
+    | ^^^^^^^^^^^^^^^^^^^^^^^^^^
+    = note: add `#[derive(Debug)]` to `append::driver::AppendRejection` or manually `impl Debug for append::driver::AppendRejection`
+note: required by a bound in `append::driver::tests::canonical_same_version_real_cross_bucket_intent_and_qualified_proof_cannot_substitute::error`
+   --> src/storage/append/driver/tests.rs:625:22
+    |
+625 |     fn error(e: impl std::fmt::Debug) -> WorkerError {
+    |                      ^^^^^^^^^^^^^^^ required by this bound in `error`
+
+For more information about this error, try `rustc --explain E0277`.
+error: could not compile `kascada` (lib test) due to 2 previous errors

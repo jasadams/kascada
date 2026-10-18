@@ -2,6 +2,7 @@
 //! Provisioning completes the storage barrier; serve additionally binds every
 //! listener and activates the narrow discovery registry. Mutable partition
 //! state stays on its assigned shard.
+mod coordinator;
 mod fetch;
 mod network;
 mod owner;
@@ -293,6 +294,12 @@ impl SlotState {
 enum Request {
     ProducerAuthority(catalog::ProducerAuthority),
     AllocateProducer,
+    Coordinator {
+        binding: crate::routing::Binding,
+        input: crate::buffer::SharedBuffer,
+        discovery: LeasedArc<crate::protocol::Discovery>,
+        commit: bool,
+    },
     Fetch {
         binding: crate::routing::Binding,
         epoch: i32,
@@ -323,6 +330,7 @@ enum Request {
 #[allow(clippy::large_enum_variant)]
 enum Response {
     ProducerAuthority,
+    Coordinator(Result<coordinator::Completion, i16>),
     ProducerId(Result<i64, i16>),
     Fetch(Result<crate::storage::append::CommittedReadback, i16>),
     Position(crate::protocol::positions::ResultPosition),
@@ -983,6 +991,8 @@ async fn coordinate(
     }
     let identity = current.preconditions().identity;
     let discovery = crate::protocol::Discovery {
+        coordinator_buckets: current.coordinator_buckets(),
+        coordinator_mapping_version: current.coordinator_mapping_version(),
         fetch: crate::protocol::fetch_session::Cache::new(
             ctx.memory().pool(Pool::Response),
             ctx.config().raw().limits.fetch_sessions as usize,

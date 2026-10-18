@@ -1,0 +1,44 @@
+{
+  "artifact_sha256": "55bd8e5ee9ce145a30cffc72608da948956cc7dd0865d52cb092a77578cdfc83",
+  "focused": {
+    "native": 27,
+    "polling": 27
+  },
+  "java_pins_checked": 3,
+  "matrices": {
+    "native": {
+      "failed": 0,
+      "ignored": 4,
+      "passed": 815,
+      "targets": 29
+    },
+    "polling": {
+      "failed": 0,
+      "ignored": 4,
+      "passed": 815,
+      "targets": 29
+    }
+  },
+  "missing_links": [],
+  "raw_logs": 332,
+  "source_files": 616,
+  "vendor_files": 145,
+  "wire": {
+    "native": {
+      "final_offsets": 4,
+      "incarnations": [
+        2,
+        3
+      ],
+      "successful_vectors": 8
+    },
+    "polling": {
+      "final_offsets": 4,
+      "incarnations": [
+        2,
+        3
+      ],
+      "successful_vectors": 8
+    }
+  }
+}

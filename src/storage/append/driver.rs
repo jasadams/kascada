@@ -32,8 +32,11 @@ enum Request {
         proof: ValidatedNative,
         binding: Binding,
         deadline: Instant,
+        intent: Option<CoordinatorIntentSeal>,
     },
     Flush,
+    CoordinatorPrepare,
+    CoordinatorQuery,
     CoordinatorState,
     Readback(i64),
     Position(readback::PositionQuery),
@@ -45,6 +48,8 @@ enum Reply {
     Native(Result<CommittedAppend, AppendRejection>),
     Flush(Result<AppendFrontiers, AppendError>),
     CoordinatorState(Result<crate::coordinator::CommittedState, AppendError>),
+    CoordinatorPrepared(Result<CoordinatorIntent, AppendError>),
+    CoordinatorQuery(Result<CoordinatorQuery, AppendError>),
     Readback(Result<CommittedReadback, AppendError>),
     Checkpoint(Result<checkpoint::CommittedCheckpoint, AppendError>),
     Roll(Result<roll::CommittedRoll, AppendError>),
@@ -63,6 +68,8 @@ enum SlotState {
 }
 #[derive(Clone, Copy)]
 enum ReplyKind {
+    CoordinatorPrepared,
+    CoordinatorQuery,
     CoordinatorState,
     Native,
     Flush,
@@ -161,6 +168,33 @@ struct Ticket {
 pub struct AppendTicket(Ticket);
 pub struct FlushTicket(Ticket);
 pub struct CoordinatorStateTicket(Ticket);
+pub(crate) struct CoordinatorIntentTicket(Ticket);
+pub(crate) struct CoordinatorQueryTicket(Ticket);
+pub(crate) struct CoordinatorQuery {
+    pub committed: crate::coordinator::CommittedState,
+    pub pending: crate::coordinator::CommittedState,
+}
+
+/// A paid projection and an opaque one-use seal minted by the canonical actor.
+pub(crate) struct CoordinatorIntent {
+    pub state: crate::coordinator::CommittedState,
+    pub operation: [u8; 16],
+    pub broker_time: i64,
+    seal: CoordinatorIntentSeal,
+}
+struct CoordinatorIntentSeal {
+    identity: crate::codec::envelope::StorageIdentity,
+    root: crate::storage::root::RootInode,
+    assignment: crate::identity::AssignmentGeneration,
+    config: crate::identity::ConfigVersion,
+    epoch: crate::identity::LeaderEpoch,
+    boot: u64,
+    revision: u64,
+    version: u64,
+    operation: [u8; 16],
+    broker_time: i64,
+}
+
 pub struct ReadbackTicket(Ticket);
 pub struct CheckpointTicket(Ticket);
 pub struct RollTicket(Ticket);
@@ -839,6 +873,7 @@ impl AppendHandle {
             proof,
             binding,
             deadline,
+            intent: None,
         };
         match self.enqueue(request) {
             Ok(ticket) => Ok(AppendTicket(ticket)),
@@ -887,11 +922,48 @@ impl AppendHandle {
             proof,
             binding,
             deadline,
+            intent: None,
         }) {
             Ok(ticket) => Ok(AppendTicket(ticket)),
             Err((Request::Native { proof, .. }, error)) => Err((proof, error)),
             Err(_) => unreachable!(),
         }
+    }
+    pub(crate) fn coordinator_query(&self) -> Result<CoordinatorQueryTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::CoordinatorQuery)
+            .map(CoordinatorQueryTicket)
+            .map_err(|(_, e)| e)
+    }
+    pub(crate) fn coordinator_intent(&self) -> Result<CoordinatorIntentTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::CoordinatorPrepare)
+            .map(CoordinatorIntentTicket)
+            .map_err(|(_, e)| e)
+    }
+    pub(crate) fn submit_coordinator_intent(
+        &self,
+        qualified: crate::cpu::ValidatedCoordinator,
+        intent: CoordinatorIntent,
+        binding: Binding,
+        deadline: Instant,
+    ) -> Result<AppendTicket, AppendError> {
+        let proof = qualified.native;
+        self.admission_gate().and_then(|()| {
+            self.scope
+                .check_native(&self.ctx, &proof, &binding)
+                .map_err(AppendError::from)
+        })?;
+        self.enqueue(Request::Native {
+            proof,
+            binding,
+            deadline,
+            intent: Some(intent.seal),
+        })
+        .map(AppendTicket)
+        .map_err(|(_request, e)| e)
     }
     pub fn coordinator_state(&self) -> Result<CoordinatorStateTicket, AppendError> {
         self.admission_gate()?;
@@ -1011,6 +1083,8 @@ impl AppendHandle {
             s.next_order = order;
             s.slots[index] = Slot {
                 kind: match &request {
+                    Request::CoordinatorPrepare => ReplyKind::CoordinatorPrepared,
+                    Request::CoordinatorQuery => ReplyKind::CoordinatorQuery,
                     Request::Native { .. } => ReplyKind::Native,
                     Request::Flush => ReplyKind::Flush,
                     Request::CoordinatorState => ReplyKind::CoordinatorState,
@@ -1120,6 +1194,24 @@ impl Future for AppendTicket {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.poll_reply(cx).map(|r| match r {
             Reply::Native(r) => r,
+            _ => unreachable!(),
+        })
+    }
+}
+impl Future for CoordinatorQueryTicket {
+    type Output = Result<CoordinatorQuery, AppendError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.poll_reply(cx).map(|r| match r {
+            Reply::CoordinatorQuery(r) => r,
+            _ => unreachable!(),
+        })
+    }
+}
+impl Future for CoordinatorIntentTicket {
+    type Output = Result<CoordinatorIntent, AppendError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.poll_reply(cx).map(|r| match r {
+            Reply::CoordinatorPrepared(r) => r,
             _ => unreachable!(),
         })
     }
@@ -1377,6 +1469,12 @@ impl Drop for MailboxRetirement {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorQuery => {
+                            Reply::CoordinatorQuery(Err(AppendError::Offline))
+                        }
+                        ReplyKind::CoordinatorPrepared => {
+                            Reply::CoordinatorPrepared(Err(AppendError::Offline))
+                        }
                         ReplyKind::CoordinatorState => {
                             Reply::CoordinatorState(Err(AppendError::Offline))
                         }
@@ -1524,6 +1622,7 @@ struct Driver {
     roll_admission_wait: bool,
     initial: bool,
     closing: bool,
+    coordinator_sequence: u32,
 }
 // Startup retains only actually preclaimed fields. In particular, it does not
 // materialize the running actor's large empty flight/checkpoint unions on the
@@ -1594,6 +1693,7 @@ impl<P> InitialDriver<P> {
             roll_admission_wait: false,
             initial,
             closing: false,
+            coordinator_sequence: 0,
         }
     }
 }
@@ -2305,6 +2405,12 @@ impl Driver {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorQuery => {
+                            Reply::CoordinatorQuery(Err(AppendError::Offline))
+                        }
+                        ReplyKind::CoordinatorPrepared => {
+                            Reply::CoordinatorPrepared(Err(AppendError::Offline))
+                        }
                         ReplyKind::CoordinatorState => {
                             Reply::CoordinatorState(Err(AppendError::Offline))
                         }
@@ -2650,6 +2756,76 @@ impl Driver {
                     }
                 }
             }
+            Request::CoordinatorQuery => {
+                let result = (|| {
+                    if self.closing {
+                        return Err(AppendError::Closed);
+                    }
+                    let owner = self.core.coordinator.as_ref().ok_or(AppendError::Invalid)?;
+                    Ok(CoordinatorQuery {
+                        committed: owner.committed().map_err(|_| AppendError::Pressure)?,
+                        pending: owner.pending().map_err(|_| AppendError::Pressure)?,
+                    })
+                })();
+                self.reply(index, Reply::CoordinatorQuery(result));
+            }
+            Request::CoordinatorPrepare => {
+                let result = (|| {
+                    if self.closing {
+                        return Err(AppendError::Closed);
+                    }
+                    let state = self
+                        .core
+                        .coordinator
+                        .as_ref()
+                        .ok_or(AppendError::Invalid)?
+                        .pending()
+                        .map_err(|_| AppendError::Pressure)?;
+                    self.coordinator_sequence = self
+                        .coordinator_sequence
+                        .checked_add(1)
+                        .ok_or(AppendError::Invalid)?;
+                    let authority = self.core.partition.owner().authority();
+                    let mut operation = [0u8; 16];
+                    operation[..8].copy_from_slice(&authority.broker_incarnation().to_be_bytes());
+                    operation[8..12].copy_from_slice(
+                        &self
+                            .core
+                            .partition
+                            .owner()
+                            .identity()
+                            .partition
+                            .index()
+                            .to_be_bytes(),
+                    );
+                    operation[12..].copy_from_slice(&self.coordinator_sequence.to_be_bytes());
+                    let broker_time = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .ok()
+                        .and_then(|d| i64::try_from(d.as_millis()).ok())
+                        .ok_or(AppendError::Invalid)?
+                        .max(self.core.broker_time);
+                    let seal = CoordinatorIntentSeal {
+                        root: self.core.partition.owner().root().identity(),
+                        assignment: self.core.partition.owner().binding().assignment,
+                        config: self.core.partition.owner().binding().config,
+                        epoch: self.core.partition.owner().binding().epoch,
+                        identity: self.core.partition.owner().identity(),
+                        boot: authority.broker_incarnation(),
+                        revision: self.core.partition.owner().authority_revision(),
+                        version: state.version(),
+                        operation,
+                        broker_time,
+                    };
+                    Ok(CoordinatorIntent {
+                        state,
+                        operation,
+                        broker_time,
+                        seal,
+                    })
+                })();
+                self.reply(index, Reply::CoordinatorPrepared(result));
+            }
             Request::CoordinatorState => {
                 let result = if self.closing {
                     Err(AppendError::Closed)
@@ -2666,7 +2842,46 @@ impl Driver {
                 proof,
                 binding,
                 deadline,
+                intent,
             } => {
+                if let Some(seal) = intent {
+                    let valid = seal.identity == self.core.partition.owner().identity()
+                        && seal.root == self.core.partition.owner().root().identity()
+                        && seal.assignment == binding.assignment
+                        && seal.config == binding.config
+                        && seal.epoch == binding.epoch
+                        && seal.boot
+                            == self.core.partition.owner().authority().broker_incarnation()
+                        && seal.revision == self.core.partition.owner().authority_revision()
+                        && self
+                            .core
+                            .coordinator
+                            .as_ref()
+                            .is_some_and(|owner| owner.pending_version() == seal.version)
+                        && crate::codec::coordinator::NativeCommandRef::parse(proof.source())
+                            .ok()
+                            .and_then(|native| {
+                                crate::codec::coordinator::CommandRef::new(
+                                    native.value,
+                                    crate::codec::state::Limits::default().bytes,
+                                )
+                                .ok()
+                            })
+                            .is_some_and(|command| {
+                                command.operation == seal.operation
+                                    && command.broker_time == seal.broker_time
+                            });
+                    if !valid {
+                        self.reply(
+                            index,
+                            Reply::Native(Err(AppendRejection {
+                                error: AppendError::Invalid,
+                                native: Some(proof),
+                            })),
+                        );
+                        return Ok(());
+                    }
+                }
                 if self.closing || deadline <= Instant::now() {
                     self.reply(
                         index,
@@ -3597,6 +3812,8 @@ impl Driver {
                     native: Some(proof),
                 })),
                 Request::Flush => Reply::Flush(Err(AppendError::Closed)),
+                Request::CoordinatorPrepare => Reply::CoordinatorPrepared(Err(AppendError::Closed)),
+                Request::CoordinatorQuery => Reply::CoordinatorQuery(Err(AppendError::Closed)),
                 Request::CoordinatorState => Reply::CoordinatorState(Err(AppendError::Closed)),
                 Request::Readback(_) | Request::Position(_) => {
                     Reply::Readback(Err(AppendError::Closed))

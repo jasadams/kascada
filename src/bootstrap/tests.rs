@@ -527,8 +527,34 @@ fn kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect() {
             stream.write_all(fragment).unwrap();
         }
         let response = discovery_reply(&mut stream);
-        assert_eq!(&response[..4], &1i32.to_be_bytes());
-        assert_eq!(&response[4..7], &[0, 0, 8]);
+        // Independent ApiVersions3 schema/profile oracle: header0 correlation,
+        // error, compact ten-entry array, entry tags, throttle and body tags.
+        // discovery_reply reads precisely the declared frame payload length.
+        let mut expected = Vec::new();
+        expected.extend(1i32.to_be_bytes());
+        expected.extend(0i16.to_be_bytes());
+        expected.push(11); // ten approved entries + compact-array sentinel
+        for (key, minimum, maximum) in [
+            (3i16, 8i16, 9i16),
+            (18, 0, 3),
+            (0, 7, 7),
+            (22, 3, 3),
+            (2, 4, 4),
+            (23, 3, 3),
+            (1, 11, 11),
+            (10, 2, 3),
+            (8, 8, 8),
+            (9, 7, 7),
+        ] {
+            expected.extend(key.to_be_bytes());
+            expected.extend(minimum.to_be_bytes());
+            expected.extend(maximum.to_be_bytes());
+            expected.push(0); // entry tagged fields
+        }
+        expected.extend(0i32.to_be_bytes()); // throttle
+        expected.push(0); // body tagged fields, no flexible response header
+        assert_eq!(expected.len(), 82); // 4 + 2 + 1 + 10*7 + 4 + 1
+        assert_eq!(response, expected);
         let response = discovery_reply(&mut stream);
         let mut at = 0;
         fn i32_at(bytes: &[u8], at: &mut usize) -> i32 {
@@ -875,6 +901,8 @@ fn kafka_discovery_partition_availability_and_authorization_fields_are_exact() {
         .try_reserve(Capacity::new(4096, 1))
         .unwrap();
     let snapshot = Discovery {
+        coordinator_buckets: 1,
+        coordinator_mapping_version: 1,
         fetch: crate::protocol::fetch_session::Cache::new(
             broker.foundation().memory().pool(Pool::Response),
             1,
@@ -939,3 +967,6 @@ pub(super) mod produce_tests;
 
 #[path = "readback_tests.rs"]
 pub(super) mod readback_tests;
+
+#[path = "coordinator_tests.rs"]
+pub(super) mod coordinator_tests;

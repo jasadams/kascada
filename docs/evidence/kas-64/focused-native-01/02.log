@@ -1,0 +1,26 @@
+
+running 1 test
+test bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle ...
+thread 'bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle' (1815465) panicked at src/bootstrap/coordinator_tests.rs:428:5:
+{"observed_commands": [{"bucket": 0, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01', 'time': 1792293803892, 'entries': [{1: 'a', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 0, 4: 0, 5: {1: 1, 2: 17, 3: 3, 4: b'checkpoint-a', 5: 1, 6: 1792293803892, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}, {1: 'a', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 1, 4: 0, 5: {1: 1, 2: 29, 3: -1, 4: b'checkpoint-b', 5: 1, 6: 1792293803892, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}]}", "operation": "00000000000000020000000000000001", "time": 1792293803892}, {"bucket": 0, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02', 'time': 1792293804951, 'entries': [{1: 'a', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 1, 4: 1, 5: {1: 1, 2: 29, 3: -1, 4: b'', 5: 2, 6: 1792293804951, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02', 8: None}, 6: 1, 7: False, 8: None}]}", "operation": "00000000000000020000000000000002", "time": 1792293804951}, {"bucket": 1, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x01', 'time': 1792293806998, 'entries': [{1: '\u00e9', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 0, 4: 0, 5: {1: 1, 2: 17, 3: 3, 4: b'checkpoint-a', 5: 1, 6: 1792293806998, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}, {1: '\u00e9', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 1, 4: 0, 5: {1: 1, 2: 29, 3: -1, 4: b'checkpoint-b', 5: 1, 6: 1792293806998, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}]}", "operation": "00000000000000020000000100000001", "time": 1792293806998}, {"bucket": 1, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x02', 'time': 1792293807267, 'entries': [{1: '\u00e9', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 1, 4: 1, 5: {1: 1, 2: 0, 3: -1, 4: b'', 5: 2, 6: 1792293807267, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x02', 8: None}, 6: 1, 7: False, 8: None}]}", "operation": "00000000000000020000000100000002", "time": 1792293807267}], "observed_offsets": [{"epoch": 3, "group": "a", "metadata": "checkpoint-a", "offset": 17, "partition": 0, "version": 1}, {"epoch": -1, "group": "a", "metadata": "", "offset": 29, "partition": 1, "version": 2}, {"epoch": 3, "group": "\u00e9", "metadata": "checkpoint-a", "offset": 17, "partition": 0, "version": 1}, {"epoch": -1, "group": "\u00e9", "metadata": "", "offset": 0, "partition": 1, "version": 2}]}
+
+Traceback (most recent call last):
+  File "/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018/tools/consume/assigned_offsets_oracle.py", line 90, in <module>
+    print(json.dumps(verify(Path(sys.argv[1]), json.loads(Path(sys.argv[2]).read_text())), sort_keys=True))
+                     ~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018/tools/consume/assigned_offsets_oracle.py", line 85, in verify
+    require(sorted(actual, key=sort) == sorted(expected, key=sort), 'exact independently reduced durable offsets')
+    ~~~~~~~^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018/tools/storage_oracle.py", line 28, in require
+    raise Invalid(reason)
+storage_oracle.Invalid: exact independently reduced durable offsets
+
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
+FAILED
+
+failures:
+
+failures:
+    bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle
+
+test result: FAILED. 0 passed; 1 failed; 0 ignored; 0 measured; 624 filtered out; finished in 6.23s
