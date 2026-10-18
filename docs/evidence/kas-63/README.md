@@ -1,5 +1,67 @@
 # KAS-63 coordinator snapshot acceptance map
 
+Current delivery boundary: PR47 CI repair passes both full default-parallel local
+matrices; final independent repair review and current-head remote CI remain
+delivery gates. The initial delivery's serial matrices, source/artifact
+pins, audits and approvals below are historical evidence of that exact boundary.
+They do not establish current-head CI success or retain an overwritten artifact.
+
+## CI repair of the long workload fixture
+
+PR head `414845f2a3564e011d979dced60861f4334da98a`, CI run39087713453,
+failed only the271-command/135-replacement lifecycle:599 lib tests passed,
+1 failed,4 ignored; checkpoint index222 observed Closed. The
+[original CI log](ci-39087713453-original.log.gz) and
+[capture hashes](ci-39087713453-failure.json) are retained. An unchanged verified
+artifact then reproduced the same sole failure at checkpoint index213 with the
+default parallel harness: [outcome and exact command](ci-diagnostic-default-parallel.json),
+[presentation](ci-diagnostic-default-parallel.log),
+[original bytes](ci-diagnostic-default-parallel.log.gz). That run exited101,
+599 passed/1 failed/4 ignored in31.31s; its external300s guard did not trigger.
+
+The existing ordinary fixture waited10s for the entire workload to finish, then
+called Foundation::drain, which immediately requests runtime close. The ongoing
+checkpoint correctly observed Stop/Closed. The scoped correction uses the
+existing `check_with_timeout` only for this135-replacement workload, with its
+existing30s WAIT as a finite fixture budget. This helper bounds BOTH host
+completion wait and fixture drain; it is not solely a completion timer. Global
+fixture WAIT10, production code, operation/pressure/negative deadlines, every
+semantic/accounting assertion, default CI parallelism and the external300s bound
+remain unchanged. The8-line source delta adds no new helper or production path.
+
+Fresh [fmt check](ci-repair-fmt-check.log),
+[locked all-target check](ci-repair-check-final.log) and
+[project Clippy](ci-repair-clippy-final.log) each exit0. Fresh
+[Native](ci-repair-native-default-parallel.log) and
+[Polling](ci-repair-polling-default-parallel.log) each exit0 across29 targets:
+792 passed/0 failed/4 ignored. Exact aggregates:
+[Native](ci-repair-native-outcome.json), [Polling](ci-repair-polling-outcome.json).
+Both use default parallelism with no thread override:
+
+```sh
+scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas63-target-20261018 \
+  KASCADA_TEST_DRIVER=native \
+  KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar \
+  timeout --signal=TERM --kill-after=5s 300s \
+  cargo test --locked --no-fail-fast --all-targets -p kascada
+# Repeat exactly with KASCADA_TEST_DRIVER=polling, without changing inputs.
+```
+
+[Current589-path provenance](ci-repair-provenance.json) records source/runtime
+digest `7ef21645bfc37c76ba7ad17e5f2985d8344a9259d8a6973952100d97be97a5e4`
+and fresh compiled artifact SHA256
+`3484585c4af0b1da06ad9532bb81048162de24e574a44cf80819abf3f0eaeded`.
+Only `src/storage/append/coordinator_recovery_tests.rs` differs from the original
+implementation inputs. All9 new gate/matrix raw logs were archived and read-back
+verified BEFORE whitespace-only presentation normalization:
+[ci-repair-rawlogs.tar.gz](ci-repair-rawlogs.tar.gz), SHA256
+`891b36e698499ee5e0ee5109e6a9cdb2fb8b7ce851d19beac1ec2019669be5ab`;
+[manifest](ci-repair-rawlogs-manifest.json) records original and presentation
+hashes and the exact transformation. Original CI/reproduction101 failures remain
+linked above. The first delivery's original archive and audits are unchanged.
+
+## Original implementation acceptance
+
 Complete canonical snapshot/rebase/replacement paths are implemented and active
 and qualified through the focused and final all-target Native/Polling matrices.
 Independent complete code/design review approved the frozen boundary without
@@ -42,17 +104,18 @@ is unchanged. These tests do not claim a catalog/coordinator client restart,
 Kafka protocol support, physical power-loss durability, general user-log
 retention, distributed consensus or downstream coordinator APIs.
 
-## Provenance and commands
+## First-delivery provenance and commands (historical)
 
-Final Rust artifact: `debug/deps/kascada-07c43374dd3a3027` under
+Historical first-delivery Rust artifact: `debug/deps/kascada-07c43374dd3a3027` under
 `/home/jason/.cache/kascada-kas63-target-20261018`, SHA256
 `dfdbcecf016f7035757eb23cbd81f8696855a27b4fc5428e95edd0ebdab835c4`.
 The [589-path compile manifest](repair-2-provenance.json) includes all 145 vendor
 paths; its source digest is
 `8b0fb5af2bbcabf9ea88e41169b2328c878e7ce82cde87632134a03ce81f86d3`.
-Only the two independently checked Python runtime inputs changed afterward;
+At that boundary only the two independently checked Python runtime inputs changed afterward;
 [supplement](oracle-repair-provenance.json) records their hashes and verifies the
-unchanged compiled artifact. The original [partial manifest](frozen-source-inputs.json),
+then-unchanged compiled artifact. This binary is superseded by the fresh CI-repair
+build and is not claimed currently retained. The original [partial manifest](frozen-source-inputs.json),
 [vendor supplement](frozen-vendor-inputs.json) and
 [combined provenance](frozen-complete-provenance.json) remain historical evidence.
 Vendor bytes equal the fetched base. Toolchain/Cargo/environment are recorded in
@@ -81,15 +144,15 @@ scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas63-target-2
 # Repeat exactly with KASCADA_TEST_DRIVER=polling.
 ```
 
-Results: [Native](final-native-inventory.log) and
+Historical serial results: [Native](final-native-inventory.log) and
 [Polling](final-polling-inventory.log) each exit 0 across29 targets:
 792 passed,0 failed,4 ignored. Exact aggregate records:
 [Native](final-native-outcome.json), [Polling](final-polling-outcome.json).
 The four ignored cases are explicit subprocess entrypoints exercised by their
-parent crash harnesses. [Final provenance](final-provenance.json) verifies all589
+parent crash harnesses. [First-delivery provenance](final-provenance.json) verified all589
 source/runtime/vendor inputs, digest
 `46d325656c3f1778908c2b2e8e16fbb844d93ee4c5b31314f4166cab3e45edcc`,
-and the unchanged compiled artifact. Final independent review remains a delivery
+and its then-unchanged compiled artifact. Final independent review remains a delivery
 gate; no downstream API or integration milestone is claimed.
 
 Independent code/design approval binds

@@ -1,0 +1,27 @@
+{
+  "original_head": "414845f2a3564e011d979dced60861f4334da98a",
+  "original_compiled_artifact_sha256": "dfdbcecf016f7035757eb23cbd81f8696855a27b4fc5428e95edd0ebdab835c4",
+  "source_runtime_manifest": "final-provenance.json",
+  "raw_log_sha256": "775596b5f7c7da12da8df17fefba6b2d5e7dd19dd749f1ef7102450a78042748",
+  "raw_gzip_sha256": "15cb327b05bcd8ea4e87cc518d1b5e34bd3c316b96125bbc5fba838735c6ac0b",
+  "exit": 101,
+  "passed": 599,
+  "failed": 1,
+  "ignored": 4,
+  "elapsed_seconds": 31.31,
+  "failure": "lifecycle checkpoint index213: Closed",
+  "outer_guard_triggered": false,
+  "diagnosis": "Fixture completion WAIT10 expires then Foundation::drain immediately requests close; ongoing checkpoint observes Stop/Closed. Same failure reproduces CI default-parallel context. Selected correction uses existing finite fixture helper only for135-replacement workload; operation/negative/global fixture limits unchanged.",
+  "command_argv": [
+    "scripts/dev-build",
+    "env",
+    "CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas63-target-20261018",
+    "KASCADA_TEST_DRIVER=polling",
+    "KASCADA_KAFKA_CLIENT_CLASSPATH=/tmp/kascada-java3.4/kafka-clients-3.4.0.jar:/tmp/kascada-java3.4/lz4-java-1.8.0.jar:/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+    "timeout",
+    "--signal=TERM",
+    "--kill-after=5s",
+    "300s",
+    "/home/jason/.cache/kascada-kas63-target-20261018/debug/deps/kascada-07c43374dd3a3027"
+  ]
+}

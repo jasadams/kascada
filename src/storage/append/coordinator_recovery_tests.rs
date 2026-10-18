@@ -8,7 +8,7 @@ use crate::{
     runtime::WorkerError,
     storage::{
         authority::qualification,
-        creation::tests::{Fixture, check},
+        creation::tests::{Fixture, check, check_with_timeout},
     },
 };
 use std::{
@@ -447,7 +447,11 @@ fn coordinator_recovery_wrong_bucket_authority_refuses() {
 fn coordinator_snapshot_later_commands_repeated_roll_and_real_reopen_match_model() {
     let fixture = Fixture::new();
     let (tx, rx) = mpsc::sync_channel(1);
-    check(&fixture.0, 1, 7, 1, move |ctx, io, root, owner, intent| {
+    // This finite 271-command/135 durable replacement workload needs its own
+    // fixture lifetime under default-parallel qualification. The existing helper
+    // bounds BOTH host completion and fixture drain; every operation/pressure
+    // deadline and every assertion below remains independently enforced.
+    check_with_timeout(&fixture.0, WAIT, move |ctx, io, root, owner, intent| {
         let tx = tx.clone();
         async move {
             let local = ctx.clone();
