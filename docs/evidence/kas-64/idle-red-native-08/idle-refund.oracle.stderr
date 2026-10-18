@@ -1,0 +1,5 @@
+Traceback (most recent call last):
+  File "<string>", line 11, in <module>
+    assert (state['revision'],s['active'],s['high_water'])==(5,4,4), ('idle refund did not publish third source',state)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+AssertionError: ('idle refund did not publish third source', {'identities': ['01010101010101010101010101010101', '02020202020202020202020202020202', '03030303030303030303030303030303', '04040404040404040404040404040404'], 'partition': 0, 'revision': 3, 'state': {'high_water': 3, 'l': 0, 'active': 3, 'inventory': [{'generation': 1, 'base': 0, 'status': 3, 'terminal_c': 3, 'end': 2696, 'sequence': 2}, {'generation': 3, 'base': 3, 'status': 2, 'terminal_c': -1, 'end': 0, 'sequence': 0}], 'checkpoint_generation': 2, 'checkpoint_c': 0, 'checkpoint_sequence': 0, 'checkpoint_position': 160, 'checkpoint_sha256': '0a04265ca449fce36d180109f24c69fd84026343e432ca25259ed58b239dd3c2'}, 'operation': '05050505050505050505050505050505', 'config': 1, 'sha256': 'eb582064e2017beb398f20944ae0fa08fb2ce3efd40b57c56efde3b8fb6dea42'})

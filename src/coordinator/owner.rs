@@ -497,6 +497,23 @@ impl CommittedState {
             _ => None,
         }
     }
+    /// A bounded caller walks this immutable captured root one row per turn.
+    pub(crate) fn offset_row(&self, index: usize) -> Option<(u8, [u8; 16], i32, RecordRef<'_>)> {
+        let rows = self.root.get().rows();
+        let start = rows.partition_point(|r| matches!(r, Row::Group(_)));
+        match rows.get(start.checked_add(index)?)? {
+            Row::Offset(r) => {
+                let key = r.identity.get().key;
+                Some((
+                    key.group,
+                    key.topic,
+                    key.partition,
+                    r.value.record(RecordKind::OffsetValue),
+                ))
+            }
+            _ => None,
+        }
+    }
     pub fn offset(&self, group: u8, topic: [u8; 16], partition: i32) -> Option<RecordRef<'_>> {
         if !matches!(self.fence(topic), Ok(None)) {
             return None;
@@ -633,6 +650,21 @@ impl Owner {
             offsets: 0,
             fences: 0,
             members: 0,
+        })
+    }
+    pub(crate) fn pending_version(&self) -> u64 {
+        self.pending.get().version
+    }
+    /// Canonical actor-only immutable view of the exact admitted projection.
+    pub(crate) fn pending(&self) -> Result<CommittedState> {
+        self.ctx
+            .validate(&self.token)
+            .map_err(|_| CodecError::Identity)?;
+        if self.offline {
+            return Err(CodecError::Identity);
+        }
+        Ok(CommittedState {
+            root: self.pending.try_clone().map_err(|_| CodecError::Pressure)?,
         })
     }
     pub(crate) fn committed(&self) -> Result<CommittedState> {

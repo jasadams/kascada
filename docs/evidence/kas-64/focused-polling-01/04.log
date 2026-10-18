@@ -1,0 +1,8 @@
+
+running 1 test
+test bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility ...
+thread 'bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility' (1816896) panicked at src/bootstrap/coordinator_tests.rs:734:5:
+assertion `left == right` failed: actual injected syscall failure reached
+  left: None
+ right: Some(5)
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

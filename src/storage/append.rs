@@ -42,6 +42,7 @@ pub use readback::{CommittedPosition, CommittedReadback, PositionQuery, Readback
 mod driver;
 pub use super::recovery::Origin as RecoveryOrigin;
 pub use checkpoint::CommittedCheckpoint;
+pub(crate) use driver::CoordinatorIntent;
 pub use driver::{
     AppendHandle, AppendRejection, AppendTicket, CheckpointTicket, CoordinatorStateTicket,
     FlushTicket, ReadbackTicket, RollTicket, StartupStorage,

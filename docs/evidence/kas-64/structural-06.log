@@ -1,0 +1,35 @@
+Rust build queue: waiting for the machine build slot. [job 7b707c38e637]
+    Checking kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018)
+warning: type `PaidFuture<F>` is more private than the item `paid_pin`
+   --> src/bootstrap/owner.rs:719:1
+    |
+719 | / pub(super) fn paid_pin<F>(
+720 | |     future: F,
+721 | |     budget: &crate::resources::Budget,
+722 | | ) -> Result<std::pin::Pin<Box<PaidFuture<F>>>, WorkerError> {
+    | |___________________________________________________________^ function `paid_pin` is reachable at visibility `pub(in crate::bootstrap)`
+    |
+note: but type `PaidFuture<F>` is only usable at visibility `pub(self)`
+   --> src/bootstrap/owner.rs:706:1
+    |
+706 | struct PaidFuture<F> {
+    | ^^^^^^^^^^^^^^^^^^^^
+    = note: `#[warn(private_interfaces)]` on by default
+
+error: type `PaidFuture<{async block@src/bootstrap/coordinator.rs:42:18: 42:28}>` is private
+  --> src/bootstrap/coordinator.rs:47:15
+   |
+47 |     let job = super::owner::paid_pin(future, ctx.memory().pool(Pool::Coordinator))?;
+   |               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ private type
+
+error: type `PaidFuture<{async block@src/bootstrap/coordinator.rs:42:18: 42:28}>` is private
+  --> src/bootstrap/coordinator.rs:48:9
+   |
+48 |     Ok((job, Completion { cell }))
+   |         ^^^ private type
+
+warning: `kascada` (lib) generated 1 warning
+error: could not compile `kascada` (lib) due to 2 previous errors; 1 warning emitted
+warning: build failed, waiting for other jobs to finish...
+warning: `kascada` (lib test) generated 1 warning (1 duplicate)
+error: could not compile `kascada` (lib test) due to 2 previous errors; 1 warning emitted

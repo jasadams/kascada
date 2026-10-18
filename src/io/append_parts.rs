@@ -454,6 +454,9 @@ async fn run_parts(
     let result = sync_owned(&handle, true, &mut waiter).await;
     #[cfg(test)]
     if let Some(gate) = hooks.as_ref().and_then(|h| h.sync_gate.as_ref()) {
+        if let Err(error) = &result {
+            gate.record_error(error);
+        }
         gate.boundary(4);
     }
     let failed_stage = result

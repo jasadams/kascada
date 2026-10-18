@@ -1,0 +1,62 @@
+{
+  "base": "e5c4425c83498bb748fdcb8f24f348fb1759ddf8",
+  "staged_binary_diff_sha256": "4a646fe330493c82625820789273a7a2339f7e1aec304fa8a2f975d6eb9b7853",
+  "source_manifest": "idle-red-source-inputs-08.json",
+  "source_manifest_sha256": "f1e350a1d9f8d6ce225b701d5efaf55c77279ab00d2549ee01c5baa1ccbdd58e",
+  "artifact": "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+  "artifact_sha256": "6e85e59dc143627ce989aa4ef61447315e07c4b25a688ceaced32efba8c7b4f3",
+  "rustc": "rustc 1.98.0 (88d9e12ae 2026-08-18)\nbinary: rustc\ncommit-hash: 88d9e12ae178fab0fb5cc050a94da85685d449ea\ncommit-date: 2026-08-18\nhost: x86_64-unknown-linux-gnu\nrelease: 1.98.0\nLLVM version: 22.1.8\n",
+  "cargo": "cargo 1.98.0 (797e8a9bc 2026-08-05)\n",
+  "java": "openjdk version \"25.0.3\" 2026-04-21\nOpenJDK Runtime Environment (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9)\nOpenJDK 64-Bit Server VM (Red_Hat-25.0.3.0.9-1) (build 25.0.3+9, mixed mode, sharing)\n",
+  "python": "Python 3.14.4\n",
+  "java_pins": [
+    {
+      "path": "/tmp/kascada-java3.4/kafka-clients-3.4.0.jar",
+      "sha256": "48f38dede69bf2ed3709e270afb6b72fac869651fc258997727dba350333ac64"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/lz4-java-1.8.0.jar",
+      "sha256": "d74a3334fb35195009b338a951f918203d6bbca3d1d359033dc33edd1cadc9ef"
+    },
+    {
+      "path": "/tmp/kascada-java3.4/slf4j-api-1.7.36.jar",
+      "sha256": "d3ef575e3e4979678dc01bf1dcce51021493b4d11fb7f1be8ad982877c16a1c0"
+    }
+  ],
+  "checks": [
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo fmt --all -- --check",
+      "exit": 0,
+      "log": "idle-red-fmt31-check.log",
+      "raw_log_sha256": "6f31726187fa6082195486f4ae7668a42fba58645519ca816cf1fbd2596f09df"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "log": "idle-red-check31.log",
+      "raw_log_sha256": "00f99aae308d628585c819e8fb5ede6702203e113553d927c9dad63586ebf68b"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 scripts/preflight-clippy.sh -p kascada",
+      "exit": 0,
+      "log": "idle-red-clippy12.log",
+      "raw_log_sha256": "bc30acba7fa17bd44a01e18d47aa8163dec9d7ea5dee3f8e428501e79e7d3f8a"
+    },
+    {
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo test --locked -p kascada --lib --no-run",
+      "exit": 0,
+      "log": "idle-red-test-compile32.log",
+      "raw_log_sha256": "c5cffc214f34b4100bfcc9d99b1d523a4be2b1fcefa2443b73ad95eaeb5974a6"
+    }
+  ],
+  "environment_overrides": {
+    "RUST_TEST_THREADS": null,
+    "RUST_MIN_STACK": null,
+    "RUSTFLAGS": null,
+    "CARGO_ENCODED_RUSTFLAGS": null
+  },
+  "head_before_red_test": "31ed41ced39772bacf7f95b0df8e35026898f1b8",
+  "exact_test": "storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle",
+  "matched_test_count": 1,
+  "purpose": "controlled red proof, not repaired acceptance; no production retry change"
+}

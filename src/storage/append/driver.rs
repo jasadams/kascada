@@ -32,8 +32,11 @@ enum Request {
         proof: ValidatedNative,
         binding: Binding,
         deadline: Instant,
+        intent: Option<CoordinatorIntentSeal>,
     },
     Flush,
+    CoordinatorPrepare,
+    CoordinatorQuery,
     CoordinatorState,
     Readback(i64),
     Position(readback::PositionQuery),
@@ -45,6 +48,8 @@ enum Reply {
     Native(Result<CommittedAppend, AppendRejection>),
     Flush(Result<AppendFrontiers, AppendError>),
     CoordinatorState(Result<crate::coordinator::CommittedState, AppendError>),
+    CoordinatorPrepared(Result<CoordinatorIntent, AppendError>),
+    CoordinatorQuery(Result<CoordinatorQuery, AppendError>),
     Readback(Result<CommittedReadback, AppendError>),
     Checkpoint(Result<checkpoint::CommittedCheckpoint, AppendError>),
     Roll(Result<roll::CommittedRoll, AppendError>),
@@ -63,6 +68,8 @@ enum SlotState {
 }
 #[derive(Clone, Copy)]
 enum ReplyKind {
+    CoordinatorPrepared,
+    CoordinatorQuery,
     CoordinatorState,
     Native,
     Flush,
@@ -83,6 +90,7 @@ struct Slot {
 pub(super) enum SourceBoundary {
     Retiring,
     AutomaticOpen,
+    AutomaticCapacityPark,
     CheckpointCapture,
     CheckpointPrepublication,
 }
@@ -100,6 +108,12 @@ struct MailboxState {
     stop_requested: bool,
     #[cfg(test)]
     position_busy: Option<(bool, bool, bool)>,
+    #[cfg(test)]
+    committed_roll: Option<roll::CommittedRoll>,
+    #[cfg(test)]
+    retired_roll_generation: u64,
+    #[cfg(test)]
+    capacity_refusals: u64,
     #[cfg(test)]
     source_pause: Option<(
         SourceBoundary,
@@ -161,6 +175,33 @@ struct Ticket {
 pub struct AppendTicket(Ticket);
 pub struct FlushTicket(Ticket);
 pub struct CoordinatorStateTicket(Ticket);
+pub(crate) struct CoordinatorIntentTicket(Ticket);
+pub(crate) struct CoordinatorQueryTicket(Ticket);
+pub(crate) struct CoordinatorQuery {
+    pub committed: crate::coordinator::CommittedState,
+    pub pending: crate::coordinator::CommittedState,
+}
+
+/// A paid projection and an opaque one-use seal minted by the canonical actor.
+pub(crate) struct CoordinatorIntent {
+    pub state: crate::coordinator::CommittedState,
+    pub operation: [u8; 16],
+    pub broker_time: i64,
+    seal: CoordinatorIntentSeal,
+}
+struct CoordinatorIntentSeal {
+    identity: crate::codec::envelope::StorageIdentity,
+    root: crate::storage::root::RootInode,
+    assignment: crate::identity::AssignmentGeneration,
+    config: crate::identity::ConfigVersion,
+    epoch: crate::identity::LeaderEpoch,
+    boot: u64,
+    revision: u64,
+    version: u64,
+    operation: [u8; 16],
+    broker_time: i64,
+}
+
 pub struct ReadbackTicket(Ticket);
 pub struct CheckpointTicket(Ticket);
 pub struct RollTicket(Ticket);
@@ -209,6 +250,12 @@ fn actor_resources(
             position_busy: None,
             #[cfg(test)]
             source_pause: None,
+            #[cfg(test)]
+            committed_roll: None,
+            #[cfg(test)]
+            retired_roll_generation: 0,
+            #[cfg(test)]
+            capacity_refusals: 0,
         })),
     )
     .map_err(|(_, _)| AppendError::Pressure)?;
@@ -692,6 +739,18 @@ impl AppendHandle {
         .await
     }
     #[cfg(test)]
+    pub(crate) fn fixture_committed_roll(&self) -> Option<roll::CommittedRoll> {
+        self.mailbox.get().0.lock().unwrap().committed_roll
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_retired_roll_generation(&self) -> u64 {
+        self.mailbox.get().0.lock().unwrap().retired_roll_generation
+    }
+    #[cfg(test)]
+    pub(crate) fn fixture_capacity_refusals(&self) -> u64 {
+        self.mailbox.get().0.lock().unwrap().capacity_refusals
+    }
+    #[cfg(test)]
     pub(crate) fn fixture_retired(&self) -> bool {
         self.mailbox
             .get()
@@ -839,6 +898,7 @@ impl AppendHandle {
             proof,
             binding,
             deadline,
+            intent: None,
         };
         match self.enqueue(request) {
             Ok(ticket) => Ok(AppendTicket(ticket)),
@@ -887,11 +947,48 @@ impl AppendHandle {
             proof,
             binding,
             deadline,
+            intent: None,
         }) {
             Ok(ticket) => Ok(AppendTicket(ticket)),
             Err((Request::Native { proof, .. }, error)) => Err((proof, error)),
             Err(_) => unreachable!(),
         }
+    }
+    pub(crate) fn coordinator_query(&self) -> Result<CoordinatorQueryTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::CoordinatorQuery)
+            .map(CoordinatorQueryTicket)
+            .map_err(|(_, e)| e)
+    }
+    pub(crate) fn coordinator_intent(&self) -> Result<CoordinatorIntentTicket, AppendError> {
+        self.admission_gate()?;
+        self.scope.verify_handle(&self.ctx)?;
+        self.enqueue(Request::CoordinatorPrepare)
+            .map(CoordinatorIntentTicket)
+            .map_err(|(_, e)| e)
+    }
+    pub(crate) fn submit_coordinator_intent(
+        &self,
+        qualified: crate::cpu::ValidatedCoordinator,
+        intent: CoordinatorIntent,
+        binding: Binding,
+        deadline: Instant,
+    ) -> Result<AppendTicket, AppendError> {
+        let proof = qualified.native;
+        self.admission_gate().and_then(|()| {
+            self.scope
+                .check_native(&self.ctx, &proof, &binding)
+                .map_err(AppendError::from)
+        })?;
+        self.enqueue(Request::Native {
+            proof,
+            binding,
+            deadline,
+            intent: Some(intent.seal),
+        })
+        .map(AppendTicket)
+        .map_err(|(_request, e)| e)
     }
     pub fn coordinator_state(&self) -> Result<CoordinatorStateTicket, AppendError> {
         self.admission_gate()?;
@@ -1011,6 +1108,8 @@ impl AppendHandle {
             s.next_order = order;
             s.slots[index] = Slot {
                 kind: match &request {
+                    Request::CoordinatorPrepare => ReplyKind::CoordinatorPrepared,
+                    Request::CoordinatorQuery => ReplyKind::CoordinatorQuery,
                     Request::Native { .. } => ReplyKind::Native,
                     Request::Flush => ReplyKind::Flush,
                     Request::CoordinatorState => ReplyKind::CoordinatorState,
@@ -1120,6 +1219,24 @@ impl Future for AppendTicket {
     fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
         self.0.poll_reply(cx).map(|r| match r {
             Reply::Native(r) => r,
+            _ => unreachable!(),
+        })
+    }
+}
+impl Future for CoordinatorQueryTicket {
+    type Output = Result<CoordinatorQuery, AppendError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.poll_reply(cx).map(|r| match r {
+            Reply::CoordinatorQuery(r) => r,
+            _ => unreachable!(),
+        })
+    }
+}
+impl Future for CoordinatorIntentTicket {
+    type Output = Result<CoordinatorIntent, AppendError>;
+    fn poll(mut self: Pin<&mut Self>, cx: &mut Context<'_>) -> Poll<Self::Output> {
+        self.0.poll_reply(cx).map(|r| match r {
+            Reply::CoordinatorPrepared(r) => r,
             _ => unreachable!(),
         })
     }
@@ -1377,6 +1494,12 @@ impl Drop for MailboxRetirement {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorQuery => {
+                            Reply::CoordinatorQuery(Err(AppendError::Offline))
+                        }
+                        ReplyKind::CoordinatorPrepared => {
+                            Reply::CoordinatorPrepared(Err(AppendError::Offline))
+                        }
                         ReplyKind::CoordinatorState => {
                             Reply::CoordinatorState(Err(AppendError::Offline))
                         }
@@ -1524,6 +1647,7 @@ struct Driver {
     roll_admission_wait: bool,
     initial: bool,
     closing: bool,
+    coordinator_sequence: u32,
 }
 // Startup retains only actually preclaimed fields. In particular, it does not
 // materialize the running actor's large empty flight/checkpoint unions on the
@@ -1594,6 +1718,7 @@ impl<P> InitialDriver<P> {
             roll_admission_wait: false,
             initial,
             closing: false,
+            coordinator_sequence: 0,
         }
     }
 }
@@ -1605,6 +1730,20 @@ fn checkpoint_preflight_refusal(error: &AppendError) -> bool {
             | AppendError::Cpu(CpuFailure::Pressure | CpuFailure::Closed)
             | AppendError::Io(IoError::Admission(_) | IoError::Closed)
             | AppendError::Ownership(StorageError::Pressure(_) | StorageError::Closed)
+    )
+}
+const ROLL_CAPACITY_RETRY: std::time::Duration = std::time::Duration::from_secs(1);
+fn roll_capacity_refusal(error: &AppendError) -> bool {
+    matches!(
+        error,
+        AppendError::Pressure
+            | AppendError::Cpu(CpuFailure::Pressure)
+            | AppendError::Io(IoError::Admission(
+                crate::resources::ReserveError::Exhausted
+            ))
+            | AppendError::Ownership(StorageError::Pressure(
+                crate::resources::ReserveError::Exhausted
+            ))
     )
 }
 impl Driver {
@@ -1624,6 +1763,39 @@ impl Driver {
                 self.timer.arm(deadline);
             }
         }
+    }
+    fn park_automatic_roll(&mut self, error: Option<&AppendError>) {
+        self.roll_admission_wait = true;
+        let inventory = &self.core.partition.inventory;
+        let structural_limit = self.core.coordinator.is_none()
+            && (inventory.len() >= 512 || inventory.len() >= inventory.capacity());
+        let retry = self.roll_due
+            && !self.closing
+            && !structural_limit
+            && error.is_some_and(roll_capacity_refusal);
+        self.roll_deadline = if retry {
+            Instant::now().checked_add(ROLL_CAPACITY_RETRY)
+        } else {
+            None
+        };
+        #[cfg(test)]
+        if retry {
+            let mut state = self.retirement.mailbox.get().0.lock().unwrap();
+            state.capacity_refusals = state.capacity_refusals.saturating_add(1);
+        }
+        self.refresh_timer();
+    }
+    fn reply_checkpoint_preflight(&mut self, index: Option<usize>, error: AppendError) {
+        if index.is_none() {
+            self.park_automatic_roll(Some(&error));
+        }
+        self.reply_checkpoint(index, Err(error));
+    }
+    fn reply_roll_preflight(&mut self, index: Option<usize>, error: AppendError) {
+        if index.is_none() {
+            self.park_automatic_roll(Some(&error));
+        }
+        self.reply_roll(index, Err(error));
     }
     fn schedule_expiry(&mut self) -> Result<(), AppendError> {
         let idle = self
@@ -1748,7 +1920,7 @@ impl Driver {
                 .lower_generation_index(anchor.generation())
                 == 0
             {
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(None);
                 return Ok(());
             }
             let mut operation = self.core.automatic_roll_operation()?;
@@ -1771,7 +1943,7 @@ impl Driver {
                     if checkpoint_preflight_refusal(&error)
                         || matches!(error, AppendError::Invalid | AppendError::NotReady) =>
                 {
-                    self.roll_admission_wait = true;
+                    self.park_automatic_roll(Some(&error));
                 }
                 Err(_) => return Err(AppendError::Offline),
             }
@@ -1781,7 +1953,7 @@ impl Driver {
         let operation = match self.core.automatic_roll_operation() {
             Ok(operation) => operation,
             Err(AppendError::Invalid) => {
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(None);
                 return Ok(());
             }
             Err(error) => return Err(error),
@@ -1804,9 +1976,7 @@ impl Driver {
                 if checkpoint_preflight_refusal(&error)
                     || matches!(error, AppendError::Invalid | AppendError::NotReady) =>
             {
-                // Budget release has no generic wake channel. Retry only after
-                // external work arrives; an idle pressured partition has no timer loop.
-                self.roll_admission_wait = true;
+                self.park_automatic_roll(Some(&error));
             }
             Err(_) => return Err(AppendError::Offline),
         }
@@ -1827,7 +1997,7 @@ impl Driver {
                     }
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1856,7 +2026,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_checkpoint(index, Err(error));
+                            self.reply_checkpoint_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -1864,7 +2034,7 @@ impl Driver {
                     },
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1898,7 +2068,7 @@ impl Driver {
                     {
                         Ok(root) => {
                             if let Err(error) = context.complete_rebase(root, &encoded, ctx) {
-                                self.reply_checkpoint(index, Err(error));
+                                self.reply_checkpoint_preflight(index, error);
                             } else {
                                 #[cfg(test)]
                                 self.pause_source(SourceBoundary::CheckpointPrepublication)
@@ -1922,7 +2092,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_checkpoint(index, Err(error));
+                            self.reply_checkpoint_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -1930,7 +2100,7 @@ impl Driver {
                     },
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_checkpoint(index, Err(error));
+                        self.reply_checkpoint_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -1950,7 +2120,7 @@ impl Driver {
             Ok(CpuValue::Checkpoint(Ok(encoded))) => encoded,
             Ok(CpuValue::Checkpoint(Err(error)) | CpuValue::Failed(error)) | Err(error) => {
                 let fatal = !matches!(error, CpuFailure::Pressure | CpuFailure::Closed);
-                self.reply_checkpoint(index, Err(error.into()));
+                self.reply_checkpoint_preflight(index, error.into());
                 return if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -1973,7 +2143,7 @@ impl Driver {
             Ok(None) => self.checkpoint_encoded_ready(index, context, encoded),
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_checkpoint(index, Err(error));
+                self.reply_checkpoint_preflight(index, error);
                 if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -2004,7 +2174,7 @@ impl Driver {
             }
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_checkpoint(index, Err(error));
+                self.reply_checkpoint_preflight(index, error);
                 if fatal {
                     return Err(AppendError::Offline);
                 }
@@ -2068,7 +2238,7 @@ impl Driver {
                     }
                     Err(error) => {
                         let fatal = !checkpoint_preflight_refusal(&error);
-                        self.reply_roll(index, Err(error));
+                        self.reply_roll_preflight(index, error);
                         if fatal {
                             return Err(AppendError::Offline);
                         }
@@ -2094,7 +2264,7 @@ impl Driver {
                         }
                         Err(error) => {
                             let fatal = !checkpoint_preflight_refusal(&error);
-                            self.reply_roll(index, Err(error));
+                            self.reply_roll_preflight(index, error);
                             if fatal {
                                 return Err(AppendError::Offline);
                             }
@@ -2118,7 +2288,7 @@ impl Driver {
             Ok(CpuValue::Roll(Ok(encoded))) => encoded,
             Ok(CpuValue::Roll(Err(error)) | CpuValue::Failed(error)) | Err(error) => {
                 let fatal = !matches!(error, CpuFailure::Pressure | CpuFailure::Closed);
-                self.reply_roll(index, Err(error.into()));
+                self.reply_roll_preflight(index, error.into());
                 return if fatal {
                     Err(AppendError::Offline)
                 } else {
@@ -2141,7 +2311,7 @@ impl Driver {
             }
             Err(error) => {
                 let fatal = !checkpoint_preflight_refusal(&error);
-                self.reply_roll(index, Err(error));
+                self.reply_roll_preflight(index, error);
                 if fatal {
                     return Err(AppendError::Offline);
                 }
@@ -2173,6 +2343,16 @@ impl Driver {
                 self.roll_admission_wait = false;
                 self.refresh_timer();
                 self.rolled_source = Some(self.core.partition.committed.source);
+                #[cfg(test)]
+                {
+                    self.retirement
+                        .mailbox
+                        .get()
+                        .0
+                        .lock()
+                        .unwrap()
+                        .committed_roll = Some(committed);
+                }
                 self.reply_roll(index, Ok(committed));
                 self.maintenance = Some(MaintenanceWork::RollRetiring { retirement });
             }
@@ -2305,6 +2485,12 @@ impl Driver {
                             native: None,
                         })),
                         ReplyKind::Flush => Reply::Flush(Err(AppendError::Offline)),
+                        ReplyKind::CoordinatorQuery => {
+                            Reply::CoordinatorQuery(Err(AppendError::Offline))
+                        }
+                        ReplyKind::CoordinatorPrepared => {
+                            Reply::CoordinatorPrepared(Err(AppendError::Offline))
+                        }
                         ReplyKind::CoordinatorState => {
                             Reply::CoordinatorState(Err(AppendError::Offline))
                         }
@@ -2527,9 +2713,13 @@ impl Driver {
         Poll::Pending
     }
     async fn request(&mut self, index: usize, request: Request) -> Result<(), AppendError> {
-        // Budget release has no generic wake channel. External work is the only
-        // retry trigger for parked reversible source retirement.
+        // External work may retry parked source retirement. An already-due
+        // automatic roll also has its bounded capacity retry deadline.
         self.source_retirement_wait = false;
+        if self.roll_due {
+            self.roll_deadline = None;
+            self.refresh_timer();
+        }
         self.roll_admission_wait = false;
         self.retire_sources().await?;
         match request {
@@ -2650,6 +2840,76 @@ impl Driver {
                     }
                 }
             }
+            Request::CoordinatorQuery => {
+                let result = (|| {
+                    if self.closing {
+                        return Err(AppendError::Closed);
+                    }
+                    let owner = self.core.coordinator.as_ref().ok_or(AppendError::Invalid)?;
+                    Ok(CoordinatorQuery {
+                        committed: owner.committed().map_err(|_| AppendError::Pressure)?,
+                        pending: owner.pending().map_err(|_| AppendError::Pressure)?,
+                    })
+                })();
+                self.reply(index, Reply::CoordinatorQuery(result));
+            }
+            Request::CoordinatorPrepare => {
+                let result = (|| {
+                    if self.closing {
+                        return Err(AppendError::Closed);
+                    }
+                    let state = self
+                        .core
+                        .coordinator
+                        .as_ref()
+                        .ok_or(AppendError::Invalid)?
+                        .pending()
+                        .map_err(|_| AppendError::Pressure)?;
+                    self.coordinator_sequence = self
+                        .coordinator_sequence
+                        .checked_add(1)
+                        .ok_or(AppendError::Invalid)?;
+                    let authority = self.core.partition.owner().authority();
+                    let mut operation = [0u8; 16];
+                    operation[..8].copy_from_slice(&authority.broker_incarnation().to_be_bytes());
+                    operation[8..12].copy_from_slice(
+                        &self
+                            .core
+                            .partition
+                            .owner()
+                            .identity()
+                            .partition
+                            .index()
+                            .to_be_bytes(),
+                    );
+                    operation[12..].copy_from_slice(&self.coordinator_sequence.to_be_bytes());
+                    let broker_time = std::time::SystemTime::now()
+                        .duration_since(std::time::UNIX_EPOCH)
+                        .ok()
+                        .and_then(|d| i64::try_from(d.as_millis()).ok())
+                        .ok_or(AppendError::Invalid)?
+                        .max(self.core.broker_time);
+                    let seal = CoordinatorIntentSeal {
+                        root: self.core.partition.owner().root().identity(),
+                        assignment: self.core.partition.owner().binding().assignment,
+                        config: self.core.partition.owner().binding().config,
+                        epoch: self.core.partition.owner().binding().epoch,
+                        identity: self.core.partition.owner().identity(),
+                        boot: authority.broker_incarnation(),
+                        revision: self.core.partition.owner().authority_revision(),
+                        version: state.version(),
+                        operation,
+                        broker_time,
+                    };
+                    Ok(CoordinatorIntent {
+                        state,
+                        operation,
+                        broker_time,
+                        seal,
+                    })
+                })();
+                self.reply(index, Reply::CoordinatorPrepared(result));
+            }
             Request::CoordinatorState => {
                 let result = if self.closing {
                     Err(AppendError::Closed)
@@ -2666,7 +2926,46 @@ impl Driver {
                 proof,
                 binding,
                 deadline,
+                intent,
             } => {
+                if let Some(seal) = intent {
+                    let valid = seal.identity == self.core.partition.owner().identity()
+                        && seal.root == self.core.partition.owner().root().identity()
+                        && seal.assignment == binding.assignment
+                        && seal.config == binding.config
+                        && seal.epoch == binding.epoch
+                        && seal.boot
+                            == self.core.partition.owner().authority().broker_incarnation()
+                        && seal.revision == self.core.partition.owner().authority_revision()
+                        && self
+                            .core
+                            .coordinator
+                            .as_ref()
+                            .is_some_and(|owner| owner.pending_version() == seal.version)
+                        && crate::codec::coordinator::NativeCommandRef::parse(proof.source())
+                            .ok()
+                            .and_then(|native| {
+                                crate::codec::coordinator::CommandRef::new(
+                                    native.value,
+                                    crate::codec::state::Limits::default().bytes,
+                                )
+                                .ok()
+                            })
+                            .is_some_and(|command| {
+                                command.operation == seal.operation
+                                    && command.broker_time == seal.broker_time
+                            });
+                    if !valid {
+                        self.reply(
+                            index,
+                            Reply::Native(Err(AppendRejection {
+                                error: AppendError::Invalid,
+                                native: Some(proof),
+                            })),
+                        );
+                        return Ok(());
+                    }
+                }
                 if self.closing || deadline <= Instant::now() {
                     self.reply(
                         index,
@@ -3200,6 +3499,13 @@ impl Driver {
                     },
                     Err(error) if checkpoint_preflight_refusal(&error) => {
                         self.source_retirement_wait = true;
+                        if self.roll_due
+                            && (!self.roll_admission_wait || self.roll_deadline.is_some())
+                        {
+                            // Do not turn an established permanent/no-anchor park
+                            // back into a capacity retry during source cleanup.
+                            self.park_automatic_roll(Some(&error));
+                        }
                         return Ok(());
                     }
                     Err(error) => return Err(error),
@@ -3317,6 +3623,9 @@ impl Driver {
                         self.timer_ready = true;
                     }
                     if self.roll_deadline.is_some_and(|deadline| deadline <= now) {
+                        if self.roll_due && self.roll_admission_wait {
+                            self.source_retirement_wait = false;
+                        }
                         self.roll_deadline = None;
                         self.roll_due = true;
                         self.roll_admission_wait = false;
@@ -3369,7 +3678,16 @@ impl Driver {
                         Err(error) => {
                             let error = AppendError::from(error);
                             if checkpoint_preflight_refusal(&error) {
-                                self.roll_admission_wait = true;
+                                self.park_automatic_roll(Some(&error));
+                                #[cfg(test)]
+                                if matches!(error, AppendError::Pressure)
+                                    && self
+                                        .pause_source(SourceBoundary::AutomaticCapacityPark)
+                                        .await
+                                        .is_err()
+                                {
+                                    break;
+                                }
                                 Ok(())
                             } else {
                                 Err(error)
@@ -3382,6 +3700,17 @@ impl Driver {
                 Event::RollIo(completed) => self.roll_io_done(completed),
                 Event::RollRetired(result) => {
                     if result.is_ok() {
+                        #[cfg(test)]
+                        {
+                            self.retirement
+                                .mailbox
+                                .get()
+                                .0
+                                .lock()
+                                .unwrap()
+                                .retired_roll_generation =
+                                self.core.partition.writer.source.generation();
+                        }
                         self.maintenance = None;
                         Ok(())
                     } else {
@@ -3401,6 +3730,8 @@ impl Driver {
                 break;
             }
         }
+        self.roll_deadline = None;
+        self.refresh_timer();
         // Every IO terminal event is consumed before entering Offline; no
         // succeeding group is dispatched and no projected state is replayed.
         if let Some(owner) = self.core.coordinator.as_mut() {
@@ -3597,6 +3928,8 @@ impl Driver {
                     native: Some(proof),
                 })),
                 Request::Flush => Reply::Flush(Err(AppendError::Closed)),
+                Request::CoordinatorPrepare => Reply::CoordinatorPrepared(Err(AppendError::Closed)),
+                Request::CoordinatorQuery => Reply::CoordinatorQuery(Err(AppendError::Closed)),
                 Request::CoordinatorState => Reply::CoordinatorState(Err(AppendError::Closed)),
                 Request::Readback(_) | Request::Position(_) => {
                     Reply::Readback(Err(AppendError::Closed))

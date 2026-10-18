@@ -1,0 +1,64 @@
+           PID: 1910847 (kascada-07c4337)
+           UID: 1000 (jason)
+           GID: 1000 (jason)
+        Signal: 6 (ABRT)
+     Timestamp: Sun 2026-10-18 15:21:11 AEDT (57s ago)
+  Command Line: /home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 --nocapture
+    Executable: /home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027
+ Control Group: /user.slice/user-1000.slice/session-177.scope
+          Unit: session-177.scope
+         Slice: user-1000.slice
+       Session: 177
+     Owner UID: 1000 (jason)
+       Boot ID: 49f15240031b4dc38f2c76866e47c267
+    Machine ID: 917073dd32ec4fde8961600ff85592a6
+      Hostname: nuc
+       Storage: /var/lib/systemd/coredump/core.kascada-07c4337.1000.49f15240031b4dc38f2c76866e47c267.1910847.1792297271000000.zst (present)
+  Size on Disk: 10.8M
+       Message: Process 1910847 (kascada-07c4337) of user 1000 dumped core.
+
+                Stack trace of thread 1911099:
+                #0  0x00007fdf7daae80c __pthread_kill_implementation (libc.so.6 + 0x7580c)
+                #1  0x00007fdf7da5348e raise (libc.so.6 + 0x1a48e)
+                #2  0x00007fdf7da3a7b3 abort (libc.so.6 + 0x17b3)
+                #3  0x0000555b5773ee5a _RNvNtNtNtCs6ZjlLoI6YmX_3std3sys3pal4unix14abort_internal (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3f2be5a)
+                #4  0x0000555b57739fe9 _RNvNtCs6ZjlLoI6YmX_3std7process5abort (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3f26fe9)
+                #5  0x0000555b57673aa6 _RNvXNvMNtNtCsaQ9O4RD2Kfu_15compio_executor4task6remoteNtB5_6Remote8scheduleNtB2_12AbortOnPanicNtNtNtCsc36rpYXAlPq_4core3ops4drop4Drop4drop (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3e60aa6)
+                #6  0x0000555b5766c68b _RINvNtCsc36rpYXAlPq_4core3ptr9drop_glueNtNvMNtNtCsaQ9O4RD2Kfu_15compio_executor4task6remoteNtBG_6Remote8schedule12AbortOnPanicEBK_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3e5968b)
+                #7  0x0000555b5766f5eb _RNvMNtNtCsaQ9O4RD2Kfu_15compio_executor4task6remoteNtB2_6Remote8schedule (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3e5c5eb)
+                #8  0x0000555b57670338 _RNvMs0_NtCsaQ9O4RD2Kfu_15compio_executor4taskNtB5_4Task8schedule (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3e5d338)
+                #9  0x0000555b5766e9c0 _RNvMNtCsaQ9O4RD2Kfu_15compio_executor5wakerNtNtB4_4task4Task4wake (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3e5b9c0)
+                #10 0x0000555b570cd416 _RNvMs6_NtNtCsc36rpYXAlPq_4core4task4wakeNtB5_5Waker4wakeCshfFgmGHjztD_7kascada (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x38ba416)
+                #11 0x0000555b552f7263 _RNCNvMs5_NtCshfFgmGHjztD_7kascada7runtimeNtB7_10StopSignal7requests0_0B9_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1ae4263)
+                #12 0x0000555b55d26f63 _RNvXsl_NtNtCsc36rpYXAlPq_4core5panic11unwind_safeINtB5_16AssertUnwindSafeNCNvMs5_NtCshfFgmGHjztD_7kascada7runtimeNtB1h_10StopSignal7requests0_0EINtNtNtB9_3ops8function6FnOnceuE9call_onceB1j_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x2513f63)
+                #13 0x0000555b55bfc1b2 _RINvNvNtCs6ZjlLoI6YmX_3std9panicking12catch_unwind7do_callINtNtNtCsc36rpYXAlPq_4core5panic11unwind_safe16AssertUnwindSafeNCNvMs5_NtCshfFgmGHjztD_7kascada7runtimeNtB23_10StopSignal7requests0_0EuEB25_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x23e91b2)
+                #14 0x0000555b56e9d1db __rust_try (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x368a1db)
+                #15 0x0000555b56e261d0 _RINvNtCs6ZjlLoI6YmX_3std5panic12catch_unwindINtNtNtCsc36rpYXAlPq_4core5panic11unwind_safe16AssertUnwindSafeNCNvMs5_NtCshfFgmGHjztD_7kascada7runtimeNtB1P_10StopSignal7requests0_0EuEB1R_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x36131d0)
+                #16 0x0000555b552f8ef5 _RNvMs5_NtCshfFgmGHjztD_7kascada7runtimeNtB5_10StopSignal7request (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1ae5ef5)
+                #17 0x0000555b552f876a _RNvMs0_NtCshfFgmGHjztD_7kascada7runtimeNtB5_6Shared5close (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1ae576a)
+                #18 0x0000555b552fb1b8 _RNvMsd_NtCshfFgmGHjztD_7kascada7runtimeNtB5_10Foundation5close (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1ae81b8)
+                #19 0x0000555b5530b963 _RNvXse_NtCshfFgmGHjztD_7kascada7runtimeNtB5_10FoundationNtNtNtCsc36rpYXAlPq_4core3ops4drop4Drop4drop (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1af8963)
+                #20 0x0000555b55554e43 _RINvNtCsc36rpYXAlPq_4core3ptr9drop_glueNtNtCshfFgmGHjztD_7kascada7runtime10FoundationEBF_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1d41e43)
+                #21 0x0000555b55555963 _RINvNtCsc36rpYXAlPq_4core3ptr9drop_glueNtNtCshfFgmGHjztD_7kascada9bootstrap6BrokerEBF_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1d42963)
+                #22 0x0000555b563ff908 _RNvNtNtCshfFgmGHjztD_7kascada9bootstrap5testss_68kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x2bec908)
+                #23 0x0000555b563a28a7 _RNCNvNtNtCshfFgmGHjztD_7kascada9bootstrap5tests68kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect0B7_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x2b8f8a7)
+                #24 0x0000555b555a88e6 _RNvYNCNvNtNtCshfFgmGHjztD_7kascada9bootstrap5tests68kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_onceBa_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1d958e6)
+                #25 0x0000555b574aba7b _RINvCsaqvb10faZRR_4test28___rust_begin_short_backtraceINtNtCsc36rpYXAlPq_4core6result6ResultuNtNtCscHgRw1M2fX5_5alloc6string6StringEFEBQ_EB2_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3c98a7b)
+                #26 0x0000555b574b90c5 _RNCNvCsaqvb10faZRR_4test8run_test0B3_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3ca60c5)
+                #27 0x0000555b574b2a74 _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceNCNvCsaqvb10faZRR_4test8run_tests_0uEB1b_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3c9fa74)
+                #28 0x0000555b574bc212 _RNSNvYNCINvNtNtCs6ZjlLoI6YmX_3std6thread9lifecycle15spawn_uncheckedNCNvCsaqvb10faZRR_4test8run_tests_0uEs_0INtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_once6vtableB17_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3ca9212)
+                #29 0x0000555b57743b2f _RNvNvMs0_NtNtNtCs6ZjlLoI6YmX_3std3sys6thread4unixNtB7_6Thread3new12thread_start (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3f30b2f)
+                #30 0x00007fdf7daac759 start_thread (libc.so.6 + 0x73759)
+                #31 0x00007fdf7db3090c __clone3 (libc.so.6 + 0xf790c)
+
+                Stack trace of thread 1910847:
+                #0  0x00007fdf7db2e6bd syscall (libc.so.6 + 0xf56bd)
+                #1  0x0000555b5772cbf6 _RNvMs_NtNtCs6ZjlLoI6YmX_3std6thread6threadNtB4_6Thread12park_timeout (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3f19bf6)
+                #2  0x0000555b574b9e2d _RNCNvMs1_NtNtNtCs6ZjlLoI6YmX_3std4sync4mpmc4listINtB7_7ChannelNtNtCsaqvb10faZRR_4test5event13CompletedTestE4recvs_0B12_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3ca6e2d)
+                #3  0x0000555b574c4ffa _RNvMs1_NtNtNtCs6ZjlLoI6YmX_3std4sync4mpmc4listINtB5_7ChannelNtNtCsaqvb10faZRR_4test5event13CompletedTestE4recvB10_ (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3cb1ffa)
+                #4  0x0000555b574d1c53 _RNvNtCsaqvb10faZRR_4test7console17run_tests_console (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3cbec53)
+                #5  0x0000555b574bdb2b _RNvCsaqvb10faZRR_4test16test_main_static (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x3caab2b)
+                #6  0x0000555b56e6a3f3 _RNvCshfFgmGHjztD_7kascada4main (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x36573f3)
+                #7  0x0000555b5557ae1b _RNvYFEuINtNtNtCsc36rpYXAlPq_4core3ops8function6FnOnceuE9call_onceCshfFgmGHjztD_7kascada (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x1d67e1b)
+                #8  0x0000555b566b090e _RINvNtNtCs6ZjlLoI6YmX_3std3sys9backtrace28___rust_begin_short_backtraceFEuuECshfFgmGHjztD_7kascada (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027 + 0x2e9d90e)
+                #9  0x0000555b56881721 _RNCINvNtCs6ZjlLoI6YmX_3std2rt10lang_startuE0CshfFgmGHjztD_7kascada (/home/jason/.cache/kascada-kas64

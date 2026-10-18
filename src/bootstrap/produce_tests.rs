@@ -522,7 +522,7 @@ fn kafka_produce_real_timeout_then_lost_reply_preserves_admitted_append_and_cred
 
 // Required explicit inputs are validated on the test thread before any broker
 // or tracked shard/helper obligation exists. CI prepares these exact hashes.
-fn pinned_java_classpath() -> String {
+pub(super) fn pinned_java_classpath() -> String {
     use sha2::{Digest, Sha256};
     let value = std::env::var("KASCADA_KAFKA_CLIENT_CLASSPATH").expect("set KASCADA_KAFKA_CLIENT_CLASSPATH from tools/produce/prepare_java.py --output DIRECTORY; real Java qualification is required");
     let mut paths = std::env::split_paths(&value);

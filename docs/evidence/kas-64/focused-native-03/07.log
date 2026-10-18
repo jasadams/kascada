@@ -1,0 +1,6 @@
+
+running 1 test
+test bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates ...
+thread 'bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates' (1864120) panicked at src/bootstrap/tests.rs:473:36:
+called `Result::unwrap()` on an `Err` value: Os { code: 11, kind: WouldBlock, message: "Resource temporarily unavailable" }
+note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace

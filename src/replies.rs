@@ -319,6 +319,82 @@ impl PendingRequest {
     pub fn ordinal(&self) -> u64 {
         self.ordinal
     }
+    /// Coordinator response preparation: every fallible reference/terminal/byte
+    /// reservation precedes cooperative initialization. No mutex crosses a yield.
+    pub(crate) async fn prepare_reply_cooperative(
+        mut self,
+        capacity: usize,
+        correlation: i32,
+    ) -> Result<RequestTicket, LedgerError> {
+        let reference = self.state.as_ref().expect("live pending request");
+        let (mut initialization, terminal, retained) = {
+            let mut state = lock(reference);
+            if state.closed {
+                return Err(LedgerError::Closed);
+            }
+            if state.owner != thread::current().id() {
+                return Err(LedgerError::WrongThread);
+            }
+            if capacity < 8 || capacity as u64 > state.max_response {
+                return Err(ReserveError::Impossible.into());
+            }
+            let terminal = state
+                .response
+                .try_reserve(Capacity::new(size_of::<ReadyReply>() as u64, 1))?;
+            let initialization =
+                crate::buffer::BufferInitialization::prepare(&state.response, capacity)?;
+            let slot = state.slot(self.ordinal)?;
+            if slot.stage != Stage::Pending {
+                return Err(LedgerError::AlreadyCompleted);
+            }
+            let retained = slot.credits.try_clone()?;
+            (initialization, terminal, retained)
+        };
+        while !initialization.step(65536) {
+            let mut yielded = false;
+            std::future::poll_fn(|cx| {
+                if yielded {
+                    std::task::Poll::Ready(())
+                } else {
+                    yielded = true;
+                    cx.waker().wake_by_ref();
+                    std::task::Poll::Pending
+                }
+            })
+            .await;
+        }
+        let buffer = initialization
+            .finish()
+            .map_err(|_| LedgerError::InvalidReplyLength)?;
+        {
+            let mut state = lock(reference);
+            if state.closed {
+                return Err(LedgerError::Closed);
+            }
+            if state.owner != thread::current().id() {
+                return Err(LedgerError::WrongThread);
+            }
+            let slot = state.slot(self.ordinal)?;
+            if slot.stage != Stage::Pending {
+                return Err(LedgerError::AlreadyCompleted);
+            }
+            slot.mode = Some(ReplyMode::Response { capacity });
+            slot.correlation = correlation;
+            slot.buffer = Some(buffer);
+            slot.credits
+                .get()
+                .lock()
+                .expect("credit mutex unexposed")
+                ._terminal = Some(terminal);
+            slot.stage = Stage::Prepared;
+        }
+        Ok(RequestTicket {
+            state: self.state.take().expect("live pending request"),
+            ordinal: self.ordinal,
+            correlation,
+            _credits: retained,
+        })
+    }
     pub fn prepare_reply(
         mut self,
         mode: ReplyMode,
@@ -584,3 +660,7 @@ impl Drop for ReadyReply {
         self.lifetime.get().writing.store(false, Ordering::Release);
     }
 }
+
+#[cfg(test)]
+#[path = "replies/coordinator_tests.rs"]
+mod coordinator_tests;

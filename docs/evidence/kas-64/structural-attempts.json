@@ -1,0 +1,77 @@
+{
+  "checks": [
+    {
+      "attempt": 1,
+      "tool_session": 31611,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 101,
+      "inventory": "missing intent=None in existing mailbox test initializer",
+      "raw_log": null,
+      "raw_sha256": null,
+      "limitation": "full raw output not retained; actual tool receipt supplies exit"
+    },
+    {
+      "attempt": 2,
+      "tool_session": 3518,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "inventory": "none; unused seam warnings",
+      "raw_log": null,
+      "raw_sha256": null,
+      "limitation": "full raw output not retained; actual tool receipt supplies exit"
+    },
+    {
+      "attempt": 3,
+      "tool_session": 85299,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 101,
+      "inventory": "47 compiler errors: private turn helper and i16 error inference plus StorageError conversion",
+      "raw_log": null,
+      "raw_sha256": null,
+      "limitation": "full raw output not retained; actual tool receipt supplies exit"
+    },
+    {
+      "attempt": 4,
+      "tool_session": 47523,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 101,
+      "inventory": "one StorageError/AppendError conversion",
+      "raw_log": "structural-04.log",
+      "raw_sha256": "61bec7b902336ccc0eb0c4e2f8d1931efd5cf539fa561ee8f46cdde5b6b9ec44",
+      "limitation": null
+    },
+    {
+      "attempt": 5,
+      "tool_session": 67064,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 101,
+      "inventory": "six local codec error formatter/response closure errors",
+      "raw_log": "structural-05.log",
+      "raw_sha256": "1dd43efd97c1066e2ff195ed08a73f1c30aa69c786bd8a8221298196a2c99c06",
+      "limitation": null
+    },
+    {
+      "attempt": 6,
+      "tool_session": 89712,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 101,
+      "inventory": "two private PaidFuture return type errors",
+      "raw_log": "structural-06.log",
+      "raw_sha256": "f460cec7a4bfaed1a5095a06af2538a5f5d9d02ea44ddab24d36207f9c99bc29",
+      "limitation": null
+    },
+    {
+      "attempt": 7,
+      "tool_session": 5674,
+      "command": "scripts/dev-build env CARGO_TARGET_DIR=/home/jason/.cache/kascada-kas64-target-20261018 cargo check --locked --all-targets -p kascada",
+      "exit": 0,
+      "inventory": "none",
+      "raw_log": "structural-07.log",
+      "raw_sha256": "642cd6b7a3bced7b8590c66de8693b7347093c8d6255f97f8bdffc2ee07eaacc",
+      "limitation": null
+    }
+  ],
+  "fmt_apply_exit": 0,
+  "runtime_tests_run": 0,
+  "source_hashes_at_earlier_attempts": "not captured; no retrospective source binding claimed"
+}

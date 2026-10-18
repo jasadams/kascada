@@ -1,0 +1,47 @@
+{
+  "provenance": "wire-provenance-02.json",
+  "inventories": [
+    {
+      "driver": "native",
+      "runner_exit": 1,
+      "cases": 25,
+      "passed": 23,
+      "timeouts": 0,
+      "nonpasses": [
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+          "exit": 101,
+          "log": "focused-native-02/04.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+          "exit": 101,
+          "log": "focused-native-02/07.log"
+        }
+      ]
+    },
+    {
+      "driver": "polling",
+      "runner_exit": 1,
+      "cases": 25,
+      "passed": 23,
+      "timeouts": 0,
+      "nonpasses": [
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+          "exit": 101,
+          "log": "focused-polling-02/04.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+          "exit": 101,
+          "log": "focused-polling-02/07.log"
+        }
+      ]
+    }
+  ],
+  "diagnosis": {
+    "unknown": "injected sync-result EIO reached; only supervisor failureSome assertion fails; Driver consumes partition-local failure then returnsOk",
+    "prefix": "16 physical user partitions still refuse preparation Io Admission Exhausted before protocol; failing budget not yet proven; no next count chosen"
+  }
+}

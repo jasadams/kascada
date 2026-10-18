@@ -190,6 +190,8 @@ fn kafka_metadata9_two_listener_refusal_schema_unit() {
     let cluster = ClusterId::new(11).unwrap();
     let topic = TopicId::new(55).unwrap();
     let snapshot = Discovery {
+        coordinator_buckets: 1,
+        coordinator_mapping_version: 1,
         broker: 9,
         cluster: "0000000000000000000000000000000b".into(),
         fetch: crate::protocol::fetch_session::Cache::new(

@@ -15,13 +15,14 @@ fn api_versions3_literal_header0_and_flexible_body() {
     let n = encode(r, None, None).unwrap();
     let mut out = vec![0; n];
     encode(r, None, Some(&mut out)).unwrap();
-    // Primary schema oracle, including newly activated InitProducerId3 range.
-    assert_eq!(&out[..11], &[0, 0, 0, 61, 0, 0, 0, 123, 0, 0, 8]);
+    // Primary schema oracle, including exact assigned-offset activation ranges.
+    assert_eq!(&out[..11], &[0, 0, 0, 82, 0, 0, 0, 123, 0, 0, 11]);
     assert_eq!(
         &out[11..],
         &[
             0, 3, 0, 8, 0, 9, 0, 0, 18, 0, 0, 0, 3, 0, 0, 0, 0, 7, 0, 7, 0, 0, 22, 0, 3, 0, 3, 0,
-            0, 2, 0, 4, 0, 4, 0, 0, 23, 0, 3, 0, 3, 0, 0, 1, 0, 11, 0, 11, 0, 0, 0, 0, 0, 0
+            0, 2, 0, 4, 0, 4, 0, 0, 23, 0, 3, 0, 3, 0, 0, 1, 0, 11, 0, 11, 0, 0, 10, 0, 2, 0, 3, 0,
+            0, 8, 0, 8, 0, 8, 0, 0, 9, 0, 7, 0, 7, 0, 0, 0, 0, 0, 0
         ]
     );
 }
@@ -31,7 +32,36 @@ fn api_versions_legacy_and_unknown_version_negotiation() {
         let bytes = header(18, version);
         let r = decode(&bytes, 10).unwrap();
         let n = encode(r, None, None).unwrap();
-        assert_eq!(n, if version == 0 { 56 } else { 60 });
+        assert_eq!(n, if version == 0 { 74 } else { 78 });
+        let mut actual = vec![0; n];
+        encode(r, None, Some(&mut actual)).unwrap();
+        // Legacy schema: frame/correlation/error/int32 count, ten six-byte
+        // tuples, and throttle only in v1/2. There are no flexible tags.
+        let mut expected = Vec::new();
+        expected.extend((if version == 0 { 70i32 } else { 74i32 }).to_be_bytes());
+        expected.extend(123i32.to_be_bytes());
+        expected.extend(0i16.to_be_bytes());
+        expected.extend(10i32.to_be_bytes());
+        for (key, minimum, maximum) in [
+            (3i16, 8i16, 9i16),
+            (18, 0, 3),
+            (0, 7, 7),
+            (22, 3, 3),
+            (2, 4, 4),
+            (23, 3, 3),
+            (1, 11, 11),
+            (10, 2, 3),
+            (8, 8, 8),
+            (9, 7, 7),
+        ] {
+            expected.extend(key.to_be_bytes());
+            expected.extend(minimum.to_be_bytes());
+            expected.extend(maximum.to_be_bytes());
+        }
+        if version > 0 {
+            expected.extend(0i32.to_be_bytes());
+        }
+        assert_eq!(actual, expected);
     }
     let bytes = header(18, 99);
     let r = decode(&bytes, 10).unwrap();
@@ -88,7 +118,10 @@ fn registry_contains_only_activated_apis() {
             (22, 3, 3),
             (2, 4, 4),
             (23, 3, 3),
-            (1, 11, 11)
+            (1, 11, 11),
+            (10, 2, 3),
+            (8, 8, 8),
+            (9, 7, 7)
         ]
     );
 }

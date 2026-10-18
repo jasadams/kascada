@@ -169,7 +169,7 @@ async fn listen(
         };
         let ctx = ctx.clone();
         task.launch(async move {
-            connection(&ctx, session, ledger, &endpoint, snapshot.get(), &control).await;
+            connection(&ctx, session, ledger, &endpoint, &snapshot, &control).await;
             drop(credit);
             Ok(())
         })
@@ -182,9 +182,10 @@ async fn connection(
     mut session: Session,
     ledger: ConnectionLedger,
     endpoint: &Listener,
-    discovery: &Discovery,
+    snapshot: &LeasedArc<Discovery>,
     slots: &[Option<LeasedArc<Slot>>; 2],
 ) {
+    let discovery = snapshot.get();
     let result: Result<(), WorkerError> = async {
         loop {
             let pending = ledger.reserve_pending().map_err(error)?;
@@ -196,6 +197,24 @@ async fn connection(
             .ok_or_else(|| error("connection stopped"))?
             .map_err(error)?;
             let (body, pending) = frame;
+            if matches!(
+                body.as_slice().get(..4),
+                Some([0, 10, 0, 2 | 3] | [0, 8, 0, 8] | [0, 9, 0, 7])
+            ) {
+                super::coordinator::network(ctx, body, pending, endpoint, snapshot, slots).await?;
+                let reply = ledger
+                    .take_ready()
+                    .map_err(error)?
+                    .ok_or_else(|| error("missing coordinator reply"))?;
+                until_stop(
+                    ctx,
+                    session.write_reply(reply, Instant::now() + IO_DEADLINE),
+                )
+                .await?
+                .ok_or_else(|| error("connection stopped"))?
+                .map_err(error)?;
+                continue;
+            }
             if body.as_slice().get(..4) == Some(&[0, 1, 0, 11]) {
                 until_stop(
                     ctx,

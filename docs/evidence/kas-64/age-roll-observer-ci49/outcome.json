@@ -1,0 +1,57 @@
+{
+  "command": [
+    "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+    "--exact",
+    "bootstrap::tests::produce_tests::producer_retry_tests::producer_retry_real_java_defaults_lost_replies_checkpoint_roll_sigkill_recovery",
+    "--nocapture"
+  ],
+  "artifact_sha256": "55bd8e5ee9ce145a30cffc72608da948956cc7dd0865d52cb092a77578cdfc83",
+  "source_manifest": "transport-source-inputs-07.json",
+  "harness_sha256": "d0463244bf0198bcc5747ffb0f02e18351cd550da2d7c477a454a894a33a9a2a",
+  "environment": {
+    "KASCADA_TEST_DRIVER": "polling",
+    "RUST_BACKTRACE": "1"
+  },
+  "external_bound_seconds": 300,
+  "limits": {
+    "samples": 3000,
+    "state_bytes": 65536,
+    "total_read_bytes": 67108864,
+    "test_log_bytes": 33554432,
+    "namespace_entries": 64,
+    "threads_inspected": 128,
+    "direct_children": 16,
+    "probe_seconds": 2
+  },
+  "observation_scope": "Read/hash/decode use one byte string; namespace sizes and process observations are explicitly non-atomic and are not actor-local frontiers.",
+  "pid": 1966678,
+  "process_group": 1966678,
+  "parent_identity": {
+    "pid": 1966678,
+    "pgid": 1966678,
+    "start_ticks": 92676267,
+    "state": "R",
+    "ppid": 1966664
+  },
+  "exit": 0,
+  "signal": null,
+  "timeout": false,
+  "stop_reason": null,
+  "elapsed_seconds": 3.672,
+  "samples": 15,
+  "observed_read_receipts_bytes": 5196,
+  "conservative_read_bytes": 983055,
+  "tracked_children": [
+    {
+      "pid": 1966700,
+      "state": "S",
+      "ppid": 1966678,
+      "pgid": 1966678,
+      "start_ticks": 92676298,
+      "fixture_root": "/tmp/kascada-bootstrap-1966678-1"
+    }
+  ],
+  "cleanup_signals": [],
+  "log_sha256": "28bc6f7900c2ee06bd57c9d849885e90ccab5e242588e9dbc1f8b0f96582fb6b",
+  "observations_sha256": "3b70bd5173c7a9c5dd170ca658efc5f86715daac49b8c3d4897c70feff7bf857"
+}

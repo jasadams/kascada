@@ -1,0 +1,1262 @@
+[
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_two_buckets_two_owners_listener_discovery_and_catalog_restart",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 300,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_two_buckets_two_owners_listener_discovery_and_catalog_restart",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.165,
+    "log": "00.log",
+    "log_sha256": "63d9903529f3e22a1cdf8a46b7c5da52202bc70e1d7f15f506302e902e7f85bd"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_mixed_duplicate_backward_metadata_and_missing_semantics",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_mixed_duplicate_backward_metadata_and_missing_semantics",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.115,
+    "log": "01.log",
+    "log_sha256": "868a54a66defb2505d15b0dd4ee48ed752d9834c0a6379a900503e02ec997d52"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 300,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 9.084,
+    "log": "02.log",
+    "log_sha256": "e0a032cbd6256d3b8098e3d8bd5d311f27b07282e24b9c9e05f274babdb67eb7"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_pending_absent_keys_read_progress_lost_reply_and_restart",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_actual_sync_pending_absent_keys_read_progress_lost_reply_and_restart",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.315,
+    "log": "03.log",
+    "log_sha256": "f6dbf425dda947f6b4b6534a07d772ad15447a717b02e05743252538b4b1f50b"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.115,
+    "log": "04.log",
+    "log_sha256": "7e0b65930417de2c485058b37d60cc9c7036995d17edec742b5785d6675b2ace"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_count_pressure_refuses_then_same_generation_retries_without_speculative_offset",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_count_pressure_refuses_then_same_generation_retries_without_speculative_offset",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.266,
+    "log": "05.log",
+    "log_sha256": "80b65b05fecba97fda3444fff8643942e831448bd6844c2cc1cd1d5924170da4"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_shutdown_drains_an_actually_admitted_lane_and_releases_all_custody",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_shutdown_drains_an_actually_admitted_lane_and_releases_all_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.215,
+    "log": "06.log",
+    "log_sha256": "8967baa11e26c0df76a10bfb903bc92f3c028380e05be2aad4b1d8ad676247d3"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 300,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.415,
+    "log": "07.log",
+    "log_sha256": "6ae0d88b08660cbddda85019408dd794d0492d64142520f2c3dff64432a5617e"
+  },
+  {
+    "test": "protocol::coordinator_tests::coordinator_schema_versions_dense_unknown_tags_and_duplicate_tag_refusal",
+    "source": "src/protocol/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::coordinator_tests::coordinator_schema_versions_dense_unknown_tags_and_duplicate_tag_refusal",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "08.log",
+    "log_sha256": "b17965ff61a37b3d2440fb2b660dac41cab70066f720f4d76b5201742406b2b1"
+  },
+  {
+    "test": "protocol::coordinator_tests::coordinator_empty_topic_decode_and_selection_cursor_both_yield",
+    "source": "src/protocol/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::coordinator_tests::coordinator_empty_topic_decode_and_selection_cursor_both_yield",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "09.log",
+    "log_sha256": "0c9e286afaac348668eb4ac2c9f31a9be886a14e07b7ef43ff5d6dea3b287a61"
+  },
+  {
+    "test": "protocol::coordinator_tests::coordinator_large_metadata_utf8_validation_is_bounded_and_invalid_bytes_refuse",
+    "source": "src/protocol/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::coordinator_tests::coordinator_large_metadata_utf8_validation_is_bounded_and_invalid_bytes_refuse",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "10.log",
+    "log_sha256": "05b40d12050883a582b30c5864e35dc4db0bcd38e4d18da2fe6bebdc5986bdc0"
+  },
+  {
+    "test": "replies::coordinator_tests::cooperative_response_initialization_cancel_and_closed_install_refund_exact_custody",
+    "source": "src/replies/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "replies::coordinator_tests::cooperative_response_initialization_cancel_and_closed_install_refund_exact_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.016,
+    "log": "11.log",
+    "log_sha256": "19743b2cea36374b091090220bf31f9c8b8016373c727c4e430dd5b2252775ed"
+  },
+  {
+    "test": "replies::coordinator_tests::cooperative_eight_mib_concurrent_preclaims_finish_without_waiting_for_each_other_and_refund",
+    "source": "src/replies/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "replies::coordinator_tests::cooperative_eight_mib_concurrent_preclaims_finish_without_waiting_for_each_other_and_refund",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.116,
+    "log": "12.log",
+    "log_sha256": "df103b909eb06e8f8ecc1d2125fb545f81ed93298a02bd72d8f800b8a73919ba"
+  },
+  {
+    "test": "replies::coordinator_tests::cooperative_preparation_wrong_thread_and_replaced_ordinal_never_install",
+    "source": "src/replies/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "replies::coordinator_tests::cooperative_preparation_wrong_thread_and_replaced_ordinal_never_install",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.008,
+    "log": "13.log",
+    "log_sha256": "daee77b3343938a28d6fb77cf7b7ae79ab7ad0307fee1c5c7d49b8aac441e30f"
+  },
+  {
+    "test": "replies::coordinator_tests::cooperative_duplicate_prepare_cannot_overwrite_an_installed_response",
+    "source": "src/replies/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "replies::coordinator_tests::cooperative_duplicate_prepare_cannot_overwrite_an_installed_response",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "14.log",
+    "log_sha256": "0fb67ab2db592d8511091728fbacdefb23a5e2538cc46a5a3785127a403c841b"
+  },
+  {
+    "test": "bootstrap::owner::coordinator_lane_tests::inactive_user_entries_have_bounded_scan_to_a_late_coordinator_lane",
+    "source": "src/bootstrap/coordinator_lane_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::owner::coordinator_lane_tests::inactive_user_entries_have_bounded_scan_to_a_late_coordinator_lane",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.008,
+    "log": "15.log",
+    "log_sha256": "d3a3360bf6e792a3da026a86956a6eee89f9f502496ae827e99ccc7e38dbf8fa"
+  },
+  {
+    "test": "storage::append::driver::tests::canonical_intent_stale_root_and_cross_bucket_scope_refuse_without_pending_visibility",
+    "source": "src/storage/append/driver/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::driver::tests::canonical_intent_stale_root_and_cross_bucket_scope_refuse_without_pending_visibility",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.032,
+    "log": "16.log",
+    "log_sha256": "79b26fd0f2be4c57e22dd25f4101556e02c6f31e5844dcfd7a7b3f37f91103bb"
+  },
+  {
+    "test": "bootstrap::owner::coordinator_lane_tests::production_selection_services_jobs_before_always_ready_control_and_data",
+    "source": "src/bootstrap/coordinator_lane_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::owner::coordinator_lane_tests::production_selection_services_jobs_before_always_ready_control_and_data",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "17.log",
+    "log_sha256": "a33edbad87836f2f020725eeebd5ee1767acf084ae652f6509e21c9d9d478af8"
+  },
+  {
+    "test": "storage::append::driver::tests::canonical_same_version_real_cross_bucket_intent_and_qualified_proof_cannot_substitute",
+    "source": "src/storage/append/driver/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::driver::tests::canonical_same_version_real_cross_bucket_intent_and_qualified_proof_cannot_substitute",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.033,
+    "log": "18.log",
+    "log_sha256": "84a0d5d24a405e66c6a8400f4662b95110127c953460878330c0a4b10ce06922"
+  },
+  {
+    "test": "bootstrap::tests::coordinator_tests::coordinator_configured_metadata_limit_cannot_exceed_frozen_field_profile",
+    "source": "src/bootstrap/coordinator_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::coordinator_tests::coordinator_configured_metadata_limit_cannot_exceed_frozen_field_profile",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.165,
+    "log": "19.log",
+    "log_sha256": "9858c08239c0858cd49fcafb1e4fd639b9b225d7fe367c6a15ce0548fe6b1fd1"
+  },
+  {
+    "test": "storage::append::driver::tests::canonical_same_version_distinct_operation_seal_and_proof_refuse_before_admission",
+    "source": "src/storage/append/driver/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::driver::tests::canonical_same_version_distinct_operation_seal_and_proof_refuse_before_admission",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.032,
+    "log": "20.log",
+    "log_sha256": "f79a5a2500d45034d089d59523565a44491e9abd2200b149c5829a98d194c1d1"
+  },
+  {
+    "test": "protocol::tests::api_versions3_literal_header0_and_flexible_body",
+    "source": "src/protocol/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::tests::api_versions3_literal_header0_and_flexible_body",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "21.log",
+    "log_sha256": "d9fca0ede30f74bb92b5a9214ddf5122b74264c7e111896365fd408bf92ed5d0"
+  },
+  {
+    "test": "protocol::tests::api_versions_legacy_and_unknown_version_negotiation",
+    "source": "src/protocol/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::tests::api_versions_legacy_and_unknown_version_negotiation",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "22.log",
+    "log_sha256": "03f15502cf7b2f642efd506e3434d78654051d2c68deb67a6f02cc4b260e656c"
+  },
+  {
+    "test": "protocol::tests::registry_contains_only_activated_apis",
+    "source": "src/protocol/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "protocol::tests::registry_contains_only_activated_apis",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "23.log",
+    "log_sha256": "95b733b7694b49469496b2f347c663ff2d80ce5f9dd81bb17e3806742d388eaa"
+  },
+  {
+    "test": "bootstrap::coordinator::ordering_tests::canonical_plan_order_matches_independent_encoded_partition_one_and_256_keys",
+    "source": "src/bootstrap/coordinator.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::coordinator::ordering_tests::canonical_plan_order_matches_independent_encoded_partition_one_and_256_keys",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.004,
+    "log": "24.log",
+    "log_sha256": "296e707873cb3e765937450f417d0e0efdcb1bcd7c8b410baa3c07ac7f9fcee3"
+  },
+  {
+    "test": "bootstrap::owner::coordinator_lane_tests::production_selector_preserves_coalesced_child_wakes_and_quiesces_parked_lanes",
+    "source": "src/bootstrap/coordinator_lane_tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::owner::coordinator_lane_tests::production_selector_preserves_coalesced_child_wakes_and_quiesces_parked_lanes",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.008,
+    "log": "25.log",
+    "log_sha256": "fda248e746718f9932c0fa80e4ee7aeccc3a3ad458c3f031b11191131c2dc7ae"
+  },
+  {
+    "test": "bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect",
+    "source": "src/bootstrap/tests.rs",
+    "external_bound_seconds": 60,
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "26.log",
+    "log_sha256": "8be4ec4f78957f9b46c4930ba7c0a20f626b9d342e56ea06bd271b34d091dd95"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_dirsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_dirsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "27.log",
+    "log_sha256": "a17f77517d5d1f2a13600dc333100ad487ca1848a41ef4565947b40d10b5595d"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_fsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_fsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "28.log",
+    "log_sha256": "652fb6ddcceb1cb065fd2ae9547302722f4f70f00063da070713b0cea7d37e33"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_rename_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_rename_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "29.log",
+    "log_sha256": "7e6a22a5cb19017f0591aa250c7003647fc3b992b1fa79a1d5871103c5ae3092"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_write_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_burn_write_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "30.log",
+    "log_sha256": "94c51896d332ad5d2e44c7fd78149322d91ed2aed6f45ef98c9c526884be5b22"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_capture_allocation_pressure_releases_and_retries_without_namespace_change",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_capture_allocation_pressure_releases_and_retries_without_namespace_change",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.115,
+    "log": "31.log",
+    "log_sha256": "8052bfb229f2d5ed95392d4ab37d3ab418fee2cad5ae7fae373bc9369e1065af"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_credit_pressure_is_reversible",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_credit_pressure_is_reversible",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "32.log",
+    "log_sha256": "fc507ae9cf25386ce704cc25b06ea703eab3b179fcdd12fd87de66a3b12afcc7"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_directory_sync_failure_keeps_paid_unknown_custody",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_directory_sync_failure_keeps_paid_unknown_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "33.log",
+    "log_sha256": "2abaae6b3b78a5dd5c258f823e26c66033ff48926bb22fcbb375cc0b45375a08"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_dirsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_dirsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "34.log",
+    "log_sha256": "b369a8d8997bafa72b14452a6693b3815b5026686b9b1aafc34020f2fb5839fa"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_fsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_fsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "35.log",
+    "log_sha256": "c072f59a960bf985c6092ab5a03b08a0d503548ce738ecfb21cbe074c62e539d"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_rename_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_rename_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "36.log",
+    "log_sha256": "a7f166409941f5c82d37be186a18bb8b3c7ac54b2b7de2aa9308cd7032714059"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_unlink_failure_keeps_paid_unknown_custody",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_unlink_failure_keeps_paid_unknown_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "37.log",
+    "log_sha256": "381543a4fcdd1416a4a190dba62676660932fb5d4180b5384d4cccd87001a449"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_write_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_checkpoint_write_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "38.log",
+    "log_sha256": "e7d6d9f85315c9441a7151a1f8a92c8522fd0fea557684749af4a2f11fa113d9"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_descriptor_admission_pressure_is_reversible",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_descriptor_admission_pressure_is_reversible",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "39.log",
+    "log_sha256": "9b997441288fed6c12a21d388c30183f4f342da05137aeed82503b623a0707b7"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_drain_advances_anchor_across_source_and_transfers_exact_close_responsibility",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_drain_advances_anchor_across_source_and_transfers_exact_close_responsibility",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "40.log",
+    "log_sha256": "de687e0a9245a07cee049d3ff189db220be30ae8c82fd3aae6175a8d0baf2a84"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_excluded_source_held_read_keeps_paid_custody_and_exact_captured_view",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.666,
+    "log": "41.log",
+    "log_sha256": "0a586610815f16a08d64f51b84a7dbe577b8b5a74d28ad39bca24f635453f30d"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_final_dirsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_final_dirsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "42.log",
+    "log_sha256": "8914400f85c9eb28f71e6ec3c0b0bc6eeb0e2d22048d297533ad1c6386fa56cc"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_final_fsync_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_final_fsync_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "43.log",
+    "log_sha256": "9274c79720abf6935ad763fa49c44bf9acbf06e4309b08d1d35727caaaeec048"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_final_rename_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_final_rename_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "44.log",
+    "log_sha256": "4d64890e3d6cc2d8093cb2415e7e78b5a1375f29ae33ca594a39cc2c63ea1792"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_final_write_unknown_retains_authority",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_final_write_unknown_retains_authority",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "45.log",
+    "log_sha256": "88eb8b257429c52260f1843112571d2fbfe652cbee735e534b398e2fbbd9cc48"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_helper_admission_pressure_is_reversible",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_helper_admission_pressure_is_reversible",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "46.log",
+    "log_sha256": "374541959cc19fe46492f9d122745f3921dd1cd8a1bb3d2a0e3dcb4856a9944c"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_lost_reply_finishes_accepted_root_and_reclaim_under_pressure",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_lost_reply_finishes_accepted_root_and_reclaim_under_pressure",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "47.log",
+    "log_sha256": "2e37640be76c3adeac9549e57971029a06f87ff30d23285a8f124479502b843e"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_nonempty_rebase_preserves_original_group_slots_and_offset_lookup",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_nonempty_rebase_preserves_original_group_slots_and_offset_lookup",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "48.log",
+    "log_sha256": "4e29bfe98abfa1f82da4b86d994b101fe8557a550104a9d3d3b6979d2c509025"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_shutdown_before_publication_retires_prebuilt_custody_without_namespace_mutation",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_shutdown_before_publication_retires_prebuilt_custody_without_namespace_mutation",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.065,
+    "log": "49.log",
+    "log_sha256": "29879085cccffca6beac75ca73b86ede80129c485ba8ab006d2a8393a7daaa20"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_shutdown_drains_accepted_publication_and_reclaim_under_pressure",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_shutdown_drains_accepted_publication_and_reclaim_under_pressure",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "50.log",
+    "log_sha256": "62ef313996a8b5d327f5e589e9a9c434d81eefa273a4259ff80465561d756372"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_source_directory_sync_failure_keeps_paid_unknown_custody",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_source_directory_sync_failure_keeps_paid_unknown_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "51.log",
+    "log_sha256": "ecce7b57e1907de1b403c9b700df3963df517b840180ab271303a099316ecfe6"
+  },
+  {
+    "test": "storage::append::coordinator_snapshot_tests::internal_snapshot_source_unlink_failure_keeps_paid_unknown_custody",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/coordinator_snapshot_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::coordinator_snapshot_tests::internal_snapshot_source_unlink_failure_keeps_paid_unknown_custody",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.064,
+    "log": "52.log",
+    "log_sha256": "44276568285a9de9ef5fc6c60adad97b2a56b674bed6045240be6d18f6dfa417"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_parks_then_external_work_resumes",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_parks_then_external_work_resumes",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.466,
+    "log": "53.log",
+    "log_sha256": "ca1cbb7b1fa7c2a6a678aae83a62eca85d05ec962147769648cf887177c74ab9"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_automatic_roll_closed_source_pressure_refund_resumes_while_idle",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 1.218,
+    "log": "54.log",
+    "log_sha256": "5a3a13ab3f9f2b75de4ddbac203b37cf01aad2a7234194ff3ddc8affa7e5ac09"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_automatic_roll_stop_while_capacity_held_disarms_retry_before_refund",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_automatic_roll_stop_while_capacity_held_disarms_retry_before_refund",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 2.221,
+    "log": "55.log",
+    "log_sha256": "dfeb70921f7f48fbab6f6be722c81e047d72d56c0df96169b742bd42c913b06e"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_automatic_roll_sustained_capacity_retry_is_bounded_then_refund_progresses",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_automatic_roll_sustained_capacity_retry_is_bounded_then_refund_progresses",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 3.224,
+    "log": "56.log",
+    "log_sha256": "86a773b57aa49307e2b31bb126b53ae1e2765d407295db4e196ce20ab67f16ff"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_roll_age_committed_content_then_idle_successor",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_roll_age_committed_content_then_idle_successor",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.466,
+    "log": "57.log",
+    "log_sha256": "25d453d1d1e0e6977c56f7cde1c599d52805592c90623c9e92bb668f25f90c4b"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_age",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_age",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.215,
+    "log": "58.log",
+    "log_sha256": "9847dc69700e220442a29a64612f9973a4498e8eae2eac07edd77d51fb5bd696"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_size",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_roll_epoch_only_dormant_size",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.215,
+    "log": "59.log",
+    "log_sha256": "0f40ea124672b3f8613cbd39df21324d4dd382a08cac7eab0cc41fbb5e3b93c1"
+  },
+  {
+    "test": "storage::append::roll_trigger_tests::actual_roll_size_committed_content_then_idle_successor",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_trigger_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_trigger_tests::actual_roll_size_committed_content_then_idle_successor",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 0.466,
+    "log": "60.log",
+    "log_sha256": "8e60d9f12797e1b75e2e0a3f89e495de77742e504da07c0129b6f3f097c9e2e3"
+  },
+  {
+    "test": "bootstrap::tests::produce_tests::producer_retry_tests::producer_retry_real_java_defaults_lost_replies_checkpoint_roll_sigkill_recovery",
+    "external_bound_seconds": 300,
+    "source": "src/bootstrap/producer_retry_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "bootstrap::tests::produce_tests::producer_retry_tests::producer_retry_real_java_defaults_lost_replies_checkpoint_roll_sigkill_recovery",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 3.571,
+    "log": "61.log",
+    "log_sha256": "1ae4558f6f3515ab47a9c2bc308104ff885778335b124700b1f7edaab9a06ef7"
+  },
+  {
+    "test": "storage::append::roll_fault_tests::actual_roll_each_attempted_stage_error_fences_without_committed_data_loss",
+    "external_bound_seconds": 60,
+    "source": "src/storage/append/roll_fault_tests.rs",
+    "matched_artifact_tests": 1,
+    "single_test_pass": true,
+    "command": [
+      "/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027",
+      "--exact",
+      "storage::append::roll_fault_tests::actual_roll_each_attempted_stage_error_fences_without_committed_data_loss",
+      "--nocapture",
+      "--test-threads=1"
+    ],
+    "driver": "native",
+    "exit": 0,
+    "timeout": false,
+    "elapsed_seconds": 2.219,
+    "log": "62.log",
+    "log_sha256": "20bd719b461d84a28d15371b6bcb2ddaa0d772fc973400436a230e6bc816cb0a"
+  }
+]

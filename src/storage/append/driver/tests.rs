@@ -37,6 +37,9 @@ fn mailbox(budget: &Budget) -> LeasedArc<Mailbox> {
             stop_requested: false,
             position_busy: None,
             source_pause: None,
+            committed_roll: None,
+            retired_roll_generation: 0,
+            capacity_refusals: 0,
             slots: std::array::from_fn(|_| Slot {
                 kind: ReplyKind::Flush,
                 generation: 0,
@@ -160,6 +163,7 @@ fn retirement_guard_fences_actual_owner_wakes_typed_waiters_and_returns_queued_s
                 proof,
                 binding: owner.binding().clone(),
                 deadline: Instant::now() + std::time::Duration::from_secs(10),
+                intent: None,
             });
             state.slots[1] = Slot {
                 kind: ReplyKind::Flush,
@@ -433,4 +437,435 @@ fn recovery_mapper_preserves_direct_and_nested_cpu_pressure() {
         ))),
         AppendError::Damage
     ));
+}
+
+fn intent_native(intent: &CoordinatorIntent) -> Vec<u8> {
+    let mut bytes = super::super::coordinator_tests::native("coordinator-standalone-vector");
+    let native = crate::codec::coordinator::NativeCommandRef::parse(&bytes).unwrap();
+    let start = native.value.as_ptr() as usize - bytes.as_ptr() as usize;
+    let end = start + native.value.len();
+    bytes[start + 4..start + 20].copy_from_slice(&intent.operation);
+    bytes[start + 20..start + 28].copy_from_slice(&intent.broker_time.to_le_bytes());
+    let mut at = start + 32;
+    while at < end {
+        let length = u32::from_le_bytes(bytes[at..at + 4].try_into().unwrap()) as usize;
+        at += 4;
+        let finish = at + length;
+        let mut field = at + 4;
+        while field < finish {
+            let id = u16::from_le_bytes(bytes[field..field + 2].try_into().unwrap());
+            let length =
+                u32::from_le_bytes(bytes[field + 4..field + 8].try_into().unwrap()) as usize;
+            if id == 5 {
+                let value_end = field + 8 + length;
+                let mut value_field = field + 12;
+                while value_field < value_end {
+                    let id =
+                        u16::from_le_bytes(bytes[value_field..value_field + 2].try_into().unwrap());
+                    let size = u32::from_le_bytes(
+                        bytes[value_field + 4..value_field + 8].try_into().unwrap(),
+                    ) as usize;
+                    if id == 6 {
+                        assert_eq!(size, 9);
+                        bytes[value_field + 9..value_field + 17]
+                            .copy_from_slice(&intent.broker_time.to_le_bytes());
+                    }
+                    if id == 7 {
+                        assert_eq!(size, 16);
+                        bytes[value_field + 8..value_field + 24].copy_from_slice(&intent.operation);
+                    }
+                    value_field += 8 + size;
+                }
+            }
+            field += 8 + length;
+        }
+        at = finish;
+    }
+    bytes[27..35].copy_from_slice(&intent.broker_time.to_be_bytes());
+    bytes[35..43].copy_from_slice(&intent.broker_time.to_be_bytes());
+    let crc = crc32c::crc32c(&bytes[21..]);
+    bytes[17..21].copy_from_slice(&crc.to_be_bytes());
+    bytes
+}
+#[test]
+fn canonical_intent_stale_root_and_cross_bucket_scope_refuse_without_pending_visibility() {
+    use super::super::{
+        coordinator_tests::qualified,
+        tests::{launch_test, prepared, wait_test},
+    };
+    use crate::storage::creation::tests::{Fixture, check};
+    fn error(e: impl std::fmt::Debug) -> WorkerError {
+        WorkerError(format!("{e:?}"))
+    }
+    let files = Fixture::new();
+    check(
+        &files.0,
+        1,
+        7,
+        1,
+        |ctx, io, root, owner, creation| async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                let partition = prepared(&ctx, &io, &root, owner, creation).await?;
+                let binding = partition.owner().binding().clone();
+                let handle = AppendHandle::start(partition, io.clone())
+                    .await
+                    .map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let first = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let stale = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let mut wrong = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!(first.state.version(), 0);
+                assert_eq!(stale.state.version(), 0);
+                assert_ne!(first.operation, stale.operation);
+                let bytes = intent_native(&wrong);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                wrong.seal.identity.partition = crate::identity::PartitionId::new(
+                    binding.partition.cluster(),
+                    binding.partition.topic(),
+                    1,
+                )
+                .map_err(error)?;
+                let result = handle
+                    .submit_coordinator_intent(
+                        proof,
+                        wrong,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(10),
+                    )
+                    .map_err(error)?
+                    .await;
+                assert!(matches!(
+                    result,
+                    Err(AppendRejection {
+                        error: AppendError::Invalid,
+                        ..
+                    })
+                ));
+                assert_eq!(handle.frontiers().a, 0);
+                let query = handle
+                    .coordinator_query()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!((query.committed.version(), query.pending.version()), (0, 0));
+                drop(query);
+                let bytes = intent_native(&first);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                handle
+                    .submit_coordinator_intent(
+                        proof,
+                        first,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(10),
+                    )
+                    .map_err(error)?
+                    .await
+                    .map_err(|e| error(e.error))?;
+                let before = handle.frontiers();
+                let bytes = intent_native(&stale);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                let result = handle
+                    .submit_coordinator_intent(
+                        proof,
+                        stale,
+                        binding,
+                        Instant::now() + std::time::Duration::from_secs(10),
+                    )
+                    .map_err(error)?
+                    .await;
+                assert!(matches!(
+                    result,
+                    Err(AppendRejection {
+                        error: AppendError::Invalid,
+                        ..
+                    })
+                ));
+                assert_eq!(
+                    (handle.frontiers().a, handle.frontiers().c),
+                    (before.a, before.c)
+                );
+                let query = handle
+                    .coordinator_query()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!((query.committed.version(), query.pending.version()), (1, 1));
+                drop(query);
+                drop(handle);
+                Ok(())
+            })?;
+            wait_test(task).await
+        },
+    );
+}
+
+#[test]
+fn canonical_same_version_real_cross_bucket_intent_and_qualified_proof_cannot_substitute() {
+    use super::super::{
+        coordinator_tests::{envelope, qualified},
+        tests::{launch_test, prepared, wait_test},
+    };
+    use crate::{
+        config::BrokerConfig,
+        storage::creation::tests::{Fixture, check_on_owners},
+    };
+    use std::sync::{Arc, Mutex};
+    fn error(e: impl std::fmt::Debug) -> WorkerError {
+        WorkerError(format!("{e:?}"))
+    }
+    let files = Fixture::new();
+    let (send, receive) = std::sync::mpsc::sync_channel(1);
+    let receive = Arc::new(Mutex::new(receive));
+    let done = Arc::new(std::sync::atomic::AtomicBool::new(false));
+    check_on_owners(
+        &files.0,
+        BrokerConfig {
+            shards: 2,
+            ..BrokerConfig::default()
+        },
+        move |ctx, io, root, owner, creation| {
+            let send = send.clone();
+            let receive = receive.clone();
+            let done = done.clone();
+            async move {
+                let local = ctx.clone();
+                let task = launch_test(&ctx, async move {
+                    let ctx = local;
+                    let bucket = owner.identity().partition.index();
+                    owner.install_fixture_role(true, 2).map_err(error)?;
+                    let partition = prepared(&ctx, &io, &root, owner, creation).await?;
+                    let binding = partition.owner().binding().clone();
+                    let handle = AppendHandle::start(partition, io).await.map_err(error)?;
+                    handle.ready().await.map_err(error)?;
+                    let end = Instant::now() + std::time::Duration::from_secs(10);
+                    if bucket == 0 {
+                        let valid = handle
+                            .coordinator_intent()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        let other = handle
+                            .coordinator_intent()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        assert_eq!(other.state.version(), 0);
+                        send.try_send(other).map_err(error)?;
+                        while !done.load(std::sync::atomic::Ordering::SeqCst) {
+                            assert!(Instant::now() < end);
+                            crate::protocol::coordinator::turn().await;
+                        }
+                        assert_eq!((handle.frontiers().a, handle.frontiers().c), (0, 0));
+                        let bytes = intent_native(&valid);
+                        let proof = qualified(&ctx, &handle, &bytes).await?;
+                        handle
+                            .submit_coordinator_intent(proof, valid, binding, end)
+                            .map_err(error)?
+                            .await
+                            .map_err(|e| error(e.error))?;
+                        assert_eq!((handle.frontiers().a, handle.frontiers().c), (1, 1));
+                    } else {
+                        let own = handle
+                            .coordinator_intent()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        assert_eq!(own.state.version(), 0);
+                        let foreign = loop {
+                            if let Ok(value) = receive.lock().unwrap().try_recv() {
+                                break value;
+                            }
+                            assert!(Instant::now() < end);
+                            crate::protocol::coordinator::turn().await;
+                        };
+                        assert_eq!(foreign.state.version(), own.state.version());
+                        let bytes = intent_native(&foreign);
+                        let native =
+                            crate::codec::coordinator::NativeCommandRef::parse(&bytes).unwrap();
+                        let mut value = native.value[..32].to_vec();
+                        let mut at = 32;
+                        // Rewrite only the group identity of each exact frozen entry to
+                        // é, whose independent SHA mapping is bucket1. Preserve all
+                        // offsets, nested values, operation and time from the fixture.
+                        while at < native.value.len() {
+                            let len =
+                                u32::from_le_bytes(native.value[at..at + 4].try_into().unwrap())
+                                    as usize;
+                            let entry = &native.value[at + 4..at + 4 + len];
+                            let mut out = entry[..4].to_vec();
+                            let mut field = 4;
+                            while field < entry.len() {
+                                let size = u32::from_le_bytes(
+                                    entry[field + 4..field + 8].try_into().unwrap(),
+                                ) as usize;
+                                if u16::from_le_bytes(entry[field..field + 2].try_into().unwrap())
+                                    == 1
+                                {
+                                    assert_eq!(&entry[field + 8..field + 8 + size], &[0; 4]);
+                                    out.extend_from_slice(&entry[field..field + 4]);
+                                    out.extend_from_slice(&6u32.to_le_bytes());
+                                    out.extend_from_slice(&2u32.to_le_bytes());
+                                    out.extend_from_slice("é".as_bytes());
+                                } else {
+                                    out.extend_from_slice(&entry[field..field + 8 + size]);
+                                }
+                                field += 8 + size;
+                            }
+                            value.extend_from_slice(&(out.len() as u32).to_le_bytes());
+                            value.extend(out);
+                            at += 4 + len;
+                        }
+                        let mut key = vec![1, 0, 2, 0];
+                        key.extend_from_slice(&2u32.to_le_bytes());
+                        key.extend_from_slice("é".as_bytes());
+                        let bytes = envelope(&key, &value);
+                        let proof = qualified(&ctx, &handle, &bytes).await?;
+                        let result = handle
+                            .submit_coordinator_intent(proof, foreign, binding, end)
+                            .map_err(error)?
+                            .await;
+                        assert!(matches!(
+                            result,
+                            Err(AppendRejection {
+                                error: AppendError::Invalid,
+                                ..
+                            })
+                        ));
+                        assert_eq!((handle.frontiers().a, handle.frontiers().c), (0, 0));
+                        let query = handle
+                            .coordinator_query()
+                            .map_err(error)?
+                            .await
+                            .map_err(error)?;
+                        assert_eq!((query.committed.version(), query.pending.version()), (0, 0));
+                        done.store(true, std::sync::atomic::Ordering::SeqCst);
+                    }
+                    drop(handle);
+                    Ok(())
+                })?;
+                wait_test(task).await
+            }
+        },
+    );
+}
+
+#[test]
+fn canonical_same_version_distinct_operation_seal_and_proof_refuse_before_admission() {
+    use super::super::{
+        coordinator_tests::qualified,
+        tests::{launch_test, prepared, wait_test},
+    };
+    use crate::storage::creation::tests::{Fixture, check};
+    fn error(e: impl std::fmt::Debug) -> WorkerError {
+        WorkerError(format!("{e:?}"))
+    }
+    let files = Fixture::new();
+    check(
+        &files.0,
+        1,
+        7,
+        1,
+        |ctx, io, root, owner, creation| async move {
+            let local = ctx.clone();
+            let task = launch_test(&ctx, async move {
+                let ctx = local;
+                owner.install_fixture_role(true, 1).map_err(error)?;
+                let partition = prepared(&ctx, &io, &root, owner, creation).await?;
+                let binding = partition.owner().binding().clone();
+                let handle = AppendHandle::start(partition, io).await.map_err(error)?;
+                handle.ready().await.map_err(error)?;
+                let valid = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let a = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                let mut b = handle
+                    .coordinator_intent()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_ne!(a.operation, b.operation);
+                assert_eq!(a.state.version(), b.state.version());
+                assert_eq!(a.state.version(), 0);
+                // Encoder fixture only: isolate operation binding from time binding.
+                // Both actor-minted opaque seals remain untouched. B's captured
+                // operation plus A's admissible time is otherwise valid in this bucket.
+                b.broker_time = a.broker_time;
+                let bytes = intent_native(&b);
+                let parsed = crate::codec::coordinator::NativeCommandRef::parse(&bytes).unwrap();
+                let command = crate::codec::coordinator::CommandRef::new(
+                    parsed.value,
+                    crate::codec::state::Limits::default().bytes,
+                )
+                .unwrap();
+                assert_eq!(command.broker_time, a.broker_time);
+                assert_eq!(command.operation, b.operation);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                let before = handle.frontiers();
+                let result = handle
+                    .submit_coordinator_intent(
+                        proof,
+                        a,
+                        binding.clone(),
+                        Instant::now() + std::time::Duration::from_secs(10),
+                    )
+                    .map_err(error)?
+                    .await;
+                assert!(matches!(
+                    result,
+                    Err(AppendRejection {
+                        error: AppendError::Invalid,
+                        ..
+                    })
+                ));
+                assert_eq!(
+                    (handle.frontiers().a, handle.frontiers().c),
+                    (before.a, before.c)
+                );
+                let query = handle
+                    .coordinator_query()
+                    .map_err(error)?
+                    .await
+                    .map_err(error)?;
+                assert_eq!((query.committed.version(), query.pending.version()), (0, 0));
+                drop((query, b));
+                let bytes = intent_native(&valid);
+                let proof = qualified(&ctx, &handle, &bytes).await?;
+                handle
+                    .submit_coordinator_intent(
+                        proof,
+                        valid,
+                        binding,
+                        Instant::now() + std::time::Duration::from_secs(10),
+                    )
+                    .map_err(error)?
+                    .await
+                    .map_err(|e| error(e.error))?;
+                assert_eq!((handle.frontiers().a, handle.frontiers().c), (1, 1));
+                drop(handle);
+                Ok(())
+            })?;
+            wait_test(task).await
+        },
+    );
 }

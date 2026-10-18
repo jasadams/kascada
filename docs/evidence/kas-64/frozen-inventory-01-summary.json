@@ -1,0 +1,77 @@
+{
+  "source": "activation-provenance.json",
+  "inventories": [
+    {
+      "driver": "native",
+      "runner_exit": 1,
+      "cases": 24,
+      "passed": 20,
+      "timeouts": 0,
+      "nonpasses": [
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-native-01/02.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+          "exit": -6,
+          "timeout": false,
+          "log": "focused-native-01/04.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-native-01/07.log"
+        },
+        {
+          "test": "protocol::tests::api_versions_legacy_and_unknown_version_negotiation",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-native-01/22.log"
+        }
+      ]
+    },
+    {
+      "driver": "polling",
+      "runner_exit": 1,
+      "cases": 24,
+      "passed": 20,
+      "timeouts": 0,
+      "nonpasses": [
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_real_java_assigned_async_checkpoint_commit_fetch_catalog_restart_and_disk_oracle",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-polling-01/02.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_actual_sync_unknown_never_acknowledges_success_or_speculative_visibility",
+          "exit": -6,
+          "timeout": false,
+          "log": "focused-polling-01/04.log"
+        },
+        {
+          "test": "bootstrap::tests::coordinator_tests::coordinator_shared_prefix_topic_records_many_partitions_preserve_atomic_order_and_duplicates",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-polling-01/07.log"
+        },
+        {
+          "test": "protocol::tests::api_versions_legacy_and_unknown_version_negotiation",
+          "exit": 101,
+          "timeout": false,
+          "log": "focused-polling-01/22.log"
+        }
+      ]
+    }
+  ],
+  "diagnosis": {
+    "Java": "successful explicit callback/fetch followed by additional default-client commits; version1-only expected fixture not valid; wire observation required",
+    "sync_unknown": "gate failure_code did not observe synchronization errors; actual injected sync result not yet proved; SIGABRT observed after assertion failure",
+    "shared_prefix": "100 physical partitions refused startup Io Admission Exhausted, no coordinator operation executed",
+    "legacy_versions": "old56/60 fixture lengths contradict newly activated10 schema entries74/78"
+  }
+}
