@@ -397,6 +397,10 @@ impl PartitionLog {
 
     /// Delete sealed segments that are past retention. Returns how many were removed.
     pub fn enforce_retention(&mut self, now: i64) -> Result<usize> {
+        // A closed log's directory may already belong to a recreated topic.
+        if self.failed.is_some() {
+            return Ok(0);
+        }
         let mut removed = 0;
         let mut total: u64 = self.segments.iter().map(|s| s.size).sum();
         while self.segments.len() > 1 {
@@ -422,7 +426,6 @@ impl PartitionLog {
         Ok(removed)
     }
 
-    /// Find the first offset whose record timestamp is at or after `timestamp`.
     /// Capture what a timestamp lookup needs, so the scan runs without the lock.
     pub fn timestamp_plan(&self) -> TimestampPlan {
         TimestampPlan {

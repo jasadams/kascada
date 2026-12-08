@@ -1,7 +1,9 @@
 //! Committed consumer offsets, stored in an append-only journal.
 //!
-//! Every commit request is appended to `offsets.journal` as JSON lines and synced
-//! before it is acknowledged. On startup the journal is replayed. When it grows
+//! Every commit request is appended to `offsets.journal` as one JSON line (an
+//! array of entries) and synced before it is acknowledged. Because each write is
+//! a single line and writing stops after any failure, only the last line can be
+//! torn by a crash. On startup the journal is replayed. When it grows
 //! well beyond the number of live entries it is rewritten with only the latest
 //! value of each entry.
 
@@ -67,21 +69,23 @@ impl OffsetStore {
             let lines: Vec<&[u8]> = data.split(|b| *b == b'\n').filter(|l| !l.is_empty()).collect();
             let last = lines.len().saturating_sub(1);
             for (n, line) in lines.iter().enumerate() {
-                let entry: Entry = match serde_json::from_slice(line) {
-                    Ok(e) => e,
-                    // A crash can leave a partial final line. It was never acknowledged.
-                    Err(e) if n == last && !data.ends_with(b"\n") => {
-                        tracing::warn!("discarding incomplete last offsets journal line: {e}");
+                let batch: Vec<Entry> = match serde_json::from_slice(line) {
+                    Ok(b) => b,
+                    // A crash can tear the final write. It was never acknowledged.
+                    Err(e) if n == last => {
+                        tracing::warn!("discarding torn last offsets journal line: {e}");
                         continue;
                     }
                     Err(e) => anyhow::bail!("offsets journal {} is corrupt at line {}: {e}", path.display(), n + 1),
                 };
-                entries += 1;
-                let key = (entry.group, entry.topic, entry.partition);
-                match entry.value {
-                    Some(v) => offsets.insert(key, v),
-                    None => offsets.remove(&key),
-                };
+                for entry in batch {
+                    entries += 1;
+                    let key = (entry.group, entry.topic, entry.partition);
+                    match entry.value {
+                        Some(v) => offsets.insert(key, v),
+                        None => offsets.remove(&key),
+                    };
+                }
             }
         }
         let store = OffsetStore {
@@ -164,11 +168,8 @@ impl OffsetStore {
         if entries.is_empty() {
             return Ok(());
         }
-        let mut buf = Vec::new();
-        for e in &entries {
-            serde_json::to_writer(&mut buf, e)?;
-            buf.push(b'\n');
-        }
+        let mut buf = serde_json::to_vec(&entries)?;
+        buf.push(b'\n');
         let mut journal = self.journal.lock().unwrap();
         if let Some(e) = &journal.failed {
             anyhow::bail!("offsets journal is unwritable after an earlier I/O error ({e}); restart to recover");
@@ -190,33 +191,45 @@ impl OffsetStore {
         drop(offsets);
         if journal.entries > 2 * live + 10_000 {
             drop(journal);
-            self.compact()?;
+            // This commit is already durable; a failed compaction only stops later ones.
+            if let Err(e) = self.compact() {
+                tracing::error!("offsets journal compaction failed: {e:#}");
+            }
         }
         Ok(())
     }
 
-    /// Rewrite the journal with one line per live entry.
+    /// Rewrite the journal with only the latest value of each entry.
     fn compact(&self) -> Result<()> {
         let mut journal = self.journal.lock().unwrap();
         let offsets = self.offsets.lock().unwrap();
+        let live: Vec<Entry> = offsets
+            .iter()
+            .map(|((group, topic, partition), value)| Entry {
+                group: group.clone(),
+                topic: topic.clone(),
+                partition: *partition,
+                value: Some(value.clone()),
+            })
+            .collect();
         let mut buf = Vec::new();
-        for ((group, topic, partition), value) in offsets.iter() {
-            serde_json::to_writer(
-                &mut buf,
-                &Entry {
-                    group: group.clone(),
-                    topic: topic.clone(),
-                    partition: *partition,
-                    value: Some(value.clone()),
-                },
-            )?;
+        for chunk in live.chunks(1000) {
+            serde_json::to_writer(&mut buf, chunk)?;
             buf.push(b'\n');
         }
-        write_atomically(&self.path, &buf)?;
-        journal.file = open_append(&self.path)?;
-        journal.entries = offsets.len();
-        journal.failed = None;
-        Ok(())
+        // After the rename the old file is gone from the directory, so any failure
+        // here leaves the open handle pointing at a deleted file: stop writing.
+        match write_atomically(&self.path, &buf).and_then(|_| open_append(&self.path)) {
+            Ok(file) => {
+                journal.file = file;
+                journal.entries = live.len();
+                Ok(())
+            }
+            Err(e) => {
+                journal.failed = Some(format!("{e:#}"));
+                Err(e)
+            }
+        }
     }
 }
 
@@ -276,7 +289,7 @@ mod tests {
     #[test]
     fn corruption_before_the_last_line_is_an_error() {
         let dir = tempfile::tempdir().unwrap();
-        std::fs::write(dir.path().join("offsets.journal"), b"not json\n{}\n").unwrap();
+        std::fs::write(dir.path().join("offsets.journal"), b"not json\n[]\n").unwrap();
         assert!(OffsetStore::open(dir.path()).is_err());
     }
 
@@ -293,5 +306,42 @@ mod tests {
             s.commit("g", vec![commit("t", 0, 2)]).is_err(),
             "must not write after a failure"
         );
+    }
+
+    #[test]
+    fn a_torn_final_write_is_discarded_even_if_it_ends_in_a_newline() {
+        let dir = tempfile::tempdir().unwrap();
+        {
+            let s = OffsetStore::open(dir.path()).unwrap();
+            s.commit("g", vec![commit("t", 0, 5)]).unwrap();
+        }
+        // A lost middle page leaves a damaged line whose last page, with its newline, survived.
+        let mut f = OpenOptions::new()
+            .append(true)
+            .open(dir.path().join("offsets.journal"))
+            .unwrap();
+        f.write_all(b"[{\"group\":\"g\",\x00\x00\x00 \"partition\":0}]\n")
+            .unwrap();
+        drop(f);
+        let s = OffsetStore::open(dir.path()).unwrap();
+        assert_eq!(s.get("g", "t", 0).unwrap().offset, 5);
+    }
+
+    #[test]
+    fn a_failed_compaction_stops_further_commits() {
+        use std::os::unix::fs::PermissionsExt;
+        let dir = tempfile::tempdir().unwrap();
+        let s = OffsetStore::open(dir.path()).unwrap();
+        s.commit("g", vec![commit("t", 0, 1)]).unwrap();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+        let compacted = s.compact();
+        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        assert!(compacted.is_err());
+        assert!(
+            s.commit("g", vec![commit("t", 0, 2)]).is_err(),
+            "must not write after a failed compaction"
+        );
+        let reopened = OffsetStore::open(dir.path()).unwrap();
+        assert_eq!(reopened.get("g", "t", 0).unwrap().offset, 1);
     }
 }
