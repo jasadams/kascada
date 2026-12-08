@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::append::coordinator_tests::coordinator_canonical_reordered_and_duplicate_actual_completions_never_publish_wrong_prefix ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.03s

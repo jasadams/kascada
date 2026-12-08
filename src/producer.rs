@@ -1,0 +1,211 @@
+//! Idempotent producer support: producer ID allocation and per-partition
+//! sequence tracking, following Kafka's rules.
+
+use crate::batch::BatchHeader;
+use anyhow::{Context, Result};
+use serde::{Deserialize, Serialize};
+use std::collections::{HashMap, VecDeque};
+use std::path::{Path, PathBuf};
+use std::sync::Mutex;
+
+/// How many recent batches per producer are remembered for duplicate detection.
+/// Matches Kafka's limit of five in-flight requests per idempotent connection.
+const CACHED_BATCHES: usize = 5;
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+struct CachedBatch {
+    first_seq: i32,
+    last_seq: i32,
+    base_offset: i64,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct ProducerEntry {
+    epoch: i16,
+    batches: VecDeque<CachedBatch>,
+    last_timestamp: i64,
+}
+
+/// The outcome of checking an idempotent batch against producer state.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum ProducerCheck {
+    Accept,
+    Duplicate { base_offset: i64 },
+    OutOfOrder,
+    FencedEpoch,
+}
+
+/// Producer state for one partition.
+#[derive(Debug, Default, Clone, PartialEq, Eq)]
+pub struct ProducerStates {
+    producers: HashMap<i64, ProducerEntry>,
+}
+
+impl ProducerStates {
+    pub fn check(&self, batch: &BatchHeader) -> ProducerCheck {
+        let Some(entry) = self.producers.get(&batch.producer_id) else {
+            return ProducerCheck::Accept;
+        };
+        if batch.producer_epoch < entry.epoch {
+            return ProducerCheck::FencedEpoch;
+        }
+        if batch.producer_epoch > entry.epoch {
+            // A new epoch must start its sequence again from zero.
+            return if batch.base_sequence == 0 {
+                ProducerCheck::Accept
+            } else {
+                ProducerCheck::OutOfOrder
+            };
+        }
+        let last_seq = batch.last_sequence();
+        if let Some(dup) = entry
+            .batches
+            .iter()
+            .find(|b| b.first_seq == batch.base_sequence && b.last_seq == last_seq)
+        {
+            return ProducerCheck::Duplicate {
+                base_offset: dup.base_offset,
+            };
+        }
+        let expected = match entry.batches.back() {
+            Some(b) if b.last_seq == i32::MAX => 0,
+            Some(b) => b.last_seq + 1,
+            None => return ProducerCheck::Accept,
+        };
+        if batch.base_sequence == expected {
+            ProducerCheck::Accept
+        } else {
+            ProducerCheck::OutOfOrder
+        }
+    }
+
+    /// Record a batch that has been written to the log at `batch.base_offset`.
+    pub fn apply(&mut self, batch: &BatchHeader, now: i64) {
+        if batch.producer_id < 0 {
+            return;
+        }
+        let entry = self
+            .producers
+            .entry(batch.producer_id)
+            .or_insert_with(|| ProducerEntry {
+                epoch: batch.producer_epoch,
+                batches: VecDeque::new(),
+                last_timestamp: now,
+            });
+        if batch.producer_epoch != entry.epoch {
+            entry.epoch = batch.producer_epoch;
+            entry.batches.clear();
+        }
+        entry.batches.push_back(CachedBatch {
+            first_seq: batch.base_sequence,
+            last_seq: batch.last_sequence(),
+            base_offset: batch.base_offset,
+        });
+        if entry.batches.len() > CACHED_BATCHES {
+            entry.batches.pop_front();
+        }
+        entry.last_timestamp = now;
+    }
+
+    /// Forget producers that have not written for `expiration_ms`.
+    pub fn expire(&mut self, now: i64, expiration_ms: i64) {
+        self.producers.retain(|_, e| now - e.last_timestamp <= expiration_ms);
+    }
+
+    pub fn epoch(&self, producer_id: i64) -> Option<i16> {
+        self.producers.get(&producer_id).map(|e| e.epoch)
+    }
+
+    pub fn to_bytes(&self) -> Result<Vec<u8>> {
+        Ok(serde_json::to_vec(&self.producers)?)
+    }
+
+    pub fn from_bytes(data: &[u8]) -> Result<Self> {
+        Ok(ProducerStates {
+            producers: serde_json::from_slice(data).context("decode producer snapshot")?,
+        })
+    }
+}
+
+/// Hands out producer IDs that are never reused, persisted across restarts.
+pub struct ProducerIdAllocator {
+    path: PathBuf,
+    next: Mutex<i64>,
+}
+
+impl ProducerIdAllocator {
+    pub fn open(data_dir: &Path) -> Result<Self> {
+        let path = data_dir.join("next-producer-id");
+        let next = match std::fs::read_to_string(&path) {
+            Ok(s) => s.trim().parse().context("parse next-producer-id")?,
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => 0,
+            Err(e) => return Err(e.into()),
+        };
+        Ok(ProducerIdAllocator {
+            path,
+            next: Mutex::new(next),
+        })
+    }
+
+    /// Allocate a new producer ID. The next value is persisted before the ID is returned.
+    pub fn allocate(&self) -> Result<i64> {
+        let mut next = self.next.lock().unwrap();
+        let id = *next;
+        crate::log::write_atomically(&self.path, (id + 1).to_string().as_bytes())?;
+        *next = id + 1;
+        Ok(id)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::batch::{parse_header, test_support::batch};
+
+    fn header(pid: i64, epoch: i16, seq: i32, count: i32, base_offset: i64) -> BatchHeader {
+        let mut h = parse_header(&batch(count, 0, pid, epoch, seq)).unwrap();
+        h.base_offset = base_offset;
+        h
+    }
+
+    #[test]
+    fn follows_kafka_sequence_rules() {
+        let mut s = ProducerStates::default();
+        let first = header(1, 0, 0, 2, 100);
+        assert_eq!(s.check(&first), ProducerCheck::Accept);
+        s.apply(&first, 0);
+        // Retried batch is a duplicate and reports its original offset.
+        assert_eq!(s.check(&first), ProducerCheck::Duplicate { base_offset: 100 });
+        // Gap in sequence.
+        assert_eq!(s.check(&header(1, 0, 5, 1, 0)), ProducerCheck::OutOfOrder);
+        // Next in sequence.
+        assert_eq!(s.check(&header(1, 0, 2, 1, 0)), ProducerCheck::Accept);
+        // Old epoch is fenced; new epoch must restart at zero.
+        s.apply(&header(1, 1, 0, 1, 102), 0);
+        assert_eq!(s.check(&header(1, 0, 3, 1, 0)), ProducerCheck::FencedEpoch);
+        assert_eq!(s.check(&header(1, 2, 4, 1, 0)), ProducerCheck::OutOfOrder);
+        assert_eq!(s.check(&header(1, 2, 0, 1, 0)), ProducerCheck::Accept);
+    }
+
+    #[test]
+    fn snapshots_round_trip_and_expire() {
+        let mut s = ProducerStates::default();
+        s.apply(&header(1, 0, 0, 1, 0), 1_000);
+        s.apply(&header(2, 0, 0, 1, 1), 5_000);
+        let restored = ProducerStates::from_bytes(&s.to_bytes().unwrap()).unwrap();
+        assert_eq!(restored, s);
+        s.expire(6_000, 2_000);
+        assert_eq!(s.epoch(1), None);
+        assert_eq!(s.epoch(2), Some(0));
+    }
+
+    #[test]
+    fn producer_ids_survive_restart() {
+        let dir = tempfile::tempdir().unwrap();
+        let a = ProducerIdAllocator::open(dir.path()).unwrap();
+        assert_eq!(a.allocate().unwrap(), 0);
+        assert_eq!(a.allocate().unwrap(), 1);
+        let b = ProducerIdAllocator::open(dir.path()).unwrap();
+        assert_eq!(b.allocate().unwrap(), 2);
+    }
+}

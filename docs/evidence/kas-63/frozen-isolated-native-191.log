@@ -1,9 +1,0 @@
-
-running 1 test
-test io::publication::session::tests::worker_unwind_during_shared_open_fifo_wait_keeps_input_until_lane_entry ...
-thread 'kascada-shard-0' (1476264) panicked at src/io/publication/session.rs:139:9:
-qualification session worker panic
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::recovery::tests::partial_backing_allocation_refusal_retires_imported_state_exactly ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.02s

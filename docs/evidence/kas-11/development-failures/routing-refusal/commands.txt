@@ -1,4 +1,0 @@
-cargo test --target x86_64-unknown-linux-musl --test routing_contract --no-run
-KASCADA_TEST_DRIVER=native taskset -c 0 target/x86_64-unknown-linux-musl/debug/deps/routing_contract-6253d161a0233e24 --exact two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work --nocapture --test-threads=1
-KASCADA_TEST_DRIVER=native target/x86_64-unknown-linux-musl/debug/deps/routing_contract-6253d161a0233e24 --exact two_owners_prepare_in_order_finish_independently_and_keep_cancelled_accepted_work --nocapture --test-threads=1
-Python subprocess.run bounds each attempt to 15 seconds and stops after first nonzero exit.

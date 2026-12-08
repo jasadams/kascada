@@ -1,7 +1,0 @@
-
-running 1 test
-test io::inventory::manifest_tests::concrete_manifest_preflight_ledger_retires_without_opening ... manifest ledger count=6 turns=2 Native_bytes=282436 Native_items=13 FD_items=2 packed=36 table=144 terminal=2528 helper_alias_bytes=24 helper_box=2472 worker_frames=10208 custodian_frame=2544 Physical=2816 Owner=488 mask=96
-manifest ledger count=645 turns=82 Native_bytes=301606 Native_items=13 FD_items=2 packed=3870 table=15480 terminal=2528 helper_alias_bytes=24 helper_box=2472 worker_frames=10208 custodian_frame=2544 Physical=2816 Owner=488 mask=96
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

@@ -1,8 +1,0 @@
-
-running 4 tests
-test partition_pending_bytes_hold_through_proof_and_refusal_returns_original ... ok
-test scope_and_epoch_checks_preserve_proof_and_exact_source ... ok
-test stored_proof_cannot_be_used_as_producer_assignment ... ok
-test unknown_producer_and_foreign_authority_are_not_successful_admission ... ok
-
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 0 filtered out; finished in 0.25s

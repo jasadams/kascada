@@ -1,9 +1,0 @@
-
-running 5 tests
-test bootstrap::tests::kafka_discovery_partition_availability_and_authorization_fields_are_exact ... ok
-test bootstrap::tests::kafka_discovery_real_transport_two_listeners_pipeline_and_disconnect ... ok
-test bootstrap::tests::kafka_discovery_bind_failure_refuses_promptly_and_releases_root ... ok
-test bootstrap::tests::kafka_discovery_connection_quota_stops_accept_and_releases_after_disconnect ... ok
-test bootstrap::tests::kafka_discovery_slow_reader_pipelines_keep_one_admitted_response ... ok
-
-test result: ok. 5 passed; 0 failed; 0 ignored; 0 measured; 486 filtered out; finished in 0.63s

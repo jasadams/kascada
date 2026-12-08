@@ -1,5 +1,0 @@
-
-running 1 test
-test io::inventory::manifest_tests::retiring_guard_tail_and_next_queued_turn_fit_fixed_alias_bank_under_pressure ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

@@ -1,8 +1,0 @@
-{
-  "action": "Canceled only own not-yet-started queued invocation; no scenario executed",
-  "outer_pid": 1768124,
-  "queued_pid": 1802872,
-  "signal": "SIGTERM",
-  "reason": "Verified unchanged current artifact reused for independent remaining scenarios",
-  "log": "docs/evidence/kas-43/triggers-native-queue-canceled.log"
-}

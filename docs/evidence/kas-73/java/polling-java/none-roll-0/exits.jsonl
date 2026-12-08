@@ -1,2 +1,0 @@
-{"exit": 0, "killed": false, "phase": "fault", "stderr": "", "stdout": "ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 500 filtered out; finished in 2.87s\n\n"}
-{"exit": 0, "killed": false, "phase": "recovery", "stderr": "", "stdout": "ok\n\ntest result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 500 filtered out; finished in 16.49s\n\n"}

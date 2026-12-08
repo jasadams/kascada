@@ -1,5 +1,0 @@
-
-running 1 test
-test bootstrap::tests::produce_tests::producer_retry_tests::segment_history_child_entrypoint ... ignored
-
-test result: ok. 0 passed; 0 failed; 1 ignored; 0 measured; 601 filtered out; finished in 0.00s

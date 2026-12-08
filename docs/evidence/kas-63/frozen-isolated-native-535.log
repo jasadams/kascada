@@ -1,6 +1,0 @@
-
-running 1 test
-test storage::replay_workspace::tests::paid_maximum_initialization_pressure_and_partial_disposal_conserve_exact_credit ... replay workspace max: ProducerCell=232 EpochCell=24 operands=43848 bytes=1092424 items=3
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

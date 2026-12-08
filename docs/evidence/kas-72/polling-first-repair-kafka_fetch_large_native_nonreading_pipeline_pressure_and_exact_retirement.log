@@ -1,6 +1,0 @@
-
-running 1 test
-FETCH_PRESSURE held_requests=2 charged_response_bytes=2115446 native_batch_bytes=1048472
-test bootstrap::tests::produce_tests::fetch_tests::kafka_fetch_large_native_nonreading_pipeline_pressure_and_exact_retirement ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 490 filtered out; finished in 0.29s

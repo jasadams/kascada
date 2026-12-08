@@ -1,5 +1,0 @@
-
-running 1 test
-test cpu::dispatch::tests::queue_unlock_before_waiter_registration_is_rechecked_without_lost_wake ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

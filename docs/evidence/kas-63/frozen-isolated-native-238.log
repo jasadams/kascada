@@ -1,9 +1,0 @@
-
-running 1 test
-test io::reconciliation::tests::public_waker_panic_overrides_untaken_success_without_losing_physical_result_custody ...
-thread 'kascada-shard-0' (1476633) panicked at src/io/reconciliation/tests.rs:444:13:
-qualification public wake panic
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

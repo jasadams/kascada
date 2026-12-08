@@ -1,9 +1,0 @@
-scenario Normal
-scenario CountSaturation
-scenario ByteSaturation
-scenario Oversized
-scenario Fairness
-scenario Slow
-scenario IoError
-scenario Disconnect
-scenario Shutdown

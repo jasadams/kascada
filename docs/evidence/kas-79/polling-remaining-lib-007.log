@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::reconciliation_custody::tests::retained_same_inode_reopens_reads_and_keeps_one_physical_ledger ...
-thread 'kascada-shard-0' (622748) has overflowed its stack
-fatal runtime error: stack overflow, aborting

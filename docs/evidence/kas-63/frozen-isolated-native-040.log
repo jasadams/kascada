@@ -1,5 +1,0 @@
-
-running 1 test
-test codec::framing_scan::tests::repaired_seal_checksums_do_not_hide_broken_group_links ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

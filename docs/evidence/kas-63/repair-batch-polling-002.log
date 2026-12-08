@@ -1,5 +1,0 @@
-
-running 1 test
-test cpu::checkpoint::tests::staging_refusal_retains_rows_and_scope_and_rejects_mismatched_retry_total ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 602 filtered out; finished in 0.01s

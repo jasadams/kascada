@@ -1,8 +1,0 @@
-
-running 3 tests
-test storage::owner::replay_tests::replay_scope_cannot_mint_producer_or_assignnative_authority_and_fencing_invalidates_pins ... ok
-test storage::owner::replay_tests::replay_scope_full32_keeps_one_operation_and_all_partition_bytes_until_last_pin ... ok
-test storage::owner::replay_tests::replay_scope_preserves_original_live_scope_layout ... live scope baseline=112 current=112
-ok
-
-test result: ok. 3 passed; 0 failed; 0 ignored; 0 measured; 565 filtered out; finished in 0.01s

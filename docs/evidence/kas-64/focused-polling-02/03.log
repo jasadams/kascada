@@ -1,8 +1,0 @@
-
-running 1 test
-test bootstrap::tests::coordinator_tests::coordinator_actual_sync_pending_absent_keys_read_progress_lost_reply_and_restart ... {"observed_commands": [{"bucket": 0, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01', 'time': 1792294872303, 'entries': [{1: 'a', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 0, 4: 0, 5: {1: 1, 2: 88, 3: 6, 4: b'accepted', 5: 1, 6: 1792294872303, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}]}", "operation": "00000000000000020000000000000001", "time": 1792294872303}, {"bucket": 1, "command": "{'kind': 4, 'operation': b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x01', 'time': 1792294873354, 'entries': [{1: '\u00e9', 2: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x007', 3: 1, 4: 0, 5: {1: 1, 2: 19, 3: -1, 4: None, 5: 1, 6: 1792294873354, 7: b'\\x00\\x00\\x00\\x00\\x00\\x00\\x00\\x02\\x00\\x00\\x00\\x01\\x00\\x00\\x00\\x01', 8: None}, 6: 0, 7: False, 8: None}]}", "operation": "00000000000000020000000100000001", "time": 1792294873354}], "observed_offsets": [{"epoch": 6, "group": "a", "metadata": "accepted", "offset": 88, "partition": 0, "version": 1}, {"epoch": -1, "group": "\u00e9", "metadata": null, "offset": 19, "partition": 1, "version": 1}]}
-{"buckets": 2, "commands": 2, "offsets": 2, "operations": 2}
-
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 625 filtered out; finished in 3.20s

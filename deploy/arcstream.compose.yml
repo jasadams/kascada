@@ -1,0 +1,53 @@
+# Runs Arcstream's stack with Kascada in place of Redpanda.
+#
+#   docker compose -f ../arcstream/deploy/docker-compose.yml -f deploy/arcstream.compose.yml up -d
+#
+# The service keeps the name `redpanda` so every Arcstream service connects
+# unchanged. Only the broker image, command, ports, volume and health check change.
+services:
+  redpanda:
+    image: kascada:dev
+    build:
+      context: ${KASCADA_DIR:-..}
+    command:
+      - serve
+      - --data-dir=/data
+      - --listener=0.0.0.0:9092=redpanda:9092,0.0.0.0:19092=localhost:19092
+    ports: !override
+      - "19092:19092"
+    volumes: !override
+      - kascada-data:/data
+    healthcheck:
+      test: ["CMD", "kascada", "probe", "127.0.0.1:9092"]
+      interval: 5s
+      timeout: 3s
+      retries: 30
+      start_period: 5s
+
+  # Flink runs as the `flink` user, but a fresh checkpoint volume is owned by root.
+  # This is needed with any broker on a fresh volume; it is not Kascada-specific.
+  flink-checkpoints-init:
+    image: ghcr.io/jasadams/arcstream/flink:latest
+    platform: linux/amd64
+    user: root
+    entrypoint: ["chown", "flink:flink", "/flink-checkpoints"]
+    volumes:
+      - flink-checkpoints:/flink-checkpoints
+    restart: "no"
+
+  flink-jobmanager:
+    depends_on:
+      flink-checkpoints-init:
+        condition: service_completed_successfully
+
+  flink-taskmanager:
+    depends_on:
+      flink-checkpoints-init:
+        condition: service_completed_successfully
+
+  # FlareDB publishes amd64 images only; pin it like Arcstream pins its own services.
+  flaredb:
+    platform: linux/amd64
+
+volumes:
+  kascada-data:

@@ -1,4 +1,0 @@
-Rust build queue: waiting for the machine build slot. [job f08386c3b229]
-   Compiling kascada v0.1.0 (/home/jason/repos/kascada-wt-kas-64-assigned-offsets-20261018)
-    Finished `test` profile [unoptimized + debuginfo] target(s) in 55.84s
-  Executable unittests src/lib.rs (/home/jason/.cache/kascada-kas64-target-20261018/debug/deps/kascada-07c43374dd3a3027)

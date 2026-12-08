@@ -1,9 +1,0 @@
-
-running 1 test
-test catalog::tests::producer_allocation_process_kill_before_commit_and_lost_reply_never_reuses_committed_id ...
-running 1 test
-
-running 1 test
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.05s

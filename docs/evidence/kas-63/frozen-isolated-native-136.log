@@ -1,9 +1,0 @@
-
-running 1 test
-test io::close_tests::panicking_external_wake_does_not_strand_internal_close_task ...
-thread 'compio-helper-0' (1475709) panicked at src/io/close_tests.rs:279:13:
-external wake fixture
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

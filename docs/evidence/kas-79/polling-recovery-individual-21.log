@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::recovery::tests::partial_backing_allocation_refusal_retires_imported_state_exactly ...
-thread 'kascada-shard-0' (577819) has overflowed its stack
-fatal runtime error: stack overflow, aborting

@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::preparation::namespace_tests::exact_final_and_temporary_hardlinks_refuse_without_retiring_either_name ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.06s

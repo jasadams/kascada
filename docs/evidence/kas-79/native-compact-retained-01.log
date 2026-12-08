@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::reconciliation_custody::tests::retained_close_observation_drains_during_actual_runtime_closing ...
-thread 'kascada-shard-0' (644116) has overflowed its stack
-fatal runtime error: stack overflow, aborting

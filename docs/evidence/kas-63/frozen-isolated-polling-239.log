@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::segment_inventory::tests::capacity_and_pressure_refusal_return_original_without_physical_or_memory_change ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.02s

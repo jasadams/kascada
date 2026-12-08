@@ -1,97 +1,124 @@
 # Kascada
 
-A Rust-native Kafka broker. The name draws on the Spanish word *cascada*
-(waterfall), with K for Kafka.
+A single-node, Kafka-compatible message broker written in Rust. Existing Kafka
+clients connect to it unchanged. It is built to be small and easy to read, and
+to grow into a fuller Kafka replacement over time.
 
-The goal: **Iggy's efficiency and throughput, with Redpanda's ease of use in small
-deployments and compatibility with Kafka clients.**
+The first target is [Arcstream](https://github.com/jasadams/arcstream): its whole
+pipeline (Flink jobs, Rust producers and consumers, FlareDB ingestion) runs on
+Kascada in place of Redpanda. See [Running Arcstream on Kascada](#running-arcstream-on-kascada).
 
-Initial versions will run single-node. The long-term destination is a simple
-drop-in Kafka replacement to the same practical extent as Redpanda, within a
-published compatibility range. The engine is architected from the start for
-future multi-broker operation.
-
-Project tracking: [Kascada MVP in Trakkt](https://trakkt.app/projects/db617d47-f002-475e-91e9-fae57d3c8ffb)
-in the [KAS team](https://trakkt.app/teams/kas/issues).
-
-A from-scratch learning project aiming to build an efficient Kafka-compatible
-broker in Rust. Kafka semantics and record batches define the native data model.
-Thread-per-core ownership is an architectural constraint from the start.
-
-## Current state
-
-The production library contains pinned dependencies, validated configuration,
-bounded memory/count/disk reservations, owned/shared buffers and supervised
-dedicated Compio shard workers. Worker policy validates CPU quotas and affinity;
-tracked local tasks and helpers drain and join explicitly. The raw transport
-foundation adds bounded TCP frames, owner routing and ordered reply lifetimes;
-accepted operations retain their resources through cancellation and cleanup.
-Owned file adapters provide positioned reads/writes, synchronization and namespace
-operations, with checked helper-side closing. A shared bounded CPU worker and
-cooperative checksum/serialization tasks return immutable results to their owner.
-These are execution primitives; file opcodes currently serialize per owner.
-Fixed observations expose budget use/refusals, task and queue peaks, helper
-activity and runtime liveness/admission/drain state. Runtime readiness remains
-distinct from future broker readiness.
-
-Reviewed v1 storage and coordinator codecs validate fixed envelopes, typed state
-and native Kafka none/LZ4 batches through bounded worker jobs. Independent Java,
-librdkafka and literal storage fixtures qualify their formats; a separate Python
-oracle checks replay and conditional persistence states. See the
-[KAS-12 evidence](docs/evidence/kas-12/README.md).
-
-Reviewed designs cover MVP compatibility, the measured operating envelope,
-runtime/I/O, identities, metadata, coordinators and native-log durability. There
-is no implemented broker or Kafka listener yet. L2 now contains canonical empty
-preparation and an ordered append actor with actual segment synchronization,
-producer effects and committed whole-batch readback. KAS-16 append and KAS-17 exact committed checkpoints have passed their full
-constrained qualification and independent review. Segment inventory/rolling is
-next in KAS-18; restart recovery and Serving remain later gates. The links below separate implementation evidence from future
-broker contracts.
-
-- [Project goals and milestones](docs/goals.md)
-- [MVP plan and tracked tickets](docs/planning.md)
-- [Current milestone: durable partition engine (L2)](docs/design/l2-implementation-plan.md)
-- [Arcstream MVP contract](docs/mvp.md)
-- [MVP compatibility](docs/design/mvp-compatibility.md)
-- [MVP operating envelope and Redpanda reference](docs/design/mvp-operating-envelope.md)
-- [Runtime/I/O decision and experiment](docs/design/runtime-io.md)
-- [Identities, metadata and coordinator ownership](docs/design/ownership-metadata.md)
-- [Native log, durable batching and recovery](docs/design/log-durability.md)
-- [Implemented v1 codecs and boundaries](docs/design/storage-codecs.md)
-- [Typed storage/coordinator field registry](docs/design/coordinator-codec-registry.md)
-- [Integrated review and implementation entry gate](docs/design/mvp-design-review.md)
-- [Resource accounting and KAS-7 evidence](docs/design/resource-accounting.md)
-- [Owned file and CPU adapters](docs/design/owned-adapters.md)
-- [Supervised shard workers and KAS-8 evidence](docs/design/shard-workers.md)
-- [Bounded transport/routing and KAS-9 design](docs/design/bounded-routing.md)
-- [Integrated foundation qualification](docs/design/foundation-qualification.md)
-- [Architecture rules](docs/architecture.md)
-- [Local reference projects](docs/references.md)
-
-## MVP
-
-Run Arcstream against a single Kascada broker in place of Redpanda, with local
-persistent storage and no tiering. Preserve application code and Kafka client
-settings; adapt broker deployment, endpoints and health checks as necessary.
-The existing producer, Flink jobs, FlareDB ingestion and query consumers define
-the initial compatibility scope.
-
-## First broker milestone
-
-An unmodified Kafka client produces and fetches record batches from a single-node
-persistent log. Acknowledged durable writes survive restart. Exercise two shards
-early so partition routing is real, even before replication is implemented.
-The execution foundation comes first; see the goals document for acceptance
-criteria and the later tiering and replication milestones.
-
-## Build
+## Quick start
 
 ```sh
-cargo test --locked --offline
-cargo fmt --check
-cargo clippy --locked --offline --all-targets -- -D warnings
+cargo run --release -- serve --data-dir ./data --listener 0.0.0.0:9092=localhost:9092
 ```
 
-Rust 1.98.0 and Compio 0.19.2 are pinned. Offline Cargo commands require the
-toolchain and dependency cache to be provisioned first; see [build evidence](docs/evidence/kas-7/build.md).
+or with Docker:
+
+```sh
+docker build -t kascada .
+docker run -p 9092:9092 -v kascada-data:/data kascada
+```
+
+Point any Kafka client at `localhost:9092`. `kascada probe HOST:PORT` exits 0 when
+a broker is answering, which makes it a good container health check.
+
+## What it supports
+
+| Area | Details |
+| --- | --- |
+| Produce | Record batches stored exactly as sent (any compression), acks 0/1/all, idempotent producers with duplicate detection |
+| Fetch | Long polling (`fetch.min.bytes` / `fetch.wait.max.ms`), byte limits, read_committed |
+| Offsets | Earliest, latest and timestamp lookups |
+| Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
+| Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
+| Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
+
+The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
+
+**Not supported yet.** Each fails clearly instead of pretending:
+
+- Transactions: transactional producers are refused.
+- Compaction: `cleanup.policy=compact` is refused.
+- Replication and multiple brokers.
+- TLS and SASL.
+- Static group membership: the API versions that carry `group.instance.id` are not offered.
+- Fetch sessions: clients fall back to full fetch requests.
+- Config APIs such as DescribeConfigs and AlterConfigs.
+
+## Durability
+
+- With `--fsync true` (the default), every produce and offset commit is written
+  and fsynced before it is acknowledged.
+- On restart, a torn write at the end of a log is cut off.
+- Consumer group membership lives in memory. After a restart, consumers rejoin
+  automatically, and their committed offsets are kept.
+
+## How it is built
+
+```
+src/
+  main.rs        command line: serve, probe
+  broker.rs      listeners, connections, shared state, background tasks
+  handlers/      one function per Kafka request, wire types in and out
+  log.rs         partition log: segment files, index, recovery, retention
+  batch.rs       record batch header parsing and validation
+  producer.rs    producer IDs and idempotent sequence checks
+  topics.rs      topic registry (topics.json) and topic settings
+  groups.rs      consumer group state machine
+  offsets.rs     committed offsets journal
+```
+
+On disk, under `--data-dir`:
+
+| Path | Contents |
+| --- | --- |
+| `<topic>-<partition>/<offset>.log` | Record batches. |
+| `<topic>-<partition>/<offset>.index` | Offset index, written when a segment is sealed. |
+| `<topic>-<partition>/<offset>.producers` | Producer state snapshot, written when a segment is sealed. |
+| `topics.json` | The list of topics. |
+| `offsets.journal` | Committed offsets. |
+| `broker.json` | Cluster ID. |
+| `next-producer-id` | The next producer ID to hand out. |
+
+The wire protocol uses the [`kafka-protocol`](https://crates.io/crates/kafka-protocol)
+crate. Storage and I/O are plain `std::fs` on Tokio's blocking pool, and each
+partition's log sits behind a mutex.
+
+The architecture leaves room to grow into:
+
+- **Multiple brokers.** Partition ownership is already explicit.
+- **Higher write throughput.** Group commit of fsyncs, and per-core partition ownership.
+- **Transactions and compaction.**
+
+## Development
+
+```sh
+cargo test                     # unit tests and librdkafka client tests
+cargo clippy --all-targets
+cargo run --example groups -- localhost:9092   # list consumer groups
+cargo run --example ends -- localhost:9092     # list partition offsets
+```
+
+The client tests build librdkafka from source the first time, which needs `cmake`.
+
+## Running Arcstream on Kascada
+
+[`deploy/arcstream.compose.yml`](deploy/arcstream.compose.yml) swaps Redpanda for
+Kascada in Arcstream's own compose file. The broker service keeps the name
+`redpanda`, so no application changes:
+
+```sh
+cd ../arcstream/deploy
+KASCADA_DIR=../../kascada docker compose -p arcstream-kascada \
+  -f docker-compose.yml -f ../../kascada/deploy/arcstream.compose.yml up -d
+```
+
+The override also fixes two problems in Arcstream's deployment that show up with
+any broker:
+
+- **Flink checkpoint volume:** on a fresh volume it is owned by root, so the
+  Flink jobs can't start.
+- **FlareDB image:** it is published for amd64 only, so it needs a platform pin on
+  ARM machines.
