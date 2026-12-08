@@ -355,3 +355,46 @@ async fn offsets_can_be_looked_up_by_time_and_watermarks() {
     assert_eq!(found.find_partition("timed", 0).unwrap().offset(), Offset::Offset(5));
     broker.shutdown().await;
 }
+
+#[tokio::test(flavor = "multi_thread")]
+async fn timestamp_lookups_work_inside_every_compression_codec() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    for codec in ["gzip", "snappy", "lz4", "zstd"] {
+        let topic = format!("ts-{codec}");
+        create_topic(&addr, &topic, 1, &[]).await;
+        // A long linger puts all ten records in one compressed batch.
+        let p = producer(&addr, &[("compression.type", codec), ("linger.ms", "500")]);
+        // Queue in timestamp order without waiting, so they share one batch.
+        let deliveries: Vec<_> = (0..10)
+            .map(|i| {
+                p.send_result(
+                    FutureRecord::to(&topic)
+                        .partition(0)
+                        .key("k")
+                        .payload("value")
+                        .timestamp(10_000 + i * 1_000)
+                        .headers(OwnedHeaders::new().insert(Header {
+                            key: "h",
+                            value: Some("k"),
+                        })),
+                )
+                .unwrap()
+            })
+            .collect();
+        for d in deliveries {
+            d.await.unwrap().unwrap();
+        }
+        let c: BaseConsumer = consumer(&addr, "lookup", &[]);
+        let mut tpl = TopicPartitionList::new();
+        tpl.add_partition_offset(&topic, 0, Offset::Offset(14_500)).unwrap();
+        let found = c.offsets_for_times(tpl, Duration::from_secs(5)).unwrap();
+        assert_eq!(
+            found.find_partition(&topic, 0).unwrap().offset(),
+            Offset::Offset(5),
+            "{codec}"
+        );
+        assert_eq!(read_all(&addr, &topic, 1, 10).len(), 10, "{codec}");
+    }
+    broker.shutdown().await;
+}

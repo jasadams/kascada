@@ -171,3 +171,43 @@ async fn fetch_respects_the_response_byte_limit_across_partitions() {
     assert!(parts[1].records.as_ref().is_none_or(|r| r.is_empty()));
     broker.shutdown().await;
 }
+
+#[tokio::test]
+async fn a_batch_that_cannot_be_decoded_fails_only_its_partition() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "garbled", 1).await;
+    // A well-formed batch header that claims LZ4 but holds garbage. The CRC is valid,
+    // so the broker stores it as it stores every batch, without decompressing.
+    let mut b = batch(10).to_vec();
+    b[22] = (b[22] & !0x07) | 3;
+    let crc = crc32c::crc32c(&b[21..]);
+    b[17..21].copy_from_slice(&crc.to_be_bytes());
+    produce(&mut client, "garbled", 0, Bytes::from(b)).await;
+
+    let lookup = |ts: i64| {
+        let mut p = ListOffsetsPartition::default();
+        p.partition_index = 0;
+        p.timestamp = ts;
+        p.current_leader_epoch = -1;
+        let mut t = ListOffsetsTopic::default();
+        t.name = name("garbled");
+        t.partitions.push(p);
+        let mut req = ListOffsetsRequest::default();
+        req.replica_id = BrokerId(-1);
+        req.topics.push(t);
+        req
+    };
+    let resp = client.send(6, lookup(0)).await;
+    assert_eq!(resp.topics[0].partitions[0].error_code, 56, "KAFKA_STORAGE_ERROR");
+    // The connection is still usable.
+    let resp = client.send(6, lookup(-1)).await;
+    assert_eq!(
+        (
+            resp.topics[0].partitions[0].error_code,
+            resp.topics[0].partitions[0].offset
+        ),
+        (0, 1)
+    );
+    broker.shutdown().await;
+}

@@ -95,7 +95,7 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
             };
             let offset = w.offset;
             // Partition locks can be held across an fsync, so take them off the async threads.
-            let (high_watermark, log_start, read) = tokio::task::spawn_blocking(move || {
+            let result = tokio::task::spawn_blocking(move || {
                 let plan = {
                     let log = partition.log.lock().unwrap();
                     let plan = (limit > 0 || first).then(|| log.read_plan(offset, limit, first));
@@ -108,8 +108,19 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
                 };
                 read.map(|r| (plan.0, plan.1, r))
             })
-            .await??;
+            .await?;
+            let topic = response.responses[w.topic].topic.0.to_string();
             let data = &mut response.responses[w.topic].partitions[w.slot];
+            // A failed read affects only this partition; keep the connection.
+            let (high_watermark, log_start, read) = match result {
+                Ok(r) => r,
+                Err(e) => {
+                    tracing::error!(topic = %topic, partition = data.partition_index, "read failed: {e:#}");
+                    data.error_code = ResponseError::KafkaStorageError.code();
+                    errored = true;
+                    continue;
+                }
+            };
             data.high_watermark = high_watermark;
             data.last_stable_offset = high_watermark;
             data.log_start_offset = log_start;
@@ -171,11 +182,15 @@ pub async fn list_offsets(conn: &Connection, req: ListOffsetsRequest, version: i
                             _ => None,
                         })
                     })
-                    .await??;
+                    .await?;
                     match found {
-                        None => r.error_code = ResponseError::InvalidRequest.code(),
-                        Some(None) => {}
-                        Some(Some((offset, timestamp))) => {
+                        Err(e) => {
+                            tracing::error!(topic = %name, partition = p.partition_index, "offset lookup failed: {e:#}");
+                            r.error_code = ResponseError::KafkaStorageError.code();
+                        }
+                        Ok(None) => r.error_code = ResponseError::InvalidRequest.code(),
+                        Ok(Some(None)) => {}
+                        Ok(Some(Some((offset, timestamp)))) => {
                             r.offset = offset;
                             r.timestamp = timestamp;
                         }

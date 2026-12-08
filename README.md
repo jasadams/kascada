@@ -82,8 +82,10 @@ On disk, under `--data-dir`:
 | `broker.json` | Cluster ID. |
 | `next-producer-id` | The next producer ID to hand out. |
 
-The wire protocol uses the [`kafka-protocol`](https://crates.io/crates/kafka-protocol)
-crate. Storage and I/O are plain `std::fs` on Tokio's blocking pool, and each
+The broker is pure Rust, with no C libraries. The wire protocol uses the
+[`kafka-protocol`](https://crates.io/crates/kafka-protocol) crate. Batches are stored
+compressed and are only decompressed for timestamp lookups: gzip and snappy by that
+crate, LZ4 by `lz4_flex` and zstd by `ruzstd`. Storage and I/O are plain `std::fs` on Tokio's blocking pool, and each
 partition's log sits behind a mutex.
 
 The architecture leaves room to grow into:
@@ -101,7 +103,8 @@ cargo run --example groups -- localhost:9092   # list consumer groups
 cargo run --example ends -- localhost:9092     # list partition offsets
 ```
 
-The client tests build librdkafka from source the first time, which needs `cmake`.
+The client tests build librdkafka (a C library, used only by the tests) from source the
+first time, which needs `cmake`.
 
 ## Running Arcstream on Kascada
 

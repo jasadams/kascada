@@ -135,6 +135,10 @@ pub fn split_and_validate(records: &[u8]) -> Result<Vec<(BatchHeader, std::ops::
         if !crc_matches(&records[at..end]) {
             bail!("record batch CRC mismatch");
         }
+        // Codecs 0-4: none, gzip, snappy, lz4, zstd.
+        if header.attributes & 0x07 > 4 {
+            bail!("unknown compression codec {}", header.attributes & 0x07);
+        }
         if header.record_count != header.last_offset_delta + 1 {
             bail!(
                 "record count {} does not match last offset delta {}",
@@ -235,6 +239,11 @@ mod tests {
         assert!(split_and_validate(&b).is_err());
         let b = batch(1, 5, -1, -1, -1);
         assert!(split_and_validate(&b[..b.len() - 1]).is_err());
+        let mut unknown_codec = batch(1, 5, -1, -1, -1);
+        unknown_codec[22] |= 0x07;
+        let crc = crc32c::crc32c(&unknown_codec[21..]);
+        unknown_codec[17..21].copy_from_slice(&crc.to_be_bytes());
+        assert!(split_and_validate(&unknown_codec).is_err());
         assert!(split_and_validate(&[]).is_err());
     }
 
