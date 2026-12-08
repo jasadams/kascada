@@ -116,7 +116,12 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
                 Ok(r) => r,
                 Err(e) => {
                     tracing::error!(topic = %topic, partition = data.partition_index, "read failed: {e:#}");
+                    // Clear anything an earlier pass of the long-poll loop left here.
                     data.error_code = ResponseError::KafkaStorageError.code();
+                    data.records = None;
+                    data.high_watermark = -1;
+                    data.last_stable_offset = -1;
+                    data.log_start_offset = -1;
                     errored = true;
                     continue;
                 }
