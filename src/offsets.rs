@@ -329,19 +329,22 @@ mod tests {
 
     #[test]
     fn a_failed_compaction_stops_further_commits() {
-        use std::os::unix::fs::PermissionsExt;
-        let dir = tempfile::tempdir().unwrap();
-        let s = OffsetStore::open(dir.path()).unwrap();
+        let root = tempfile::tempdir().unwrap();
+        let dir = root.path().join("data");
+        std::fs::create_dir(&dir).unwrap();
+        let s = OffsetStore::open(&dir).unwrap();
         s.commit("g", vec![commit("t", 0, 1)]).unwrap();
-        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o555)).unwrap();
+        // Move the directory away so the rewrite cannot be created (this fails even for root).
+        let moved = root.path().join("moved");
+        std::fs::rename(&dir, &moved).unwrap();
         let compacted = s.compact();
-        std::fs::set_permissions(dir.path(), std::fs::Permissions::from_mode(0o755)).unwrap();
+        std::fs::rename(&moved, &dir).unwrap();
         assert!(compacted.is_err());
         assert!(
             s.commit("g", vec![commit("t", 0, 2)]).is_err(),
             "must not write after a failed compaction"
         );
-        let reopened = OffsetStore::open(dir.path()).unwrap();
+        let reopened = OffsetStore::open(&dir).unwrap();
         assert_eq!(reopened.get("g", "t", 0).unwrap().offset, 1);
     }
 }
