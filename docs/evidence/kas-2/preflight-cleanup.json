@@ -1,1 +1,0 @@
-{"container":"kascada-kas2-broker","network":"kascada-kas2-microbench","removed":true,"data_scope":"container writable overlay; no named data volume","note":"Only explicitly owned preflight resources removed; unrelated containers untouched."}

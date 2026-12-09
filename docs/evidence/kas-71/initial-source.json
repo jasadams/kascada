@@ -1,6 +1,0 @@
-{
-  "tools/metadata/Epoch.java": "0c693a55cdbcc80c352398a99fd47c508b7d50ccfc438b70da24e0d1cffdc7fd",
-  "tools/metadata/Metadata.java": "6e81b2993d29f585452d79a0706cca90c1fdd08bf1b50bc5f387de5fced10c1c",
-  "src/bootstrap/metadata_tests.rs": "504c5056c0f6f64c9c2400227bf3a5c5264a8ee1c5a40e97bbe5eb0c1298d4d0",
-  "src/protocol/codec.rs": "6aa32c2372367594f0bb89d25b67709c3796a908dfc4477ac6ac46a492ca984c"
-}

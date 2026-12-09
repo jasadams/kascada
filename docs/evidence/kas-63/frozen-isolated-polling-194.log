@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::recovery::tests::active_complete_damage_and_required_or_sealed_short_bytes_never_truncate ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.30s

@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::append::checkpoint::tests::actor_checkpoint_captures_five_modular_ranges_preserves_later_commits_and_burns_next_generation ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.25s

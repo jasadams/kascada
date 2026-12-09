@@ -1,9 +1,0 @@
-CLUSTER HEALTH OVERVIEW
-=======================
-Healthy:                          true
-Unhealthy reasons:                []
-Controller ID:                    0
-All nodes:                        [0]
-Nodes down:                       []
-Leaderless partitions (0):        []
-Under-replicated partitions (0):  []

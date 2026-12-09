@@ -1,5 +1,0 @@
-
-running 1 test
-test catalog::tests::coordinator_catalog_role_credit_pressure_preserves_receipt_and_retry ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

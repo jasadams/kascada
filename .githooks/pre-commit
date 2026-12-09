@@ -1,4 +1,0 @@
-#!/usr/bin/env bash
-# Require independent review through the backlog workflow; no signing gate.
-set -euo pipefail
-git diff --cached --check

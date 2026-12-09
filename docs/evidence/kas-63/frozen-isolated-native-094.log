@@ -1,5 +1,0 @@
-
-running 1 test
-test cpu::retirement_tests::unconsumed_actual_results_keep_execution_quota_after_worker_source_retirement ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

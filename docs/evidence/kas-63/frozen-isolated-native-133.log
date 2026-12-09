@@ -1,9 +1,0 @@
-
-running 1 test
-test io::close_tests::helper_panic_after_actual_close_cannot_close_descriptor_twice ...
-thread 'compio-helper-0' (1475679) panicked at src/io/close_tests.rs:23:9:
-close fixture after actual close syscall
-note: run with `RUST_BACKTRACE=1` environment variable to display a backtrace
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

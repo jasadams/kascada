@@ -1,7 +1,0 @@
-
-running 1 test
-test storage::append::roll_trigger_tests::actual_automatic_roll_sustained_capacity_retry_is_bounded_then_refund_progresses ... exact capacity refusal witnessed; first writer3, committed C6, CachedFiles unchanged
-idle observation ended: Some(CommittedRoll { old_generation: 3, generation: 4, state_revision: 5, l: 0, c: 6, source: SourcePosition { generation: 3, group_sequence: 3, byte_position: 2536 }, header_sha256: [117, 209, 115, 83, 240, 241, 177, 141, 45, 222, 47, 46, 54, 39, 70, 228, 30, 241, 163, 0, 233, 131, 131, 0, 253, 36, 121, 205, 164, 29, 236, 119], state_sha256: [174, 51, 152, 117, 84, 156, 89, 97, 120, 60, 231, 189, 5, 66, 207, 104, 203, 66, 78, 242, 39, 170, 7, 128, 151, 248, 16, 126, 62, 206, 230, 238] })
-ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 629 filtered out; finished in 3.19s

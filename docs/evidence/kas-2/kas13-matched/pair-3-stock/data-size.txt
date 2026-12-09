@@ -1,1 +1,0 @@
-630132689	/var/lib/redpanda/data

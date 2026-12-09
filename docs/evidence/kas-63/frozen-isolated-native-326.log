@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::append::coordinator_tests::coordinator_canonical_charged_group_lifecycle_expiry_and_final_pin_refund ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.03s

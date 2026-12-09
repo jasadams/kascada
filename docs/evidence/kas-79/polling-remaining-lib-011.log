@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::reconciliation_custody::tests::sealed_entered_cancellation_retains_failed_custody_and_actual_retirement ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 566 filtered out; finished in 0.01s

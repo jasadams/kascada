@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::preparation::tests::lost_reply_interest_does_not_cancel_accepted_preparation_or_refund_disk ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::recovery::tests::artifacts::authority_validation_and_source_corruption_never_use_artifact_fallback ...
-thread 'kascada-shard-0' (577455) has overflowed its stack
-fatal runtime error: stack overflow, aborting

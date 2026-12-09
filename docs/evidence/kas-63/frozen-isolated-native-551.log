@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::source_replay::tests::content_bearing_active_source_is_valid_without_sealed_terminal_claim ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

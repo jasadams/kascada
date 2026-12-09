@@ -1,3 +1,0 @@
-KASCADA_TEST_DRIVER=polling KASCADA_CHECKPOINT_ORACLE=1 KASCADA_CHECKPOINT_CRASH_ORACLE=1 KASCADA_CHECKPOINT_EVIDENCE_DIR=/tmp/kascada-kas18-chain/qualification/polling KASCADA_CHECKPOINT_CRASH_EVIDENCE_DIR=/tmp/kascada-kas18-chain/qualification/polling cargo test --lib storage::append::checkpoint -- --test-threads=1 > qualification/polling-test.log 2>&1
-KASCADA_TEST_DRIVER=native KASCADA_CHECKPOINT_ORACLE=1 KASCADA_CHECKPOINT_CRASH_ORACLE=1 KASCADA_CHECKPOINT_EVIDENCE_DIR=/tmp/kascada-kas18-chain/qualification/native KASCADA_CHECKPOINT_CRASH_EVIDENCE_DIR=/tmp/kascada-kas18-chain/qualification/native cargo test --lib storage::append::checkpoint -- --test-threads=1 > qualification/native-test.log 2>&1
-cargo clippy --all-targets -- -D warnings

@@ -1,0 +1,337 @@
+//! The broker: shared state, listeners and connection handling.
+
+use crate::groups::{GroupConfig, GroupCoordinator};
+use crate::handlers;
+use crate::log::{LogConfig, write_atomically};
+use crate::offsets::OffsetStore;
+use crate::producer::ProducerIdAllocator;
+use crate::topics::TopicRegistry;
+use anyhow::{Context, Result, bail};
+use bytes::{Buf, BufMut, Bytes, BytesMut};
+use serde::{Deserialize, Serialize};
+use std::net::SocketAddr;
+use std::path::PathBuf;
+use std::sync::Arc;
+use std::time::Duration;
+use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter};
+use tokio::net::{TcpListener, TcpStream};
+use tokio::sync::watch;
+use tokio::task::JoinSet;
+
+/// A network listener and the address clients are told to use for it.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Listener {
+    pub bind: SocketAddr,
+    pub advertised_host: String,
+    pub advertised_port: u16,
+}
+
+impl std::str::FromStr for Listener {
+    type Err = String;
+
+    /// Parse `BIND_ADDR` or `BIND_ADDR=ADVERTISED_HOST:PORT`.
+    fn from_str(s: &str) -> Result<Self, String> {
+        let (bind, advertised) = match s.split_once('=') {
+            Some((b, a)) => (b, Some(a)),
+            None => (s, None),
+        };
+        let bind: SocketAddr = bind.parse().map_err(|e| format!("bad bind address '{bind}': {e}"))?;
+        let (host, port) = match advertised {
+            Some(a) => {
+                let (h, p) = a
+                    .rsplit_once(':')
+                    .ok_or(format!("advertised address '{a}' needs HOST:PORT"))?;
+                (
+                    h.to_string(),
+                    p.parse().map_err(|_| format!("bad advertised port in '{a}'"))?,
+                )
+            }
+            None => (bind.ip().to_string(), bind.port()),
+        };
+        Ok(Listener {
+            bind,
+            advertised_host: host,
+            advertised_port: port,
+        })
+    }
+}
+
+#[derive(Debug, Clone)]
+pub struct BrokerConfig {
+    pub data_dir: PathBuf,
+    pub node_id: i32,
+    pub listeners: Vec<Listener>,
+    pub auto_create_topics: bool,
+    pub default_partitions: i32,
+    pub log: LogConfig,
+    pub groups: GroupConfig,
+    pub max_request_bytes: usize,
+    pub retention_check_interval: Duration,
+}
+
+impl BrokerConfig {
+    pub fn new(data_dir: PathBuf, listeners: Vec<Listener>) -> Self {
+        BrokerConfig {
+            data_dir,
+            node_id: 0,
+            listeners,
+            auto_create_topics: true,
+            default_partitions: 1,
+            log: LogConfig::default(),
+            groups: GroupConfig::default(),
+            max_request_bytes: 100 * 1024 * 1024,
+            retention_check_interval: Duration::from_secs(300),
+        }
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct BrokerMeta {
+    cluster_id: String,
+    node_id: i32,
+}
+
+/// State shared by every connection.
+pub struct Broker {
+    pub config: BrokerConfig,
+    pub cluster_id: String,
+    pub topics: TopicRegistry,
+    pub offsets: OffsetStore,
+    pub groups: GroupCoordinator,
+    pub producer_ids: ProducerIdAllocator,
+}
+
+impl Broker {
+    /// Open the data directory, recovering anything left by a previous run.
+    pub fn open(config: BrokerConfig) -> Result<Self> {
+        let dir = &config.data_dir;
+        std::fs::create_dir_all(dir).with_context(|| format!("create data directory {}", dir.display()))?;
+        let meta_path = dir.join("broker.json");
+        let cluster_id = match std::fs::read(&meta_path) {
+            Ok(data) => {
+                let meta: BrokerMeta = serde_json::from_slice(&data).context("decode broker.json")?;
+                if meta.node_id != config.node_id {
+                    bail!(
+                        "data directory belongs to node {} but this broker is node {}",
+                        meta.node_id,
+                        config.node_id
+                    );
+                }
+                meta.cluster_id
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::NotFound => {
+                let meta = BrokerMeta {
+                    cluster_id: uuid::Uuid::new_v4().simple().to_string(),
+                    node_id: config.node_id,
+                };
+                write_atomically(&meta_path, &serde_json::to_vec_pretty(&meta)?)?;
+                meta.cluster_id
+            }
+            Err(e) => return Err(e.into()),
+        };
+        Ok(Broker {
+            topics: TopicRegistry::open(dir, config.log.clone())?,
+            offsets: OffsetStore::open(dir)?,
+            groups: GroupCoordinator::new(config.groups.clone()),
+            producer_ids: ProducerIdAllocator::open(dir)?,
+            cluster_id,
+            config,
+        })
+    }
+
+    /// Delete old segments from every partition.
+    fn enforce_retention(&self) {
+        let now = crate::log::now_ms();
+        for topic in self.topics.all() {
+            for (i, p) in topic.partitions.iter().enumerate() {
+                match p.log.lock().unwrap().enforce_retention(now) {
+                    Ok(0) => {}
+                    Ok(n) => {
+                        tracing::info!(topic = %topic.name, partition = i, segments = n, "deleted segments past retention")
+                    }
+                    Err(e) => tracing::error!(topic = %topic.name, partition = i, "retention failed: {e:#}"),
+                }
+            }
+        }
+    }
+
+    fn flush_all(&self) {
+        for topic in self.topics.all() {
+            for p in &topic.partitions {
+                if let Err(e) = p.log.lock().unwrap().flush() {
+                    tracing::error!(topic = %topic.name, "flush on shutdown failed: {e:#}");
+                }
+            }
+        }
+    }
+}
+
+/// A broker that is accepting connections.
+pub struct RunningBroker {
+    pub broker: Arc<Broker>,
+    addrs: Vec<SocketAddr>,
+    shutdown: watch::Sender<bool>,
+    tasks: JoinSet<()>,
+}
+
+impl RunningBroker {
+    /// The bound address of each listener, in configuration order.
+    pub fn local_addrs(&self) -> &[SocketAddr] {
+        &self.addrs
+    }
+
+    /// Stop accepting connections, close existing ones and flush data.
+    pub async fn shutdown(mut self) {
+        let _ = self.shutdown.send(true);
+        while self.tasks.join_next().await.is_some() {}
+        let broker = self.broker.clone();
+        let _ = tokio::task::spawn_blocking(move || broker.flush_all()).await;
+    }
+}
+
+/// Open the broker and start serving on every listener.
+pub async fn start(config: BrokerConfig) -> Result<RunningBroker> {
+    if config.listeners.is_empty() {
+        bail!("at least one listener is required");
+    }
+    let broker = Arc::new(tokio::task::spawn_blocking(move || Broker::open(config)).await??);
+    let (shutdown, _) = watch::channel(false);
+    let mut tasks = JoinSet::new();
+    let mut addrs = Vec::new();
+    for listener in broker.config.listeners.clone() {
+        let socket = TcpListener::bind(listener.bind)
+            .await
+            .with_context(|| format!("bind {}", listener.bind))?;
+        let addr = socket.local_addr()?;
+        // An advertised port of 0 means "whatever port we were given", for tests.
+        let listener = Arc::new(Listener {
+            advertised_port: if listener.advertised_port == 0 {
+                addr.port()
+            } else {
+                listener.advertised_port
+            },
+            ..listener
+        });
+        tracing::info!(bind = %addr, advertised = %format!("{}:{}", listener.advertised_host, listener.advertised_port), "listening");
+        addrs.push(addr);
+        tasks.spawn(accept_loop(socket, listener, broker.clone(), shutdown.subscribe()));
+    }
+    tasks.spawn(group_ticker(broker.clone(), shutdown.subscribe()));
+    tasks.spawn(retention_loop(broker.clone(), shutdown.subscribe()));
+    Ok(RunningBroker {
+        broker,
+        addrs,
+        shutdown,
+        tasks,
+    })
+}
+
+async fn group_ticker(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
+    let mut interval = tokio::time::interval(Duration::from_millis(100));
+    loop {
+        tokio::select! {
+            _ = interval.tick() => broker.groups.tick(),
+            _ = stop.changed() => return,
+        }
+    }
+}
+
+async fn retention_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
+    let mut interval = tokio::time::interval(broker.config.retention_check_interval);
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {
+                let b = broker.clone();
+                let _ = tokio::task::spawn_blocking(move || b.enforce_retention()).await;
+            }
+            _ = stop.changed() => return,
+        }
+    }
+}
+
+async fn accept_loop(
+    socket: TcpListener,
+    listener: Arc<Listener>,
+    broker: Arc<Broker>,
+    mut stop: watch::Receiver<bool>,
+) {
+    let mut connections = JoinSet::new();
+    loop {
+        tokio::select! {
+            accepted = socket.accept() => match accepted {
+                Ok((stream, peer)) => {
+                    let _ = stream.set_nodelay(true);
+                    let conn = Connection { broker: broker.clone(), listener: listener.clone(), peer };
+                    let stop = stop.clone();
+                    connections.spawn(async move {
+                        if let Err(e) = conn.run(stream, stop).await {
+                            tracing::debug!(peer = %peer, "connection closed: {e:#}");
+                        }
+                    });
+                }
+                Err(e) => tracing::warn!("accept failed: {e}"),
+            },
+            Some(_) = connections.join_next(), if !connections.is_empty() => {}
+            _ = stop.changed() => break,
+        }
+    }
+    connections.shutdown().await;
+}
+
+/// One client connection. Requests are handled one at a time, so responses go
+/// back in request order as Kafka requires.
+pub struct Connection {
+    pub broker: Arc<Broker>,
+    pub listener: Arc<Listener>,
+    pub peer: SocketAddr,
+}
+
+impl Connection {
+    async fn run(self, stream: TcpStream, mut stop: watch::Receiver<bool>) -> Result<()> {
+        let (mut reader, writer) = stream.into_split();
+        let mut writer = BufWriter::new(writer);
+        loop {
+            let len = tokio::select! {
+                r = reader.read_i32() => match r {
+                    Ok(n) => n,
+                    Err(e) if e.kind() == std::io::ErrorKind::UnexpectedEof => return Ok(()),
+                    Err(e) => return Err(e.into()),
+                },
+                _ = stop.changed() => return Ok(()),
+            };
+            if len < 4 || len as usize > self.broker.config.max_request_bytes {
+                bail!("request size {len} is out of range");
+            }
+            let mut frame = vec![0u8; len as usize];
+            reader.read_exact(&mut frame).await?;
+            let response = tokio::select! {
+                r = handlers::handle(&self, Bytes::from(frame)) => r?,
+                _ = stop.changed() => return Ok(()),
+            };
+            if let Some(body) = response {
+                writer.write_i32(body.len() as i32).await?;
+                writer.write_all(&body).await?;
+                writer.flush().await?;
+            }
+        }
+    }
+}
+
+/// Frame helpers shared by handlers and the health probe.
+pub fn peek_api(frame: &[u8]) -> Option<(i16, i16, i32)> {
+    if frame.len() < 8 {
+        return None;
+    }
+    let mut b = frame;
+    Some((b.get_i16(), b.get_i16(), b.get_i32()))
+}
+
+pub fn encode_frame(parts: &[&[u8]]) -> BytesMut {
+    let len: usize = parts.iter().map(|p| p.len()).sum();
+    let mut out = BytesMut::with_capacity(4 + len);
+    out.put_i32(len as i32);
+    for p in parts {
+        out.put_slice(p);
+    }
+    out
+}

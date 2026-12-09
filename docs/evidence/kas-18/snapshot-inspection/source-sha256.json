@@ -1,9 +1,0 @@
-{
-  "src/storage/snapshot_inspection.rs": "6541ec3034078aeaac2dd72e6cf3146c2119ba967dd26c912ba1053a564ed9a9",
-  "src/storage/snapshot_inspection/tests.rs": "99bd48b6d119800c12c7e04c321d1d2f1ed87659934b904f7f5df38c187402bd",
-  "src/storage/mod.rs": "cd790cf8fb499359b54221d2ca9d4c26a7727143225837e75e4c6a6dbcbb5586",
-  "src/storage/append.rs": "1332dc3f61e18813320ee0e49856748df9dacd1fa5c7e41852919bf1402b8e73",
-  "src/storage/append/tests.rs": "2b65fea1cbfe2b16fb856b85cbd449fa0dd6018a6a591288927d5d84ba10d858",
-  "docs/design/persisted-snapshot-inspection.md": "98a6408e191c272d5713d3db2df56152fb961b4145e81e8dbf3f605454974bb4",
-  "docs/evidence/kas-18/metadata-chain/snapshot-inspection-review.md": "5f2a6c819e3b1998f76de296c2e72f3767677739fd2b8a6cf2b0512b54476584"
-}

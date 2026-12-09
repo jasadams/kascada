@@ -1,5 +1,0 @@
-
-running 1 test
-test io::inventory::retained_tests::maximum_combined_inventory_repeats_and_output_keeps_its_paid_backing ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.05s

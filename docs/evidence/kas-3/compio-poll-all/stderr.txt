@@ -1,2 +1,0 @@
-scenario Normal
-Error: Function not implemented (os error 38)

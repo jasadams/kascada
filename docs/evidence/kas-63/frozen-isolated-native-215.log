@@ -1,5 +1,0 @@
-
-running 1 test
-test io::publication::tests::reusable_sync_capacity_pressure_refuses_adapter_before_any_namespace_work ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

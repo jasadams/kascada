@@ -1,7 +1,0 @@
-{
-  "timed_out": false,
-  "independent_validation": true,
-  "exit_code": 1,
-  "trial_outcome": "expected_startup_failure",
-  "end_unix_ns": 1791070272447424817
-}

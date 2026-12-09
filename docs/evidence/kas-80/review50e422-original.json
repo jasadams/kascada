@@ -1,6 +1,0 @@
-{
-  "staged_diff_sha256": "50e42203331de0ca6e67850a833fe9520fa75ae5f4bfd4bbbb447903c55d5910",
-  "archive": "review50e422-original-diff.gz",
-  "archive_sha256": "e54ac5fbd459a6e725720e3fa7e50b8e7ba7e5ef3836bec37c27c5d63a41a609",
-  "scope": "Original reviewed prelaunch boundary; no runtime"
-}

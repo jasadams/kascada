@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::append::recovered_tests::recovered_actor_preserves_retries_reads_first_receipt_checkpoint_and_roll ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.24s

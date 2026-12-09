@@ -1,8 +1,0 @@
-
-running 4 tests
-test bootstrap::tests::produce_tests::position_tests::kafka_positions_semantic_errors_empty_groups_duplicates_and_connection_reuse ... ok
-test bootstrap::tests::produce_tests::position_tests::kafka_positions_withheld_sync_excludes_speculative_timestamp_and_latest ... ok
-test bootstrap::tests::produce_tests::position_tests::kafka_positions_same_start_epochs_and_missing_routes ... ok
-test bootstrap::tests::produce_tests::position_tests::kafka_positions_wire_timestamp_epoch_restart_and_real_java_seek ... ok
-
-test result: ok. 4 passed; 0 failed; 0 ignored; 0 measured; 488 filtered out; finished in 4.28s

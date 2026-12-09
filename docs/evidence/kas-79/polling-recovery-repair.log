@@ -1,8 +1,0 @@
-
-running 29 tests
-test storage::recovery::tests::active_complete_damage_and_required_or_sealed_short_bytes_never_truncate ... ok
-test storage::recovery::tests::active_crash_tails_truncate_sync_and_repeat_reopen_without_speculative_state ... ok
-test storage::recovery::tests::active_tail_truncate_and_sync_failures_never_qualify_recovery ... ok
-test storage::recovery::tests::artifacts::actual_sigkill_publication_artifacts_reconstruct_exact_extents_without_adoption ...
-thread 'kascada-shard-0' (575238) has overflowed its stack
-fatal runtime error: stack overflow, aborting

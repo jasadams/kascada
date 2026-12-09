@@ -1,5 +1,0 @@
-{
-  "src/storage/reducer.rs": "ee2aa5a6ae2a1ae5f2d75d7a724f25086887bfb640b6d3495ac5b172618ff45a",
-  "tests/storage_reducer.rs": "1d93a4a2f57a2bcff7b2b3d7b3a8443c5a998993496b1ada4066f49f7ce43735",
-  "docs/design/epoch-replay-transition.md": "42bc3db575bae4dfe98f070cc1f9d570391ce0fe86758f5bcf93493762e5d1e9"
-}

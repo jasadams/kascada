@@ -1,7 +1,0 @@
-Starting event producer: broker=redpanda:9092 topic=raw-events tenants=5 target=3200000/day (37.0/s) (±3.0x variance)
-[10:15:32] users=11 (registered=0 returning=0 churned=2) sessions=9 events=9 rate=0.9/s target=60.5/s diurnal=1.63x drift=1.00x oldest=0m ago | acme(0) globex(0) initech(5) umbrella(1) stark(3)
-[10:15:42] users=21 (registered=0 returning=3 churned=2) sessions=16 events=17 rate=0.9/s target=57.2/s diurnal=1.54x drift=1.00x oldest=0m ago | acme(1) globex(0) initech(8) umbrella(2) stark(5)
-[10:15:52] users=36 (registered=0 returning=5 churned=5) sessions=26 events=35 rate=1.1/s target=47.3/s diurnal=1.27x drift=1.00x oldest=0m ago | acme(1) globex(0) initech(11) umbrella(4) stark(10)
-[10:16:02] users=51 (registered=0 returning=9 churned=5) sessions=37 events=54 rate=1.4/s target=53.5/s diurnal=1.44x drift=1.00x oldest=0m ago | acme(4) globex(3) initech(13) umbrella(5) stark(12)
-[10:16:12] users=73 (registered=0 returning=12 churned=8) sessions=53 events=89 rate=2.0/s target=48.4/s diurnal=1.30x drift=1.00x oldest=0m ago | acme(6) globex(7) initech(18) umbrella(12) stark(10)
-[10:16:22] users=95 (registered=0 returning=17 churned=11) sessions=67 events=123 rate=2.4/s target=61.3/s diurnal=1.65x drift=1.00x oldest=0m ago | acme(9) globex(10) initech(22) umbrella(15) stark(11)

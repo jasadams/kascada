@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::append::recovered_tests::recovered_history_evicts_oldest_129th_group_without_changing_paid_backing ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.00s

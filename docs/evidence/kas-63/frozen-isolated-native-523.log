@@ -1,5 +1,0 @@
-
-running 1 test
-test storage::replay_checkpoint::tests::actual_none_lz4_source_facts_and_all_seven_fields_compare ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

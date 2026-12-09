@@ -1,8 +1,0 @@
-Traceback (most recent call last):
-  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 244, in <module>
-    if a.prepare:prepare()
-                 ~~~~~~~^^
-  File "/home/jason/repos/kascada-wt-kas-80-transaction-contract-capture-20261018/tools/compatibility/transaction_contract.py", line 63, in prepare
-    assert compile_result.returncode==0
-           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^
-AssertionError

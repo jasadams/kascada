@@ -1,5 +1,0 @@
-
-running 1 test
-test io::reconciliation::tests::pool_capacity_wait_keeps_accepted_job_and_pins_until_actual_dispatch ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

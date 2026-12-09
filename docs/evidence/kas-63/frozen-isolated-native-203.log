@@ -1,5 +1,0 @@
-
-running 1 test
-test io::publication::tests::guarded_state_replacement_rejects_wrong_inode_symlink_and_extra_link_before_temp_creation ... ok
-
-test result: ok. 1 passed; 0 failed; 0 ignored; 0 measured; 601 filtered out; finished in 0.01s

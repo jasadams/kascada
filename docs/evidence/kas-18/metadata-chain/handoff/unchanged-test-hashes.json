@@ -1,6 +1,0 @@
-{
-  "src/storage/append/checkpoint/panic_tests.rs": "59a33d2a27bcfca8c2cb69d3dd22402c94d760a8b00a7363e3d6e6c1f5d65915",
-  "src/storage/append/checkpoint/crash_tests.rs": "a43d5769ac9ca72140c24fa38750e92aa03d656cad988005aabb27af18e977b9",
-  "src/storage/append/checkpoint/tests.rs": "9d00cb42d132e91380a00b1bc9296486b20bd31f466d66dcfedab2cbfdd7f635",
-  "src/storage/append/checkpoint/closing_tests.rs": "41d04a6be95b2d67dda072d5de4a823421521aa7905280aea93c8bcbc544101d"
-}

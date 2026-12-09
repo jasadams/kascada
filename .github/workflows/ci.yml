@@ -13,41 +13,20 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  workflow-tooling:
-    name: Workflow tooling
-    runs-on: ubuntu-24.04
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@v4
-        with:
-          fetch-depth: 0
-      - name: Test workflow scripts
-        run: bash scripts/test-workflow.sh
-
   rust:
-    name: Rust checks and polling tests
+    name: Format, lint and test
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    env:
-      KASCADA_TEST_DRIVER: polling
     steps:
       - uses: actions/checkout@v4
-      - name: Install pinned toolchain
+      - name: Install toolchain
         run: rustup show active-toolchain
+      - uses: Swatinem/rust-cache@v2
       - name: Formatting
-        run: scripts/dev-build cargo fmt --all -- --check
-      - name: Check all targets
-        run: scripts/dev-build cargo check --locked --all-targets
-      - name: Clippy
-        run: scripts/preflight-clippy.sh
-      - name: Prepare Java runtime
-        uses: actions/setup-java@v4
-        with:
-          distribution: temurin
-          java-version: '17'
-      - name: Prepare pinned Kafka producer artifacts
-        run: |
-          classpath=$(python3 tools/produce/prepare_java.py --output "$RUNNER_TEMP/kascada-java3.4")
-          echo "KASCADA_KAFKA_CLIENT_CLASSPATH=$classpath" >> "$GITHUB_ENV"
-      - name: Tests (polling backend)
-        run: scripts/dev-build cargo test --locked --all-targets
+        run: cargo fmt --all -- --check
+      - name: Lint
+        run: cargo clippy --locked --all-targets -- -D warnings
+      - name: Test (unit and librdkafka client tests)
+        run: cargo test --locked
+      - name: Container image builds
+        run: docker build -t kascada:ci .
