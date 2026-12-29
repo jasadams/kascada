@@ -115,6 +115,11 @@ impl TopicRegistry {
         self.topics.read().unwrap().get(name).cloned()
     }
 
+    /// The ID of the topic that has this name now.
+    pub fn id(&self, name: &str) -> Option<Uuid> {
+        self.get(name).map(|t| t.id)
+    }
+
     pub fn get_by_id(&self, id: Uuid) -> Option<Arc<Topic>> {
         self.topics.read().unwrap().values().find(|t| t.id == id).cloned()
     }
@@ -199,23 +204,24 @@ impl TopicRegistry {
         Ok(Ok(topic))
     }
 
-    /// Delete a topic and its data. Returns false if it did not exist. Blocking.
-    pub fn delete(&self, name: &str) -> Result<bool> {
+    /// Delete a topic and its data. Returns the topic, or `None` if it did not exist.
+    /// Blocking.
+    pub fn delete(&self, name: &str) -> Result<Option<Arc<Topic>>> {
         let _guard = self.changes.lock().unwrap();
         let result = self.try_delete(name);
         match &result {
-            Ok(true) => *self.write_error.lock().unwrap() = None,
-            Ok(false) => {} // No such topic, so nothing was written.
+            Ok(Some(_)) => *self.write_error.lock().unwrap() = None,
+            Ok(None) => {} // No such topic, so nothing was written.
             Err(e) => *self.write_error.lock().unwrap() = Some(format!("{e:#}")),
         }
         result
     }
 
     /// The caller holds `changes`.
-    fn try_delete(&self, name: &str) -> Result<bool> {
+    fn try_delete(&self, name: &str) -> Result<Option<Arc<Topic>>> {
         let mut next = self.topics.read().unwrap().clone();
         let Some(topic) = next.remove(name) else {
-            return Ok(false);
+            return Ok(None);
         };
         self.persist(&next)?;
         *self.topics.write().unwrap() = next;
@@ -232,7 +238,7 @@ impl TopicRegistry {
             }
         }
         tracing::info!(topic = name, "deleted topic");
-        Ok(true)
+        Ok(Some(topic))
     }
 
     fn persist(&self, topics: &BTreeMap<String, Arc<Topic>>) -> Result<()> {
@@ -316,7 +322,7 @@ mod tests {
         let batches = batch::split_and_validate(&records).unwrap();
         old.log.lock().unwrap().append(&records, &batches).unwrap();
 
-        assert!(registry.delete("t").unwrap());
+        assert!(registry.delete("t").unwrap().is_some());
         // A produce that looked the partition up before the delete now fails.
         assert!(old.log.lock().unwrap().append(&records, &batches).is_err());
 

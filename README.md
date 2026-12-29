@@ -53,6 +53,12 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 - With `--fsync true` (the default), every produce and offset commit is written
   and fsynced before it is acknowledged.
 - On restart, a torn write at the end of a log is cut off.
+- Deleting a topic removes its committed offsets. An offset belongs to the topic it
+  was committed for, by topic ID, so a topic created again with the same name starts
+  with none, even if the delete failed part way or the broker stopped during it.
+  Offsets written by a version that did not record the ID are kept for the topic that
+  has the name at the first start after the upgrade.
+- If DeleteTopics cannot delete a topic, it answers `KAFKA_STORAGE_ERROR` for it.
 - Consumer group membership lives in memory. After a restart, consumers rejoin
   automatically, and their committed offsets are kept.
 

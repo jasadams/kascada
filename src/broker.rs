@@ -129,9 +129,11 @@ impl Broker {
             }
             Err(e) => return Err(e.into()),
         };
+        let topics = TopicRegistry::open(dir, config.log.clone())?;
+        let offsets = OffsetStore::open(dir, |name| topics.id(name))?;
         Ok(Broker {
-            topics: TopicRegistry::open(dir, config.log.clone())?,
-            offsets: OffsetStore::open(dir)?,
+            topics,
+            offsets,
             groups: GroupCoordinator::new(config.groups.clone()),
             producer_ids: ProducerIdAllocator::open(dir)?,
             cluster_id,

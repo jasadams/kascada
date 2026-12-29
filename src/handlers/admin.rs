@@ -1,6 +1,6 @@
 //! Metadata, topic administration, coordinator lookup and producer IDs.
 
-use super::{sb, topic_name};
+use super::{code, sb, topic_name};
 use crate::broker::Connection;
 use crate::topics::{CreateError, Topic};
 use anyhow::Result;
@@ -191,17 +191,23 @@ pub async fn delete_topics(conn: &Connection, req: DeleteTopicsRequest) -> Resul
         r.name = Some(topic_name(name.clone()));
         let b = broker.clone();
         let n = name.clone();
-        let deleted = tokio::task::spawn_blocking(move || -> Result<bool> {
-            let deleted = b.topics.delete(&n)?;
-            if deleted {
-                b.offsets.delete_topic(&n)?;
+        let error = tokio::task::spawn_blocking(move || match b.topics.delete(&n) {
+            Ok(Some(topic)) => {
+                // The leftovers cannot be used by a later topic of this name, and
+                // the health check reports a journal that has failed.
+                if let Err(e) = b.offsets.delete_topic(topic.id) {
+                    tracing::error!(topic = %n, "removing committed offsets failed: {e:#}");
+                }
+                None
             }
-            Ok(deleted)
+            Ok(None) => Some(ResponseError::UnknownTopicOrPartition),
+            Err(e) => {
+                tracing::error!(topic = %n, "topic deletion failed: {e:#}");
+                Some(ResponseError::KafkaStorageError)
+            }
         })
-        .await??;
-        if !deleted {
-            r.error_code = ResponseError::UnknownTopicOrPartition.code();
-        }
+        .await?;
+        r.error_code = code(error);
         response.responses.push(r);
     }
     Ok(response)
