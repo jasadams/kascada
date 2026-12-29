@@ -2,7 +2,7 @@
 
 use super::{code, sb, topic_name};
 use crate::broker::Connection;
-use crate::groups::{Join, JoinResult, SyncResult};
+use crate::groups::{Join, JoinResult, State, SyncResult};
 use crate::offsets::{Commit, CommittedOffset};
 use anyhow::Result;
 use kafka_protocol::ResponseError;
@@ -18,6 +18,7 @@ use kafka_protocol::messages::{
     OffsetCommitRequest, OffsetCommitResponse, OffsetFetchRequest, OffsetFetchResponse, SyncGroupRequest,
     SyncGroupResponse,
 };
+use kafka_protocol::protocol::StrBytes;
 use std::time::Duration;
 
 pub async fn join(conn: &Connection, req: JoinGroupRequest, version: i16, client_id: String) -> JoinGroupResponse {
@@ -161,11 +162,12 @@ pub fn describe(conn: &Connection, req: DescribeGroupsRequest) -> DescribeGroups
                     .collect();
             }
             None => {
-                g.group_state = sb(if conn.broker.offsets.has_group(group_id.0.as_str()) {
-                    "Empty"
-                } else {
-                    "Dead"
-                })
+                let topics = &conn.broker.topics;
+                let committed = conn
+                    .broker
+                    .offsets
+                    .has_group(group_id.0.as_str(), |name| topics.id(name));
+                g.group_state = sb(if committed { "Empty" } else { "Dead" })
             }
         }
         out.groups.push(g);
@@ -174,9 +176,20 @@ pub fn describe(conn: &Connection, req: DescribeGroupsRequest) -> DescribeGroups
 }
 
 pub fn list(conn: &Connection, req: ListGroupsRequest) -> ListGroupsResponse {
+    let topics = &conn.broker.topics;
+    let mut groups = conn.broker.groups.list();
+    // A group that only commits offsets has no members to be known by. As in Kafka,
+    // it is listed as empty, with no protocol type.
+    let mut offsets_only = conn.broker.offsets.groups(|name| topics.id(name));
+    for (id, _, _) in &groups {
+        offsets_only.remove(id);
+    }
+    groups.extend(offsets_only.into_iter().map(|id| (id, String::new(), State::Empty)));
     let mut out = ListGroupsResponse::default();
-    for (id, protocol_type, state) in conn.broker.groups.list() {
-        if !req.states_filter.is_empty() && !req.states_filter.iter().any(|s| s.as_str() == state.name()) {
+    for (id, protocol_type, state) in groups {
+        // Kafka ignores the case of state names.
+        let wanted = |s: &StrBytes| s.eq_ignore_ascii_case(state.name());
+        if !req.states_filter.is_empty() && !req.states_filter.iter().any(wanted) {
             continue;
         }
         let mut g = ListedGroup::default();
@@ -199,17 +212,21 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
     let mut out = OffsetCommitResponse::default();
     for t in req.topics {
         let name = t.name.0.to_string();
-        let exists = broker.topics.get(&name).map(|topic| topic.partitions.len());
+        let found = broker.topics.get(&name);
         let mut topic = OffsetCommitResponseTopic::default();
         topic.name = topic_name(name.clone());
         for p in t.partitions {
-            let error = group_error.or(match exists {
-                Some(n) if p.partition_index >= 0 && (p.partition_index as usize) < n => None,
-                _ => Some(ResponseError::UnknownTopicOrPartition),
+            let target = found
+                .as_ref()
+                .filter(|f| usize::try_from(p.partition_index).is_ok_and(|i| i < f.partitions.len()));
+            let error = group_error.or(match target {
+                Some(_) => None,
+                None => Some(ResponseError::UnknownTopicOrPartition),
             });
-            if error.is_none() {
+            if let (None, Some(target)) = (error, target) {
                 commits.push(Commit {
                     topic: name.clone(),
+                    topic_id: target.id,
                     partition: p.partition_index,
                     value: CommittedOffset {
                         offset: p.committed_offset,
@@ -228,7 +245,8 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
     }
     let b = broker.clone();
     let g = group.clone();
-    if let Err(e) = tokio::task::spawn_blocking(move || b.offsets.commit(&g, commits)).await? {
+    if let Err(e) = tokio::task::spawn_blocking(move || b.offsets.commit(&g, commits, |name| b.topics.id(name))).await?
+    {
         // Kafka reports a failed offsets write as a retriable coordinator error.
         tracing::error!(group = %group, "offset commit failed: {e:#}");
         for topic in &mut out.topics {
@@ -244,12 +262,13 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
 
 pub fn offset_fetch(conn: &Connection, req: OffsetFetchRequest, version: i16) -> OffsetFetchResponse {
     let offsets = &conn.broker.offsets;
+    let topics = &conn.broker.topics;
     let group = req.group_id.0.to_string();
     let mut out = OffsetFetchResponse::default();
     let partition = |topic: &str, index: i32| {
         let mut r = OffsetFetchResponsePartition::default();
         r.partition_index = index;
-        match offsets.get(&group, topic, index) {
+        match topics.id(topic).and_then(|id| offsets.get(&group, topic, id, index)) {
             Some(c) => {
                 r.committed_offset = c.offset;
                 r.committed_leader_epoch = c.leader_epoch;
@@ -267,7 +286,7 @@ pub fn offset_fetch(conn: &Connection, req: OffsetFetchRequest, version: i16) ->
         // v2 and later: null topics means every committed offset for the group.
         None if version >= 2 => {
             let mut by_topic: Vec<OffsetFetchResponseTopic> = Vec::new();
-            for (topic, index, _) in offsets.group_offsets(&group) {
+            for (topic, index, _) in offsets.group_offsets(&group, |name| topics.id(name)) {
                 if by_topic.last().is_none_or(|t| t.name.0.as_str() != topic) {
                     let mut t = OffsetFetchResponseTopic::default();
                     t.name = topic_name(topic.clone());

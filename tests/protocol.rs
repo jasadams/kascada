@@ -5,8 +5,10 @@ use kafka_protocol::messages::create_topics_request::CreatableTopic;
 use kafka_protocol::messages::describe_log_dirs_request::DescribableLogDirTopic;
 use kafka_protocol::messages::describe_log_dirs_response::DescribeLogDirsResult;
 use kafka_protocol::messages::fetch_request::{FetchPartition, FetchTopic};
+use kafka_protocol::messages::join_group_request::JoinGroupRequestProtocol;
 use kafka_protocol::messages::list_offsets_request::{ListOffsetsPartition, ListOffsetsTopic};
 use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartition, OffsetCommitRequestTopic};
+use kafka_protocol::messages::offset_fetch_request::OffsetFetchRequestTopic;
 use kafka_protocol::messages::produce_request::{PartitionProduceData, TopicProduceData};
 use kafka_protocol::messages::*;
 use kafka_protocol::protocol::{Decodable, Encodable, HeaderVersion, Request, StrBytes};
@@ -30,6 +32,18 @@ impl Client {
     }
 
     async fn send<R: Request>(&mut self, version: i16, request: R) -> R::Response {
+        self.try_send(version, request)
+            .await
+            .expect("broker closed the connection")
+    }
+
+    /// `None` when the broker closed the connection instead of answering.
+    async fn try_send<R: Request>(&mut self, version: i16, request: R) -> Option<R::Response> {
+        self.write(version, request).await;
+        self.read::<R>(version).await
+    }
+
+    async fn write<R: Request>(&mut self, version: i16, request: R) {
         self.correlation += 1;
         let mut header = RequestHeader::default();
         header.request_api_key = R::KEY;
@@ -41,13 +55,16 @@ impl Client {
         request.encode(&mut buf, version).unwrap();
         self.stream.write_i32(buf.len() as i32).await.unwrap();
         self.stream.write_all(&buf).await.unwrap();
-        let len = self.stream.read_i32().await.expect("broker closed the connection");
+    }
+
+    async fn read<R: Request>(&mut self, version: i16) -> Option<R::Response> {
+        let len = self.stream.read_i32().await.ok()?;
         let mut body = vec![0u8; len as usize];
         self.stream.read_exact(&mut body).await.unwrap();
         let mut body = Bytes::from(body);
         let header = ResponseHeader::decode(&mut body, R::Response::header_version(version)).unwrap();
         assert_eq!(header.correlation_id, self.correlation);
-        R::Response::decode(&mut body, version).unwrap()
+        Some(R::Response::decode(&mut body, version).unwrap())
     }
 }
 
@@ -294,20 +311,9 @@ async fn the_probe_fails_while_offsets_cannot_be_committed() {
     let mut client = Client::connect(&broker).await;
     create(&mut client, "t", 1).await;
 
-    // Enough entries to make the journal rewrite itself, while its directory is missing.
-    let mut topic = OffsetCommitRequestTopic::default();
-    topic.name = name("t");
-    topic.partitions = vec![OffsetCommitRequestPartition::default(); 10_100];
-    let mut req = OffsetCommitRequest::default();
-    req.group_id = GroupId(StrBytes::from_static_str("g"));
-    req.generation_id_or_member_epoch = -1;
-    req.topics.push(topic);
-    let moved = root.path().join("moved");
-    std::fs::rename(&data, &moved).unwrap();
-    client.send(6, req.clone()).await;
-    std::fs::rename(&moved, &data).unwrap();
+    fail_offsets_journal(&mut client, &root, &data).await;
 
-    req.topics[0].partitions.truncate(1);
+    let req = commit_request("g", "t", 0);
     let resp = client.send(6, req.clone()).await;
     assert_ne!(resp.topics[0].partitions[0].error_code, 0);
     let (healthy, output) = probe(&broker).await;
@@ -429,5 +435,365 @@ async fn describe_log_dirs_reports_partition_sizes_at_every_advertised_version()
         let some = describe_log_dirs(&mut client, version, Some(vec![a, unknown])).await;
         assert_eq!(sizes(&some), [("a".into(), 1, size)], "v{version}");
     }
+    broker.shutdown().await;
+}
+
+fn group_id(group: &'static str) -> GroupId {
+    GroupId(StrBytes::from_static_str(group))
+}
+
+/// A commit for partition 0 from a consumer that assigns partitions itself.
+fn commit_request(group: &'static str, topic: &'static str, offset: i64) -> OffsetCommitRequest {
+    let mut p = OffsetCommitRequestPartition::default();
+    p.partition_index = 0;
+    p.committed_offset = offset;
+    let mut t = OffsetCommitRequestTopic::default();
+    t.name = name(topic);
+    t.partitions.push(p);
+    let mut req = OffsetCommitRequest::default();
+    req.group_id = group_id(group);
+    req.generation_id_or_member_epoch = -1;
+    req.topics.push(t);
+    req
+}
+
+async fn commit(client: &mut Client, group: &'static str, topic: &'static str, offset: i64) {
+    let resp = client.send(6, commit_request(group, topic, offset)).await;
+    assert_eq!(resp.topics[0].partitions[0].error_code, 0);
+}
+
+/// Commit enough entries to make the journal rewrite itself while its directory, `data`
+/// under `root`, is missing. The journal then refuses every write until a restart.
+async fn fail_offsets_journal(client: &mut Client, root: &tempfile::TempDir, data: &Path) {
+    let mut req = commit_request("g", "t", 0);
+    req.topics[0].partitions = vec![req.topics[0].partitions[0].clone(); 10_100];
+    let moved = root.path().join("moved");
+    std::fs::rename(data, &moved).unwrap();
+    client.send(6, req).await;
+    std::fs::rename(&moved, data).unwrap();
+}
+
+/// The committed offset of partition 0, asked for by topic name. -1 means none.
+async fn committed(client: &mut Client, group: &'static str, topic: &'static str) -> i64 {
+    let mut t = OffsetFetchRequestTopic::default();
+    t.name = name(topic);
+    t.partition_indexes = vec![0];
+    let mut req = OffsetFetchRequest::default();
+    req.group_id = group_id(group);
+    req.topics = Some(vec![t]);
+    client.send(5, req).await.topics[0].partitions[0].committed_offset
+}
+
+/// Every way of reading committed offsets must show that the group has none.
+async fn assert_nothing_committed(client: &mut Client, group: &'static str, topic: &'static str) {
+    assert_eq!(committed(client, group, topic).await, -1, "OffsetFetch by name");
+    let mut req = OffsetFetchRequest::default();
+    req.group_id = group_id(group);
+    req.topics = None;
+    let all = client.send(5, req).await;
+    assert!(all.topics.is_empty(), "OffsetFetch of all topics: {:?}", all.topics);
+    let mut req = DescribeGroupsRequest::default();
+    req.groups.push(group_id(group));
+    let described = client.send(5, req).await;
+    assert_eq!(described.groups[0].group_state.as_str(), "Dead", "DescribeGroups");
+    let listed = list_groups(client, 4, &[]).await;
+    assert!(listed.iter().all(|(id, _, _)| id != group), "ListGroups: {listed:?}");
+}
+
+/// Every listed group as (ID, protocol type, state), in ID order.
+async fn list_groups(client: &mut Client, version: i16, states: &[&'static str]) -> Vec<(String, String, String)> {
+    let mut req = ListGroupsRequest::default();
+    req.states_filter = states.iter().map(|s| StrBytes::from_static_str(s)).collect();
+    let resp = client.send(version, req).await;
+    assert_eq!(resp.error_code, 0);
+    let mut groups: Vec<_> = resp
+        .groups
+        .iter()
+        .map(|g| {
+            (
+                g.group_id.0.to_string(),
+                g.protocol_type.to_string(),
+                g.group_state.to_string(),
+            )
+        })
+        .collect();
+    groups.sort();
+    groups
+}
+
+fn delete_request(topics: &[&'static str]) -> DeleteTopicsRequest {
+    let mut req = DeleteTopicsRequest::default();
+    req.topic_names = topics.iter().map(|t| name(t)).collect();
+    req.timeout_ms = 5000;
+    req
+}
+
+fn delete_errors(response: &DeleteTopicsResponse) -> Vec<i16> {
+    response.responses.iter().map(|r| r.error_code).collect()
+}
+
+#[tokio::test]
+async fn a_recreated_topic_has_no_offsets_after_a_delete_with_a_failed_journal() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    let broker = kascada::start(config(&data)).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    commit(&mut client, "g", "t", 5).await;
+
+    fail_offsets_journal(&mut client, &root, &data).await;
+    let refused = client.send(6, commit_request("g", "t", 6)).await;
+    assert_ne!(
+        refused.topics[0].partitions[0].error_code, 0,
+        "the journal must have failed"
+    );
+
+    let deleted = client.try_send(5, delete_request(&["t"])).await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    assert_nothing_committed(&mut client, "g", "t").await;
+
+    broker.shutdown().await;
+    let broker = kascada::start(config(&data)).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_nothing_committed(&mut client, "g", "t").await;
+    // The topic was deleted, so the client is told so: the leftovers cannot be used.
+    assert_eq!(delete_errors(&deleted.expect("no response to DeleteTopics")), [0]);
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_recreated_topic_has_no_offsets_after_its_files_could_not_be_removed() {
+    let (broker, dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    commit(&mut client, "g", "t", 5).await;
+
+    // A file in place of the partition's directory cannot be removed as one.
+    let partition = dir.path().join("t-0");
+    std::fs::remove_dir_all(&partition).unwrap();
+    std::fs::write(&partition, b"").unwrap();
+    client.try_send(5, delete_request(&["t"])).await;
+    std::fs::remove_file(&partition).unwrap();
+
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    assert_nothing_committed(&mut client, "g", "t").await;
+    broker.shutdown().await;
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_nothing_committed(&mut client, "g", "t").await;
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_recreated_topic_has_no_offsets_after_a_stop_part_way_through_a_delete() {
+    let (broker, dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    create(&mut client, "kept", 1).await;
+    commit(&mut client, "g", "t", 5).await;
+    commit(&mut client, "keeper", "kept", 7).await;
+
+    // Only the first step of DeleteTopics: the broker stops before the offsets are removed.
+    assert!(broker.broker.topics.delete("t").is_ok());
+    broker.shutdown().await;
+
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let journal = std::fs::read_to_string(dir.path().join("offsets.journal")).unwrap();
+    assert!(!journal.contains(r#""topic":"t""#), "leftovers kept: {journal}");
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    assert_nothing_committed(&mut client, "g", "t").await;
+    assert_eq!(committed(&mut client, "keeper", "kept").await, 7);
+    broker.shutdown().await;
+}
+
+#[test]
+fn a_commit_written_after_its_topic_was_deleted_does_not_reach_the_new_topic() {
+    // One blocking thread, so the test can hold back the journal write of a commit
+    // that has already passed the "topic exists" check.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .max_blocking_threads(1)
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let (broker, _dir) = start().await;
+        let mut client = Client::connect(&broker).await;
+        create(&mut client, "t", 1).await;
+
+        let (release, held) = std::sync::mpsc::channel::<()>();
+        let blocker = tokio::task::spawn_blocking(move || held.recv());
+        client.write(6, commit_request("g", "t", 5)).await;
+        // Let the broker read the request and queue its write.
+        tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+        assert!(broker.broker.topics.delete("t").is_ok());
+        assert!(broker.broker.topics.create("t", 1, Default::default()).unwrap().is_ok());
+        release.send(()).unwrap();
+        blocker.await.unwrap().unwrap();
+        let resp = client.read::<OffsetCommitRequest>(6).await.unwrap();
+        assert_eq!(resp.topics[0].partitions[0].error_code, 0);
+
+        assert_nothing_committed(&mut client, "g", "t").await;
+        broker.shutdown().await;
+    });
+}
+
+#[tokio::test]
+async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_only() {
+    let (broker, dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    broker.shutdown().await;
+
+    // The journal as written before offsets recorded their topic's ID.
+    let line = |topic: &str| {
+        format!(
+            r#"[{{"group":"g-{topic}","topic":"{topic}","partition":0,"value":{{"offset":5,"leader_epoch":-1,"metadata":"m","commit_timestamp":1}}}}]"#
+        )
+    };
+    std::fs::write(
+        dir.path().join("offsets.journal"),
+        format!("{}\n{}\n", line("t"), line("gone")),
+    )
+    .unwrap();
+
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_eq!(committed(&mut client, "g-t", "t").await, 5);
+    // A topic created later is not the one a leftover was made for.
+    create(&mut client, "gone", 1).await;
+    assert_nothing_committed(&mut client, "g-gone", "gone").await;
+    broker.shutdown().await;
+
+    // The kept offset now belongs to this topic, not to the next one with its name.
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_eq!(committed(&mut client, "g-t", "t").await, 5);
+    assert!(broker.broker.topics.delete("t").is_ok());
+    create(&mut client, "t", 1).await;
+    assert_nothing_committed(&mut client, "g-t", "t").await;
+    broker.shutdown().await;
+
+    // Starting rewrites the journal, which must keep each offset's topic ID.
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_nothing_committed(&mut client, "g-t", "t").await;
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_topic_that_cannot_be_deleted_fails_alone_and_keeps_the_connection() {
+    let (broker, dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    for topic in ["a", "bad", "c"] {
+        create(&mut client, topic, 1).await;
+    }
+    commit(&mut client, "g", "a", 5).await;
+
+    // The topic list cannot be saved, so no topic is deleted.
+    let blocker = dir.path().join("topics.tmp");
+    std::fs::create_dir(&blocker).unwrap();
+    let resp = client
+        .try_send(5, delete_request(&["a", "c"]))
+        .await
+        .expect("connection dropped");
+    assert_eq!(delete_errors(&resp), [56, 56], "KAFKA_STORAGE_ERROR");
+    assert_eq!(committed(&mut client, "g", "a").await, 5);
+    std::fs::remove_dir(&blocker).unwrap();
+
+    // One topic's files cannot be removed; the others are still deleted.
+    let partition = dir.path().join("bad-0");
+    std::fs::remove_dir_all(&partition).unwrap();
+    std::fs::write(&partition, b"").unwrap();
+    let resp = client
+        .try_send(5, delete_request(&["a", "bad", "c", "unknown"]))
+        .await
+        .expect("connection dropped");
+    assert_eq!(delete_errors(&resp), [0, 56, 0, 3]);
+    let names: Vec<_> = resp
+        .responses
+        .iter()
+        .map(|r| r.name.as_ref().unwrap().0.to_string())
+        .collect();
+    assert_eq!(names, ["a", "bad", "c", "unknown"]);
+    assert_nothing_committed(&mut client, "g", "a").await;
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn groups_with_only_committed_offsets_are_listed_as_empty() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    create(&mut client, "other", 1).await;
+    // Two topics for one group, which must still be listed once.
+    commit(&mut client, "offsets-only", "t", 5).await;
+    commit(&mut client, "offsets-only", "other", 5).await;
+    commit(&mut client, "joining", "t", 5).await;
+
+    // This group now has a member too, so it is listed as the live group it is.
+    let mut protocol = JoinGroupRequestProtocol::default();
+    protocol.name = StrBytes::from_static_str("range");
+    let mut join = JoinGroupRequest::default();
+    join.group_id = group_id("joining");
+    join.protocol_type = StrBytes::from_static_str("consumer");
+    join.protocols.push(protocol);
+    join.session_timeout_ms = 30_000;
+    let mut member = Client::connect(&broker).await;
+    member.write(0, join).await;
+    // The broker answers only when the rebalance delay is over, so watch for the member here.
+    let joined = async {
+        while !list_groups(&mut client, 4, &[])
+            .await
+            .iter()
+            .any(|(_, _, state)| state == "PreparingRebalance")
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(2), joined)
+        .await
+        .expect("the member never joined");
+
+    let row = |id: &str, protocol_type: &str, state: &str| (id.into(), protocol_type.into(), state.into());
+    let (_, min, max) = *kascada::SUPPORTED_APIS
+        .iter()
+        .find(|(k, _, _)| *k == ApiKey::ListGroups)
+        .unwrap();
+    for version in min..=max {
+        // Group states are in the response from v4.
+        let state = |s: &'static str| if version >= 4 { s } else { "" };
+        assert_eq!(
+            list_groups(&mut client, version, &[]).await,
+            [
+                row("joining", "consumer", state("PreparingRebalance")),
+                row("offsets-only", "", state("Empty"))
+            ],
+            "v{version}"
+        );
+    }
+    // The filter exists from v4. Kafka ignores the case of the names in it.
+    for empty in ["Empty", "empty"] {
+        assert_eq!(
+            list_groups(&mut client, 4, &[empty]).await,
+            [row("offsets-only", "", "Empty")]
+        );
+    }
+    assert_eq!(
+        list_groups(&mut client, 4, &["PreparingRebalance"]).await,
+        [row("joining", "consumer", "PreparingRebalance")]
+    );
+    assert!(list_groups(&mut client, 4, &["Stable"]).await.is_empty());
+
+    // The group stays listed while any topic it has offsets for exists.
+    assert_eq!(delete_errors(&client.send(5, delete_request(&["t"])).await), [0]);
+    assert_eq!(
+        list_groups(&mut client, 4, &["Empty"]).await,
+        [row("offsets-only", "", "Empty")]
+    );
+    assert_eq!(delete_errors(&client.send(5, delete_request(&["other"])).await), [0]);
+    assert!(list_groups(&mut client, 4, &["Empty"]).await.is_empty());
     broker.shutdown().await;
 }

@@ -338,6 +338,80 @@ async fn topics_are_auto_created_and_administered() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn a_group_reads_a_recreated_topic_from_its_start() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    let p = producer(&addr, &[]);
+
+    // Read `count` messages as group "readers", committing each one.
+    let consume = async |count: usize| {
+        let c: StreamConsumer = consumer(&addr, "readers", &[]);
+        c.subscribe(&["phoenix"]).unwrap();
+        let mut values = Vec::new();
+        while values.len() < count {
+            let m = tokio::time::timeout(Duration::from_secs(30), c.recv())
+                .await
+                .unwrap()
+                .unwrap();
+            values.push(String::from_utf8(m.payload().unwrap().to_vec()).unwrap());
+            c.commit_message(&m, CommitMode::Sync).unwrap();
+        }
+        values
+    };
+
+    create_topic(&addr, "phoenix", 1, &[]).await;
+    for i in 0..5 {
+        send(&p, "phoenix", Some(0), "k", &format!("old-{i}"), 1_000).await;
+    }
+    assert_eq!(consume(5).await, ["old-0", "old-1", "old-2", "old-3", "old-4"]);
+
+    let deleted = admin(&addr)
+        .delete_topics(&["phoenix"], &AdminOptions::new())
+        .await
+        .unwrap();
+    assert!(deleted[0].is_ok());
+    create_topic(&addr, "phoenix", 1, &[]).await;
+    // More messages than the old position, so a consumer that kept it would skip some.
+    let p = producer(&addr, &[]);
+    for i in 0..8 {
+        send(&p, "phoenix", Some(0), "k", &format!("new-{i}"), 2_000).await;
+    }
+    assert_eq!(consume(2).await, ["new-0", "new-1"]);
+    broker.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn groups_that_only_commit_offsets_are_listed_until_their_topic_is_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    create_topic(&addr, "assigned", 1, &[]).await;
+    // A consumer that assigns partitions itself (as Flink does) commits offsets without joining.
+    let c: BaseConsumer = consumer(&addr, "flink-like", &[]);
+    let mut tpl = TopicPartitionList::new();
+    tpl.add_partition_offset("assigned", 0, Offset::Offset(3)).unwrap();
+    c.commit(&tpl, CommitMode::Sync).unwrap();
+
+    // (name, protocol type, state) of every group the client can list.
+    let groups = || -> Vec<(String, String, String)> {
+        let inspect: BaseConsumer = consumer(&addr, "inspect", &[]);
+        let list = inspect.fetch_group_list(None, Duration::from_secs(10)).unwrap();
+        list.groups()
+            .iter()
+            .map(|g| (g.name().into(), g.protocol_type().into(), g.state().into()))
+            .collect()
+    };
+    assert_eq!(groups(), [("flink-like".into(), String::new(), "Empty".into())]);
+
+    let deleted = admin(&addr)
+        .delete_topics(&["assigned"], &AdminOptions::new())
+        .await
+        .unwrap();
+    assert!(deleted[0].is_ok());
+    assert_eq!(groups(), []);
+    broker.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn offsets_can_be_looked_up_by_time_and_watermarks() {
     let dir = tempfile::tempdir().unwrap();
     let (broker, addr) = start(dir.path()).await;
