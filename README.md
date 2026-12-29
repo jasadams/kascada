@@ -21,8 +21,8 @@ docker build -t kascada .
 docker run -p 9092:9092 -v kascada-data:/data kascada
 ```
 
-Point any Kafka client at `localhost:9092`. `kascada probe HOST:PORT` exits 0 when
-a broker is answering, which makes it a good container health check.
+Point any Kafka client at `localhost:9092`. The image's health check is
+`kascada probe HOST:PORT`: see [Health check](#health-check).
 
 ## What it supports
 
@@ -31,6 +31,7 @@ a broker is answering, which makes it a good container health check.
 | Produce | Record batches stored exactly as sent (any compression), acks 0/1/all, idempotent producers with duplicate detection |
 | Fetch | Long polling (`fetch.min.bytes` / `fetch.wait.max.ms`), byte limits, read_committed |
 | Offsets | Earliest, latest and timestamp lookups |
+| Log directories | DescribeLogDirs: partition sizes, and an error once a write has failed |
 | Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
 | Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
@@ -55,11 +56,33 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 - Consumer group membership lives in memory. After a restart, consumers rejoin
   automatically, and their committed offsets are kept.
 
+## Health check
+
+`kascada probe HOST:PORT` exits 0 when the broker answers and can write everything it
+stores. Otherwise it exits 1 and prints the reason. The container image runs it as its
+health check, so `docker inspect` shows the reason too.
+
+After a failed write, for example on a full disk, the broker refuses all further writes
+to that partition (or all further offset commits) until it is restarted, and the probe
+names it:
+
+```
+Error: the broker has stopped accepting some writes; fix the cause and restart it
+raw-events-0: No space left on device (os error 28)
+```
+
+Free the space, then restart the broker. Docker does not restart an unhealthy container
+by itself, even with `restart: unless-stopped`, so something has to watch the health
+status and raise an alert.
+
+The probe reports writes that have failed. It does not warn before the disk is full.
+
 ## How it is built
 
 ```
 src/
   main.rs        command line: serve, probe
+  probe.rs       the health check client
   broker.rs      listeners, connections, shared state, background tasks
   handlers/      one function per Kafka request, wire types in and out
   log.rs         partition log: segment files, index, recovery, retention

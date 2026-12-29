@@ -169,6 +169,8 @@ pub struct PartitionLog {
     producers: ProducerStates,
     /// Set after a write or fsync error; no further appends are accepted.
     failed: Option<String>,
+    /// Set when the topic is deleted; no further appends are accepted.
+    closed: bool,
 }
 
 impl PartitionLog {
@@ -237,6 +239,7 @@ impl PartitionLog {
             next_offset,
             producers: ProducerStates::default(),
             failed: None,
+            closed: false,
         };
         log.recover_producers()?;
         Ok(log)
@@ -264,6 +267,9 @@ impl PartitionLog {
         records: &[u8],
         batches: &[(BatchHeader, std::ops::Range<usize>)],
     ) -> Result<Appended, AppendError> {
+        if self.closed {
+            return Err(AppendError::Io(anyhow::anyhow!("the topic was deleted")));
+        }
         if let Some(e) = &self.failed {
             return Err(AppendError::Io(anyhow::anyhow!(
                 "log is unwritable after an earlier I/O error ({e}); restart to recover"
@@ -398,11 +404,11 @@ impl PartitionLog {
     /// Delete sealed segments that are past retention. Returns how many were removed.
     pub fn enforce_retention(&mut self, now: i64) -> Result<usize> {
         // A closed log's directory may already belong to a recreated topic.
-        if self.failed.is_some() {
+        if self.closed || self.failed.is_some() {
             return Ok(0);
         }
         let mut removed = 0;
-        let mut total: u64 = self.segments.iter().map(|s| s.size).sum();
+        let mut total = self.size();
         while self.segments.len() > 1 {
             let oldest = &self.segments[0];
             let expired = self.config.retention_ms >= 0
@@ -437,9 +443,19 @@ impl PartitionLog {
         }
     }
 
-    /// Stop accepting appends, for example because the topic was deleted.
-    pub fn close(&mut self, reason: &str) {
-        self.failed = Some(reason.to_string());
+    /// Stop accepting appends because the topic was deleted.
+    pub fn close(&mut self) {
+        self.closed = true;
+    }
+
+    /// The I/O error that stopped this log from accepting appends, if there was one.
+    pub fn write_error(&self) -> Option<&str> {
+        if self.closed { None } else { self.failed.as_deref() }
+    }
+
+    /// Bytes in all segment files.
+    pub fn size(&self) -> u64 {
+        self.segments.iter().map(|s| s.size).sum()
     }
 
     /// Make sure everything written is on disk.
@@ -777,6 +793,24 @@ mod tests {
         assert_eq!(append(&mut log, batch(1, 0, 7, 0, 10)).unwrap().base_offset, 10);
     }
 
+    #[cfg(target_os = "linux")]
+    #[test]
+    fn a_failed_write_stops_appends_and_is_reported() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        append(&mut log, batch(1, 1, -1, -1, -1)).unwrap();
+        assert_eq!(log.write_error(), None);
+        // /dev/full fails every write with ENOSPC.
+        let full = OpenOptions::new().append(true).open("/dev/full").unwrap();
+        let file = std::mem::replace(&mut log.segments[0].file, Arc::new(full));
+        assert!(append(&mut log, batch(1, 2, -1, -1, -1)).is_err());
+        log.segments[0].file = file;
+        assert!(append(&mut log, batch(1, 3, -1, -1, -1)).is_err());
+        assert!(log.write_error().unwrap().contains("No space left on device"));
+        log.close();
+        assert_eq!(log.write_error(), None, "a deleted topic is not a failed write");
+    }
+
     #[test]
     fn retention_deletes_old_sealed_segments() {
         let dir = tempfile::tempdir().unwrap();
@@ -880,7 +914,8 @@ mod tests {
     fn closed_log_refuses_appends() {
         let dir = tempfile::tempdir().unwrap();
         let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
-        log.close("topic deleted");
+        log.close();
+        assert_eq!(log.write_error(), None, "a deleted topic is not a failed write");
         assert!(matches!(
             append(&mut log, batch(1, 0, -1, -1, -1)),
             Err(AppendError::Io(_))

@@ -164,6 +164,11 @@ impl OffsetStore {
         self.write(entries)
     }
 
+    /// The I/O error that stopped the journal from accepting commits, if there was one.
+    pub fn write_error(&self) -> Option<String> {
+        self.journal.lock().unwrap().failed.clone()
+    }
+
     fn write(&self, entries: Vec<Entry>) -> Result<()> {
         if entries.is_empty() {
             return Ok(());

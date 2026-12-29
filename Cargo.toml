@@ -11,7 +11,8 @@ crc32c = "0.6.9"
 futures-util = { version = "0.3.34", default-features = false, features = ["std"] }
 # Compression stays pure Rust: gzip and snappy come from the protocol crate;
 # LZ4 and zstd are decoded with lz4_flex and ruzstd (see src/records.rs).
-kafka-protocol = { version = "0.18", default-features = false, features = ["broker", "messages_enums", "gzip", "snappy"] }
+# "client" is for `kascada probe`.
+kafka-protocol = { version = "0.18", default-features = false, features = ["broker", "client", "messages_enums", "gzip", "snappy"] }
 lz4_flex = { version = "0.14", default-features = false, features = ["std", "frame"] }
 ruzstd = "0.9"
 serde = { version = "1.0.229", features = ["derive"] }
@@ -22,7 +23,5 @@ tracing-subscriber = { version = "0.3.23", features = ["env-filter"] }
 uuid = { version = "1.29.3", features = ["serde", "v4"] }
 
 [dev-dependencies]
-# The client half of the protocol crate, for raw wire-level tests.
-kafka-protocol = { version = "0.18", default-features = false, features = ["client", "broker", "messages_enums"] }
 rdkafka = { version = "0.40", features = ["cmake-build", "zstd"] }
 tempfile = "3"

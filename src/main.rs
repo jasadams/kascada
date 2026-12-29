@@ -1,11 +1,10 @@
-use anyhow::{Context, Result, bail};
+use anyhow::Result;
 use clap::{Parser, Subcommand};
 use kascada::groups::GroupConfig;
 use kascada::log::LogConfig;
 use kascada::{BrokerConfig, Listener};
 use std::path::PathBuf;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
 
 #[derive(Parser)]
 #[command(version, about = "A single-node, Kafka-compatible message broker")]
@@ -18,7 +17,7 @@ struct Cli {
 enum Command {
     /// Run the broker.
     Serve(Serve),
-    /// Check that a broker answers Kafka requests. Exits 0 if it does.
+    /// Check that a broker answers and can write everything it stores. Exits 0 if so.
     Probe {
         /// Broker address, HOST:PORT.
         #[arg(default_value = "127.0.0.1:9092")]
@@ -74,7 +73,7 @@ async fn main() -> Result<()> {
         .init();
     match Cli::parse().command {
         Command::Serve(args) => serve(args).await,
-        Command::Probe { address } => probe(&address).await,
+        Command::Probe { address } => kascada::probe(&address).await,
     }
 }
 
@@ -103,29 +102,5 @@ async fn serve(args: Serve) -> Result<()> {
     }
     tracing::info!("shutting down");
     running.shutdown().await;
-    Ok(())
-}
-
-/// Send an ApiVersions v0 request and check the reply.
-async fn probe(address: &str) -> Result<()> {
-    let attempt = async {
-        let mut stream = tokio::net::TcpStream::connect(address).await?;
-        // size, api key 18 (ApiVersions), version 0, correlation id 1, client id "probe"
-        let mut request = vec![0, 18, 0, 0, 0, 0, 0, 1, 0, 5];
-        request.extend_from_slice(b"probe");
-        stream.write_i32(request.len() as i32).await?;
-        stream.write_all(&request).await?;
-        let len = stream.read_i32().await?;
-        let mut body = vec![0u8; len.max(0) as usize];
-        stream.read_exact(&mut body).await?;
-        anyhow::Ok(body)
-    };
-    let body = tokio::time::timeout(Duration::from_secs(5), attempt)
-        .await
-        .context("timed out")??;
-    if body.len() < 6 || body[0..4] != [0, 0, 0, 1] || body[4..6] != [0, 0] {
-        bail!("unexpected ApiVersions reply");
-    }
-    println!("ok");
     Ok(())
 }

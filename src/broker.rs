@@ -139,6 +139,23 @@ impl Broker {
         })
     }
 
+    /// What has stopped accepting writes since an I/O error, and why. Empty when healthy.
+    /// Blocking: it takes every partition's lock, which can be held across an fsync.
+    pub fn write_errors(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        for topic in self.topics.all() {
+            for (i, p) in topic.partitions.iter().enumerate() {
+                if let Some(e) = p.log.lock().unwrap().write_error() {
+                    errors.push(format!("{}-{i}: {e}", topic.name));
+                }
+            }
+        }
+        if let Some(e) = self.offsets.write_error() {
+            errors.push(format!("offsets.journal: {e}"));
+        }
+        errors
+    }
+
     /// Delete old segments from every partition.
     fn enforce_retention(&self) {
         let now = crate::log::now_ms();

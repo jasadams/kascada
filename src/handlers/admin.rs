@@ -4,17 +4,21 @@ use super::{sb, topic_name};
 use crate::broker::Connection;
 use crate::topics::{CreateError, Topic};
 use anyhow::Result;
+use bytes::Bytes;
 use kafka_protocol::ResponseError;
 use kafka_protocol::messages::create_topics_response::CreatableTopicResult;
 use kafka_protocol::messages::delete_topics_response::DeletableTopicResult;
+use kafka_protocol::messages::describe_log_dirs_response::{
+    DescribeLogDirsPartition, DescribeLogDirsResult, DescribeLogDirsTopic,
+};
 use kafka_protocol::messages::find_coordinator_response::Coordinator;
 use kafka_protocol::messages::metadata_response::{
     MetadataResponseBroker, MetadataResponsePartition, MetadataResponseTopic,
 };
 use kafka_protocol::messages::{
     BrokerId, CreateTopicsRequest, CreateTopicsResponse, DeleteTopicsRequest, DeleteTopicsResponse,
-    FindCoordinatorRequest, FindCoordinatorResponse, InitProducerIdRequest, InitProducerIdResponse, MetadataRequest,
-    MetadataResponse, ProducerId,
+    DescribeLogDirsRequest, DescribeLogDirsResponse, FindCoordinatorRequest, FindCoordinatorResponse,
+    InitProducerIdRequest, InitProducerIdResponse, MetadataRequest, MetadataResponse, ProducerId,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -200,6 +204,54 @@ pub async fn delete_topics(conn: &Connection, req: DeleteTopicsRequest) -> Resul
         }
         response.responses.push(r);
     }
+    Ok(response)
+}
+
+/// The tagged field of a DescribeLogDirs result that says what cannot be written and why,
+/// for `kascada probe`. Kafka's response has no field for a message, and its clients skip
+/// tags they do not know. Tagged fields exist from v2.
+pub const WRITE_ERRORS_TAG: i32 = 10_000;
+
+/// Partition sizes, and whether everything in the data directory can still be written.
+pub async fn describe_log_dirs(conn: &Connection, req: DescribeLogDirsRequest) -> Result<DescribeLogDirsResponse> {
+    let b = conn.broker.clone();
+    let result = tokio::task::spawn_blocking(move || {
+        let mut result = DescribeLogDirsResult::default();
+        result.log_dir = sb(b.config.data_dir.to_string_lossy());
+        for topic in b.topics.all() {
+            // No topic list means every topic.
+            let wanted = |partition: i32| match &req.topics {
+                None => true,
+                Some(topics) => topics
+                    .iter()
+                    .any(|t| t.topic.0.as_str() == topic.name && t.partitions.contains(&partition)),
+            };
+            let mut out = DescribeLogDirsTopic::default();
+            out.name = topic_name(topic.name.clone());
+            for (i, partition) in topic.partitions.iter().enumerate() {
+                if wanted(i as i32) {
+                    let mut p = DescribeLogDirsPartition::default();
+                    p.partition_index = i as i32;
+                    p.partition_size = partition.log.lock().unwrap().size() as i64;
+                    out.partitions.push(p);
+                }
+            }
+            if !out.partitions.is_empty() {
+                result.topics.push(out);
+            }
+        }
+        let errors = b.write_errors();
+        if !errors.is_empty() {
+            result.error_code = ResponseError::KafkaStorageError.code();
+            result
+                .unknown_tagged_fields
+                .insert(WRITE_ERRORS_TAG, Bytes::from(errors.join("\n")));
+        }
+        result
+    })
+    .await?;
+    let mut response = DescribeLogDirsResponse::default();
+    response.results.push(result);
     Ok(response)
 }
 

@@ -188,7 +188,7 @@ impl TopicRegistry {
         // partition must fail, not write into a recreated topic's directory.
         for (p, partition) in topic.partitions.iter().enumerate() {
             let mut log = partition.log.lock().unwrap();
-            log.close("topic was deleted");
+            log.close();
             let dir = partition_dir(&self.dir, name, p as i32);
             if dir.exists() {
                 std::fs::remove_dir_all(&dir)?;
