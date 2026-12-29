@@ -155,6 +155,7 @@ impl TopicRegistry {
         partitions: i32,
         configs: BTreeMap<String, String>,
     ) -> Result<Result<Arc<Topic>, CreateError>> {
+        let _guard = self.changes.lock().unwrap();
         let result = self.try_create(name, partitions, configs);
         match &result {
             Ok(Ok(_)) => *self.write_error.lock().unwrap() = None,
@@ -164,13 +165,13 @@ impl TopicRegistry {
         result
     }
 
+    /// The caller holds `changes`.
     fn try_create(
         &self,
         name: &str,
         partitions: i32,
         configs: BTreeMap<String, String>,
     ) -> Result<Result<Arc<Topic>, CreateError>> {
-        let _guard = self.changes.lock().unwrap();
         if let Err(e) = self.validate(name, partitions, &configs) {
             return Ok(Err(e));
         }
@@ -200,6 +201,7 @@ impl TopicRegistry {
 
     /// Delete a topic and its data. Returns false if it did not exist. Blocking.
     pub fn delete(&self, name: &str) -> Result<bool> {
+        let _guard = self.changes.lock().unwrap();
         let result = self.try_delete(name);
         match &result {
             Ok(true) => *self.write_error.lock().unwrap() = None,
@@ -209,8 +211,8 @@ impl TopicRegistry {
         result
     }
 
+    /// The caller holds `changes`.
     fn try_delete(&self, name: &str) -> Result<bool> {
-        let _guard = self.changes.lock().unwrap();
         let mut next = self.topics.read().unwrap().clone();
         let Some(topic) = next.remove(name) else {
             return Ok(false);
