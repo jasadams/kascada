@@ -134,6 +134,12 @@ cargo run --example ends -- localhost:9092     # list partition offsets
 The client tests build librdkafka (a C library, used only by the tests) from source the
 first time, which needs `cmake`.
 
+### Releasing
+
+Pushing a tag `vX.Y.Z` publishes the container image to `ghcr.io/jasadams/kascada`, for
+amd64 and arm64, tagged `X.Y.Z` and `sha-<commit>`. There is no `latest` tag. The tag must
+match the version in `Cargo.toml`, and its commit must be on main with a passing CI run.
+
 ## Running Arcstream on Kascada
 
 [`deploy/arcstream.compose.yml`](deploy/arcstream.compose.yml) swaps Redpanda for
