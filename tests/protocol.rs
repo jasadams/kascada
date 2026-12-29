@@ -310,20 +310,9 @@ async fn the_probe_fails_while_offsets_cannot_be_committed() {
     let mut client = Client::connect(&broker).await;
     create(&mut client, "t", 1).await;
 
-    // Enough entries to make the journal rewrite itself, while its directory is missing.
-    let mut topic = OffsetCommitRequestTopic::default();
-    topic.name = name("t");
-    topic.partitions = vec![OffsetCommitRequestPartition::default(); 10_100];
-    let mut req = OffsetCommitRequest::default();
-    req.group_id = GroupId(StrBytes::from_static_str("g"));
-    req.generation_id_or_member_epoch = -1;
-    req.topics.push(topic);
-    let moved = root.path().join("moved");
-    std::fs::rename(&data, &moved).unwrap();
-    client.send(6, req.clone()).await;
-    std::fs::rename(&moved, &data).unwrap();
+    fail_offsets_journal(&mut client, &root, &data).await;
 
-    req.topics[0].partitions.truncate(1);
+    let req = commit_request("g", "t", 0);
     let resp = client.send(6, req.clone()).await;
     assert_ne!(resp.topics[0].partitions[0].error_code, 0);
     let (healthy, output) = probe(&broker).await;
@@ -472,6 +461,17 @@ async fn commit(client: &mut Client, group: &'static str, topic: &'static str, o
     assert_eq!(resp.topics[0].partitions[0].error_code, 0);
 }
 
+/// Commit enough entries to make the journal rewrite itself while its directory, `data`
+/// under `root`, is missing. The journal then refuses every write until a restart.
+async fn fail_offsets_journal(client: &mut Client, root: &tempfile::TempDir, data: &Path) {
+    let mut req = commit_request("g", "t", 0);
+    req.topics[0].partitions = vec![req.topics[0].partitions[0].clone(); 10_100];
+    let moved = root.path().join("moved");
+    std::fs::rename(data, &moved).unwrap();
+    client.send(6, req).await;
+    std::fs::rename(&moved, data).unwrap();
+}
+
 /// The committed offset of partition 0, asked for by topic name. -1 means none.
 async fn committed(client: &mut Client, group: &'static str, topic: &'static str) -> i64 {
     let mut t = OffsetFetchRequestTopic::default();
@@ -517,13 +517,7 @@ async fn a_recreated_topic_has_no_offsets_after_a_delete_with_a_failed_journal()
     create(&mut client, "t", 1).await;
     commit(&mut client, "g", "t", 5).await;
 
-    // Enough entries to make the journal rewrite itself, while its directory is missing.
-    let mut req = commit_request("g", "t", 5);
-    req.topics[0].partitions = vec![req.topics[0].partitions[0].clone(); 10_100];
-    let moved = root.path().join("moved");
-    std::fs::rename(&data, &moved).unwrap();
-    client.send(6, req).await;
-    std::fs::rename(&moved, &data).unwrap();
+    fail_offsets_journal(&mut client, &root, &data).await;
     let refused = client.send(6, commit_request("g", "t", 6)).await;
     assert_ne!(
         refused.topics[0].partitions[0].error_code, 0,
@@ -655,6 +649,12 @@ async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_on
     assert_eq!(committed(&mut client, "g-t", "t").await, 5);
     assert!(broker.broker.topics.delete("t").is_ok());
     create(&mut client, "t", 1).await;
+    assert_nothing_committed(&mut client, "g-t", "t").await;
+    broker.shutdown().await;
+
+    // Starting rewrites the journal, which must keep each offset's topic ID.
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
     assert_nothing_committed(&mut client, "g-t", "t").await;
     broker.shutdown().await;
 }
