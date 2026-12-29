@@ -743,8 +743,19 @@ async fn groups_with_only_committed_offsets_are_listed_as_empty() {
     join.session_timeout_ms = 30_000;
     let mut member = Client::connect(&broker).await;
     member.write(0, join).await;
-    // The broker answers only when the rebalance delay is over, so let it read the request.
-    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+    // The broker answers only when the rebalance delay is over, so watch for the member here.
+    let joined = async {
+        while !list_groups(&mut client, 4, &[])
+            .await
+            .iter()
+            .any(|(_, _, state)| state == "PreparingRebalance")
+        {
+            tokio::time::sleep(std::time::Duration::from_millis(10)).await;
+        }
+    };
+    tokio::time::timeout(std::time::Duration::from_secs(2), joined)
+        .await
+        .expect("the member never joined");
 
     let row = |id: &str, protocol_type: &str, state: &str| (id.into(), protocol_type.into(), state.into());
     let (_, min, max) = *kascada::SUPPORTED_APIS
