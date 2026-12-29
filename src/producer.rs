@@ -131,6 +131,8 @@ impl ProducerStates {
 pub struct ProducerIdAllocator {
     path: PathBuf,
     next: Mutex<i64>,
+    /// Why the last allocation could not be saved. The next one that is clears it.
+    write_error: Mutex<Option<String>>,
 }
 
 impl ProducerIdAllocator {
@@ -144,6 +146,7 @@ impl ProducerIdAllocator {
         Ok(ProducerIdAllocator {
             path,
             next: Mutex::new(next),
+            write_error: Mutex::new(None),
         })
     }
 
@@ -151,9 +154,16 @@ impl ProducerIdAllocator {
     pub fn allocate(&self) -> Result<i64> {
         let mut next = self.next.lock().unwrap();
         let id = *next;
-        crate::log::write_atomically(&self.path, (id + 1).to_string().as_bytes())?;
+        let saved = crate::log::write_atomically(&self.path, (id + 1).to_string().as_bytes());
+        *self.write_error.lock().unwrap() = saved.as_ref().err().map(|e| format!("{e:#}"));
+        saved?;
         *next = id + 1;
         Ok(id)
+    }
+
+    /// The I/O error that made the last allocation fail, if it did.
+    pub fn write_error(&self) -> Option<String> {
+        self.write_error.lock().unwrap().clone()
     }
 }
 

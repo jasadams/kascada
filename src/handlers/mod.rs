@@ -5,6 +5,8 @@ mod fetch;
 mod groups;
 mod produce;
 
+pub use admin::WRITE_ERRORS_TAG;
+
 use crate::broker::Connection;
 use anyhow::{Result, bail};
 use bytes::{Bytes, BytesMut};
@@ -35,6 +37,7 @@ pub const SUPPORTED_APIS: &[(ApiKey, i16, i16)] = &[
     (ApiKey::CreateTopics, 2, 7),
     (ApiKey::DeleteTopics, 1, 5),
     (ApiKey::InitProducerId, 0, 4),
+    (ApiKey::DescribeLogDirs, 1, 4),
 ];
 
 fn supported(key: ApiKey, version: i16) -> bool {
@@ -88,6 +91,7 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
         RequestKind::DeleteTopics(r) => ResponseKind::DeleteTopics(admin::delete_topics(conn, r).await?),
         RequestKind::FindCoordinator(r) => ResponseKind::FindCoordinator(admin::find_coordinator(conn, r, version)),
         RequestKind::InitProducerId(r) => ResponseKind::InitProducerId(admin::init_producer_id(conn, r).await?),
+        RequestKind::DescribeLogDirs(r) => ResponseKind::DescribeLogDirs(admin::describe_log_dirs(conn, r).await?),
         RequestKind::Produce(r) => {
             let acks = r.acks;
             let response = produce::produce(conn, r).await?;

@@ -7,7 +7,7 @@ use crate::offsets::OffsetStore;
 use crate::producer::ProducerIdAllocator;
 use crate::topics::TopicRegistry;
 use anyhow::{Context, Result, bail};
-use bytes::{Buf, BufMut, Bytes, BytesMut};
+use bytes::{Buf, Bytes};
 use serde::{Deserialize, Serialize};
 use std::net::SocketAddr;
 use std::path::PathBuf;
@@ -137,6 +137,29 @@ impl Broker {
             cluster_id,
             config,
         })
+    }
+
+    /// What cannot be written because of an I/O error, and why. Empty when healthy.
+    /// Blocking: it takes every partition's lock, which can be held across an fsync.
+    pub fn write_errors(&self) -> Vec<String> {
+        let mut errors = Vec::new();
+        for topic in self.topics.all() {
+            for (i, p) in topic.partitions.iter().enumerate() {
+                if let Some(e) = p.log.lock().unwrap().write_error() {
+                    errors.push(format!("{}-{i}: {e}", topic.name));
+                }
+            }
+        }
+        for (file, error) in [
+            ("offsets.journal", self.offsets.write_error()),
+            ("topics.json", self.topics.write_error()),
+            ("next-producer-id", self.producer_ids.write_error()),
+        ] {
+            if let Some(e) = error {
+                errors.push(format!("{file}: {e}"));
+            }
+        }
+        errors
     }
 
     /// Delete old segments from every partition.
@@ -317,21 +340,11 @@ impl Connection {
     }
 }
 
-/// Frame helpers shared by handlers and the health probe.
+/// The API key, version and correlation ID that start every request.
 pub fn peek_api(frame: &[u8]) -> Option<(i16, i16, i32)> {
     if frame.len() < 8 {
         return None;
     }
     let mut b = frame;
     Some((b.get_i16(), b.get_i16(), b.get_i32()))
-}
-
-pub fn encode_frame(parts: &[&[u8]]) -> BytesMut {
-    let len: usize = parts.iter().map(|p| p.len()).sum();
-    let mut out = BytesMut::with_capacity(4 + len);
-    out.put_i32(len as i32);
-    for p in parts {
-        out.put_slice(p);
-    }
-    out
 }

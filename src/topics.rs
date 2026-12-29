@@ -61,6 +61,8 @@ pub struct TopicRegistry {
     topics: RwLock<BTreeMap<String, Arc<Topic>>>,
     /// Serializes topic creation and deletion.
     changes: Mutex<()>,
+    /// Why the last creation or deletion could not be written. The next one that is clears it.
+    write_error: Mutex<Option<String>>,
 }
 
 #[derive(Debug, PartialEq, Eq)]
@@ -105,6 +107,7 @@ impl TopicRegistry {
             defaults,
             topics: RwLock::new(topics),
             changes: Mutex::new(()),
+            write_error: Mutex::new(None),
         })
     }
 
@@ -140,6 +143,11 @@ impl TopicRegistry {
         Ok(())
     }
 
+    /// The I/O error that made the last topic creation or deletion fail, if it did.
+    pub fn write_error(&self) -> Option<String> {
+        self.write_error.lock().unwrap().clone()
+    }
+
     /// Create a topic. Blocking: it creates directories and syncs files.
     pub fn create(
         &self,
@@ -148,6 +156,22 @@ impl TopicRegistry {
         configs: BTreeMap<String, String>,
     ) -> Result<Result<Arc<Topic>, CreateError>> {
         let _guard = self.changes.lock().unwrap();
+        let result = self.try_create(name, partitions, configs);
+        match &result {
+            Ok(Ok(_)) => *self.write_error.lock().unwrap() = None,
+            Ok(Err(_)) => {} // Refused, so nothing was written.
+            Err(e) => *self.write_error.lock().unwrap() = Some(format!("{e:#}")),
+        }
+        result
+    }
+
+    /// The caller holds `changes`.
+    fn try_create(
+        &self,
+        name: &str,
+        partitions: i32,
+        configs: BTreeMap<String, String>,
+    ) -> Result<Result<Arc<Topic>, CreateError>> {
         if let Err(e) = self.validate(name, partitions, &configs) {
             return Ok(Err(e));
         }
@@ -178,6 +202,17 @@ impl TopicRegistry {
     /// Delete a topic and its data. Returns false if it did not exist. Blocking.
     pub fn delete(&self, name: &str) -> Result<bool> {
         let _guard = self.changes.lock().unwrap();
+        let result = self.try_delete(name);
+        match &result {
+            Ok(true) => *self.write_error.lock().unwrap() = None,
+            Ok(false) => {} // No such topic, so nothing was written.
+            Err(e) => *self.write_error.lock().unwrap() = Some(format!("{e:#}")),
+        }
+        result
+    }
+
+    /// The caller holds `changes`.
+    fn try_delete(&self, name: &str) -> Result<bool> {
         let mut next = self.topics.read().unwrap().clone();
         let Some(topic) = next.remove(name) else {
             return Ok(false);
@@ -186,9 +221,11 @@ impl TopicRegistry {
         *self.topics.write().unwrap() = next;
         // Close each log under its lock first: a produce still holding the old
         // partition must fail, not write into a recreated topic's directory.
-        for (p, partition) in topic.partitions.iter().enumerate() {
-            let mut log = partition.log.lock().unwrap();
-            log.close("topic was deleted");
+        // Close them all before removing files, which can fail part way.
+        for partition in &topic.partitions {
+            partition.log.lock().unwrap().close();
+        }
+        for p in 0..topic.partitions.len() {
             let dir = partition_dir(&self.dir, name, p as i32);
             if dir.exists() {
                 std::fs::remove_dir_all(&dir)?;
@@ -290,6 +327,28 @@ mod tests {
         assert_eq!(
             reopened.partition("t", 0).unwrap().log.lock().unwrap().log_end_offset(),
             0
+        );
+    }
+
+    #[test]
+    fn a_delete_that_fails_part_way_still_closes_every_partition() {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = TopicRegistry::open(dir.path(), LogConfig::default()).unwrap();
+        let topic = registry.create("t", 2, BTreeMap::new()).unwrap().unwrap();
+        // A file in place of the first partition's directory cannot be removed as one.
+        std::fs::remove_dir_all(dir.path().join("t-0")).unwrap();
+        std::fs::write(dir.path().join("t-0"), b"").unwrap();
+        assert!(registry.delete("t").is_err());
+        assert!(registry.write_error().is_some());
+        let records = batch(1, 0, -1, -1, -1);
+        let batches = batch::split_and_validate(&records).unwrap();
+        assert!(
+            topic.partitions[1]
+                .log
+                .lock()
+                .unwrap()
+                .append(&records, &batches)
+                .is_err()
         );
     }
 

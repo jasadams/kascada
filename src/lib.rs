@@ -6,9 +6,11 @@ pub mod groups;
 mod handlers;
 pub mod log;
 pub mod offsets;
+mod probe;
 pub mod producer;
 mod records;
 pub mod topics;
 
 pub use broker::{Broker, BrokerConfig, Listener, RunningBroker, start};
 pub use handlers::SUPPORTED_APIS;
+pub use probe::probe;
