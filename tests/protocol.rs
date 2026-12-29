@@ -5,6 +5,7 @@ use kafka_protocol::messages::create_topics_request::CreatableTopic;
 use kafka_protocol::messages::describe_log_dirs_request::DescribableLogDirTopic;
 use kafka_protocol::messages::describe_log_dirs_response::DescribeLogDirsResult;
 use kafka_protocol::messages::fetch_request::{FetchPartition, FetchTopic};
+use kafka_protocol::messages::join_group_request::JoinGroupRequestProtocol;
 use kafka_protocol::messages::list_offsets_request::{ListOffsetsPartition, ListOffsetsTopic};
 use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartition, OffsetCommitRequestTopic};
 use kafka_protocol::messages::offset_fetch_request::OffsetFetchRequestTopic;
@@ -495,6 +496,29 @@ async fn assert_nothing_committed(client: &mut Client, group: &'static str, topi
     req.groups.push(group_id(group));
     let described = client.send(5, req).await;
     assert_eq!(described.groups[0].group_state.as_str(), "Dead", "DescribeGroups");
+    let listed = list_groups(client, 4, &[]).await;
+    assert!(listed.iter().all(|(id, _, _)| id != group), "ListGroups: {listed:?}");
+}
+
+/// Every listed group as (ID, protocol type, state), in ID order.
+async fn list_groups(client: &mut Client, version: i16, states: &[&'static str]) -> Vec<(String, String, String)> {
+    let mut req = ListGroupsRequest::default();
+    req.states_filter = states.iter().map(|s| StrBytes::from_static_str(s)).collect();
+    let resp = client.send(version, req).await;
+    assert_eq!(resp.error_code, 0);
+    let mut groups: Vec<_> = resp
+        .groups
+        .iter()
+        .map(|g| {
+            (
+                g.group_id.0.to_string(),
+                g.protocol_type.to_string(),
+                g.group_state.to_string(),
+            )
+        })
+        .collect();
+    groups.sort();
+    groups
 }
 
 fn delete_request(topics: &[&'static str]) -> DeleteTopicsRequest {
@@ -695,5 +719,70 @@ async fn a_topic_that_cannot_be_deleted_fails_alone_and_keeps_the_connection() {
         .collect();
     assert_eq!(names, ["a", "bad", "c", "unknown"]);
     assert_nothing_committed(&mut client, "g", "a").await;
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn groups_with_only_committed_offsets_are_listed_as_empty() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    create(&mut client, "other", 1).await;
+    // Two topics for one group, which must still be listed once.
+    commit(&mut client, "offsets-only", "t", 5).await;
+    commit(&mut client, "offsets-only", "other", 5).await;
+    commit(&mut client, "joining", "t", 5).await;
+
+    // This group now has a member too, so it is listed as the live group it is.
+    let mut protocol = JoinGroupRequestProtocol::default();
+    protocol.name = StrBytes::from_static_str("range");
+    let mut join = JoinGroupRequest::default();
+    join.group_id = group_id("joining");
+    join.protocol_type = StrBytes::from_static_str("consumer");
+    join.protocols.push(protocol);
+    join.session_timeout_ms = 30_000;
+    let mut member = Client::connect(&broker).await;
+    member.write(0, join).await;
+    // The broker answers only when the rebalance delay is over, so let it read the request.
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+    let row = |id: &str, protocol_type: &str, state: &str| (id.into(), protocol_type.into(), state.into());
+    let (_, min, max) = *kascada::SUPPORTED_APIS
+        .iter()
+        .find(|(k, _, _)| *k == ApiKey::ListGroups)
+        .unwrap();
+    for version in min..=max {
+        // Group states are in the response from v4.
+        let state = |s: &'static str| if version >= 4 { s } else { "" };
+        assert_eq!(
+            list_groups(&mut client, version, &[]).await,
+            [
+                row("joining", "consumer", state("PreparingRebalance")),
+                row("offsets-only", "", state("Empty"))
+            ],
+            "v{version}"
+        );
+    }
+    // The filter exists from v4. Kafka ignores the case of the names in it.
+    for empty in ["Empty", "empty"] {
+        assert_eq!(
+            list_groups(&mut client, 4, &[empty]).await,
+            [row("offsets-only", "", "Empty")]
+        );
+    }
+    assert_eq!(
+        list_groups(&mut client, 4, &["PreparingRebalance"]).await,
+        [row("joining", "consumer", "PreparingRebalance")]
+    );
+    assert!(list_groups(&mut client, 4, &["Stable"]).await.is_empty());
+
+    // The group stays listed while any topic it has offsets for exists.
+    assert_eq!(delete_errors(&client.send(5, delete_request(&["t"])).await), [0]);
+    assert_eq!(
+        list_groups(&mut client, 4, &["Empty"]).await,
+        [row("offsets-only", "", "Empty")]
+    );
+    assert_eq!(delete_errors(&client.send(5, delete_request(&["other"])).await), [0]);
+    assert!(list_groups(&mut client, 4, &["Empty"]).await.is_empty());
     broker.shutdown().await;
 }

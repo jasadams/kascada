@@ -381,6 +381,37 @@ async fn a_group_reads_a_recreated_topic_from_its_start() {
 }
 
 #[tokio::test(flavor = "multi_thread")]
+async fn groups_that_only_commit_offsets_are_listed_until_their_topic_is_deleted() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    create_topic(&addr, "assigned", 1, &[]).await;
+    // A consumer that assigns partitions itself (as Flink does) commits offsets without joining.
+    let c: BaseConsumer = consumer(&addr, "flink-like", &[]);
+    let mut tpl = TopicPartitionList::new();
+    tpl.add_partition_offset("assigned", 0, Offset::Offset(3)).unwrap();
+    c.commit(&tpl, CommitMode::Sync).unwrap();
+
+    // (name, protocol type, state) of every group the client can list.
+    let groups = || -> Vec<(String, String, String)> {
+        let inspect: BaseConsumer = consumer(&addr, "inspect", &[]);
+        let list = inspect.fetch_group_list(None, Duration::from_secs(10)).unwrap();
+        list.groups()
+            .iter()
+            .map(|g| (g.name().into(), g.protocol_type().into(), g.state().into()))
+            .collect()
+    };
+    assert_eq!(groups(), [("flink-like".into(), String::new(), "Empty".into())]);
+
+    let deleted = admin(&addr)
+        .delete_topics(&["assigned"], &AdminOptions::new())
+        .await
+        .unwrap();
+    assert!(deleted[0].is_ok());
+    assert_eq!(groups(), []);
+    broker.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
 async fn offsets_can_be_looked_up_by_time_and_watermarks() {
     let dir = tempfile::tempdir().unwrap();
     let (broker, addr) = start(dir.path()).await;

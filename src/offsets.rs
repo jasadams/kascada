@@ -13,7 +13,7 @@
 use crate::log::write_atomically;
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
-use std::collections::HashMap;
+use std::collections::{BTreeSet, HashMap};
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -158,6 +158,17 @@ impl OffsetStore {
             .unwrap()
             .iter()
             .any(|((g, t, _), (id, _))| g == group && current(t) == Some(*id))
+    }
+
+    /// The groups that have a committed offset, in the sense of `has_group`.
+    pub fn groups(&self, current: impl Fn(&str) -> Option<Uuid>) -> BTreeSet<String> {
+        self.offsets
+            .lock()
+            .unwrap()
+            .iter()
+            .filter(|((_, t, _), (id, _))| current(t) == Some(*id))
+            .map(|((g, _, _), _)| g.clone())
+            .collect()
     }
 
     /// Durably record a group's commits. A commit for a topic that no longer exists

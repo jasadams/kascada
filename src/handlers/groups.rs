@@ -2,7 +2,7 @@
 
 use super::{code, sb, topic_name};
 use crate::broker::Connection;
-use crate::groups::{Join, JoinResult, SyncResult};
+use crate::groups::{Join, JoinResult, State, SyncResult};
 use crate::offsets::{Commit, CommittedOffset};
 use anyhow::Result;
 use kafka_protocol::ResponseError;
@@ -18,6 +18,7 @@ use kafka_protocol::messages::{
     OffsetCommitRequest, OffsetCommitResponse, OffsetFetchRequest, OffsetFetchResponse, SyncGroupRequest,
     SyncGroupResponse,
 };
+use kafka_protocol::protocol::StrBytes;
 use std::time::Duration;
 
 pub async fn join(conn: &Connection, req: JoinGroupRequest, version: i16, client_id: String) -> JoinGroupResponse {
@@ -175,9 +176,20 @@ pub fn describe(conn: &Connection, req: DescribeGroupsRequest) -> DescribeGroups
 }
 
 pub fn list(conn: &Connection, req: ListGroupsRequest) -> ListGroupsResponse {
+    let topics = &conn.broker.topics;
+    let mut groups = conn.broker.groups.list();
+    // A group that only commits offsets has no members to be known by. As in Kafka,
+    // it is listed as empty, with no protocol type.
+    let mut offsets_only = conn.broker.offsets.groups(|name| topics.id(name));
+    for (id, _, _) in &groups {
+        offsets_only.remove(id);
+    }
+    groups.extend(offsets_only.into_iter().map(|id| (id, String::new(), State::Empty)));
     let mut out = ListGroupsResponse::default();
-    for (id, protocol_type, state) in conn.broker.groups.list() {
-        if !req.states_filter.is_empty() && !req.states_filter.iter().any(|s| s.as_str() == state.name()) {
+    for (id, protocol_type, state) in groups {
+        // Kafka ignores the case of state names.
+        let wanted = |s: &StrBytes| s.eq_ignore_ascii_case(state.name());
+        if !req.states_filter.is_empty() && !req.states_filter.iter().any(wanted) {
             continue;
         }
         let mut g = ListedGroup::default();
