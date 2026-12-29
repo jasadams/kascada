@@ -10,7 +10,7 @@ use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
-/// Fails if the broker does not answer, or has stopped accepting writes.
+/// Fails if the broker does not answer, or a write has failed.
 pub async fn probe(address: &str) -> Result<()> {
     tokio::time::timeout(Duration::from_secs(5), check(address))
         .await
@@ -36,7 +36,7 @@ async fn check(address: &str) -> Result<()> {
     if dir.error_code != 0 {
         let errors = dir.unknown_tagged_fields.get(&WRITE_ERRORS_TAG);
         bail!(
-            "the broker has stopped accepting some writes; fix the cause and restart it\n{}",
+            "the broker cannot write; fix the cause, then restart it\n{}",
             String::from_utf8_lossy(errors.map_or(&[], |e| e))
         );
     }

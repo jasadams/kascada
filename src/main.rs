@@ -17,7 +17,7 @@ struct Cli {
 enum Command {
     /// Run the broker.
     Serve(Serve),
-    /// Check that a broker answers and can write everything it stores. Exits 0 if so.
+    /// Check that a broker answers and that its writes are not failing. Exits 0 if so.
     Probe {
         /// Broker address, HOST:PORT.
         #[arg(default_value = "127.0.0.1:9092")]

@@ -303,7 +303,9 @@ pub async fn init_producer_id(conn: &Connection, req: InitProducerIdRequest) -> 
         return Ok(response);
     }
     let b = conn.broker.clone();
-    let id = tokio::task::spawn_blocking(move || b.producer_ids.allocate()).await??;
+    let id = tokio::task::spawn_blocking(move || b.producer_ids.allocate())
+        .await?
+        .inspect_err(|e| tracing::error!("producer ID allocation failed: {e:#}"))?;
     response.producer_id = ProducerId(id);
     response.producer_epoch = 0;
     Ok(response)

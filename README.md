@@ -31,7 +31,7 @@ Point any Kafka client at `localhost:9092`. The image's health check is
 | Produce | Record batches stored exactly as sent (any compression), acks 0/1/all, idempotent producers with duplicate detection |
 | Fetch | Long polling (`fetch.min.bytes` / `fetch.wait.max.ms`), byte limits, read_committed |
 | Offsets | Earliest, latest and timestamp lookups |
-| Log directories | DescribeLogDirs: partition sizes, and an error once a write has failed |
+| Log directories | DescribeLogDirs: partition sizes, and a storage error while writes are failing |
 | Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
 | Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
@@ -58,24 +58,29 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 
 ## Health check
 
-`kascada probe HOST:PORT` exits 0 when the broker answers and can write everything it
-stores. Otherwise it exits 1 and prints the reason. The container image runs it as its
-health check, so `docker inspect` shows the reason too.
-
-After a failed write, for example on a full disk, the broker refuses all further writes
-to that partition (or all further offset commits) until it is restarted, and the probe
-names it:
+`kascada probe HOST:PORT` exits 0 when the broker answers and no write has failed.
+Otherwise it exits 1 and prints the reason. The container image runs it as its health
+check, so `docker inspect` shows the reason too:
 
 ```
-Error: the broker has stopped accepting some writes; fix the cause and restart it
+Error: the broker cannot write; fix the cause, then restart it
 raw-events-0: No space left on device (os error 28)
 ```
 
-Free the space, then restart the broker. Docker does not restart an unhealthy container
-by itself, even with `restart: unless-stopped`, so something has to watch the health
-status and raise an alert.
+It covers everything the broker writes for clients:
 
-The probe reports writes that have failed. It does not warn before the disk is full.
+| Reported as | What failed | Cleared by |
+| --- | --- | --- |
+| `<topic>-<partition>` | Producing to that partition. It refuses all writes until a restart. | Restart |
+| `offsets.journal` | Committing offsets. All commits are refused until a restart. | Restart |
+| `topics.json` | Creating or deleting a topic | Restart, or the next one that succeeds |
+| `next-producer-id` | Starting an idempotent producer | Restart, or the next one that succeeds |
+
+- After a full disk, free the space first, then restart the broker.
+- A container turns unhealthy after 30 failed checks in a row, about 2.5 minutes. Docker
+  does not restart it by itself, even with `restart: unless-stopped`, so something has to
+  watch the health status and raise an alert.
+- The probe reports writes that have failed. It does not warn before the disk is full.
 
 ## How it is built
 

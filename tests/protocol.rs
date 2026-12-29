@@ -326,6 +326,53 @@ async fn the_probe_fails_while_offsets_cannot_be_committed() {
 }
 
 #[tokio::test]
+async fn the_probe_fails_while_topics_or_producer_ids_cannot_be_saved() {
+    let root = tempfile::tempdir().unwrap();
+    let data = root.path().join("data");
+    let broker = kascada::start(config(&data)).await.unwrap();
+    let moved = root.path().join("moved");
+
+    let mut producer_id = InitProducerIdRequest::default();
+    producer_id.transactional_id = None;
+
+    // The broker drops the connection when it cannot save a producer ID.
+    std::fs::rename(&data, &moved).unwrap();
+    let mut client = Client::connect(&broker).await;
+    let request = producer_id.clone();
+    let failed = tokio::spawn(async move { client.send(4, request).await }).await;
+    assert!(failed.is_err());
+    let (healthy, output) = probe(&broker).await;
+    assert!(!healthy, "{output}");
+    assert!(
+        output.contains("next-producer-id: No such file or directory"),
+        "{output}"
+    );
+
+    // These recover without a restart: the next one that succeeds clears the error.
+    std::fs::rename(&moved, &data).unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_eq!(client.send(4, producer_id).await.error_code, 0);
+    let (healthy, output) = probe(&broker).await;
+    assert!(healthy, "{output}");
+
+    // A directory where topics.json's temporary copy goes makes saving the topic list fail.
+    let blocker = data.join("topics.tmp");
+    std::fs::create_dir(&blocker).unwrap();
+    let failed = tokio::spawn(async move { create(&mut client, "t", 1).await }).await;
+    assert!(failed.is_err());
+    let (healthy, output) = probe(&broker).await;
+    assert!(!healthy, "{output}");
+    assert!(output.contains("topics.json: "), "{output}");
+
+    std::fs::remove_dir(&blocker).unwrap();
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "t", 1).await;
+    let (healthy, output) = probe(&broker).await;
+    assert!(healthy, "{output}");
+    broker.shutdown().await;
+}
+
+#[tokio::test]
 async fn deleting_a_topic_does_not_fail_the_probe() {
     let (broker, _dir) = start().await;
     let mut client = Client::connect(&broker).await;
