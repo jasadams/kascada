@@ -1,18 +1,19 @@
 # Design: Kafka-compatible transactions (KAS-95)
 
-Status: proposed, for the owner's approval. Nothing here is built yet.
+Status: approved by the owner on 2 January 2027, with the three choices below as recommended. Not
+built yet: see the [build plan](#build-plan).
 
 A producer writes to several partitions and then commits or aborts all of it at once.
 Readers that ask for committed data see every record of a committed transaction and none
 of an aborted one, also after the client or the broker crashes. An unchanged Kafka client
 must be able to use this on Kascada as it does on Apache Kafka.
 
-Contents: [decisions](#decisions-for-the-owner), [evidence](#what-clients-send),
+Contents: [decisions](#decisions), [evidence](#what-clients-send),
 [design](#design), [crashes](#after-a-crash), [limits](#limits), [build plan](#build-plan).
 
-## Decisions for the owner
+## Decisions
 
-| # | Choice | Recommendation |
+| # | Choice | Decision |
 | --- | --- | --- |
 | 1 | **Which transaction protocol.** Kafka 4 added a second version (KIP-890) in which every commit gives the producer a new epoch. | **The first version only.** Every client tested uses it when the broker does not offer the second. librdkafka 2.16 uses it even when the broker does. The second can be added later without changing stored data. |
 | 2 | **Consumer offsets inside a transaction** (`sendOffsetsToTransaction`). Koral and Flink don't need it. Plain consume-process-produce programs do. | **Include it, as the last step.** Without it, a documented part of the producer's transaction API fails. Until then it is refused and not advertised. |
