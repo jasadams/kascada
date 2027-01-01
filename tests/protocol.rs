@@ -911,6 +911,10 @@ async fn fetch_and_list_offsets_respect_the_isolation_level() {
     }
 
     end_transaction(&broker, "iso", 5, false); // 3
+    // Later than every record and earlier than the marker, which counts as one, as in Kafka.
+    for isolation in [0, 1] {
+        assert_eq!(list_offset(&mut client, "iso", 3_000, isolation).await, 3);
+    }
     let got = fetched(&mut client, fetch_request("iso", 0, 1, 0)).await;
     assert_eq!(got, (vec![0, 1, 2, 3], 4, vec![(5, 1)]));
     let got = fetched(&mut client, fetch_request("iso", 0, 0, 0)).await;
