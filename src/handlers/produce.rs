@@ -78,6 +78,8 @@ async fn append(conn: &Connection, topic: &str, partition: i32, records: bytes::
         Err(AppendError::OutOfOrderSequence) => Err((ResponseError::OutOfOrderSequenceNumber, None)),
         Err(AppendError::InvalidProducerEpoch) => Err((ResponseError::InvalidProducerEpoch, None)),
         Err(AppendError::MessageTooLarge) => Err((ResponseError::MessageTooLarge, None)),
+        Err(AppendError::InvalidTxnState) => Err((ResponseError::InvalidTxnState, None)),
+        Err(AppendError::Closed) => Err((ResponseError::KafkaStorageError, None)),
         Err(AppendError::Io(e)) => {
             tracing::error!(topic, partition, "append failed: {e:#}");
             Err((ResponseError::KafkaStorageError, None))

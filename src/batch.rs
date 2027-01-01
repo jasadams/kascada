@@ -155,6 +155,35 @@ pub fn split_and_validate(records: &[u8]) -> Result<Vec<(BatchHeader, std::ops::
     Ok(batches)
 }
 
+/// The control batch that ends a transaction, as Kafka writes it. The caller assigns its offset.
+pub fn marker(producer_id: i64, epoch: i16, commit: bool, timestamp: i64) -> Vec<u8> {
+    // One record. Its key is a version (0) and the type (0 abort, 1 commit); its value
+    // is a version (0) and the coordinator epoch (0).
+    let mut record = *b"\x20\0\0\0\x08\0\0\0\0\x0c\0\0\0\0\0\0\0";
+    record[8] = u8::from(commit);
+    let mut b = vec![0u8; HEADER_LEN];
+    b.extend_from_slice(&record);
+    let length = (b.len() - LOG_OVERHEAD) as i32;
+    b[BATCH_LENGTH..BATCH_LENGTH + 4].copy_from_slice(&length.to_be_bytes());
+    b[MAGIC] = 2;
+    b[ATTRIBUTES..ATTRIBUTES + 2].copy_from_slice(&(TRANSACTIONAL_FLAG | CONTROL_FLAG).to_be_bytes());
+    b[BASE_TIMESTAMP..BASE_TIMESTAMP + 8].copy_from_slice(&timestamp.to_be_bytes());
+    b[MAX_TIMESTAMP..MAX_TIMESTAMP + 8].copy_from_slice(&timestamp.to_be_bytes());
+    b[PRODUCER_ID..PRODUCER_ID + 8].copy_from_slice(&producer_id.to_be_bytes());
+    b[PRODUCER_EPOCH..PRODUCER_EPOCH + 2].copy_from_slice(&epoch.to_be_bytes());
+    b[BASE_SEQUENCE..BASE_SEQUENCE + 4].copy_from_slice(&(-1i32).to_be_bytes());
+    b[RECORD_COUNT..RECORD_COUNT + 4].copy_from_slice(&1i32.to_be_bytes());
+    let crc = crc32c::crc32c(&b[ATTRIBUTES..]);
+    b[CRC..CRC + 4].copy_from_slice(&crc.to_be_bytes());
+    b
+}
+
+/// Whether a marker built by [`marker`] commits its transaction.
+pub fn marker_commits(batch: &[u8]) -> bool {
+    // The type is the last byte of the key, 8 bytes into the record.
+    batch[HEADER_LEN + 8] == 1
+}
+
 /// Assign the broker's base offset and leader epoch to a batch in place.
 pub fn assign(batch: &mut [u8], base_offset: i64, leader_epoch: i32) {
     batch[BASE_OFFSET..BASE_OFFSET + 8].copy_from_slice(&base_offset.to_be_bytes());
@@ -188,6 +217,14 @@ pub mod test_support {
         b.extend_from_slice(&sequence.to_be_bytes());
         b.extend_from_slice(&count.to_be_bytes());
         b.extend_from_slice(&records);
+        let crc = crc32c::crc32c(&b[21..]);
+        b[17..21].copy_from_slice(&crc.to_be_bytes());
+        b
+    }
+
+    /// Mark a batch as part of a transaction.
+    pub fn transactional(mut b: Vec<u8>) -> Vec<u8> {
+        b[22] |= super::TRANSACTIONAL_FLAG as u8;
         let crc = crc32c::crc32c(&b[21..]);
         b[17..21].copy_from_slice(&crc.to_be_bytes());
         b
@@ -245,6 +282,37 @@ mod tests {
         unknown_codec[17..21].copy_from_slice(&crc.to_be_bytes());
         assert!(split_and_validate(&unknown_codec).is_err());
         assert!(split_and_validate(&[]).is_err());
+    }
+
+    fn hex(s: &str) -> Vec<u8> {
+        (0..s.len())
+            .step_by(2)
+            .map(|i| u8::from_str_radix(&s[i..i + 2], 16).unwrap())
+            .collect()
+    }
+
+    /// Markers written by Apache Kafka 4.4.0.
+    #[test]
+    fn markers_match_kafkas_bytes() {
+        let commit = hex(concat!(
+            "0000000000000001000000420000000002d26e1826003000000000",
+            "000001a2d385c5b8000001a2d385c5b800000000000000220000ffffffff00000001",
+            "2000000008000000010c00000000000000",
+        ));
+        let abort = hex(concat!(
+            "000000000000000300000042000000000294d3388d003000000000",
+            "000001a2d385c5dc000001a2d385c5dc00000000000000220000ffffffff00000001",
+            "2000000008000000000c00000000000000",
+        ));
+        for (kafka, offset, timestamp, commits) in [(commit, 1, 0x1a2d385c5b8, true), (abort, 3, 0x1a2d385c5dc, false)]
+        {
+            let mut ours = marker(34, 0, commits, timestamp);
+            assign(&mut ours, offset, 0);
+            assert_eq!(ours, kafka);
+            assert_eq!(marker_commits(&kafka), commits);
+            let header = split_and_validate(&kafka).unwrap()[0].0;
+            assert!(header.is_transactional() && header.is_control());
+        }
     }
 
     #[test]

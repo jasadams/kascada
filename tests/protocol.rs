@@ -15,6 +15,7 @@ use kafka_protocol::protocol::{Decodable, Encodable, HeaderVersion, Request, Str
 use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use std::path::Path;
+use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt};
 use tokio::net::TcpStream;
 
@@ -796,4 +797,189 @@ async fn groups_with_only_committed_offsets_are_listed_as_empty() {
     assert_eq!(delete_errors(&client.send(5, delete_request(&["other"])).await), [0]);
     assert!(list_groups(&mut client, 4, &["Empty"]).await.is_empty());
     broker.shutdown().await;
+}
+
+// Transactions. Clients cannot start one yet, so these write through the broker's own types.
+
+/// Register `producer_id` with the partition and append one transactional record.
+fn write_in_transaction(broker: &RunningBroker, topic: &str, producer_id: i64, sequence: i32) {
+    let partition = broker.broker.topics.partition(topic, 0).unwrap();
+    let record = Record {
+        transactional: true,
+        control: false,
+        partition_leader_epoch: 0,
+        producer_id,
+        producer_epoch: 0,
+        timestamp_type: TimestampType::Creation,
+        offset: 0,
+        sequence,
+        timestamp: 2_000,
+        key: None,
+        value: Some(Bytes::from_static(b"transactional")),
+        headers: Default::default(),
+        delete_horizon: false,
+    };
+    let mut records = BytesMut::new();
+    let options = RecordEncodeOptions {
+        version: 2,
+        compression: Compression::None,
+    };
+    RecordBatchEncoder::encode(&mut records, [&record], &options).unwrap();
+    let batches = kascada::batch::split_and_validate(&records).unwrap();
+    let mut log = partition.log.lock().unwrap();
+    log.register_producer(producer_id, 0);
+    log.append(&records, &batches).unwrap();
+    partition.high_watermark.send_replace(log.log_end_offset());
+}
+
+fn end_transaction(broker: &RunningBroker, topic: &str, producer_id: i64, commit: bool) {
+    let partition = broker.broker.topics.partition(topic, 0).unwrap();
+    partition.write_marker(producer_id, 0, commit).unwrap();
+}
+
+fn fetch_request(topic: &'static str, offset: i64, isolation_level: i8, max_wait_ms: i32) -> FetchRequest {
+    let mut p = FetchPartition::default();
+    p.partition = 0;
+    p.fetch_offset = offset;
+    p.current_leader_epoch = -1;
+    p.partition_max_bytes = 1 << 20;
+    let mut t = FetchTopic::default();
+    t.topic = name(topic);
+    t.partitions.push(p);
+    let mut req = FetchRequest::default();
+    req.replica_id = BrokerId(-1);
+    req.max_wait_ms = max_wait_ms;
+    req.min_bytes = 1;
+    req.max_bytes = 1 << 20;
+    req.session_epoch = -1;
+    req.isolation_level = isolation_level;
+    req.topics.push(t);
+    req
+}
+
+/// The offsets a fetch returned, its last stable offset and its aborted transactions.
+async fn fetched(client: &mut Client, req: FetchRequest) -> (Vec<i64>, i64, Vec<(i64, i64)>) {
+    let resp = client.send(12, req).await;
+    let p = &resp.responses[0].partitions[0];
+    assert_eq!(p.error_code, 0);
+    let offsets = match &p.records {
+        Some(records) if !records.is_empty() => kascada::batch::split_and_validate(records)
+            .unwrap()
+            .iter()
+            .map(|(h, _)| h.base_offset)
+            .collect(),
+        _ => Vec::new(),
+    };
+    let aborted = p.aborted_transactions.iter().flatten();
+    let aborted = aborted.map(|a| (a.producer_id.0, a.first_offset)).collect();
+    (offsets, p.last_stable_offset, aborted)
+}
+
+async fn list_offset(client: &mut Client, topic: &'static str, timestamp: i64, isolation_level: i8) -> i64 {
+    let mut p = ListOffsetsPartition::default();
+    p.partition_index = 0;
+    p.timestamp = timestamp;
+    p.current_leader_epoch = -1;
+    let mut t = ListOffsetsTopic::default();
+    t.name = name(topic);
+    t.partitions.push(p);
+    let mut req = ListOffsetsRequest::default();
+    req.replica_id = BrokerId(-1);
+    req.isolation_level = isolation_level;
+    req.topics.push(t);
+    let resp = client.send(6, req).await;
+    assert_eq!(resp.topics[0].partitions[0].error_code, 0);
+    resp.topics[0].partitions[0].offset
+}
+
+#[tokio::test]
+async fn fetch_and_list_offsets_respect_the_isolation_level() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "iso", 1).await;
+    produce(&mut client, "iso", 0, batch(10)).await; // 0, at time 1000
+    write_in_transaction(&broker, "iso", 5, 0); // 1, at time 2000
+    produce(&mut client, "iso", 0, batch(10)).await; // 2
+
+    for (isolation, offsets, end, at_2000) in [(0, vec![0, 1, 2], 3, 1), (1, vec![0], 1, -1)] {
+        let got = fetched(&mut client, fetch_request("iso", 0, isolation, 0)).await;
+        assert_eq!(got, (offsets, 1, vec![]), "isolation level {isolation}");
+        assert_eq!(list_offset(&mut client, "iso", -1, isolation).await, end);
+        assert_eq!(list_offset(&mut client, "iso", -2, isolation).await, 0);
+        assert_eq!(list_offset(&mut client, "iso", 2_000, isolation).await, at_2000);
+        assert_eq!(list_offset(&mut client, "iso", 500, isolation).await, 0);
+    }
+
+    end_transaction(&broker, "iso", 5, false); // 3
+    // Later than every record and earlier than the marker, which counts as one, as in Kafka.
+    for isolation in [0, 1] {
+        assert_eq!(list_offset(&mut client, "iso", 3_000, isolation).await, 3);
+    }
+    let got = fetched(&mut client, fetch_request("iso", 0, 1, 0)).await;
+    assert_eq!(got, (vec![0, 1, 2, 3], 4, vec![(5, 1)]));
+    let got = fetched(&mut client, fetch_request("iso", 0, 0, 0)).await;
+    assert_eq!(got, (vec![0, 1, 2, 3], 4, vec![]));
+    assert_eq!(list_offset(&mut client, "iso", -1, 1).await, 4);
+    assert_eq!(list_offset(&mut client, "iso", 2_000, 1).await, 1);
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_marker_wakes_a_waiting_committed_fetch() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(&broker).await;
+    create(&mut client, "wake", 1).await;
+    write_in_transaction(&broker, "wake", 5, 0);
+
+    client.write(12, fetch_request("wake", 0, 1, 60_000)).await;
+    // It waits: there is nothing committed to give it.
+    let early = tokio::time::timeout(Duration::from_millis(300), client.stream.peek(&mut [0])).await;
+    assert!(early.is_err(), "answered before the transaction ended");
+    end_transaction(&broker, "wake", 5, true);
+    let resp = tokio::time::timeout(Duration::from_secs(10), client.read::<FetchRequest>(12))
+        .await
+        .expect("the marker did not wake the fetch")
+        .unwrap();
+    assert!(
+        resp.responses[0].partitions[0]
+            .records
+            .as_ref()
+            .is_some_and(|r| !r.is_empty())
+    );
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_data_directory_written_by_0_1_1_opens() {
+    let root = tempfile::tempdir().unwrap();
+    // Written by 0.1.1: six records from an idempotent producer in three segments,
+    // and a group that committed offset 4.
+    copy_dir(Path::new("tests/fixtures/data-0.1.1"), root.path());
+    let broker = kascada::start(config(root.path())).await.unwrap();
+    let mut client = Client::connect(&broker).await;
+    assert_eq!(list_offset(&mut client, "old", -1, 1).await, 6);
+    let got = fetched(&mut client, fetch_request("old", 0, 1, 0)).await;
+    assert_eq!(got, (vec![0, 1], 6, vec![]));
+    assert_eq!(committed(&mut client, "old-group", "old").await, 4);
+
+    // The producer's sequence was read from the old snapshot and the segment after it.
+    let partition = broker.broker.topics.partition("old", 0).unwrap();
+    assert_eq!(partition.log.lock().unwrap().producer_epoch(0), Some(0));
+    write_in_transaction(&broker, "old", 0, 6);
+    end_transaction(&broker, "old", 0, false);
+    assert_eq!(list_offset(&mut client, "old", -1, 1).await, 8);
+    broker.shutdown().await;
+}
+
+fn copy_dir(from: &Path, to: &Path) {
+    std::fs::create_dir_all(to).unwrap();
+    for entry in std::fs::read_dir(from).unwrap() {
+        let entry = entry.unwrap();
+        let target = to.join(entry.file_name());
+        if entry.file_type().unwrap().is_dir() {
+            copy_dir(&entry.path(), &target);
+        } else {
+            std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
 }
