@@ -1252,6 +1252,23 @@ mod tests {
     }
 
     #[test]
+    fn a_later_transaction_that_aborts_first_is_not_listed_for_an_earlier_read() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        let first = txn(1, 1, 0, 0);
+        let size = first.len();
+        log.register_producer(1, 0);
+        log.register_producer(2, 0);
+        append(&mut log, first).unwrap(); // 0
+        append(&mut log, txn(1, 2, 0, 0)).unwrap(); // 1
+        log.write_marker(2, 0, false).unwrap(); // 2
+        log.write_marker(1, 0, false).unwrap(); // 3
+        live_and_reopened(&mut log, |log| {
+            assert_eq!(read_committed(log, 0, size), (vec![0], vec![(1, 0)]));
+        });
+    }
+
+    #[test]
     fn a_marker_is_written_and_synced_whatever_the_settings_say() {
         let dir = tempfile::tempdir().unwrap();
         let settings = LogConfig {
