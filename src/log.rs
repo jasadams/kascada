@@ -8,7 +8,7 @@
 //! rescanned and any torn tail left by a crash is truncated.
 
 use crate::batch::{self, BatchHeader};
-use crate::producer::{ProducerCheck, ProducerStates};
+use crate::producer::{AbortedTransaction, ProducerCheck, ProducerStates};
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
 use std::fs::{self, File, OpenOptions};
@@ -146,6 +146,10 @@ pub enum AppendError {
     OutOfOrderSequence,
     InvalidProducerEpoch,
     MessageTooLarge,
+    /// A transactional batch from a producer that is not registered here.
+    InvalidTxnState,
+    /// The topic was deleted.
+    Closed,
     Io(anyhow::Error),
 }
 
@@ -153,6 +157,10 @@ pub enum AppendError {
 #[derive(Debug, Default)]
 pub struct ReadResult {
     pub records: Bytes,
+    /// The offset after the last batch in `records`.
+    pub end_offset: i64,
+    /// A committed read that must ask [`PartitionLog::aborted_transactions`] about `records`.
+    pub may_hold_aborted: bool,
 }
 
 /// Errors when reading at an offset.
@@ -267,14 +275,7 @@ impl PartitionLog {
         records: &[u8],
         batches: &[(BatchHeader, std::ops::Range<usize>)],
     ) -> Result<Appended, AppendError> {
-        if self.closed {
-            return Err(AppendError::Io(anyhow::anyhow!("the topic was deleted")));
-        }
-        if let Some(e) = &self.failed {
-            return Err(AppendError::Io(anyhow::anyhow!(
-                "log is unwritable after an earlier I/O error ({e}); restart to recover"
-            )));
-        }
+        self.check_writable()?;
         for (header, _) in batches {
             if header.size > self.config.max_message_bytes {
                 return Err(AppendError::MessageTooLarge);
@@ -282,7 +283,7 @@ impl PartitionLog {
         }
         // Idempotent producers: reject bad sequences, return the original offset for duplicates.
         // Kafka clients send at most one batch per partition per request when idempotent.
-        if batches.iter().any(|(h, _)| h.producer_id >= 0) {
+        if batches.iter().any(|(h, _)| h.producer_id >= 0 || h.is_transactional()) {
             let [(header, _)] = batches else {
                 return Err(AppendError::OutOfOrderSequence);
             };
@@ -295,15 +296,13 @@ impl PartitionLog {
                 }
                 ProducerCheck::OutOfOrder => return Err(AppendError::OutOfOrderSequence),
                 ProducerCheck::FencedEpoch => return Err(AppendError::InvalidProducerEpoch),
+                ProducerCheck::NotRegistered => return Err(AppendError::InvalidTxnState),
                 ProducerCheck::Accept => {}
             }
         }
 
         let total: usize = batches.iter().map(|(h, _)| h.size).sum();
-        if let Err(e) = self.maybe_roll(total as u64) {
-            self.failed = Some(format!("{e:#}"));
-            return Err(AppendError::Io(e));
-        }
+        self.maybe_roll(total as u64)?;
 
         let mut out = Vec::with_capacity(total);
         let mut assigned = Vec::with_capacity(batches.len());
@@ -318,28 +317,8 @@ impl PartitionLog {
             offset = h.last_offset() + 1;
         }
 
-        let fsync = self.config.fsync;
-        let seg = self.segments.last_mut().unwrap();
-        let mut file: &File = &seg.file;
-        if let Err(e) = file
-            .write_all(&out)
-            .and_then(|_| if fsync { file.sync_data() } else { Ok(()) })
-        {
-            // After a failed write or fsync the file contents are unknown. Stop writing;
-            // a restart rescans the active segment and truncates anything incomplete.
-            self.failed = Some(e.to_string());
-            return Err(AppendError::Io(anyhow::anyhow!(
-                "write to {} failed: {e}",
-                seg.path.display()
-            )));
-        }
-        let base = seg.size;
-        for (h, rel) in &assigned {
-            seg.record(h, base + rel);
-        }
-        seg.size += out.len() as u64;
         let base_offset = self.next_offset;
-        self.next_offset = offset;
+        self.write(&out, &assigned, self.config.fsync)?;
         let now = now_ms();
         for (h, _) in &assigned {
             self.producers.apply(h, now);
@@ -350,11 +329,89 @@ impl PartitionLog {
         })
     }
 
-    fn maybe_roll(&mut self, incoming: u64) -> Result<()> {
+    /// Let `producer_id` write transactionally at `epoch` until its marker is written.
+    pub fn register_producer(&mut self, producer_id: i64, epoch: i16) {
+        self.producers.register(producer_id, epoch);
+    }
+
+    /// End a producer's transaction with a commit or abort marker and return the
+    /// marker's offset. It is synced even when `fsync` is off.
+    pub fn write_marker(&mut self, producer_id: i64, epoch: i16, commit: bool) -> Result<i64, AppendError> {
+        self.check_writable()?;
+        let now = now_ms();
+        let mut out = batch::marker(producer_id, epoch, commit, now);
+        self.maybe_roll(out.len() as u64)?;
+        let offset = self.next_offset;
+        batch::assign(&mut out, offset, 0);
+        let header = batch::parse_header(&out).map_err(AppendError::Io)?;
+        self.write(&out, &[(header, 0)], true)?;
+        self.producers.apply_marker(&header, commit, now);
+        Ok(offset)
+    }
+
+    /// Where the oldest open transaction starts, or the log end when none is open.
+    pub fn last_stable_offset(&self) -> i64 {
+        self.producers.last_stable_offset(self.next_offset)
+    }
+
+    /// The aborted transactions that may have records in `from..to`.
+    pub fn aborted_transactions(&self, from: i64, to: i64) -> Result<Vec<AbortedTransaction>, ReadError> {
+        // Retention may have run since the records were read, and taken markers with it.
+        if from < self.log_start_offset() {
+            return Err(ReadError::OffsetOutOfRange);
+        }
+        Ok(self.producers.aborted(from, to))
+    }
+
+    fn check_writable(&self) -> Result<(), AppendError> {
+        if self.closed {
+            return Err(AppendError::Closed);
+        }
+        match &self.failed {
+            Some(e) => Err(AppendError::Io(anyhow::anyhow!(
+                "log is unwritable after an earlier I/O error ({e}); restart to recover"
+            ))),
+            None => Ok(()),
+        }
+    }
+
+    /// Write batches whose offsets are assigned to the active segment. Each comes with
+    /// its position in `out`.
+    fn write(&mut self, out: &[u8], batches: &[(BatchHeader, u64)], sync: bool) -> Result<(), AppendError> {
+        let seg = self.segments.last_mut().unwrap();
+        let mut file: &File = &seg.file;
+        if let Err(e) = file
+            .write_all(out)
+            .and_then(|_| if sync { file.sync_data() } else { Ok(()) })
+        {
+            // After a failed write or fsync the file contents are unknown. Stop writing;
+            // a restart rescans the active segment and truncates anything incomplete.
+            self.failed = Some(e.to_string());
+            return Err(AppendError::Io(anyhow::anyhow!(
+                "write to {} failed: {e}",
+                seg.path.display()
+            )));
+        }
+        let base = seg.size;
+        for (h, rel) in batches {
+            seg.record(h, base + rel);
+            self.next_offset = h.last_offset() + 1;
+        }
+        seg.size += out.len() as u64;
+        Ok(())
+    }
+
+    fn maybe_roll(&mut self, incoming: u64) -> Result<(), AppendError> {
         let active = self.segments.last().unwrap();
         let too_big = active.size > 0 && active.size + incoming > self.config.segment_bytes;
         let too_old = active.size > 0 && now_ms() - active.created_ms > self.config.segment_ms;
-        if too_big || too_old { self.roll() } else { Ok(()) }
+        if (too_big || too_old)
+            && let Err(e) = self.roll()
+        {
+            self.failed = Some(format!("{e:#}"));
+            return Err(AppendError::Io(e));
+        }
+        Ok(())
     }
 
     /// Seal the active segment and start a new one at the log end offset.
@@ -385,7 +442,14 @@ impl PartitionLog {
     /// Plan a read of up to `max_bytes` starting at the batch that contains `offset`.
     /// With `allow_oversized_first`, the first batch is returned whole even if it
     /// exceeds `max_bytes`; Kafka allows that only for the first batch of a response.
-    pub fn read_plan(&self, offset: i64, max_bytes: usize, allow_oversized_first: bool) -> Result<ReadPlan, ReadError> {
+    /// A `committed` read stops at the last stable offset.
+    pub fn read_plan(
+        &self,
+        offset: i64,
+        max_bytes: usize,
+        allow_oversized_first: bool,
+        committed: bool,
+    ) -> Result<ReadPlan, ReadError> {
         if offset < self.log_start_offset() || offset > self.next_offset {
             return Err(ReadError::OffsetOutOfRange);
         }
@@ -396,6 +460,12 @@ impl PartitionLog {
             start: seg.lookup(offset),
             end: seg.size,
             offset,
+            upto: if committed {
+                self.last_stable_offset()
+            } else {
+                self.next_offset
+            },
+            may_hold_aborted: committed && self.producers.has_aborted_from(offset),
             max_bytes,
             allow_oversized_first,
         })
@@ -409,7 +479,9 @@ impl PartitionLog {
         }
         let mut removed = 0;
         let mut total = self.size();
-        while self.segments.len() > 1 {
+        // What an open transaction wrote, and everything after it, stays.
+        let last_stable = self.last_stable_offset();
+        while self.segments.len() > 1 && self.segments[1].base_offset <= last_stable {
             let oldest = &self.segments[0];
             let expired = self.config.retention_ms >= 0
                 && oldest.max_timestamp >= 0
@@ -427,6 +499,7 @@ impl PartitionLog {
             removed += 1;
         }
         if removed > 0 {
+            self.producers.forget_aborted_before(self.log_start_offset());
             self.prune_snapshots()?;
         }
         Ok(removed)
@@ -502,10 +575,19 @@ impl PartitionLog {
             let mut pos = 0;
             while pos < seg.size {
                 let header = read_header(&seg.file, pos)?;
-                self.producers.apply(&header, now);
+                if header.is_control() {
+                    let mut marker = vec![0u8; header.size];
+                    seg.file.read_exact_at(&mut marker, pos)?;
+                    self.producers
+                        .apply_marker(&header, batch::marker_commits(&marker), now);
+                } else {
+                    self.producers.apply(&header, now);
+                }
                 pos += header.size as u64;
             }
         }
+        // A snapshot can be older than the last retention run.
+        self.producers.forget_aborted_before(self.log_start_offset());
         Ok(())
     }
 
@@ -568,6 +650,9 @@ pub struct ReadPlan {
     start: u64,
     end: u64,
     offset: i64,
+    /// Batches from this offset on are left out.
+    upto: i64,
+    may_hold_aborted: bool,
     max_bytes: usize,
     allow_oversized_first: bool,
 }
@@ -583,7 +668,7 @@ impl ReadPlan {
             }
             pos += header.size as u64;
         }
-        if pos >= self.end {
+        if pos >= self.end || self.offset >= self.upto {
             return Ok(ReadResult::default());
         }
         let available = (self.end - pos) as usize;
@@ -596,16 +681,20 @@ impl ReadPlan {
         self.file.read_exact_at(&mut buf, pos)?;
         // Return only whole batches.
         let mut cut = 0;
+        let mut end_offset = self.offset;
         while cut + batch::HEADER_LEN <= buf.len() {
             let h = batch::parse_header(&buf[cut..])?;
-            if cut + h.size > buf.len() {
+            if cut + h.size > buf.len() || h.base_offset >= self.upto {
                 break;
             }
             cut += h.size;
+            end_offset = h.last_offset() + 1;
         }
         buf.truncate(cut);
         Ok(ReadResult {
             records: Bytes::from(buf),
+            end_offset,
+            may_hold_aborted: self.may_hold_aborted,
         })
     }
 }
@@ -700,7 +789,7 @@ pub fn sync_dir(dir: &Path) -> Result<()> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::batch::test_support::batch;
+    use crate::batch::test_support::{batch, transactional};
 
     fn config() -> LogConfig {
         LogConfig {
@@ -718,7 +807,7 @@ mod tests {
         let mut out = Vec::new();
         let mut offset = from;
         loop {
-            let read = log.read_plan(offset, 1 << 20, true).unwrap().execute().unwrap();
+            let read = log.read_plan(offset, 1 << 20, true, false).unwrap().execute().unwrap();
             if read.records.is_empty() {
                 return out;
             }
@@ -749,7 +838,10 @@ mod tests {
         let log = PartitionLog::open(dir.path(), config()).unwrap();
         assert_eq!(log.log_end_offset(), 60);
         assert_eq!(read_all(&log, 0), before);
-        assert_eq!(log.read_plan(61, 100, true).err(), Some(ReadError::OffsetOutOfRange));
+        assert_eq!(
+            log.read_plan(61, 100, true, false).err(),
+            Some(ReadError::OffsetOutOfRange)
+        );
         assert!(read_all(&log, 60).is_empty());
     }
 
@@ -830,7 +922,10 @@ mod tests {
         let removed = log.enforce_retention(50_000).unwrap();
         assert!(removed > 0);
         assert!(log.log_start_offset() > 0);
-        assert_eq!(log.read_plan(0, 100, true).err(), Some(ReadError::OffsetOutOfRange));
+        assert_eq!(
+            log.read_plan(0, 100, true, false).err(),
+            Some(ReadError::OffsetOutOfRange)
+        );
         let start = log.log_start_offset();
         drop(log);
         let log = PartitionLog::open(dir.path(), config()).unwrap();
@@ -896,17 +991,17 @@ mod tests {
         let size = b.len();
         append(&mut log, b).unwrap();
         append(&mut log, batch(3, 0, -1, -1, -1)).unwrap();
-        let oversized = log.read_plan(0, 10, true).unwrap().execute().unwrap();
+        let oversized = log.read_plan(0, 10, true, false).unwrap().execute().unwrap();
         assert_eq!(oversized.records.len(), size);
         assert!(
-            log.read_plan(0, 10, false)
+            log.read_plan(0, 10, false, false)
                 .unwrap()
                 .execute()
                 .unwrap()
                 .records
                 .is_empty()
         );
-        let both = log.read_plan(0, 2 * size, false).unwrap().execute().unwrap();
+        let both = log.read_plan(0, 2 * size, false, false).unwrap().execute().unwrap();
         assert_eq!(both.records.len(), 2 * size);
     }
 
@@ -918,7 +1013,360 @@ mod tests {
         assert_eq!(log.write_error(), None, "a deleted topic is not a failed write");
         assert!(matches!(
             append(&mut log, batch(1, 0, -1, -1, -1)),
-            Err(AppendError::Io(_))
+            Err(AppendError::Closed)
         ));
+        assert!(matches!(log.write_marker(1, 0, true), Err(AppendError::Closed)));
+    }
+
+    // Transactions.
+
+    /// A transactional batch of `count` records from `producer_id`.
+    fn txn(count: i32, producer_id: i64, epoch: i16, sequence: i32) -> Vec<u8> {
+        transactional(batch(count, 1_000, producer_id, epoch, sequence))
+    }
+
+    fn copy_of(dir: &Path) -> tempfile::TempDir {
+        let copy = tempfile::tempdir().unwrap();
+        for entry in fs::read_dir(dir).unwrap() {
+            let entry = entry.unwrap();
+            fs::copy(entry.path(), copy.path().join(entry.file_name())).unwrap();
+        }
+        copy
+    }
+
+    /// Run `check` on the log as it is, on a copy reopened from its segments alone,
+    /// and on a copy reopened from a snapshot of the producer state.
+    fn live_and_reopened(log: &mut PartitionLog, check: impl Fn(&mut PartitionLog)) {
+        let replayed = copy_of(&log.dir);
+        for entry in fs::read_dir(replayed.path()).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "producers") {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        let snapshot = copy_of(&log.dir);
+        let mut rolled = PartitionLog::open(snapshot.path(), log.config.clone()).unwrap();
+        // Registrations are not saved; a snapshot made here holds what the live log's would.
+        rolled.roll().unwrap();
+        drop(rolled);
+        let mut replayed = PartitionLog::open(replayed.path(), log.config.clone()).unwrap();
+        let mut rolled = PartitionLog::open(snapshot.path(), log.config.clone()).unwrap();
+        check(&mut replayed);
+        check(&mut rolled);
+        check(log);
+    }
+
+    /// Base offsets of the batches a committed reader gets from `from`, and the
+    /// aborted transactions that come with them.
+    fn read_committed(log: &PartitionLog, from: i64, max_bytes: usize) -> (Vec<i64>, Vec<(i64, i64)>) {
+        let read = log.read_plan(from, max_bytes, true, true).unwrap().execute().unwrap();
+        if read.records.is_empty() {
+            return (Vec::new(), Vec::new());
+        }
+        let offsets = batch::split_and_validate(&read.records)
+            .unwrap()
+            .iter()
+            .map(|(h, _)| h.base_offset)
+            .collect();
+        let aborted = if read.may_hold_aborted {
+            log.aborted_transactions(from, read.end_offset).unwrap()
+        } else {
+            Vec::new()
+        };
+        (
+            offsets,
+            aborted.iter().map(|a| (a.producer_id, a.first_offset)).collect(),
+        )
+    }
+
+    #[test]
+    fn only_a_registered_producer_writes_transactionally_at_its_epoch() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert!(matches!(
+            append(&mut log, txn(1, 7, 1, 0)),
+            Err(AppendError::InvalidTxnState)
+        ));
+        log.register_producer(7, 1);
+        assert!(matches!(
+            append(&mut log, txn(1, 7, 0, 0)),
+            Err(AppendError::InvalidProducerEpoch)
+        ));
+        assert!(matches!(
+            append(&mut log, txn(1, 7, 2, 0)),
+            Err(AppendError::InvalidTxnState)
+        ));
+        assert!(matches!(
+            append(&mut log, txn(1, 8, 1, 0)),
+            Err(AppendError::InvalidTxnState)
+        ));
+        assert!(matches!(
+            append(&mut log, txn(1, -1, -1, -1)),
+            Err(AppendError::InvalidTxnState)
+        ));
+        assert_eq!(log.log_end_offset(), 0);
+        assert_eq!(append(&mut log, txn(2, 7, 1, 0)).unwrap().base_offset, 0);
+        // A resend while the transaction is open is recognised.
+        assert_eq!(append(&mut log, txn(2, 7, 1, 0)).unwrap().base_offset, 0);
+        assert_eq!(log.log_end_offset(), 2);
+
+        // A restart forgets the registration until the coordinator repeats it.
+        live_and_reopened(&mut log, |log| {
+            log.register_producer(7, 1);
+            assert_eq!(append(log, txn(2, 7, 1, 0)).unwrap().base_offset, 0);
+            assert_eq!(append(log, txn(1, 7, 1, 2)).unwrap().base_offset, 2);
+        });
+        drop(log);
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert!(matches!(
+            append(&mut log, txn(1, 7, 1, 3)),
+            Err(AppendError::InvalidTxnState)
+        ));
+    }
+
+    #[test]
+    fn committed_readers_stop_at_the_oldest_open_transaction() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap();
+        assert_eq!(log.last_stable_offset(), 1);
+        log.register_producer(7, 0);
+        log.register_producer(8, 0);
+        append(&mut log, txn(1, 7, 0, 0)).unwrap(); // 1
+        append(&mut log, txn(1, 8, 0, 0)).unwrap(); // 2
+        append(&mut log, txn(1, 7, 0, 1)).unwrap(); // 3
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap(); // 4
+        live_and_reopened(&mut log, |log| {
+            assert_eq!(log.last_stable_offset(), 1);
+            assert_eq!(read_committed(log, 0, 1 << 20), (vec![0], vec![]));
+            for from in [1, 3, 5] {
+                assert_eq!(read_committed(log, from, 1 << 20), (vec![], vec![]));
+            }
+            assert_eq!(read_all(log, 0).len(), 5);
+        });
+        // The newer transaction ends first, so the older one still holds readers back.
+        log.write_marker(8, 0, true).unwrap(); // 5
+        live_and_reopened(&mut log, |log| assert_eq!(log.last_stable_offset(), 1));
+        log.write_marker(7, 0, true).unwrap(); // 6
+        live_and_reopened(&mut log, |log| {
+            assert_eq!(log.last_stable_offset(), 7);
+            assert_eq!(read_committed(log, 0, 1 << 20), ((0..7).collect(), vec![]));
+        });
+    }
+
+    #[test]
+    fn a_marker_ends_the_registration_and_keeps_the_sequence() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 0)).unwrap(); // 0
+        // More markers than there are remembered batches.
+        for offset in 1..=6 {
+            assert_eq!(log.write_marker(7, 0, true).unwrap(), offset);
+        }
+        live_and_reopened(&mut log, |log| {
+            // Kafka refuses a resent batch once its transaction has ended.
+            assert!(matches!(
+                append(log, txn(1, 7, 0, 0)),
+                Err(AppendError::InvalidTxnState)
+            ));
+            assert!(matches!(
+                append(log, txn(1, 7, 0, 1)),
+                Err(AppendError::InvalidTxnState)
+            ));
+            log.register_producer(7, 0);
+            assert_eq!(append(log, txn(1, 7, 0, 0)).unwrap().base_offset, 0);
+            assert_eq!(append(log, txn(1, 7, 0, 1)).unwrap().base_offset, 7);
+        });
+    }
+
+    #[test]
+    fn a_marker_with_a_higher_epoch_locks_the_old_producer_out() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 0)).unwrap();
+        log.write_marker(7, 1, false).unwrap();
+        // One that had been added to the transaction but never wrote.
+        log.register_producer(8, 0);
+        log.write_marker(8, 1, false).unwrap();
+        live_and_reopened(&mut log, |log| {
+            for producer in [7, 8] {
+                for records in [txn(1, producer, 0, 1), batch(1, 0, producer, 0, 1)] {
+                    assert!(matches!(append(log, records), Err(AppendError::InvalidProducerEpoch)));
+                }
+                log.register_producer(producer, 1);
+                append(log, txn(1, producer, 1, 0)).unwrap();
+            }
+        });
+    }
+
+    #[test]
+    fn only_an_abort_of_written_data_is_listed() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), config()).unwrap();
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap(); // 0
+        log.register_producer(7, 0);
+        append(&mut log, txn(2, 7, 0, 0)).unwrap(); // 1, 2
+        append(&mut log, txn(1, 7, 0, 2)).unwrap(); // 3
+        log.write_marker(7, 0, false).unwrap(); // 4
+        // A second copy, as after a crash, and an abort of nothing.
+        log.write_marker(7, 0, false).unwrap(); // 5
+        log.write_marker(9, 0, false).unwrap(); // 6
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 3)).unwrap(); // 7
+        log.write_marker(7, 0, true).unwrap(); // 8
+        live_and_reopened(&mut log, |log| {
+            assert_eq!(log.last_stable_offset(), 9);
+            assert_eq!(log.producers.aborted(0, 9).len(), 1);
+            assert_eq!(read_committed(log, 0, 1 << 20).1, vec![(7, 1)]);
+            assert_eq!(read_committed(log, 3, 1 << 20).1, vec![(7, 1)]);
+            assert_eq!(read_committed(log, 4, 1 << 20).1, vec![(7, 1)]);
+            assert_eq!(read_committed(log, 5, 1 << 20).1, vec![]);
+        });
+    }
+
+    #[test]
+    fn a_read_lists_only_the_aborted_transactions_it_may_hold() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        let first = txn(1, 1, 0, 0);
+        let size = first.len();
+        log.register_producer(1, 0);
+        log.register_producer(2, 0);
+        append(&mut log, first).unwrap(); // 0
+        append(&mut log, txn(1, 2, 0, 0)).unwrap(); // 1
+        log.write_marker(1, 0, false).unwrap(); // 2
+        log.write_marker(2, 0, false).unwrap(); // 3
+        log.register_producer(3, 0);
+        append(&mut log, txn(1, 3, 0, 0)).unwrap(); // 4
+        log.write_marker(3, 0, false).unwrap(); // 5
+        live_and_reopened(&mut log, |log| {
+            // One batch: the second transaction starts after it.
+            assert_eq!(read_committed(log, 0, size), (vec![0], vec![(1, 0)]));
+            // Two: it is in the read although its marker is not.
+            assert_eq!(read_committed(log, 0, 2 * size), (vec![0, 1], vec![(1, 0), (2, 1)]));
+            assert_eq!(read_committed(log, 0, 1 << 20).1, vec![(1, 0), (2, 1), (3, 4)]);
+            assert_eq!(read_committed(log, 3, 1 << 20).1, vec![(2, 1), (3, 4)]);
+        });
+    }
+
+    #[test]
+    fn a_marker_is_written_and_synced_whatever_the_settings_say() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = LogConfig {
+            fsync: false,
+            max_message_bytes: 1,
+            ..LogConfig::default()
+        };
+        let mut log = PartitionLog::open(dir.path(), settings).unwrap();
+        log.write_marker(7, 0, true).unwrap();
+        // /dev/null takes writes and refuses to sync.
+        let null = OpenOptions::new().append(true).open("/dev/null").unwrap();
+        log.segments[0].file = Arc::new(null);
+        log.config.max_message_bytes = 1 << 20;
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap();
+        assert!(matches!(log.write_marker(7, 0, true), Err(AppendError::Io(_))));
+        assert!(log.write_error().is_some());
+    }
+
+    #[test]
+    fn retention_keeps_what_an_open_transaction_wrote() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = LogConfig {
+            retention_ms: 1_000,
+            ..config()
+        };
+        let mut log = PartitionLog::open(dir.path(), settings).unwrap();
+        for _ in 0..4 {
+            append(&mut log, batch(3, 10, -1, -1, -1)).unwrap();
+        }
+        log.register_producer(7, 0);
+        let first = append(&mut log, txn(3, 7, 0, 0)).unwrap().base_offset;
+        for _ in 0..8 {
+            append(&mut log, batch(3, 10, -1, -1, -1)).unwrap();
+        }
+        let later = now_ms() + 10_000;
+        live_and_reopened(&mut log, |log| {
+            assert!(log.enforce_retention(later).unwrap() > 0);
+            assert!(log.log_start_offset() > 0 && log.log_start_offset() <= first);
+            assert_eq!(log.last_stable_offset(), first);
+            assert_eq!(log.enforce_retention(later).unwrap(), 0);
+        });
+        log.write_marker(7, 0, false).unwrap();
+        // A snapshot that still lists the abort, then retention takes its marker.
+        log.roll().unwrap();
+        assert!(log.enforce_retention(later).unwrap() > 0);
+        assert_eq!(log.log_start_offset(), log.log_end_offset());
+        live_and_reopened(&mut log, |log| {
+            assert!(!log.producers.has_aborted_from(0));
+        });
+    }
+
+    #[test]
+    fn an_aborted_transaction_outlives_the_start_of_its_data() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(
+            dir.path(),
+            LogConfig {
+                retention_ms: -1,
+                ..config()
+            },
+        )
+        .unwrap();
+        log.register_producer(7, 0);
+        for seq in 0..12 {
+            append(&mut log, txn(1, 7, 0, seq)).unwrap();
+        }
+        log.write_marker(7, 0, false).unwrap();
+        log.config.retention_bytes = log.segments.last().unwrap().size as i64 + 100;
+        assert!(log.enforce_retention(now_ms()).unwrap() > 0);
+        let start = log.log_start_offset();
+        assert!(start > 0 && start < 12);
+        assert_eq!(read_committed(&log, start, 1 << 20).1, vec![(7, 0)]);
+        drop(log);
+        let log = PartitionLog::open(dir.path(), config()).unwrap();
+        assert_eq!(read_committed(&log, start, 1 << 20).1, vec![(7, 0)]);
+        drop(log);
+        // Without a snapshot the transaction is known from what is left of it.
+        for entry in fs::read_dir(dir.path()).unwrap() {
+            let path = entry.unwrap().path();
+            if path.extension().is_some_and(|e| e == "producers") {
+                fs::remove_file(path).unwrap();
+            }
+        }
+        let log = PartitionLog::open(dir.path(), config()).unwrap();
+        assert_eq!(read_committed(&log, start, 1 << 20).1, vec![(7, start)]);
+    }
+
+    #[test]
+    fn a_registered_producer_is_not_expired() {
+        let dir = tempfile::tempdir().unwrap();
+        let settings = LogConfig {
+            producer_expiration_ms: -1,
+            ..LogConfig::default()
+        };
+        let mut log = PartitionLog::open(dir.path(), settings).unwrap();
+        // Producers with earlier writes; 7 is then registered and 8 is not.
+        for producer in [7, 8] {
+            log.register_producer(producer, 0);
+            append(&mut log, txn(1, producer, 0, 0)).unwrap();
+            log.write_marker(producer, 0, true).unwrap();
+        }
+        log.register_producer(7, 0);
+        // 9 has an open transaction.
+        log.register_producer(9, 0);
+        append(&mut log, txn(1, 9, 0, 0)).unwrap();
+        log.roll().unwrap();
+        assert_eq!(log.producer_epoch(7), Some(0));
+        assert_eq!(log.producer_epoch(8), None);
+        assert_eq!(log.producer_epoch(9), Some(0));
+        assert!(matches!(
+            append(&mut log, txn(1, 7, 0, 5)),
+            Err(AppendError::OutOfOrderSequence)
+        ));
+        drop(log);
+        let log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert_eq!(log.last_stable_offset(), 4);
     }
 }

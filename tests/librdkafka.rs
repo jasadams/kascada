@@ -1,11 +1,14 @@
 //! End-to-end tests with librdkafka, the client Arcstream's Rust services and FlareDB use.
 
+use bytes::{Bytes, BytesMut};
+use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
 use kascada::groups::GroupConfig;
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use rdkafka::admin::{AdminClient, AdminOptions, NewTopic, TopicReplication};
 use rdkafka::client::DefaultClientContext;
 use rdkafka::config::ClientConfig;
 use rdkafka::consumer::{BaseConsumer, CommitMode, Consumer, StreamConsumer};
+use rdkafka::error::KafkaError;
 use rdkafka::message::{Header, Headers, Message, OwnedHeaders};
 use rdkafka::producer::{FutureProducer, FutureRecord, Producer};
 use rdkafka::{Offset, TopicPartitionList};
@@ -469,6 +472,97 @@ async fn timestamp_lookups_work_inside_every_compression_codec() {
             "{codec}"
         );
         assert_eq!(read_all(&addr, &topic, 1, 10).len(), 10, "{codec}");
+    }
+    broker.shutdown().await;
+}
+
+/// Clients cannot start a transaction yet, so the transactions are written through
+/// the broker's own types. The reader is an unchanged librdkafka consumer.
+#[tokio::test(flavor = "multi_thread")]
+async fn a_committed_reader_skips_aborted_and_open_transactions() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    create_topic(&addr, "txn", 1, &[]).await;
+    let partition = broker.broker.topics.partition("txn", 0).unwrap();
+    // Producer ID, value, and how its transaction ends after that record.
+    let script = [
+        (1, "committed-1", None),
+        (2, "aborted-1", None),
+        (1, "committed-2", Some((1, true))),
+        (2, "aborted-2", Some((2, false))),
+        (2, "committed-3", Some((2, true))),
+        (3, "open", None),
+    ];
+    let mut sequences = BTreeMap::new();
+    for (producer_id, value, end) in script {
+        let sequence = sequences.entry(producer_id).or_insert(0);
+        let record = Record {
+            transactional: true,
+            control: false,
+            partition_leader_epoch: 0,
+            producer_id,
+            producer_epoch: 0,
+            timestamp_type: TimestampType::Creation,
+            offset: 0,
+            sequence: *sequence,
+            timestamp: 1_000,
+            key: None,
+            value: Some(Bytes::from(value)),
+            headers: Default::default(),
+            delete_horizon: false,
+        };
+        *sequence += 1;
+        let mut records = BytesMut::new();
+        let options = RecordEncodeOptions {
+            version: 2,
+            compression: Compression::None,
+        };
+        RecordBatchEncoder::encode(&mut records, [&record], &options).unwrap();
+        let batches = kascada::batch::split_and_validate(&records).unwrap();
+        {
+            let mut log = partition.log.lock().unwrap();
+            log.register_producer(producer_id, 0);
+            log.append(&records, &batches).unwrap();
+        }
+        if let Some((producer_id, commit)) = end {
+            partition.write_marker(producer_id, 0, commit).unwrap();
+        }
+    }
+
+    for (isolation, expected) in [
+        ("read_committed", vec!["committed-1", "committed-2", "committed-3"]),
+        (
+            "read_uncommitted",
+            vec![
+                "committed-1",
+                "aborted-1",
+                "committed-2",
+                "aborted-2",
+                "committed-3",
+                "open",
+            ],
+        ),
+    ] {
+        let c: BaseConsumer = consumer(
+            &addr,
+            isolation,
+            &[("isolation.level", isolation), ("enable.partition.eof", "true")],
+        );
+        let mut tpl = TopicPartitionList::new();
+        tpl.add_partition_offset("txn", 0, Offset::Beginning).unwrap();
+        c.assign(&tpl).unwrap();
+        let mut got = Vec::new();
+        let deadline = std::time::Instant::now() + Duration::from_secs(20);
+        loop {
+            assert!(std::time::Instant::now() < deadline, "no end of partition: {got:?}");
+            match c.poll(Duration::from_millis(200)) {
+                Some(Ok(m)) => got.push(String::from_utf8(m.payload().unwrap().to_vec()).unwrap()),
+                Some(Err(KafkaError::PartitionEOF(_))) => break,
+                Some(Err(e)) => panic!("{e}"),
+                None => {}
+            }
+        }
+        assert_eq!(got, expected, "{isolation}");
     }
     broker.shutdown().await;
 }

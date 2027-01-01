@@ -5,9 +5,11 @@ use crate::topics::Partition;
 use anyhow::Result;
 use futures_util::future::select_all;
 use kafka_protocol::ResponseError;
-use kafka_protocol::messages::fetch_response::{FetchableTopicResponse, PartitionData};
+use kafka_protocol::messages::fetch_response::{AbortedTransaction, FetchableTopicResponse, PartitionData};
 use kafka_protocol::messages::list_offsets_response::{ListOffsetsPartitionResponse, ListOffsetsTopicResponse};
-use kafka_protocol::messages::{BrokerId, FetchRequest, FetchResponse, ListOffsetsRequest, ListOffsetsResponse};
+use kafka_protocol::messages::{
+    BrokerId, FetchRequest, FetchResponse, ListOffsetsRequest, ListOffsetsResponse, ProducerId,
+};
 use std::sync::Arc;
 use std::time::Duration;
 use tokio::sync::watch;
@@ -15,6 +17,8 @@ use tokio::time::Instant;
 
 const EARLIEST: i64 = -2;
 const LATEST: i64 = -1;
+/// The isolation level of a reader that wants only committed data.
+const READ_COMMITTED: i8 = 1;
 
 struct Wanted {
     topic: usize,
@@ -31,6 +35,7 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
         response.error_code = ResponseError::FetchSessionIdNotFound.code();
         return Ok(response);
     }
+    let committed = req.isolation_level == READ_COMMITTED;
     let mut wanted = Vec::new();
     for (ti, topic) in req.topics.iter().enumerate() {
         let name = topic.topic.0.to_string();
@@ -96,23 +101,40 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
             let offset = w.offset;
             // Partition locks can be held across an fsync, so take them off the async threads.
             let result = tokio::task::spawn_blocking(move || {
-                let plan = {
+                let (high_watermark, last_stable, log_start, plan) = {
                     let log = partition.log.lock().unwrap();
-                    let plan = (limit > 0 || first).then(|| log.read_plan(offset, limit, first));
-                    (log.log_end_offset(), log.log_start_offset(), plan)
+                    let plan = (limit > 0 || first).then(|| log.read_plan(offset, limit, first, committed));
+                    (
+                        log.log_end_offset(),
+                        log.last_stable_offset(),
+                        log.log_start_offset(),
+                        plan,
+                    )
                 };
-                let read = match plan.2 {
-                    None => Ok(Ok(None)),
-                    Some(Err(e)) => Ok(Err(e)),
-                    Some(Ok(p)) => p.execute().map(|r| Ok(Some(r))),
+                let mut aborted = Vec::new();
+                let read = match plan {
+                    None => Ok(None),
+                    Some(Err(e)) => Err(e),
+                    Some(Ok(p)) => {
+                        let read = p.execute()?;
+                        if read.may_hold_aborted {
+                            let log = partition.log.lock().unwrap();
+                            log.aborted_transactions(offset, read.end_offset).map(|found| {
+                                aborted = found;
+                                Some(read)
+                            })
+                        } else {
+                            Ok(Some(read))
+                        }
+                    }
                 };
-                read.map(|r| (plan.0, plan.1, r))
+                anyhow::Ok((high_watermark, last_stable, log_start, aborted, read))
             })
             .await?;
             let topic = response.responses[w.topic].topic.0.to_string();
             let data = &mut response.responses[w.topic].partitions[w.slot];
             // A failed read affects only this partition; keep the connection.
-            let (high_watermark, log_start, read) = match result {
+            let (high_watermark, last_stable, log_start, aborted, read) = match result {
                 Ok(r) => r,
                 Err(e) => {
                     tracing::error!(topic = %topic, partition = data.partition_index, "read failed: {e:#}");
@@ -122,14 +144,26 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
                     data.high_watermark = -1;
                     data.last_stable_offset = -1;
                     data.log_start_offset = -1;
+                    data.aborted_transactions = Some(Vec::new());
                     errored = true;
                     continue;
                 }
             };
             data.high_watermark = high_watermark;
-            data.last_stable_offset = high_watermark;
+            data.last_stable_offset = last_stable;
             data.log_start_offset = log_start;
             data.records = None;
+            data.aborted_transactions = Some(
+                aborted
+                    .iter()
+                    .map(|a| {
+                        let mut t = AbortedTransaction::default();
+                        t.producer_id = ProducerId(a.producer_id);
+                        t.first_offset = a.first_offset;
+                        t
+                    })
+                    .collect(),
+            );
             match read {
                 Err(ReadError::OffsetOutOfRange) => {
                     data.error_code = ResponseError::OffsetOutOfRange.code();
@@ -155,6 +189,7 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
 
 pub async fn list_offsets(conn: &Connection, req: ListOffsetsRequest, version: i16) -> Result<ListOffsetsResponse> {
     let mut response = ListOffsetsResponse::default();
+    let committed = req.isolation_level == READ_COMMITTED;
     for topic in req.topics {
         let name = topic.name.0.to_string();
         let mut out = ListOffsetsTopicResponse::default();
@@ -176,13 +211,19 @@ pub async fn list_offsets(conn: &Connection, req: ListOffsetsRequest, version: i
                     let ts = p.timestamp;
                     let found = tokio::task::spawn_blocking(move || -> Result<Option<Option<(i64, i64)>>> {
                         let log = partition.log.lock().unwrap();
+                        // A committed reader's log ends at the last stable offset.
+                        let end = if committed {
+                            log.last_stable_offset()
+                        } else {
+                            log.log_end_offset()
+                        };
                         Ok(match ts {
                             EARLIEST => Some(Some((log.log_start_offset(), -1))),
-                            LATEST => Some(Some((log.log_end_offset(), -1))),
+                            LATEST => Some(Some((end, -1))),
                             ts if ts >= 0 => {
                                 let plan = log.timestamp_plan();
                                 drop(log);
-                                Some(plan.find(ts)?)
+                                Some(plan.find(ts)?.filter(|(offset, _)| *offset < end))
                             }
                             _ => None,
                         })

@@ -30,25 +30,58 @@ struct ProducerEntry {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ProducerCheck {
     Accept,
-    Duplicate { base_offset: i64 },
+    Duplicate {
+        base_offset: i64,
+    },
     OutOfOrder,
     FencedEpoch,
+    /// A transactional batch from a producer that is not registered at its epoch.
+    NotRegistered,
+}
+
+/// A transaction that was aborted and wrote data to this partition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+pub struct AbortedTransaction {
+    pub producer_id: i64,
+    pub first_offset: i64,
+    /// Offset of the abort marker.
+    marker_offset: i64,
+    /// The last stable offset once the marker was written. Every transaction that
+    /// ends later starts at or after it.
+    last_stable_offset: i64,
 }
 
 /// Producer state for one partition.
-#[derive(Debug, Default, Clone, PartialEq, Eq)]
+#[derive(Debug, Default, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct ProducerStates {
     producers: HashMap<i64, ProducerEntry>,
+    /// Where each producer's open transaction starts.
+    open: HashMap<i64, i64>,
+    /// In the order their markers were written.
+    aborted: Vec<AbortedTransaction>,
+    /// The epoch at which each producer may write transactionally. Not saved: the
+    /// coordinator registers its open transactions again at start.
+    #[serde(skip)]
+    registered: HashMap<i64, i16>,
 }
 
 impl ProducerStates {
     pub fn check(&self, batch: &BatchHeader) -> ProducerCheck {
-        let Some(entry) = self.producers.get(&batch.producer_id) else {
-            return ProducerCheck::Accept;
-        };
-        if batch.producer_epoch < entry.epoch {
+        let entry = self.producers.get(&batch.producer_id);
+        if entry.is_some_and(|e| batch.producer_epoch < e.epoch) {
             return ProducerCheck::FencedEpoch;
         }
+        // Before the duplicate check: Kafka refuses a resent batch once its transaction has ended.
+        if batch.is_transactional() {
+            match self.registered.get(&batch.producer_id) {
+                Some(&epoch) if batch.producer_epoch == epoch => {}
+                Some(&epoch) if batch.producer_epoch < epoch => return ProducerCheck::FencedEpoch,
+                _ => return ProducerCheck::NotRegistered,
+            }
+        }
+        let Some(entry) = entry else {
+            return ProducerCheck::Accept;
+        };
         if batch.producer_epoch > entry.epoch {
             // A new epoch must start its sequence again from zero.
             return if batch.base_sequence == 0 {
@@ -79,11 +112,51 @@ impl ProducerStates {
         }
     }
 
-    /// Record a batch that has been written to the log at `batch.base_offset`.
+    /// Let `producer_id` write transactionally at `epoch` until a marker ends it.
+    pub fn register(&mut self, producer_id: i64, epoch: i16) {
+        self.registered.insert(producer_id, epoch);
+    }
+
+    /// Record a batch of records that has been written to the log at `batch.base_offset`.
     pub fn apply(&mut self, batch: &BatchHeader, now: i64) {
         if batch.producer_id < 0 {
             return;
         }
+        if batch.is_transactional() {
+            self.open.entry(batch.producer_id).or_insert(batch.base_offset);
+        }
+        let entry = self.entry(batch, now);
+        entry.batches.push_back(CachedBatch {
+            first_seq: batch.base_sequence,
+            last_seq: batch.last_sequence(),
+            base_offset: batch.base_offset,
+        });
+        if entry.batches.len() > CACHED_BATCHES {
+            entry.batches.pop_front();
+        }
+    }
+
+    /// Record a commit or abort marker that has been written to the log.
+    /// A marker has no sequence number, so it is not one of the recent batches.
+    pub fn apply_marker(&mut self, marker: &BatchHeader, commit: bool, now: i64) {
+        self.registered.remove(&marker.producer_id);
+        // Takes the marker's epoch, which locks out an older one.
+        self.entry(marker, now);
+        if let Some(first_offset) = self.open.remove(&marker.producer_id)
+            && !commit
+        {
+            let last_stable_offset = self.last_stable_offset(marker.base_offset + 1);
+            self.aborted.push(AbortedTransaction {
+                producer_id: marker.producer_id,
+                first_offset,
+                marker_offset: marker.base_offset,
+                last_stable_offset,
+            });
+        }
+    }
+
+    /// The producer's entry, moved to the epoch of `batch`.
+    fn entry(&mut self, batch: &BatchHeader, now: i64) -> &mut ProducerEntry {
         let entry = self
             .producers
             .entry(batch.producer_id)
@@ -96,20 +169,46 @@ impl ProducerStates {
             entry.epoch = batch.producer_epoch;
             entry.batches.clear();
         }
-        entry.batches.push_back(CachedBatch {
-            first_seq: batch.base_sequence,
-            last_seq: batch.last_sequence(),
-            base_offset: batch.base_offset,
-        });
-        if entry.batches.len() > CACHED_BATCHES {
-            entry.batches.pop_front();
-        }
         entry.last_timestamp = now;
+        entry
+    }
+
+    /// The start of the oldest open transaction, or `high_watermark` when none is open.
+    pub fn last_stable_offset(&self, high_watermark: i64) -> i64 {
+        self.open.values().copied().min().unwrap_or(high_watermark)
+    }
+
+    /// Whether any aborted transaction ended at or after `offset`.
+    pub fn has_aborted_from(&self, offset: i64) -> bool {
+        self.aborted.last().is_some_and(|a| a.marker_offset >= offset)
+    }
+
+    /// The aborted transactions that may have records in the offsets `from..to`.
+    pub fn aborted(&self, from: i64, to: i64) -> Vec<AbortedTransaction> {
+        let first = self.aborted.partition_point(|a| a.marker_offset < from);
+        let mut found = Vec::new();
+        for a in &self.aborted[first..] {
+            if a.first_offset < to {
+                found.push(*a);
+            }
+            if a.last_stable_offset >= to {
+                break;
+            }
+        }
+        found
+    }
+
+    /// Forget aborted transactions whose markers were deleted with the log's start.
+    pub fn forget_aborted_before(&mut self, log_start_offset: i64) {
+        let gone = self.aborted.partition_point(|a| a.marker_offset < log_start_offset);
+        self.aborted.drain(..gone);
     }
 
     /// Forget producers that have not written for `expiration_ms`.
     pub fn expire(&mut self, now: i64, expiration_ms: i64) {
-        self.producers.retain(|_, e| now - e.last_timestamp <= expiration_ms);
+        self.producers.retain(|id, e| {
+            self.registered.contains_key(id) || self.open.contains_key(id) || now - e.last_timestamp <= expiration_ms
+        });
     }
 
     pub fn epoch(&self, producer_id: i64) -> Option<i16> {
@@ -117,13 +216,21 @@ impl ProducerStates {
     }
 
     pub fn to_bytes(&self) -> Result<Vec<u8>> {
-        Ok(serde_json::to_vec(&self.producers)?)
+        Ok(serde_json::to_vec(self)?)
     }
 
     pub fn from_bytes(data: &[u8]) -> Result<Self> {
-        Ok(ProducerStates {
-            producers: serde_json::from_slice(data).context("decode producer snapshot")?,
-        })
+        let context = "decode producer snapshot";
+        let value: serde_json::Value = serde_json::from_slice(data).context(context)?;
+        // 0.1.1 saved only the map of producers, whose keys are all numbers.
+        if value.get("producers").is_some() {
+            serde_json::from_value(value).context(context)
+        } else {
+            Ok(ProducerStates {
+                producers: serde_json::from_value(value).context(context)?,
+                ..ProducerStates::default()
+            })
+        }
     }
 }
 

@@ -3,7 +3,7 @@
 //! The list of topics is stored in `topics.json` in the data directory and rewritten
 //! atomically on every change. Each partition lives in `<data>/<topic>-<partition>/`.
 
-use crate::log::{LogConfig, PartitionLog, write_atomically};
+use crate::log::{AppendError, LogConfig, PartitionLog, write_atomically};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
@@ -37,6 +37,15 @@ impl Partition {
             log: Mutex::new(log),
             high_watermark: tx,
         })
+    }
+
+    /// Write a commit or abort marker and wake the fetches that wait on this partition.
+    /// Blocking: it syncs the log.
+    pub fn write_marker(&self, producer_id: i64, epoch: i16, commit: bool) -> Result<i64, AppendError> {
+        let mut log = self.log.lock().unwrap();
+        let offset = log.write_marker(producer_id, epoch, commit)?;
+        self.high_watermark.send_replace(log.log_end_offset());
+        Ok(offset)
     }
 }
 

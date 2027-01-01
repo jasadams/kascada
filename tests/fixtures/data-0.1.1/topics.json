@@ -1,0 +1,11 @@
+[
+  {
+    "name": "old",
+    "id": "4ce5ac02-d2fc-40f4-8d31-4cbaeb8b48bb",
+    "partitions": 1,
+    "configs": {
+      "retention.ms": "-1",
+      "segment.bytes": "200"
+    }
+  }
+]
