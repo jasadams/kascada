@@ -1,24 +1,22 @@
-//! Committed consumer offsets, stored in an append-only journal.
-//!
-//! Every commit request is appended to `offsets.journal` as one JSON line (an
-//! array of entries) and synced before it is acknowledged. Because each write is
-//! a single line and writing stops after any failure, only the last line can be
-//! torn by a crash. On startup the journal is replayed. When it grows
-//! well beyond the number of live entries it is rewritten with only the latest
-//! value of each entry.
+//! Committed consumer offsets, stored in `offsets.journal` (see `journal.rs`).
+//! Every commit request is one line, synced before it is acknowledged.
 //!
 //! An offset belongs to the topic it was committed for, identified by its ID, not
 //! only its name: it never counts for a later topic with the same name.
 
-use crate::log::write_atomically;
-use anyhow::{Context, Result};
+use crate::journal::Journal;
+use anyhow::Result;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
-use std::fs::{File, OpenOptions};
-use std::io::Write;
-use std::path::{Path, PathBuf};
+use std::path::Path;
 use std::sync::Mutex;
 use uuid::Uuid;
+
+// The tests reach into the journal to break it.
+#[cfg(all(test, target_os = "linux"))]
+use crate::journal::open_append;
+#[cfg(test)]
+use std::{fs::OpenOptions, io::Write};
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct CommittedOffset {
@@ -44,16 +42,7 @@ struct Entry {
     value: Option<CommittedOffset>,
 }
 
-struct Journal {
-    file: File,
-    entries: usize,
-    /// Set after a failed write or fsync; the file contents are then unknown and
-    /// no more commits are accepted until a restart replays the journal.
-    failed: Option<String>,
-}
-
 pub struct OffsetStore {
-    path: PathBuf,
     offsets: Mutex<Offsets>,
     journal: Mutex<Journal>,
 }
@@ -71,37 +60,15 @@ impl OffsetStore {
     /// topic are dropped. An offset journalled without an ID is taken to belong to the
     /// current topic, and is rewritten with its ID.
     pub fn open(data_dir: &Path, current: impl Fn(&str) -> Option<Uuid>) -> Result<Self> {
-        let path = data_dir.join("offsets.journal");
         let mut journalled = HashMap::new();
-        let mut entries = 0;
-        let data = match std::fs::read(&path) {
-            Ok(d) => d,
-            Err(e) if e.kind() == std::io::ErrorKind::NotFound => Vec::new(),
-            Err(e) => return Err(e).with_context(|| format!("read {}", path.display())),
-        };
-        {
-            let lines: Vec<&[u8]> = data.split(|b| *b == b'\n').filter(|l| !l.is_empty()).collect();
-            let last = lines.len().saturating_sub(1);
-            for (n, line) in lines.iter().enumerate() {
-                let batch: Vec<Entry> = match serde_json::from_slice(line) {
-                    Ok(b) => b,
-                    // A crash can tear the final write. It was never acknowledged.
-                    Err(e) if n == last => {
-                        tracing::warn!("discarding torn last offsets journal line: {e}");
-                        continue;
-                    }
-                    Err(e) => anyhow::bail!("offsets journal {} is corrupt at line {}: {e}", path.display(), n + 1),
-                };
-                for entry in batch {
-                    entries += 1;
-                    let key = (entry.group, entry.topic, entry.partition);
-                    match entry.value {
-                        Some(v) => journalled.insert(key, (entry.topic_id, v)),
-                        None => journalled.remove(&key),
-                    };
-                }
-            }
-        }
+        let path = data_dir.join("offsets.journal");
+        let journal = Journal::open(path, "offsets journal", |entry: Entry| {
+            let key = (entry.group, entry.topic, entry.partition);
+            match entry.value {
+                Some(v) => journalled.insert(key, (entry.topic_id, v)),
+                None => journalled.remove(&key),
+            };
+        })?;
         let offsets = journalled
             .into_iter()
             .filter_map(|(key, (id, value))| {
@@ -110,13 +77,8 @@ impl OffsetStore {
             })
             .collect();
         let store = OffsetStore {
-            path: path.clone(),
             offsets: Mutex::new(offsets),
-            journal: Mutex::new(Journal {
-                file: open_append(&path)?,
-                entries,
-                failed: None,
-            }),
+            journal: Mutex::new(journal),
         };
         // Start from a clean journal so a torn final line is not followed by new data.
         store.compact()?;
@@ -208,7 +170,7 @@ impl OffsetStore {
 
     /// The I/O error that stopped the journal from accepting commits, if there was one.
     pub fn write_error(&self) -> Option<String> {
-        self.journal.lock().unwrap().failed.clone()
+        self.journal.lock().unwrap().write_error()
     }
 
     /// Append what `entries` returns. It is called with the journal locked, so no
@@ -219,16 +181,7 @@ impl OffsetStore {
         if entries.is_empty() {
             return Ok(());
         }
-        let mut buf = serde_json::to_vec(&entries)?;
-        buf.push(b'\n');
-        if let Some(e) = &journal.failed {
-            anyhow::bail!("offsets journal is unwritable after an earlier I/O error ({e}); restart to recover");
-        }
-        if let Err(e) = journal.file.write_all(&buf).and_then(|_| journal.file.sync_data()) {
-            journal.failed = Some(e.to_string());
-            return Err(e).context("write offsets journal");
-        }
-        journal.entries += entries.len();
+        journal.append(&entries)?;
         let mut offsets = self.offsets.lock().unwrap();
         for e in entries {
             let key = (e.group, e.topic, e.partition);
@@ -239,7 +192,7 @@ impl OffsetStore {
         }
         let live = offsets.len();
         drop(offsets);
-        if journal.entries > 2 * live + 10_000 {
+        if journal.has_grown(live) {
             drop(journal);
             // This commit is already durable; a failed compaction only stops later ones.
             if let Err(e) = self.compact() {
@@ -263,33 +216,8 @@ impl OffsetStore {
                 value: Some(value.clone()),
             })
             .collect();
-        let mut buf = Vec::new();
-        for chunk in live.chunks(1000) {
-            serde_json::to_writer(&mut buf, chunk)?;
-            buf.push(b'\n');
-        }
-        // After the rename the old file is gone from the directory, so any failure
-        // here leaves the open handle pointing at a deleted file: stop writing.
-        match write_atomically(&self.path, &buf).and_then(|_| open_append(&self.path)) {
-            Ok(file) => {
-                journal.file = file;
-                journal.entries = live.len();
-                Ok(())
-            }
-            Err(e) => {
-                journal.failed = Some(format!("{e:#}"));
-                Err(e)
-            }
-        }
+        journal.rewrite(&live)
     }
-}
-
-fn open_append(path: &Path) -> Result<File> {
-    OpenOptions::new()
-        .create(true)
-        .append(true)
-        .open(path)
-        .with_context(|| format!("open {}", path.display()))
 }
 
 #[cfg(test)]
@@ -437,5 +365,59 @@ mod tests {
         // A topic of the same name, deleted before this one was created.
         s.delete_topic(Uuid::from_u128(1)).unwrap();
         assert_eq!(s.get("g", "t", id("t"), 0).unwrap().offset, 5);
+    }
+
+    #[test]
+    fn a_journal_written_by_0_1_1_opens_and_keeps_its_format() {
+        // Written by a 0.1.1 broker: commits to two topics, then one topic deleted.
+        const WRITTEN: &str = r#"[{"group":"g","topic":"kept","partition":0,"topic_id":"c5a535ef-b166-4e20-b2ac-8a53294a35d1","value":{"offset":5,"leader_epoch":-1,"metadata":"","commit_timestamp":1798846231828}}]
+[{"group":"g","topic":"dropped","partition":0,"topic_id":"4ca4a285-b6ac-4d3e-b309-4ce9e0625c5c","value":{"offset":3,"leader_epoch":-1,"metadata":"","commit_timestamp":1798846231833}}]
+[{"group":"g","topic":"kept","partition":0,"topic_id":"c5a535ef-b166-4e20-b2ac-8a53294a35d1","value":{"offset":9,"leader_epoch":-1,"metadata":"","commit_timestamp":1798846231837}}]
+[{"group":"g","topic":"kept","partition":1,"topic_id":"c5a535ef-b166-4e20-b2ac-8a53294a35d1","value":{"offset":7,"leader_epoch":-1,"metadata":"","commit_timestamp":1798846231841}}]
+[{"group":"g","topic":"dropped","partition":0,"value":null}]
+"#;
+        let kept = Uuid::parse_str("c5a535ef-b166-4e20-b2ac-8a53294a35d1").unwrap();
+        let now = |topic: &str| (topic == "kept").then_some(kept);
+        let dir = tempfile::tempdir().unwrap();
+        let path = dir.path().join("offsets.journal");
+        std::fs::write(&path, WRITTEN).unwrap();
+
+        let s = OffsetStore::open(dir.path(), now).unwrap();
+        assert_eq!(s.get("g", "kept", kept, 0).unwrap().offset, 9);
+        assert_eq!(s.get("g", "kept", kept, 1).unwrap().offset, 7);
+        assert_eq!(s.groups(now).len(), 1);
+
+        // Opening rewrites it as one line, in no particular order.
+        let entry = |partition: usize| WRITTEN.lines().nth(2 + partition).unwrap().trim_matches(['[', ']']);
+        let (a, b) = (entry(0), entry(1));
+        let rewritten = std::fs::read_to_string(&path).unwrap();
+        assert!(
+            rewritten == format!("[{a},{b}]\n") || rewritten == format!("[{b},{a}]\n"),
+            "{rewritten}"
+        );
+
+        s.delete_topic(kept).unwrap();
+        let after = std::fs::read_to_string(&path).unwrap();
+        let removed = |p: i32| format!(r#"{{"group":"g","topic":"kept","partition":{p},"value":null}}"#);
+        let (a, b) = (removed(0), removed(1));
+        let appended = &after[rewritten.len()..];
+        assert!(
+            appended == format!("[{a},{b}]\n") || appended == format!("[{b},{a}]\n"),
+            "{appended}"
+        );
+    }
+
+    #[test]
+    fn a_grown_journal_is_rewritten() {
+        let dir = tempfile::tempdir().unwrap();
+        let s = open(dir.path()).unwrap();
+        let lines = || std::fs::read_to_string(dir.path().join("offsets.journal")).unwrap();
+        // One live offset allows 10,002 journalled entries.
+        s.commit("g", (1..=10_002).map(|n| commit("t", 0, n)).collect(), current)
+            .unwrap();
+        assert!(lines().len() > 1_000_000);
+        s.commit("g", vec![commit("t", 0, 10_003)], current).unwrap();
+        assert!(lines().len() < 300, "not rewritten");
+        assert_eq!(s.get("g", "t", id("t"), 0).unwrap().offset, 10_003);
     }
 }

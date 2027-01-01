@@ -4,6 +4,7 @@ pub mod batch;
 pub mod broker;
 pub mod groups;
 mod handlers;
+mod journal;
 pub mod log;
 pub mod offsets;
 mod probe;
