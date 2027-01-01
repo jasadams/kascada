@@ -11,6 +11,7 @@ mod probe;
 pub mod producer;
 mod records;
 pub mod topics;
+pub mod transactions;
 
 pub use broker::{Broker, BrokerConfig, Listener, RunningBroker, start};
 pub use handlers::SUPPORTED_APIS;

@@ -178,6 +178,11 @@ impl ProducerStates {
         self.open.values().copied().min().unwrap_or(high_watermark)
     }
 
+    /// The producers that have a transaction open.
+    pub fn open_producers(&self) -> impl Iterator<Item = i64> + '_ {
+        self.open.keys().copied()
+    }
+
     /// Whether any aborted transaction ended at or after `offset`.
     pub fn has_aborted_from(&self, offset: i64) -> bool {
         self.aborted.last().is_some_and(|a| a.marker_offset >= offset)

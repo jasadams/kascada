@@ -6,6 +6,7 @@ use crate::log::{LogConfig, write_atomically};
 use crate::offsets::OffsetStore;
 use crate::producer::ProducerIdAllocator;
 use crate::topics::TopicRegistry;
+use crate::transactions::Transactions;
 use anyhow::{Context, Result, bail};
 use bytes::{Buf, Bytes};
 use serde::{Deserialize, Serialize};
@@ -67,6 +68,10 @@ pub struct BrokerConfig {
     pub groups: GroupConfig,
     pub max_request_bytes: usize,
     pub retention_check_interval: Duration,
+    /// The longest transaction timeout a producer may ask for.
+    pub transaction_max_timeout_ms: i32,
+    /// A transactional ID unused for this long, with nothing open, is forgotten.
+    pub transactional_id_expiration_ms: i64,
 }
 
 impl BrokerConfig {
@@ -81,6 +86,8 @@ impl BrokerConfig {
             groups: GroupConfig::default(),
             max_request_bytes: 100 * 1024 * 1024,
             retention_check_interval: Duration::from_secs(300),
+            transaction_max_timeout_ms: 15 * 60 * 1000,
+            transactional_id_expiration_ms: 7 * 24 * 3600 * 1000,
         }
     }
 }
@@ -99,6 +106,7 @@ pub struct Broker {
     pub offsets: OffsetStore,
     pub groups: GroupCoordinator,
     pub producer_ids: ProducerIdAllocator,
+    pub transactions: Transactions,
 }
 
 impl Broker {
@@ -131,7 +139,15 @@ impl Broker {
         };
         let topics = TopicRegistry::open(dir, config.log.clone())?;
         let offsets = OffsetStore::open(dir, |name| topics.id(name))?;
+        let transactions = Transactions::open(
+            dir,
+            &topics,
+            config.transaction_max_timeout_ms,
+            config.transactional_id_expiration_ms,
+            crate::log::now_ms(),
+        )?;
         Ok(Broker {
+            transactions,
             topics,
             offsets,
             groups: GroupCoordinator::new(config.groups.clone()),
@@ -154,6 +170,7 @@ impl Broker {
         }
         for (file, error) in [
             ("offsets.journal", self.offsets.write_error()),
+            ("transactions.journal", self.transactions.write_error()),
             ("topics.json", self.topics.write_error()),
             ("next-producer-id", self.producer_ids.write_error()),
         ] {
@@ -243,6 +260,7 @@ pub async fn start(config: BrokerConfig) -> Result<RunningBroker> {
     }
     tasks.spawn(group_ticker(broker.clone(), shutdown.subscribe()));
     tasks.spawn(retention_loop(broker.clone(), shutdown.subscribe()));
+    tasks.spawn(transaction_loop(broker.clone(), shutdown.subscribe()));
     Ok(RunningBroker {
         broker,
         addrs,
@@ -268,6 +286,20 @@ async fn retention_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
             _ = interval.tick() => {
                 let b = broker.clone();
                 let _ = tokio::task::spawn_blocking(move || b.enforce_retention()).await;
+            }
+            _ = stop.changed() => return,
+        }
+    }
+}
+
+/// Abort transactions past their timeout and forget unused transactional IDs.
+async fn transaction_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
+    let mut interval = tokio::time::interval(Duration::from_secs(10));
+    loop {
+        tokio::select! {
+            _ = interval.tick() => {
+                let b = broker.clone();
+                let _ = tokio::task::spawn_blocking(move || b.transactions.check(&b.topics, crate::log::now_ms())).await;
             }
             _ = stop.changed() => return,
         }
