@@ -10,8 +10,7 @@ mod support;
 
 use kafka_protocol::ResponseError;
 use kafka_protocol::ResponseError::*;
-use kascada::groups::GroupConfig;
-use kascada::{BrokerConfig, Listener, RunningBroker};
+use support::under_test::{Broker, unique};
 use support::wire::{
     ActiveProducer, Client, Description, Filters, Listing, Member, NO_PID, PATIENCE, Pid, Position, error_name,
     record_batch, record_batch_at,
@@ -52,49 +51,6 @@ const HIGHEST: Versions = Versions {
 const BOTH: [Versions; 2] = [LOWEST, HIGHEST];
 
 const MINUTE: i32 = 60_000;
-
-/// The broker under test.
-struct Broker {
-    address: String,
-    /// Kascada, when the test started it.
-    running: Option<(RunningBroker, tempfile::TempDir)>,
-}
-
-impl Broker {
-    async fn start() -> Broker {
-        if let Ok(address) = std::env::var("KASCADA_TEST_BROKER") {
-            return Broker { address, running: None };
-        }
-        let dir = tempfile::tempdir().unwrap();
-        let listener: Listener = "127.0.0.1:0=127.0.0.1:0".parse().unwrap();
-        let mut config = BrokerConfig::new(dir.path().to_path_buf(), vec![listener]);
-        // As ci/wire-tests-on-kafka.sh sets up Apache Kafka.
-        config.groups = GroupConfig {
-            initial_rebalance_delay: std::time::Duration::ZERO,
-            ..GroupConfig::default()
-        };
-        let running = kascada::start(config).await.unwrap();
-        Broker {
-            address: running.local_addrs()[0].to_string(),
-            running: Some((running, dir)),
-        }
-    }
-
-    async fn client(&self) -> Client {
-        Client::connect(&self.address).await
-    }
-
-    async fn stop(self) {
-        if let Some((running, _)) = self.running {
-            running.shutdown().await;
-        }
-    }
-}
-
-/// A name no other run on a shared broker has used.
-fn unique(case: &str) -> String {
-    format!("{case}-{}", uuid::Uuid::new_v4().simple())
-}
 
 /// A connection, a topic of two partitions and a new transactional producer.
 struct Producer {
@@ -1213,6 +1169,23 @@ async fn an_ordinary_commit_made_while_offsets_wait_is_newer() {
     broker.stop().await;
 }
 
+/// The partition of Kafka's offsets topic that holds a group, of the 50 that
+/// ci/wire-tests-on-kafka.sh makes: Java's string hash. It is all Kafka knows a group
+/// of a transaction by.
+fn offsets_partition(group: &str) -> i32 {
+    let hash = group
+        .encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
+    hash.checked_abs().unwrap_or(0) % 50
+}
+
+/// Two groups that Kafka 4.4.0 keeps in one partition, the first by a negative hash.
+#[test]
+fn the_offsets_partition_is_kafkas() {
+    assert_eq!(offsets_partition("not-added-8181e84d99a74924950d40ddc2557035"), 13);
+    assert_eq!(offsets_partition("other-56befa395e3c436c815ac400d7547080"), 13);
+}
+
 #[tokio::test]
 async fn offsets_without_their_group_in_an_open_transaction() {
     let broker = Broker::start().await;
@@ -1225,7 +1198,10 @@ async fn offsets_without_their_group_in_an_open_transaction() {
         assert_eq!(c.client.add(3, &id, c.pid, &topic, &[0]).await, 0);
         assert_eq!(c.offer(1).await, refused, "{v:?}: not added");
         c.add_offsets().await;
-        let (id, other) = (c.id.clone(), unique("other"));
+        let id = c.id.clone();
+        let other = std::iter::repeat_with(|| unique("other"))
+            .find(|other| offsets_partition(other) != offsets_partition(&c.group))
+            .unwrap();
         c.client.await_group_coordinator(&other).await;
         let wrong = c.commit_as(&id, c.pid, &other, &Member::none(), &[(0, 1)]).await;
         assert_eq!(wrong, refused, "{v:?}: another group");

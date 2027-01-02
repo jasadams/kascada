@@ -321,7 +321,7 @@ All of this also holds on Apache Kafka.
 
 ## Limits
 
-- **Kafka Streams still cannot run.** It needs compacted topics, which Kascada refuses.
+- **Kafka Streams is out of scope.**
 - **Flink's default naming mode leaves one record for each checkpoint and writer, for 7 days.** At
   one checkpoint every 10 seconds that is about 60,000 for each writer, kept in memory and rewritten
   with the journal. Kafka keeps them too. `POOLING` avoids it, and the README will say so.

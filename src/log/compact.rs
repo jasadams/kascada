@@ -121,6 +121,49 @@ fn open(log: &Mutex<PartitionLog>) -> Result<MutexGuard<'_, PartitionLog>> {
     Ok(log)
 }
 
+/// Whether a pass is due for a partition, and if so the share of what may be compacted
+/// that no pass has compacted yet. It reads no more than the first batch header of a
+/// segment under the lock.
+///
+/// Only what may be compacted counts, or a partition would be due again and again with
+/// nothing to do. A partition with a swap to finish is due whatever the share: until it
+/// is finished retention leaves those segments alone.
+pub fn due(log: &Mutex<PartitionLog>, now: i64) -> Result<Option<f64>> {
+    // The progress is read before the lock. Only passes store it, and the caller is the
+    // one that runs them.
+    let dir = log.lock().unwrap().dir.clone();
+    let stored = read_progress(&dir)?;
+    let log = log.lock().unwrap();
+    if log.closed || log.failed.is_some() || log.cleaner.unreadable.is_some() {
+        return Ok(None);
+    }
+    let cleaned_to = stored.unwrap_or(0).max(log.log_start_offset());
+    let max_lag = log.config.max_compaction_lag_ms;
+    let (mut clean, mut dirty, mut lagged) = (0, 0, false);
+    for segment in &log.segments[..log.cleanable(now)] {
+        if segment.end_offset <= cleaned_to {
+            clean += segment.size;
+            continue;
+        }
+        dirty += segment.size;
+        if !lagged && max_lag < i64::MAX && segment.size > 0 {
+            let first = match segment.first_timestamp {
+                Some(time) => time,
+                None => header_at(&segment.file, segment.size, 0)?.max_timestamp,
+            };
+            // As in Kafka, a segment whose first record has no time is never overdue.
+            lagged = first > 0 && now.saturating_sub(first) > max_lag;
+        }
+    }
+    let share = if dirty == 0 {
+        0.0
+    } else {
+        dirty as f64 / (clean + dirty) as f64
+    };
+    let enough = dirty > 0 && (share > log.config.min_cleanable_dirty_ratio || lagged);
+    Ok((enough || log.cleaner.swap.is_some()).then_some(share))
+}
+
 /// Compact what may be compacted of a partition. A `now` past a delete's time lets it
 /// go, and `stop` ends the pass between two batches.
 pub fn compact(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool) -> Result<Pass> {
@@ -128,31 +171,26 @@ pub fn compact(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool) -> Result
 }
 
 fn run(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> Result<Pass> {
-    let (one, dir) = {
-        let log = log.lock().unwrap();
-        (log.cleaner.pass.clone(), log.dir.clone())
-    };
+    let one = log.lock().unwrap().cleaner.pass.clone();
     let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
     let e = match pass(log, now, stop, slots) {
         Ok(how) => return Ok(how),
         Err(e) => e,
     };
-    let undo_failed = |again: &anyhow::Error| {
-        tracing::error!(log = ?dir.file_name(), "undoing the swap failed, and is tried again: {again:#}");
-    };
+    // Nothing is logged here. The caller tries again at every round, and logs a
+    // failure once.
     if let Some(&Ended(how)) = e.downcast_ref::<Ended>() {
         // Nothing has been swapped, or the topic is gone.
-        abandon(log).inspect_err(undo_failed)?;
+        abandon(log).context("undoing the swap failed, and is tried again")?;
         return Ok(how);
     }
     if e.is::<Unreadable>() {
         log.lock().unwrap().cleaner.unreadable = Some(format!("{e:#}"));
     }
-    tracing::error!(log = ?dir.file_name(), "compaction failed: {e:#}");
-    if let Err(again) = abandon(log) {
-        undo_failed(&again);
+    match abandon(log) {
+        Ok(()) => Err(e),
+        Err(again) => Err(e.context(format!("undoing the swap failed too, and is tried again: {again:#}"))),
     }
-    Err(e)
 }
 
 /// Undo a swap that has not got as far as the rename. From then on it waits for the
@@ -217,7 +255,7 @@ impl Aborted {
     }
 }
 
-fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
+fn plan(log: &Mutex<PartitionLog>, now: i64) -> Result<Plan> {
     let mut log = open(log)?;
     if log.failed.is_some() {
         return Err(Ended(Pass::Unwritable).into());
@@ -231,18 +269,7 @@ fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
     // unless the sync after storing the progress failed. No marker may go while its
     // transaction is listed.
     log.producers.forget_aborted_before(cleaned_to);
-    let mut sealed = log.segments.len() - 1;
-    // Never the last sealed one while the segment being written is empty: a reader
-    // could then never reach the end.
-    if log.segments[sealed].size == 0 {
-        sealed = sealed.saturating_sub(1);
-    }
-    // Only what lies wholly before the oldest open transaction. One that opens later
-    // writes after all of it.
-    let stable = log.last_stable_offset();
-    while sealed > 0 && log.segments[sealed].base_offset > stable {
-        sealed -= 1;
-    }
+    let sealed = log.cleanable(now);
     let boundary = log.segments[sealed].base_offset;
     let aborted = log.producers.aborted(log.log_start_offset(), boundary.max(cleaned_to));
     let mut plan = Plan {
@@ -295,7 +322,7 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
             None => {}
         }
     }
-    let mut plan = plan(log)?;
+    let mut plan = plan(log, now)?;
     if plan.sources.is_empty() {
         return Ok(Pass::Nothing);
     }
@@ -563,6 +590,7 @@ fn write_copy(
         bytes_since_index: 0,
         max_timestamp: -1,
         created_ms: super::now_ms(),
+        first_timestamp: None,
     };
     // One segment is copied whole, however large its copy.
     keep.copy(&sources[0], &mut copy, u64::MAX, writing)?;
@@ -708,10 +736,12 @@ fn undo(log: &mut PartitionLog) -> Result<()> {
     }
     files::remove(&copy_path(&log.dir, base))?;
     files::sync_dir(&log.dir)?;
+    // The swap is undone now. An index that cannot be written, as on a full disk, must
+    // not hold retention back: a start builds it again.
+    log.cleaner.swap = None;
     if listed {
         write_index_of(log, base)?;
     }
-    log.cleaner.swap = None;
     reached("CompactUndone", &log.dir, base);
     Ok(())
 }

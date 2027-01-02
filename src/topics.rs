@@ -21,27 +21,39 @@ pub const SUPPORTED_CONFIGS: &[&str] = &[
     "segment.bytes",
     "segment.ms",
     "max.message.bytes",
+    "delete.retention.ms",
+    "min.cleanable.dirty.ratio",
+    "min.compaction.lag.ms",
+    "max.compaction.lag.ms",
 ];
 
 /// One partition: its log and a watch channel carrying the high watermark,
 /// which fetches wait on.
 pub struct Partition {
     pub log: Mutex<PartitionLog>,
+    /// Whether the topic is compacted, which is set when it is made and never changes.
+    pub compacted: bool,
     pub high_watermark: watch::Sender<i64>,
 }
 
 impl Partition {
     fn open(dir: &Path, config: LogConfig) -> Result<Self> {
+        let compacted = config.compact;
         let log = PartitionLog::open(dir, config)?;
         let (tx, _) = watch::channel(log.log_end_offset());
         Ok(Partition {
             log: Mutex::new(log),
+            compacted,
             high_watermark: tx,
         })
     }
 
-    /// Keep the latest record of every key in the sealed segments. Blocking, and only
-    /// tests call it so far.
+    /// The share of the partition that waits for compaction, if a pass is due. Blocking.
+    pub fn due(&self, now: i64) -> Result<Option<f64>> {
+        crate::log::due(&self.log, now)
+    }
+
+    /// Keep the latest record of every key in the sealed segments. Blocking.
     pub fn compact(&self, now: i64, stop: &AtomicBool) -> Result<Pass> {
         crate::log::compact(&self.log, now, stop)
     }
@@ -302,8 +314,11 @@ pub fn log_config(defaults: &LogConfig, configs: &BTreeMap<String, String>) -> R
                 .map_err(|_| format!("{key} must be an integer, got '{value}'"))
         };
         match key.as_str() {
-            "cleanup.policy" if value == "delete" => {}
-            "cleanup.policy" => return Err(format!("cleanup.policy '{value}' is not supported; only 'delete' is")),
+            "cleanup.policy" => (c.compact, c.delete) = cleanup_policy(value)?,
+            "delete.retention.ms" => c.delete_retention_ms = at_least(key, value, 0)?,
+            "min.compaction.lag.ms" => c.min_compaction_lag_ms = at_least(key, value, 0)?,
+            "max.compaction.lag.ms" => c.max_compaction_lag_ms = at_least(key, value, 1)?,
+            "min.cleanable.dirty.ratio" => c.min_cleanable_dirty_ratio = ratio(key, value)?,
             "retention.ms" => c.retention_ms = int()?,
             "retention.bytes" => c.retention_bytes = int()?,
             "segment.ms" => c.segment_ms = positive(key, int()?)?,
@@ -312,7 +327,119 @@ pub fn log_config(defaults: &LogConfig, configs: &BTreeMap<String, String>) -> R
             _ => return Err(format!("topic config '{key}' is not supported")),
         }
     }
+    let (min, max) = (c.min_compaction_lag_ms, c.max_compaction_lag_ms);
+    if min > max {
+        return Err(format!(
+            "conflict topic config setting min.compaction.lag.ms ({min}) > max.compaction.lag.ms ({max})"
+        ));
+    }
     Ok(c)
+}
+
+// The settings that compaction brought are read as Apache Kafka reads them, and refused
+// with its messages.
+
+/// What Java's `String.trim` takes away.
+fn trim(value: &str) -> &str {
+    value.trim_matches(|c| c <= ' ')
+}
+
+fn invalid(key: &str, value: impl std::fmt::Display, why: impl std::fmt::Display) -> String {
+    format!("Invalid value {value} for configuration {key}: {why}")
+}
+
+/// Whether the policy compacts, and whether it deletes.
+fn cleanup_policy(value: &str) -> Result<(bool, bool), String> {
+    let (mut compact, mut delete) = (false, false);
+    let list = trim(value);
+    if list.is_empty() {
+        return Ok((compact, delete));
+    }
+    let names: Vec<&str> = list.split(',').map(trim).collect();
+    if names.contains(&"") {
+        return Err("Configuration 'cleanup.policy' values must not be empty.".into());
+    }
+    for name in names {
+        match name {
+            "compact" => compact = true,
+            "delete" => delete = true,
+            _ => {
+                return Err(invalid(
+                    "cleanup.policy",
+                    name,
+                    "String must be one of: compact, delete",
+                ));
+            }
+        }
+    }
+    Ok((compact, delete))
+}
+
+fn at_least(key: &str, value: &str, least: i64) -> Result<i64, String> {
+    let n: i64 = trim(value)
+        .parse()
+        .map_err(|_| invalid(key, value, "Not a number of type LONG"))?;
+    if n < least {
+        return Err(invalid(key, n, format!("Value must be at least {least}")));
+    }
+    Ok(n)
+}
+
+/// Java's hexadecimal form, such as "-0x1.8p1": the binary exponent must be there.
+fn hexadecimal(number: &str) -> Option<f64> {
+    let (sign, unsigned) = match number.strip_prefix('-') {
+        Some(unsigned) => (-1.0, unsigned),
+        None => (1.0, number.strip_prefix('+').unwrap_or(number)),
+    };
+    let (mantissa, exponent) = unsigned.get(2..)?.split_once(['p', 'P'])?;
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let mut digits = whole.chars().chain(fraction.chars()).peekable();
+    digits.peek()?;
+    let all = digits.try_fold(0.0, |n, c| Some(n * 16.0 + f64::from(c.to_digit(16)?)))?;
+    // Any number of digits, and far beyond any double's exponent either way.
+    let digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let exponent = exponent.parse::<f64>().ok()?.clamp(-1e5, 1e5) as i32;
+    if all == 0.0 {
+        // Not NaN, which zero times an endless power would be.
+        return Some(sign * all);
+    }
+    Some(sign * all * 2f64.powi(exponent - 4 * i32::try_from(fraction.len()).ok()?))
+}
+
+/// A number from 0 to 1. Like Java, it takes "NaN", which is in no range and passes
+/// both limits, a number that ends in "d" or "f", and one written in hexadecimal.
+fn ratio(key: &str, value: &str) -> Result<f64, String> {
+    let text = trim(value);
+    let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
+    let parsed = if matches!(unsigned, "NaN" | "Infinity") {
+        text.parse().ok()
+    } else {
+        let number = text.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(text);
+        let decimal = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+' | b'-');
+        match unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
+            Some(_) => hexadecimal(number),
+            None => number.bytes().all(decimal).then(|| number.parse().ok()).flatten(),
+        }
+    };
+    let n: f64 = parsed.ok_or_else(|| invalid(key, value, "Not a number of type DOUBLE"))?;
+    // Java prints a whole number with ".0", as Rust's debug format does.
+    let printed = || {
+        if n.is_infinite() {
+            format!("{}Infinity", if n < 0.0 { "-" } else { "" })
+        } else {
+            format!("{n:?}")
+        }
+    };
+    if n < 0.0 {
+        return Err(invalid(key, printed(), "Value must be at least 0"));
+    }
+    if n > 1.0 {
+        return Err(invalid(key, printed(), "Value must be no more than 1"));
+    }
+    Ok(n)
 }
 
 fn positive(key: &str, v: i64) -> Result<i64, String> {
@@ -378,11 +505,6 @@ mod tests {
     fn rejects_unsupported_settings_and_bad_names() {
         let dir = tempfile::tempdir().unwrap();
         let registry = TopicRegistry::open(dir.path(), LogConfig::default()).unwrap();
-        let compact = BTreeMap::from([("cleanup.policy".to_string(), "compact".to_string())]);
-        assert!(matches!(
-            registry.create("c", 1, compact),
-            Ok(Err(CreateError::InvalidConfig(_)))
-        ));
         let unknown = BTreeMap::from([("min.insync.replicas".to_string(), "2".to_string())]);
         assert!(matches!(
             registry.create("u", 1, unknown),

@@ -1940,31 +1940,8 @@ fn a_pass_told_to_stop_before_it_begins_reads_no_batch() {
     assert_eq!(reads.get(), 1);
 }
 
-/// What this thread logs while `run` runs.
-fn logged(run: impl FnOnce()) -> String {
-    #[derive(Clone, Default)]
-    struct Lines(Arc<Mutex<Vec<u8>>>);
-    impl std::io::Write for Lines {
-        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(data);
-            Ok(data.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let lines = Lines::default();
-    let writer = lines.clone();
-    let subscriber = tracing_subscriber::fmt().with_writer(move || writer.clone()).finish();
-    // With a single subscriber in the process, a message first reached on another
-    // test's thread, which has none, would be turned off for this one too.
-    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-    tracing::subscriber::with_default(subscriber, run);
-    String::from_utf8(lines.0.lock().unwrap().clone()).unwrap()
-}
-
 #[test]
-fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
+fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_an_error() {
     let mut model = due();
     let stop = Arc::new(AtomicBool::new(false));
     let told = stop.clone();
@@ -1974,19 +1951,11 @@ fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
         Event::Operation("remove") => fault::fail_at(1, false),
         _ => {}
     });
-    let mut result = None;
-    let log = logged(|| result = Some(compact(&model.log, LATER, &stop)));
+    let result = compact(&model.log, LATER, &stop);
     fault::unwatch();
     assert!(fault::clear(), "nothing failed");
-    assert!(result.unwrap().is_err());
-    assert!(
-        log.contains("ERROR") && log.contains("undoing the swap failed"),
-        "{log:?}"
-    );
-    assert!(
-        !log.contains("compaction failed"),
-        "the pass did not just stop: {log:?}"
-    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(error.starts_with("undoing the swap failed"), "{error}");
     recovers(&mut model);
 }
 
@@ -2159,4 +2128,154 @@ fn retention_leaves_the_files_of_an_unfinished_swap() {
             check_from_the_start(&model);
         }
     }
+}
+
+// When a pass is due.
+
+/// Change how `model`'s log decides what is due.
+fn set(model: &Model, change: impl Fn(&mut LogConfig)) {
+    let mut log = model.lock();
+    let mut config = log.config().clone();
+    change(&mut config);
+    log.set_config(config);
+}
+
+fn due_at(model: &Model, now: i64) -> Option<f64> {
+    super::due(&model.log, now).unwrap()
+}
+
+/// Two sealed segments of one record each, made at 100 and 101, and one record in the
+/// segment being written.
+fn two_sealed() -> Model {
+    let mut model = Model::new();
+    for value in ["1", "2"] {
+        model.append(&[("a", Some(value))]);
+        model.roll();
+    }
+    model.append(&[("b", Some("1"))]);
+    model
+}
+
+#[test]
+fn a_partition_is_due_when_more_than_the_ratio_of_it_waits() {
+    let mut model = two_sealed();
+    let ratio = |model: &Model, ratio| set(model, |c| c.min_cleanable_dirty_ratio = ratio);
+    // All of it waits.
+    assert_eq!(due_at(&model, FIRST), Some(1.0));
+    for never in [1.0, f64::NAN] {
+        ratio(&model, never);
+        assert_eq!(due_at(&model, FIRST), None, "{never}");
+    }
+    ratio(&model, 0.0);
+    model.compact(FIRST).unwrap();
+    assert_eq!(due_at(&model, FIRST), None, "nothing waits");
+    // More of it: the share that waits is what has not been compacted.
+    model.append(&[("c", Some("1"))]);
+    model.roll();
+    model.append(&[("d", Some("1"))]);
+    let share = due_at(&model, FIRST).unwrap();
+    assert!(share > 0.0 && share < 1.0, "{share}");
+    ratio(&model, share);
+    assert_eq!(due_at(&model, FIRST), None, "it has to be above the ratio");
+    ratio(&model, share - 0.01);
+    assert_eq!(due_at(&model, FIRST), Some(share));
+}
+
+#[test]
+fn only_what_may_be_compacted_makes_a_partition_due() {
+    // The segment being written.
+    let mut model = Model::new();
+    set(&model, |c| c.min_cleanable_dirty_ratio = 0.0);
+    model.append(&[("a", Some("1"))]);
+    model.append(&[("a", Some("2"))]);
+    assert_eq!(due_at(&model, LATER), None);
+    // Records younger than the minimum lag: the newest of the first segment is from 100.
+    let model = two_sealed();
+    set(&model, |c| c.min_compaction_lag_ms = 50);
+    assert_eq!(due_at(&model, 149), None);
+    assert!(due_at(&model, 150).is_some());
+    // From an open transaction on.
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("1"))]);
+    model.roll();
+    model.append(&[("a", Some("2"))]);
+    model.roll();
+    model.append(&[("a", Some("3"))]);
+    assert_eq!(due_at(&model, LATER), None);
+    model.commit(7);
+    assert!(due_at(&model, LATER).is_some());
+}
+
+#[test]
+fn a_partition_with_an_old_enough_record_is_due_whatever_the_share() {
+    let mut model = two_sealed();
+    set(&model, |c| {
+        c.min_cleanable_dirty_ratio = 1.0;
+        c.max_compaction_lag_ms = 500;
+    });
+    // The oldest record is from 100.
+    assert_eq!(due_at(&model, 600), None);
+    assert!(due_at(&model, 601).is_some());
+    // A segment loaded with its index has its first batch read for the time.
+    model.reopen();
+    set(&model, |c| {
+        c.min_cleanable_dirty_ratio = 1.0;
+        c.max_compaction_lag_ms = 500;
+    });
+    assert_eq!(due_at(&model, 600), None);
+    assert!(due_at(&model, 601).is_some());
+    model.compact(601).unwrap();
+    assert_eq!(due_at(&model, LATER), None, "what is compacted is not waiting");
+}
+
+#[test]
+fn a_log_that_takes_no_writes_or_is_gone_is_not_due() {
+    let model = two_sealed();
+    assert!(due_at(&model, FIRST).is_some());
+    model.lock().close();
+    assert_eq!(due_at(&model, FIRST), None);
+    let model = two_sealed();
+    model.lock().break_writes();
+    assert!(model.lock().write_marker(1, 0, true).is_err());
+    assert_eq!(due_at(&model, FIRST), None);
+}
+
+#[test]
+fn a_swap_undone_without_its_index_does_not_hold_retention_back() {
+    let model = due();
+    let first = model.bases()[0];
+    let index = model.dir.path().join(format!("{first:020}.index"));
+    let dir = model.dir.path().to_path_buf();
+    let (at, mut failed) = (index.clone(), false);
+    // At the rename of the first copy over its original: fail it, and put a directory
+    // where undoing the swap writes the index again.
+    fault::watch(move |event| {
+        let has = |extension: &str| {
+            std::fs::read_dir(&dir)
+                .unwrap()
+                .any(|f| f.unwrap().path().extension().is_some_and(|e| e == extension))
+        };
+        if !failed && event == Event::Operation("rename") && has("replaces") && !at.exists() {
+            failed = true;
+            std::fs::create_dir(&at).unwrap();
+            fault::fail_at(1, false);
+        }
+    });
+    let result = model.compact(LATER);
+    fault::unwatch();
+    assert!(fault::clear(), "nothing failed");
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(error.contains("undoing the swap failed too"), "{error}");
+    // As a full disk leaves it: no index.
+    std::fs::remove_dir(&index).unwrap();
+    let started = model.copy();
+    let before = model.read(0);
+    // No pass has run again.
+    assert!(expire_all(&model.log) > 0, "retention is held back");
+    model.no_swap_left();
+
+    assert!(started.dir.path().join(index.file_name().unwrap()).is_file());
+    assert_eq!(started.read(0), before);
+    started.check();
+    check_from_the_start(&model);
 }
