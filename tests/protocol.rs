@@ -3,7 +3,7 @@
 mod support;
 
 use bytes::{Bytes, BytesMut};
-use kafka_protocol::messages::create_topics_request::CreatableTopic;
+use kafka_protocol::messages::create_topics_request::{CreatableTopic, CreatableTopicConfig};
 use kafka_protocol::messages::describe_log_dirs_request::DescribableLogDirTopic;
 use kafka_protocol::messages::describe_log_dirs_response::DescribeLogDirsResult;
 use kafka_protocol::messages::fetch_request::{FetchPartition, FetchTopic};
@@ -920,6 +920,66 @@ async fn a_data_directory_written_by_0_1_1_opens() {
     write_in_transaction(&broker, "old", 0, 6);
     end_transaction(&broker, "old", 0, false);
     assert_eq!(list_offset(&mut client, "old", -1, 1).await, 8);
+    broker.shutdown().await;
+}
+
+/// No code makes gaps yet, so make them in the files of a stopped broker: take the
+/// batches at `offsets` out of a segment and remove its index.
+fn cut_out(data: &Path, topic: &str, segment: i64, offsets: &[i64]) {
+    let path = data.join(format!("{topic}-0/{segment:020}.log"));
+    let bytes = std::fs::read(&path).unwrap();
+    let mut left = Vec::new();
+    for (header, range) in kascada::batch::split_and_validate(&bytes).unwrap() {
+        if !offsets.contains(&header.base_offset) {
+            left.extend_from_slice(&bytes[range]);
+        }
+    }
+    std::fs::write(&path, left).unwrap();
+    let _ = std::fs::remove_file(path.with_extension("index"));
+}
+
+#[tokio::test]
+async fn a_waiting_fetch_in_a_gap_is_answered_at_once() {
+    let (broker, dir) = start().await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    // The records are stamped long ago, so keep them for ever.
+    let mut keep = CreatableTopicConfig::default();
+    keep.name = StrBytes::from_static_str("retention.ms");
+    keep.value = Some(StrBytes::from_static_str("-1"));
+    let mut topic = CreatableTopic::default();
+    topic.name = name("gaps");
+    topic.num_partitions = 1;
+    topic.replication_factor = 1;
+    topic.configs.push(keep);
+    let mut req = CreateTopicsRequest::default();
+    req.topics.push(topic);
+    req.timeout_ms = 5000;
+    assert_eq!(client.send(5, req).await.topics[0].error_code, 0);
+    // Three segments of two one-record batches.
+    for segment in 0..3 {
+        if segment > 0 {
+            let partition = broker.broker.topics.partition("gaps", 0).unwrap();
+            partition.log.lock().unwrap().roll().unwrap();
+        }
+        for _ in 0..2 {
+            produce(&mut client, "gaps", 0, batch(10)).await;
+        }
+    }
+    broker.shutdown().await;
+    // The end of the first segment and all of the second.
+    cut_out(dir.path(), "gaps", 0, &[1]);
+    cut_out(dir.path(), "gaps", 2, &[2, 3]);
+
+    let broker = kascada::start(config(dir.path())).await.unwrap();
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    for isolation in [0, 1] {
+        let request = fetch_request("gaps", 1, isolation, 60_000);
+        let got = tokio::time::timeout(Duration::from_secs(10), fetched(&mut client, request))
+            .await
+            .expect("the fetch waited although there is a later record");
+        assert_eq!(got.0, [4, 5], "isolation level {isolation}");
+    }
+    assert_eq!(list_offset(&mut client, "gaps", -1, 0).await, 6);
     broker.shutdown().await;
 }
 
