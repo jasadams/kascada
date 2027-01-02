@@ -258,15 +258,16 @@ after the markers and before `CompleteCommit`. An abort drops them. `OffsetFetch
 - **Each transaction:** one sync for each `AddPartitionsToTxn`, one for the decision, one for each
   partition's marker, and one for completion. A transaction over 12 partitions, added in one
   request, takes 15, on top of those for its data. Markers are written one after another.
-- **Measured** on 2 January 2027 with `examples/measure.rs`, on an Intel i5-8259U with an NVMe disk and
-  btrfs, with `--fsync true`:
-  - Ordinary producers and readers: no change from 0.1.1. With records of 100 bytes and 4 clients, the broker
-    used 0.17 s of processor time for a million records sent and 0.08 s for a million read, on both. That is
-    the middle of 7 rounds.
+- **Measured** on 2 January 2027 with `examples/measure.rs`, comparing 0.1.1 with main at 8cc5809, on an
+  Intel i5-8259U with an NVMe disk and btrfs, with `--fsync true`:
+  - Ordinary producers and readers: the same processor time as 0.1.1. With records of 100 bytes and 4
+    clients, the broker used 0.17 s for a million records sent and 0.08 s for a million read, on both. That is
+    the middle of 7 rounds. The rates varied too much between rounds (1.0 to 2.4 million records sent a
+    second) to show whether the speed changed.
   - Once its records were stored, a commit took 7 ms over 1 partition, 29 ms over 12 and 106 ms over 50: the
     middle of 200 commits by one client.
-  - How many transactions a second the broker can finish is not known. The run measured the client's own wait
-    before each commit instead; the program no longer does.
+  - How many transactions a second the broker can finish is not known. The rate in this run was set mostly by
+    the client's own wait before each commit; the program no longer waits like that.
 - **With `--fsync false`,** the journal and the markers are still synced. Syncing a marker also syncs the
   data before it in the same file, and full files are always synced, so a committed transaction
   survives a power cut. Without this, the journal could say that a transaction is complete while its
