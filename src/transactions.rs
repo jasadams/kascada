@@ -378,7 +378,7 @@ impl Transactions {
             .filter(|(_, r)| {
                 (filters.states.is_empty() || filters.states.iter().any(|s| s == r.state.name()))
                     && (filters.producer_ids.is_empty() || filters.producer_ids.contains(&r.producer.id))
-                    && (filters.running_ms < 0 || now.saturating_sub(r.reported_start()) >= filters.running_ms)
+                    && (filters.running_ms < 0 || now.saturating_sub(r.reported_start()) > filters.running_ms)
             })
             .map(|(id, r)| (id.clone(), r.producer.id, r.state))
             .collect();
@@ -1722,6 +1722,28 @@ mod tests {
         assert_eq!(error_name(got[0].error), "OK");
         assert_eq!(got[0].producers[0].txn_start_offset, 0);
         broker.shutdown().await;
+    }
+
+    #[test]
+    fn the_duration_filter_keeps_what_has_run_for_longer_than_it() {
+        let f = fixture();
+        let producer = f.init("a", None).unwrap();
+        let started = now_ms();
+        f.transactions
+            .add_partitions("a", producer, &[f.tp(0)], &f.topics, started)
+            .unwrap();
+        let listed = |ran_ms| {
+            let filters = super::Filters {
+                running_ms: 100,
+                ..Default::default()
+            };
+            f.transactions
+                .list(&filters, started + ran_ms)
+                .unwrap()
+                .transactions
+                .len()
+        };
+        assert_eq!([listed(99), listed(100), listed(101)], [0, 0, 1]);
     }
 
     #[test]
