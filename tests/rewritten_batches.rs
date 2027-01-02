@@ -167,12 +167,18 @@ async fn librdkafka_reads_rewritten_batches() {
     let mut pairs = data_pairs();
     pairs.push(marker_pair());
     let (broker, address) = serving(dir.path(), &pairs).await;
-    for pair in &pairs {
-        let [(kafka, _), (ours, _)] = pair.topics();
-        let expected = read(&address, &kafka, "read_uncommitted");
-        assert_eq!(expected.len(), kept_records(&pair.kafka), "{kafka}");
-        assert_eq!(read(&address, &ours, "read_uncommitted"), expected, "{ours}");
-    }
+    // A consumer takes about a second to close, so the pairs are read side by side.
+    std::thread::scope(|scope| {
+        for pair in &pairs {
+            let address = &address;
+            scope.spawn(move || {
+                let [(kafka, _), (ours, _)] = pair.topics();
+                let expected = read(address, &kafka, "read_uncommitted");
+                assert_eq!(expected.len(), kept_records(&pair.kafka), "{kafka}");
+                assert_eq!(read(address, &ours, "read_uncommitted"), expected, "{ours}");
+            });
+        }
+    });
     // The broker tells commit from abort by reading the markers when it starts.
     for topic in ["kafka-transactions", "ours-transactions"] {
         let offsets: Vec<i64> = read(&address, topic, "read_committed").iter().map(|r| r.0).collect();
