@@ -766,6 +766,27 @@ mod tests {
     }
 
     #[test]
+    fn each_transaction_is_timed_from_its_own_start() {
+        let f = fixture();
+        let producer = f.init("a", None).unwrap();
+        let first = now_ms();
+        let later = first + i64::from(MINUTE) * 10;
+        let add = |now| {
+            f.transactions
+                .add_partitions("a", producer, &[f.tp(0)], &f.topics, now)
+                .unwrap();
+        };
+        add(first);
+        f.end("a", producer, true).unwrap();
+        add(later);
+        // Past the first one's timeout, within its own.
+        f.transactions.check(&f.topics, later + i64::from(MINUTE) / 2);
+        assert_eq!(f.state("a"), State::Ongoing);
+        f.transactions.check(&f.topics, later + i64::from(MINUTE) + 1_000);
+        assert_eq!(f.state("a"), State::CompleteAbort);
+    }
+
+    #[test]
     fn an_id_out_of_epochs_gets_a_new_producer_id() {
         let f = fixture();
         // 32,766 is given to a client.
@@ -1206,6 +1227,16 @@ mod tests {
         assert_eq!(f.state("a"), State::Ongoing);
         f.end("a", producer, false).unwrap();
         assert_eq!(f.write_errors(), Vec::<String>::new());
+    }
+
+    #[test]
+    fn a_partition_that_did_not_reach_the_journal_takes_no_transactional_writes() {
+        let mut f = fixture();
+        let producer = f.init("a", None).unwrap();
+        f.break_journal();
+        assert_eq!(f.add("a", producer, &[0]), Err(CoordinatorNotAvailable));
+        assert!(matches!(f.write(0, producer, 0), Err(AppendError::InvalidTxnState)));
+        f.reopen();
     }
 
     #[test]
