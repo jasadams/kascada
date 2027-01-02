@@ -2,16 +2,21 @@
 // group copy numbered records from one topic to another, and commit their positions in the
 // same transaction as the copies. The processors and the broker are killed with SIGKILL, at
 // each step and at random, and whatever comes back carries on. A committed reader must end
-// with every record once, in order in its partition.
+// with every record once, in order in its partition. A scenario that fails keeps the logs of
+// its processes, with times from the same clock, under target/crash-logs.
 //
 // Run by ci/java-client-test.sh with the broker's binary. The same class is the processor,
 // started again as a process of its own.
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.io.File;
 import java.net.ServerSocket;
 import java.net.Socket;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.StandardCopyOption;
 import java.time.Duration;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -44,6 +49,22 @@ public class ReadProcessWrite {
     static final int PARTITIONS = 3;
     /** The exit status of a process ended by SIGKILL. */
     static final int KILLED = 137;
+    /** How much of each log a failed scenario prints. The kept file has all of it. */
+    static final int PRINTED = 150;
+    /** What the processors log, to stderr. */
+    static final String LOGGING = """
+        appender.err.type = Console
+        appender.err.name = err
+        appender.err.target = SYSTEM_ERR
+        appender.err.layout.type = PatternLayout
+        appender.err.layout.pattern = %d{yyyy-MM-dd'T'HH:mm:ss.SSS'Z'}{UTC} %p %c{1}: %m%n
+        rootLogger.level = info
+        rootLogger.appenderRef.err.ref = err
+        logger.consumer.name = org.apache.kafka.clients.consumer.internals
+        logger.consumer.level = debug
+        logger.transaction.name = org.apache.kafka.clients.producer.internals.TransactionManager
+        logger.transaction.level = debug
+        """;
 
     public static void main(String[] args) throws Exception {
         if (args[0].equals("processor")) {
@@ -92,7 +113,8 @@ public class ReadProcessWrite {
             p.put("transaction.timeout.ms", "10000");
             Properties c = client(address);
             c.put("group.id", GROUP);
-            c.put("auto.offset.reset", "earliest");
+            // There is always a position, so having to look one up is a failure.
+            c.put("auto.offset.reset", "none");
             c.put("enable.auto.commit", "false");
             c.put("isolation.level", "read_committed");
             c.put("max.poll.records", "4");
@@ -134,7 +156,7 @@ public class ReadProcessWrite {
                         producer.commitTransaction();
                         break;
                     } catch (TimeoutException e) {
-                        System.err.println("commit again: " + e.getMessage());
+                        System.err.println(Instant.now() + " commit again: " + e.getMessage());
                     }
                 }
                 step("Committed");
@@ -142,12 +164,12 @@ public class ReadProcessWrite {
                 // A rebalance, a restart or a lost answer must never end a producer.
                 throw e;
             } catch (KafkaException e) {
-                System.err.println("aborting: " + e);
+                System.err.println(Instant.now() + " aborting: " + e);
                 producer.abortTransaction();
                 // Back to where the group is. Where the batch began is not good enough: its
                 // partition may have gone to the other processor and come back, further on.
                 consumer.committed(consumer.assignment())
-                    .forEach((tp, at) -> consumer.seek(tp, at == null ? 0 : at.offset()));
+                    .forEach((tp, at) -> consumer.seek(tp, at.offset()));
             }
         }
     }
@@ -168,10 +190,14 @@ public class ReadProcessWrite {
         Process broker;
         int brokerKills;
         int processorKills;
+        final String name;
+        boolean passed;
 
-        Pipeline(String binary) throws Exception {
+        Pipeline(String binary, String name) throws Exception {
             this.binary = binary;
+            this.name = name;
             dir = Files.createTempDirectory("kascada-copy");
+            Files.writeString(dir.resolve("log4j2.properties"), LOGGING);
             try (var socket = new ServerSocket(0)) {
                 address = "127.0.0.1:" + socket.getLocalPort();
             }
@@ -179,8 +205,12 @@ public class ReadProcessWrite {
         }
 
         void startBroker() throws Exception {
-            broker = new ProcessBuilder(binary, "serve", "--data-dir", dir.resolve("data").toString(),
-                    "--listener", address + "=" + address)
+            var command = new ProcessBuilder(binary, "serve", "--data-dir", dir.resolve("data").toString(),
+                    "--listener", address + "=" + address);
+            command.environment().put("RUST_LOG", "kascada=debug");
+            // Colour codes would split the words that are looked for.
+            command.environment().put("NO_COLOR", "1");
+            broker = command
                 .redirectOutput(ProcessBuilder.Redirect.appendTo(dir.resolve("broker.log").toFile()))
                 .redirectErrorStream(true)
                 .start();
@@ -191,7 +221,7 @@ public class ReadProcessWrite {
                     return;
                 } catch (java.io.IOException e) {
                     if (System.currentTimeMillis() > deadline || !broker.isAlive()) {
-                        throw new AssertionError("no broker: " + log("broker"), e);
+                        throw new AssertionError("no broker", e);
                     }
                     Thread.sleep(20);
                 }
@@ -201,6 +231,7 @@ public class ReadProcessWrite {
         void startProcessor(int n, String dieAt, String killBrokerAt) throws Exception {
             processors[n] = new ProcessBuilder(
                     System.getProperty("java.home") + "/bin/java", "-Xmx96m", "-XX:TieredStopAtLevel=1",
+                    "-Dlog4j2.configurationFile=" + dir.resolve("log4j2.properties"),
                     "-cp", System.getProperty("java.class.path"), "ReadProcessWrite",
                     "processor", address, Integer.toString(n), dir.resolve("stop").toString(),
                     dieAt, killBrokerAt, Long.toString(broker.pid()))
@@ -209,24 +240,36 @@ public class ReadProcessWrite {
                 .start();
         }
 
-        String log(String name) {
-            try {
-                return Files.readString(dir.resolve(name + ".log"));
-            } catch (java.io.IOException e) {
-                return e.toString();
+        /** Keep every log, and print the end of each. */
+        void keep() throws Exception {
+            String target = System.getenv().getOrDefault("CARGO_TARGET_DIR", "target");
+            Path kept = Files.createDirectories(Path.of(target, "crash-logs", "java-" + name));
+            var printed = new StringBuilder();
+            try (var logs = Files.newDirectoryStream(dir, "*.log")) {
+                for (Path log : logs) {
+                    Files.copy(log, kept.resolve(log.getFileName()), StandardCopyOption.REPLACE_EXISTING);
+                    List<String> lines = new String(Files.readAllBytes(log), UTF_8).lines().toList();
+                    printed.append("\n==== ").append(name).append(": ").append(log.getFileName()).append('\n');
+                    int start = Math.max(0, lines.size() - PRINTED);
+                    // A position that went back is worth seeing however long ago it was.
+                    lines.subList(0, start).stream().filter(line -> line.contains("lowered=true"))
+                        .forEach(line -> printed.append(line).append('\n'));
+                    lines.subList(start, lines.size()).forEach(line -> printed.append(line).append('\n'));
+                }
             }
+            System.out.println(printed.append("\nthe whole logs are in ").append(kept));
         }
 
         /** Restart whatever was killed. A process that ends in any other way is a failure. */
         void revive() throws Exception {
             if (!broker.isAlive()) {
-                check(broker.exitValue() == KILLED, "the broker failed: " + log("broker"));
+                check(broker.exitValue() == KILLED, "the broker failed");
                 brokerKills++;
                 startBroker();
             }
             for (int n = 0; n < processors.length; n++) {
                 if (!processors[n].isAlive()) {
-                    check(processors[n].exitValue() == KILLED, "a processor failed: " + log("processor-" + n));
+                    check(processors[n].exitValue() == KILLED, "processor " + n + " failed");
                     processorKills++;
                     startProcessor(n, "-", "-");
                 }
@@ -248,8 +291,7 @@ public class ReadProcessWrite {
         void runUntil(Admin admin, long records) throws Exception {
             long deadline = System.currentTimeMillis() + 120_000;
             while (done(admin) < records) {
-                check(System.currentTimeMillis() < deadline,
-                    "stuck:\n" + log("processor-0") + "\n" + log("processor-1"));
+                check(System.currentTimeMillis() < deadline, "stuck");
                 revive();
                 Thread.sleep(20);
             }
@@ -260,10 +302,14 @@ public class ReadProcessWrite {
             Files.createFile(dir.resolve("stop"));
             for (int n = 0; n < processors.length; n++) {
                 check(processors[n].waitFor(120, TimeUnit.SECONDS) && processors[n].exitValue() == 0,
-                    "did not stop: " + log("processor-" + n));
+                    "processor " + n + " did not stop");
             }
             String error = compare(read(), records);
-            check(error == null, error + "\n" + log("processor-0") + "\n" + log("processor-1"));
+            check(error == null, error);
+            // A position that goes back means records are read again, and by chance the
+            // output can still be right.
+            check(!Files.readString(dir.resolve("broker.log")).contains("lowered=true"),
+                "a transaction wrote a position lower than the one stored");
         }
 
         /** The values of each output partition, as a committed reader sees them. */
@@ -298,6 +344,9 @@ public class ReadProcessWrite {
                 }
             }
             broker.destroyForcibly().waitFor();
+            if (!passed) {
+                keep();
+            }
             try (var files = Files.walk(dir)) {
                 files.sorted(java.util.Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
             }
@@ -313,12 +362,20 @@ public class ReadProcessWrite {
                 producer.send(new ProducerRecord<>(INPUT, n % PARTITIONS, null, Integer.toString(n)));
             }
         }
+        // The group starts with a position on every partition, so that a processor never
+        // has one to look up. See KAS-103.
+        Map<TopicPartition, OffsetAndMetadata> start = new HashMap<>();
+        for (int n = 0; n < PARTITIONS; n++) {
+            start.put(new TopicPartition(INPUT, n), new OffsetAndMetadata(0));
+        }
+        admin.alterConsumerGroupOffsets(GROUP, start).all().get();
     }
 
     /** Kill a processor, or the broker, the n-th time a processor reaches a step. */
     static void killedAt(String binary, String dieAt, String killBrokerAt) throws Exception {
         int records = 48;
-        try (var pipeline = new Pipeline(binary); var admin = Admin.create(client(pipeline.address))) {
+        String name = (dieAt.equals("-") ? "broker-at-" + killBrokerAt : "processor-at-" + dieAt).replace(':', '-');
+        try (var pipeline = new Pipeline(binary, name); var admin = Admin.create(client(pipeline.address))) {
             prepare(admin, pipeline.address, records);
             // Both are told, as one of them may copy too little to reach the step.
             for (int n = 0; n < 2; n++) {
@@ -331,6 +388,7 @@ public class ReadProcessWrite {
             wanted = !killBrokerAt.equals("-");
             check((pipeline.brokerKills > 0) == wanted, "no processor reached " + killBrokerAt);
             pipeline.finish(records);
+            pipeline.passed = true;
         }
         System.out.println("killed at " + (dieAt.equals("-") ? "broker " + killBrokerAt : "processor " + dieAt));
     }
@@ -341,7 +399,7 @@ public class ReadProcessWrite {
         long seed = given == null ? System.nanoTime() : Long.parseLong(given);
         System.out.println("repeat with KASCADA_TEST_SEED=" + seed);
         var random = new Random(seed);
-        try (var pipeline = new Pipeline(binary); var admin = Admin.create(client(pipeline.address))) {
+        try (var pipeline = new Pipeline(binary, "random"); var admin = Admin.create(client(pipeline.address))) {
             prepare(admin, pipeline.address, records);
             for (int n = 0; n < 2; n++) {
                 pipeline.startProcessor(n, "-", "-");
@@ -362,6 +420,7 @@ public class ReadProcessWrite {
                 + pipeline.processorKills + " processor kills");
             pipeline.runUntil(admin, records);
             pipeline.finish(records);
+            pipeline.passed = true;
         }
     }
 

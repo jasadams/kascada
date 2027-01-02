@@ -9,14 +9,15 @@
 //! its check notices a record lost, repeated or out of order. The broker keeps its port,
 //! so the clients live through its restarts.
 
-use crate::kill_test::{PARTITIONS, Process, TOPIC, check, log, reached, read};
+use crate::crash_logs::{self, CrashDir};
+use crate::kill_test::{PARTITIONS, Process, TOPIC, check, reached, read};
 use crate::log::write_atomically;
-use crate::wire::{Client, NO_PID, error_name, record_batch};
+use crate::wire::{Client, Member, NO_PID, error_name, record_batch};
 use crate::{BrokerConfig, Listener};
 use rdkafka::client::ClientContext;
-use rdkafka::config::ClientConfig;
+use rdkafka::config::{ClientConfig, RDKafkaLogLevel};
 use rdkafka::consumer::{BaseConsumer, Consumer, ConsumerContext, Rebalance};
-use rdkafka::error::{KafkaError, KafkaResult};
+use rdkafka::error::{KafkaError, KafkaResult, RDKafkaErrorCode};
 use rdkafka::message::Message;
 use rdkafka::producer::{BaseProducer, BaseRecord, Producer};
 use rdkafka::{Offset, TopicPartitionList};
@@ -52,7 +53,12 @@ pub(crate) async fn broker(dir: &Path) {
 /// Notes that the group took partitions away, so that a batch read before that is dropped.
 struct Revoked(AtomicBool);
 
-impl ClientContext for Revoked {}
+impl ClientContext for Revoked {
+    /// What librdkafka does on its own is often what explains a failure.
+    fn log(&self, _: RDKafkaLogLevel, facility: &str, message: &str) {
+        tracing::debug!("librdkafka {facility} {message}");
+    }
+}
 
 impl ConsumerContext for Revoked {
     fn pre_rebalance(&self, _: &BaseConsumer<Self>, _: &Rebalance<'_>) {
@@ -90,10 +96,13 @@ pub(crate) fn processor(dir: &Path) {
     retried(|| producer.init_transactions(WAIT)).unwrap();
     let consumer: BaseConsumer<Revoked> = client
         .set("group.id", GROUP)
-        .set("auto.offset.reset", "earliest")
+        // There is always a position, so being asked to look one up is a failure.
+        .set("auto.offset.reset", "error")
         .set("enable.auto.commit", "false")
         .set("session.timeout.ms", "1500")
         .set("heartbeat.interval.ms", "100")
+        .set("debug", "consumer,cgrp,topic,fetch")
+        .set_log_level(RDKafkaLogLevel::Debug)
         .create_with_context(Revoked(AtomicBool::new(false)))
         .unwrap();
     consumer.subscribe(&[INPUT]).unwrap();
@@ -111,8 +120,11 @@ pub(crate) fn processor(dir: &Path) {
             }
             match polled {
                 Some(Ok(m)) => batch.push((m.partition(), m.offset(), m.payload().unwrap().to_vec())),
+                Some(Err(e @ KafkaError::MessageConsumption(RDKafkaErrorCode::AutoOffsetReset))) => {
+                    panic!("a partition had no position: {e}")
+                }
                 // The broker being away is no reason to stop.
-                Some(Err(e)) => eprintln!("poll: {e}"),
+                Some(Err(e)) => tracing::debug!("poll: {e}"),
                 None => break,
             }
         }
@@ -121,7 +133,7 @@ pub(crate) fn processor(dir: &Path) {
         }
         // For the log of a failed run.
         let first = (batch[0].0, batch[0].1);
-        eprintln!("copying {} records from {first:?}", batch.len());
+        tracing::debug!("copying {} records from {first:?}", batch.len());
         reached("Read");
         copy_batch(&producer, &consumer, &batch);
     }
@@ -156,11 +168,11 @@ fn copy_batch(producer: &BaseProducer, consumer: &BaseConsumer<Revoked>, batch: 
     })();
     match result {
         Ok(()) => {
-            eprintln!("committed {span:?}");
+            tracing::debug!("committed {span:?}");
             reached("Committed");
         }
         Err(KafkaError::Transaction(e)) if e.txn_requires_abort() => {
-            eprintln!("aborting: {e}");
+            tracing::debug!("aborting: {e}");
             retried(|| producer.abort_transaction(WAIT)).unwrap();
             rewind(consumer);
         }
@@ -175,24 +187,20 @@ fn rewind(consumer: &BaseConsumer<Revoked>) {
     let committed = loop {
         match consumer.committed(WAIT) {
             Ok(committed) => break committed,
-            Err(e) => eprintln!("committed: {e}"),
+            Err(e) => tracing::debug!("committed: {e}"),
         }
     };
     for at in committed.elements() {
-        let offset = match at.offset() {
-            Offset::Invalid => Offset::Beginning,
-            offset => offset,
-        };
         // A partition that is not being read yet starts from the group's position.
-        if let Err(e) = consumer.seek(at.topic(), at.partition(), offset, WAIT) {
-            eprintln!("seek {}: {e}", at.partition());
+        if let Err(e) = consumer.seek(at.topic(), at.partition(), at.offset(), WAIT) {
+            tracing::debug!("seek {}: {e}", at.partition());
         }
     }
 }
 
 /// The broker and the two processors over one data directory.
 struct Pipeline {
-    dir: tempfile::TempDir,
+    dir: CrashDir,
     address: String,
     broker: Process,
     processors: [Process; 2],
@@ -211,7 +219,7 @@ fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
     let mut broker = Process::start("group-broker", dir, kill_at);
     let deadline = Instant::now() + Duration::from_secs(60);
     while !ready.exists() && broker.ended().is_none() {
-        assert!(Instant::now() < deadline, "no broker: {}", log(dir, "group-broker"));
+        assert!(Instant::now() < deadline, "no broker");
         std::thread::sleep(Duration::from_millis(5));
     }
     broker
@@ -229,7 +237,7 @@ fn start_processor(dir: &Path, n: usize, kill_at: Option<&str>) -> Process {
 
 impl Pipeline {
     async fn start(records: u64, broker_kill_at: Option<&str>, processor_kill_at: Option<&str>) -> Pipeline {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = CrashDir::new();
         // A port that was free a moment ago.
         let port = std::net::TcpListener::bind("127.0.0.1:0")
             .unwrap()
@@ -246,6 +254,15 @@ impl Pipeline {
                 let partition = (n % PARTITIONS as u64) as i32;
                 let batch = record_batch(NO_PID, -1, false, &n.to_string());
                 let (code, _) = client.produce(9, None, INPUT, partition, batch).await;
+                assert_eq!(error_name(code), "OK");
+            }
+            // The group starts with a position on every partition, so that a processor
+            // never has one to look up. librdkafka 2.16 can apply the answer to such a
+            // look-up after the partition has gone to the other processor and come back:
+            // it goes back to the start while reading, and copies records twice. Seen
+            // when a ListOffsets answer came late; see KAS-103.
+            for partition in 0..PARTITIONS {
+                let code = client.commit_offset(GROUP, &Member::none(), INPUT, partition, 0).await;
                 assert_eq!(error_name(code), "OK");
             }
             running.shutdown().await;
@@ -271,13 +288,13 @@ impl Pipeline {
     fn revive(&mut self) {
         let dir = self.dir.path().to_path_buf();
         if let Some(killed) = self.broker.ended() {
-            assert!(killed, "the broker failed: {}", log(&dir, "group-broker"));
+            assert!(killed, "the broker failed");
             self.broker_kills += 1;
             self.broker = start_broker(&dir, None);
         }
         for n in 0..self.processors.len() {
             if let Some(killed) = self.processors[n].ended() {
-                assert!(killed, "a processor failed: {}", log(&dir, &format!("processor-{n}")));
+                assert!(killed, "processor {n} failed");
                 self.processor_kills += 1;
                 self.processors[n] = start_processor(&dir, n, None);
             }
@@ -285,11 +302,7 @@ impl Pipeline {
     }
 
     fn broker_must_run(&mut self) {
-        assert!(
-            self.broker.ended().is_none(),
-            "the broker ended: {}",
-            log(self.dir.path(), "group-broker")
-        );
+        assert!(self.broker.ended().is_none(), "the broker ended");
     }
 
     /// The input records the group's positions are past, when the broker can say and
@@ -322,13 +335,7 @@ impl Pipeline {
     async fn run_until(&mut self, records: u64) {
         let deadline = Instant::now() + Duration::from_secs(120);
         while self.done().await.is_none_or(|done| done < records) {
-            assert!(
-                Instant::now() < deadline,
-                "stuck, {} broker kills: {}\n{}",
-                self.broker_kills,
-                log(self.dir.path(), "processor-0"),
-                log(self.dir.path(), "processor-1")
-            );
+            assert!(Instant::now() < deadline, "stuck, {} broker kills", self.broker_kills);
             self.revive();
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
@@ -348,9 +355,7 @@ impl Pipeline {
             }
             assert!(
                 Instant::now() < deadline && ended.iter().flatten().all(|s| s.success()),
-                "did not stop: {}\n{}",
-                log(self.dir.path(), "processor-0"),
-                log(self.dir.path(), "processor-1")
+                "did not stop"
             );
             tokio::time::sleep(Duration::from_millis(10)).await;
         }
@@ -358,14 +363,14 @@ impl Pipeline {
         let committed = tokio::task::spawn_blocking(move || read(&address, "read_committed"))
             .await
             .unwrap();
-        if let Err(e) = check(&committed, self.records) {
-            panic!(
-                "{e}\n--0\n{}\n--1\n{}\n--b\n{}",
-                log(self.dir.path(), "processor-0"),
-                log(self.dir.path(), "processor-1"),
-                log(self.dir.path(), "group-broker")
-            );
-        }
+        check(&committed, self.records).unwrap_or_else(|e| panic!("{e}"));
+        // A position that goes back means records are read again, and by chance the
+        // output can still be right.
+        let broker = crash_logs::read(self.dir.path(), "group-broker");
+        assert!(
+            !broker.contains("lowered=true"),
+            "a transaction wrote a position lower than the one stored"
+        );
         assert_eq!(self.done().await, Some(self.records));
     }
 }

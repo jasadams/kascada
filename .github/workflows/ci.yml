@@ -28,6 +28,13 @@ jobs:
         run: cargo clippy --locked --all-targets -- -D warnings
       - name: Test (unit and librdkafka client tests)
         run: cargo test --locked
+      - name: Keep the logs of a failed crash test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-logs-rust
+          path: target/crash-logs
+          if-no-files-found: ignore
       - name: Container image builds
         run: docker build -t kascada:ci .
 
@@ -68,3 +75,10 @@ jobs:
         env:
           KAFKA_DIR: ${{ runner.temp }}/kafka
         run: ci/java-client-test.sh
+      - name: Keep the logs of a failed crash test
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: crash-logs-java-client
+          path: target/crash-logs
+          if-no-files-found: ignore

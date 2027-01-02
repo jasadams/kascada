@@ -18,6 +18,8 @@ pub mod transactions;
 #[cfg(test)]
 extern crate self as kascada;
 #[cfg(test)]
+mod crash_logs;
+#[cfg(test)]
 mod group_kill_test;
 #[cfg(test)]
 mod kill_test;
