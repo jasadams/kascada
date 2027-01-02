@@ -3,10 +3,11 @@ use crate::compact_kill_test::{Entry, batch_of, check};
 use crate::compacted;
 use crate::log::files::fault::{self, Event};
 use crate::log::{AppendError, Appended, LogConfig};
+use crate::producer::AbortedTransaction;
 use crate::topics::TopicRegistry;
 use crate::wire::Pid;
 use std::cell::{Cell, RefCell};
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::rc::Rc;
 
 /// The time of the first pass of most tests, and one after every delete's time.
@@ -30,6 +31,14 @@ struct Model {
     dir: tempfile::TempDir,
     log: Arc<Mutex<PartitionLog>>,
     written: Vec<Entry>,
+    /// The offset after the last batch written, marker or not.
+    end_written: i64,
+    /// The offsets of the records of aborted transactions.
+    aborted: HashSet<i64>,
+    /// The offsets of each producer's open transaction.
+    open: HashMap<i64, Vec<i64>>,
+    /// Each transactional producer's epoch and next sequence number.
+    producers: HashMap<i64, (i16, i32)>,
 }
 
 impl Model {
@@ -40,6 +49,10 @@ impl Model {
             dir,
             log: Arc::new(Mutex::new(log)),
             written: Vec::new(),
+            end_written: 0,
+            aborted: HashSet::new(),
+            open: HashMap::new(),
+            producers: HashMap::new(),
         }
     }
 
@@ -51,6 +64,10 @@ impl Model {
             dir,
             log: Arc::new(Mutex::new(log)),
             written: self.written.clone(),
+            end_written: self.end_written,
+            aborted: self.aborted.clone(),
+            open: self.open.clone(),
+            producers: self.producers.clone(),
         }
     }
 
@@ -74,23 +91,98 @@ impl Model {
         codec: i16,
     ) -> Result<Appended, AppendError> {
         let end = self.lock().log_end_offset();
-        let entries: Vec<Entry> = records
-            .iter()
-            .enumerate()
-            .map(|(i, (key, value))| Entry {
-                offset: end + i as i64,
-                time: 100 + end + i as i64,
-                key: (!key.is_empty()).then(|| key.to_string()),
-                value: value.map(str::to_string),
-            })
-            .collect();
+        let entries = entries_at(end, records);
         let data = batch_of(&entries, producer, codec);
         let batches = batch::split_and_validate(&data).unwrap();
         let appended = self.lock().append(&data, &batches)?;
         if appended.base_offset == end {
+            self.end_written = end + entries.len() as i64;
             self.written.extend(entries);
         }
         Ok(appended)
+    }
+
+    /// Write a batch in `producer`'s transaction, which it opens if none is.
+    fn send(&mut self, producer: i64, records: &[Written]) -> i64 {
+        let (epoch, sequence) = *self.producers.entry(producer).or_default();
+        let end = self.end();
+        let entries = entries_at(end, records);
+        let pid = Pid { id: producer, epoch };
+        let data = batch::test_support::transactional(batch_of(&entries, Some((pid, sequence)), 0).to_vec());
+        let batches = batch::split_and_validate(&data).unwrap();
+        let mut log = self.lock();
+        log.register_producer(producer, epoch);
+        log.append(&data, &batches).unwrap();
+        drop(log);
+        self.open
+            .entry(producer)
+            .or_default()
+            .extend(entries.iter().map(|e| e.offset));
+        self.producers
+            .insert(producer, (epoch, sequence + entries.len() as i32));
+        self.end_written = end + entries.len() as i64;
+        self.written.extend(entries);
+        end
+    }
+
+    /// End `producer`'s transaction and return the marker's offset.
+    fn end_transaction(&mut self, producer: i64, commit: bool) -> i64 {
+        let (epoch, _) = self.producers[&producer];
+        let at = self.lock().write_marker(producer, epoch, commit).unwrap();
+        let records = self.open.remove(&producer).unwrap_or_default();
+        if !commit {
+            self.aborted.extend(records);
+        }
+        self.end_written = at + 1;
+        at
+    }
+
+    fn commit(&mut self, producer: i64) -> i64 {
+        self.end_transaction(producer, true)
+    }
+
+    fn abort(&mut self, producer: i64) -> i64 {
+        self.end_transaction(producer, false)
+    }
+
+    /// A new epoch of `producer`, which starts its sequence again.
+    fn next_epoch(&mut self, producer: i64) {
+        let epoch = self.producers[&producer].0;
+        self.producers.insert(producer, (epoch + 1, 0));
+    }
+
+    /// What a committed reader gets from `offset` to the end.
+    fn committed(&self, offset: i64) -> Vec<Entry> {
+        committed(&self.lock(), offset)
+    }
+
+    /// The markers the log holds: offset, whether it commits and whether it has a time.
+    fn markers(&self) -> Vec<(i64, bool, bool)> {
+        let start = self.lock().log_start_offset();
+        let mut found = Vec::new();
+        for (header, data) in batches(&self.lock(), start) {
+            if header.is_control() {
+                let commit = batch::marker_commits(&data).unwrap();
+                found.push((header.base_offset, commit, header.delete_horizon().is_some()));
+            }
+        }
+        found
+    }
+
+    /// The first offsets of the aborted transactions the log lists.
+    fn listed(&self) -> Vec<i64> {
+        let log = self.lock();
+        let all = log.producers.aborted(0, i64::MAX);
+        all.iter().map(|a| a.first_offset).collect()
+    }
+
+    /// Values of `key` that a reader gets, committed or not.
+    fn values(&self, key: &str, committed: bool) -> Vec<Option<String>> {
+        let read = if committed { self.committed(0) } else { self.read(0) };
+        read.into_iter()
+            .filter(|e| e.key.as_deref() == Some(key))
+            .map(|e| e.value)
+            .collect()
     }
 
     fn roll(&self) {
@@ -112,12 +204,17 @@ impl Model {
 
     /// The log reads what a compacted log may, from its start to its end.
     fn check(&self) {
-        let (start, end) = {
+        let (start, end, stable) = {
             let log = self.lock();
-            (log.log_start_offset(), log.log_end_offset())
+            (log.log_start_offset(), log.log_end_offset(), log.last_stable_offset())
         };
-        let expected = self.written.last().map_or(0, |e| e.offset + 1);
-        check(&self.written, &self.read(start), (start, end), (0, expected)).unwrap();
+        let bounds = (start, end);
+        let expected = (0, self.end_written);
+        let read = self.read(start);
+        check(&self.written, &self.aborted, false, &read, bounds, expected).unwrap();
+        // A committed reader's log ends at the last stable offset.
+        let decided: Vec<Entry> = self.written.iter().filter(|e| e.offset < stable).cloned().collect();
+        check(&decided, &self.aborted, true, &self.committed(start), bounds, expected).unwrap();
     }
 
     /// What a start makes of the files is what the log holds in memory, with the
@@ -143,7 +240,13 @@ impl Model {
             let started = PartitionLog::open(dir.path(), config()).unwrap();
             assert_eq!(of(&live), of(&started), "segments, indexes kept: {keep_indexes}");
             assert_eq!(live.log_end_offset(), started.log_end_offset());
+            assert_eq!(live.last_stable_offset(), started.last_stable_offset());
             assert_eq!(live.active_producers(), started.active_producers());
+            assert_eq!(
+                live.producers.aborted(0, i64::MAX),
+                started.producers.aborted(0, i64::MAX),
+                "aborted list"
+            );
         }
     }
 
@@ -186,35 +289,104 @@ fn copy_of(dir: &Path) -> tempfile::TempDir {
     copy
 }
 
-fn read(log: &PartitionLog, mut offset: i64) -> Vec<Entry> {
+fn entries_at(offset: i64, records: &[Written]) -> Vec<Entry> {
+    records
+        .iter()
+        .enumerate()
+        .map(|(i, (key, value))| Entry {
+            offset: offset + i as i64,
+            time: 100 + offset + i as i64,
+            key: (!key.is_empty()).then(|| key.to_string()),
+            value: value.map(str::to_string),
+        })
+        .collect()
+}
+
+/// The records of a data batch.
+fn entries_of(data: &[u8]) -> Vec<Entry> {
     let text = |b: bytes::Bytes| String::from_utf8(b.to_vec()).unwrap();
+    compacted::decode(data)
+        .into_iter()
+        .map(|r| Entry {
+            offset: r.offset,
+            time: r.timestamp,
+            key: r.key.map(text),
+            value: r.value.map(text),
+        })
+        .collect()
+}
+
+/// The batches of what one read returned.
+fn split(mut records: &[u8]) -> Vec<(BatchHeader, Vec<u8>)> {
+    let mut out = Vec::new();
+    while !records.is_empty() {
+        let header = batch::parse_header(records).unwrap();
+        let (one, rest) = records.split_at(header.size);
+        out.push((header, one.to_vec()));
+        records = rest;
+    }
+    out
+}
+
+/// Every batch from `offset` to the end.
+fn batches(log: &PartitionLog, mut offset: i64) -> Vec<(BatchHeader, Vec<u8>)> {
     let mut out = Vec::new();
     loop {
         let read = log.read_plan(offset, 1 << 20, true, false).unwrap().execute().unwrap();
         if read.records.is_empty() {
             return out;
         }
-        let mut at = 0;
-        while at < read.records.len() {
-            let size = batch::parse_header(&read.records[at..]).unwrap().size;
-            out.extend(
-                compacted::decode(&read.records[at..at + size])
-                    .into_iter()
-                    .map(|r| Entry {
-                        offset: r.offset,
-                        time: r.timestamp,
-                        key: r.key.map(text),
-                        value: r.value.map(text),
-                    }),
-            );
-            at += size;
+        out.extend(split(&read.records));
+        offset = read.end_offset;
+    }
+}
+
+fn read(log: &PartitionLog, offset: i64) -> Vec<Entry> {
+    let all = batches(log, offset);
+    all.iter()
+        .filter(|(header, _)| !header.is_control())
+        .flat_map(|(_, data)| entries_of(data))
+        .collect()
+}
+
+/// What the Java client shows a committed reader of one answer to a fetch: it drops
+/// what a listed producer wrote from the listed offset on, until its abort marker.
+fn shown(records: &[u8], aborted: &[AbortedTransaction]) -> Vec<Entry> {
+    let mut aborted: Vec<_> = aborted.iter().map(|a| (a.first_offset, a.producer_id)).collect();
+    aborted.sort_unstable();
+    let mut next = aborted.into_iter().peekable();
+    let mut dropping = HashSet::new();
+    let mut out = Vec::new();
+    for (header, data) in split(records) {
+        while let Some((_, producer)) = next.next_if(|a| a.0 <= header.last_offset()) {
+            dropping.insert(producer);
         }
+        if header.is_control() {
+            if !batch::marker_commits(&data).unwrap() {
+                dropping.remove(&header.producer_id);
+            }
+        } else if !(header.is_transactional() && dropping.contains(&header.producer_id)) {
+            out.extend(entries_of(&data));
+        }
+    }
+    out
+}
+
+fn committed(log: &PartitionLog, mut offset: i64) -> Vec<Entry> {
+    let mut out = Vec::new();
+    loop {
+        let read = log.read_plan(offset, 1 << 20, true, true).unwrap().execute().unwrap();
+        if read.records.is_empty() {
+            return out;
+        }
+        out.extend(shown(&read.records, &read.aborted));
         offset = read.end_offset;
     }
 }
 
 /// Keys written again and again, keys written once, deletes, records without a key and
-/// an empty segment's worth of one key, over several segments.
+/// an empty segment's worth of one key, over several segments, with transactions that
+/// commit and abort among them.
 fn sample() -> Model {
     let mut model = Model::new();
     model.append(&[("gone", Some("first")), ("often-0", Some("first"))]);
@@ -223,6 +395,12 @@ fn sample() -> Model {
         let once = format!("once-{i}");
         let value = format!("value-{i}");
         model.append(&[(&often, Some(&value)), (&once, Some("kept"))]);
+        if i % 4 == 1 {
+            model.send(7, &[(&often, Some("committed"))]);
+            model.send(8, &[(&often, Some("aborted")), (&once, Some("aborted"))]);
+            model.commit(7);
+            model.abort(8);
+        }
         if i == 5 {
             model.append(&[("gone", None), ("", Some("without a key"))]);
         }
@@ -262,6 +440,11 @@ fn reads_from_every_offset_and_time_cross_the_gaps() {
     let model = sample();
     model.compact(FIRST).unwrap();
     let left = model.read(0);
+    // A time lookup finds a marker too, which has the time it was written.
+    let all: Vec<Entry> = batches(&model.lock(), 0)
+        .iter()
+        .flat_map(|(_, data)| entries_of(data))
+        .collect();
     for from in 0..=model.end() {
         let got = model.read(from);
         // The batch that holds the offset comes whole.
@@ -274,7 +457,7 @@ fn reads_from_every_offset_and_time_cross_the_gaps() {
         );
         assert!(first >= from - 2, "{from}");
         let plan = model.lock().timestamp_plan();
-        let expected = left.iter().find(|e| e.time >= 100 + from).map(|e| (e.offset, e.time));
+        let expected = all.iter().find(|e| e.time >= 100 + from).map(|e| (e.offset, e.time));
         assert_eq!(plan.find(100 + from).unwrap(), expected, "time of {from}");
     }
 }
@@ -662,36 +845,449 @@ fn a_damaged_batch_in_a_part_compacted_before_is_found() {
     assert!(model.compact(FIRST).is_err());
 }
 
+// Transactions.
+
+/// `on` rolls, and then writes a record of its own, so that what is before is sealed
+/// and may be compacted.
+fn seal(model: &mut Model, filler: &str) {
+    model.roll();
+    model.append(&[(filler, Some("filler"))]);
+}
+
 #[test]
-fn a_partition_with_transactions_is_left_as_it_is() {
-    // In a sealed segment, in the one being written, and a marker alone.
-    for (transaction, sealed) in [(true, true), (true, false), (false, true)] {
-        let mut model = Model::new();
-        model.append(&[("a", Some("1"))]);
-        model.append(&[("a", Some("2"))]);
-        if sealed {
-            let mut log = model.lock();
-            if transaction {
-                log.register_producer(7, 0);
-                let b = batch::test_support::transactional(batch::test_support::batch(1, 1, 7, 0, 0));
-                let batches = batch::split_and_validate(&b).unwrap();
-                log.append(&b, &batches).unwrap();
-            }
-            log.write_marker(7, 0, true).unwrap();
-        }
-        model.roll();
-        model.append(&[("a", Some("3"))]);
-        if !sealed {
-            let mut log = model.lock();
-            log.register_producer(7, 0);
-            let b = batch::test_support::transactional(batch::test_support::batch(1, 1, 7, 0, 0));
-            let batches = batch::split_and_validate(&b).unwrap();
-            log.append(&b, &batches).unwrap();
-        }
-        let before = model.files();
-        assert_eq!(model.compact(FIRST).unwrap(), Pass::Transactional);
-        assert_eq!(model.files(), before);
+fn aborted_records_go_and_do_not_count_as_the_latest() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("before")), ("b", Some("before"))]);
+    // Aborted: keys that have an older value, one that has none, and no key at all.
+    model.send(
+        7,
+        &[("a", Some("aborted")), ("only", Some("aborted")), ("", Some("aborted"))],
+    );
+    model.send(7, &[("b", None)]);
+    model.abort(7);
+    model.send(8, &[("", Some("committed"))]);
+    model.commit(8);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    let left: Vec<(Option<String>, Option<String>)> = model.read(0).into_iter().map(|e| (e.key, e.value)).collect();
+    let s = |s: &str| Some(s.to_string());
+    assert_eq!(
+        left,
+        [
+            (s("a"), s("before")),
+            (s("b"), s("before")),
+            (None, s("committed")),
+            (s("x"), s("filler"))
+        ]
+    );
+    model.check();
+    model.check_against_a_start();
+}
+
+/// A marker's record has a key too, which says whether it commits. It is not a key of
+/// anyone's data.
+#[test]
+fn a_markers_key_is_not_the_latest_of_a_record_with_the_same_bytes() {
+    let key = "\0\0\0\u{1}";
+    let mut model = Model::new();
+    model.append(&[(key, Some("mine"))]);
+    model.send(7, &[("a", Some("1"))]);
+    model.commit(7);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.values(key, true), [Some("mine".to_string())]);
+    model.check();
+}
+
+#[test]
+fn nothing_from_the_first_record_of_an_open_transaction_is_compacted() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("1"))]);
+    model.append(&[("a", Some("2"))]);
+    model.roll();
+    // The first record of the open transaction is in a sealed segment, and the latest
+    // record of `a` is after it.
+    let first = model.send(7, &[("a", Some("open"))]);
+    model.roll();
+    model.append(&[("a", Some("3"))]);
+    model.roll();
+    model.append(&[("x", Some("1"))]);
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Done { upto: first });
+    assert_eq!(
+        model.values("a", false),
+        ["2", "open", "3"].map(|v| Some(v.to_string()))
+    );
+    model.check();
+    model.check_against_a_start();
+    // A transaction that opens right where the compacted part ends changes nothing
+    // before it, and one after the stored progress stops the next pass there.
+    assert_eq!(model.compact(LATER).unwrap(), Pass::Done { upto: first });
+    model.check();
+    model.commit(7);
+    seal(&mut model, "y");
+    model.roll();
+    let later = model.send(8, &[("a", Some("also open"))]);
+    seal(&mut model, "z");
+    assert_eq!(model.compact(LATER).unwrap(), Pass::Done { upto: later });
+    assert_eq!(
+        model.values("a", false),
+        ["3", "also open"].map(|v| Some(v.to_string()))
+    );
+    model.check();
+    model.abort(8);
+    seal(&mut model, "w");
+    model.compact(LATER).unwrap();
+    assert_eq!(model.values("a", false), [Some("3".to_string())]);
+    model.check();
+    model.check_against_a_start();
+}
+
+/// A transaction that begins with the log holds everything back.
+#[test]
+fn an_open_transaction_at_the_start_leaves_nothing_to_do() {
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("1"))]);
+    model.roll();
+    model.append(&[("a", Some("2"))]);
+    seal(&mut model, "x");
+    let before = model.files();
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Nothing);
+    assert_eq!(model.files(), before);
+}
+
+#[test]
+fn a_commit_marker_stays_while_a_record_of_its_transaction_does_and_then_goes() {
+    let mut model = Model::new();
+    model.send(7, &[("k", Some("old"))]);
+    let first = model.commit(7);
+    model.send(8, &[("j", Some("1"))]);
+    let second = model.commit(8);
+    model.append(&[("k", Some("new"))]);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    // The record of the first has gone, so its marker gets a time. That of the second
+    // is left, so its marker gets none.
+    assert_eq!(model.markers(), [(first, true, true), (second, true, false)]);
+    model.check();
+    model.compact(FIRST + 1_000).unwrap();
+    assert_eq!(model.markers(), [(first, true, true), (second, true, false)]);
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), [(second, true, false)]);
+    model.check();
+    // The record of the second goes too, and then its marker.
+    model.append(&[("j", Some("2"))]);
+    seal(&mut model, "y");
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), [(second, true, true)]);
+    model.compact(2 * LATER).unwrap();
+    assert_eq!(model.markers(), []);
+    model.check();
+    model.check_against_a_start();
+}
+
+/// The same producer, its next epoch, and two producers whose transactions overlap.
+#[test]
+fn each_marker_is_judged_by_its_own_transaction() {
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("kept"))]);
+    let first = model.commit(7);
+    model.send(7, &[("b", Some("old"))]);
+    let second = model.commit(7);
+    model.next_epoch(7);
+    model.send(7, &[("c", Some("old"))]);
+    let third = model.commit(7);
+    // Overlapping: 8 is aborted and 9 is committed, and 9 keeps a record.
+    model.send(8, &[("d", Some("aborted"))]);
+    model.send(9, &[("e", Some("kept"))]);
+    let aborted = model.abort(8);
+    let committed = model.commit(9);
+    model.append(&[("b", Some("new")), ("c", Some("new"))]);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    assert_eq!(
+        model.markers(),
+        [
+            (first, true, false),
+            (second, true, true),
+            (third, true, true),
+            (aborted, false, true),
+            (committed, true, false)
+        ]
+    );
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), [(first, true, false), (committed, true, false)]);
+    model.check();
+    model.check_against_a_start();
+}
+
+/// A segment that does not fit a copy is taken out of it and read again for the next
+/// one. Its marker must be judged the same the second time.
+#[test]
+fn a_marker_read_again_for_the_next_copy_is_judged_the_same() {
+    let mut model = Model::new();
+    let large = "x".repeat(200);
+    model.send(7, &[("a", Some(&large))]);
+    model.roll();
+    let marker = model.commit(7);
+    model.append(&[("b", Some(&large))]);
+    model.roll();
+    model.append(&[("c", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.bases().len(), 3, "the two were not meant to merge");
+    assert_eq!(model.markers(), [(marker, true, false)]);
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), [(marker, true, false)]);
+    model.check();
+}
+
+/// The map is full part way through a transaction. The marker is left alone, and the
+/// next pass judges it by records an earlier one compacted.
+#[test]
+fn a_pass_that_ends_inside_a_transaction_leaves_its_marker_alone() {
+    let mut model = Model::new();
+    model.send(7, &[("k", Some("1"))]);
+    model.send(7, &[("m", Some("1"))]);
+    let marker = model.commit(7);
+    seal(&mut model, "x");
+    // A map of two slots holds one key.
+    let first = run(&model.log, FIRST, &AtomicBool::new(false), 2).unwrap();
+    assert_eq!(first, Pass::Done { upto: 1 });
+    assert_eq!(model.markers(), [(marker, true, false)]);
+    model.check();
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.markers(), [(marker, true, false)]);
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn a_pass_that_ends_inside_an_aborted_transaction_keeps_it_listed() {
+    let mut model = Model::new();
+    let first = model.send(7, &[("k", Some("aborted"))]);
+    model.append(&[("p", Some("1"))]);
+    let second = model.append(&[("q", Some("1"))]);
+    model.send(7, &[("m", Some("aborted"))]);
+    let marker = model.abort(7);
+    model.send(7, &[("n", Some("committed"))]);
+    model.commit(7);
+    seal(&mut model, "x");
+    let pass = run(&model.log, FIRST, &AtomicBool::new(false), 2).unwrap();
+    assert_eq!(pass, Pass::Done { upto: second });
+    assert_eq!(model.listed(), [first]);
+    assert!(model.read(0).iter().any(|e| e.key.as_deref() == Some("m")));
+    model.check();
+    model.check_against_a_start();
+    model.compact(LATER).unwrap();
+    assert_eq!(model.listed(), Vec::<i64>::new());
+    // Its marker was not before the progress that pass started with.
+    assert!(model.markers().iter().any(|m| m.0 == marker));
+    model.check();
+    model.compact(2 * LATER).unwrap();
+    assert!(!model.markers().iter().any(|m| m.0 == marker));
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn an_abort_marker_goes_only_in_a_pass_that_started_past_it() {
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("aborted"))]);
+    let marker = model.abort(7);
+    seal(&mut model, "x");
+    // The first pass to reach it gives it its time.
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.markers(), [(marker, false, true)]);
+    model.compact(FIRST + 1_000).unwrap();
+    assert_eq!(model.markers(), [(marker, false, true)]);
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), []);
+    model.check();
+}
+
+#[test]
+fn the_aborted_list_is_trimmed_once_the_progress_is_past_a_marker() {
+    let mut model = Model::new();
+    for round in 0..8 {
+        model.send(7, &[("a", Some("aborted"))]);
+        model.abort(7);
+        model.send(7, &[("a", Some("committed"))]);
+        model.commit(7);
+        seal(&mut model, "x");
+        model.compact((round + 1) * LATER).unwrap();
+        assert_eq!(model.listed(), Vec::<i64>::new(), "round {round}");
+        model.check();
     }
+    // One whose marker is in the part not compacted stays listed.
+    let first = model.send(7, &[("a", Some("aborted"))]);
+    model.abort(7);
+    model.compact(10 * LATER).unwrap();
+    assert_eq!(model.listed(), [first]);
+    model.check();
+    model.check_against_a_start();
+}
+
+/// The snapshot a start reads was made when the segment being written was opened, and
+/// lists transactions that compaction has dealt with since.
+#[test]
+fn a_start_drops_what_an_old_snapshot_lists_and_compaction_has_passed() {
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("aborted"))]);
+    model.abort(7);
+    // The same producer commits right after: an entry that outlives its marker hides it.
+    model.send(7, &[("b", Some("committed"))]);
+    model.commit(7);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    model.compact(LATER).unwrap();
+    assert!(model.markers().iter().all(|m| m.1), "the abort marker has gone");
+    model.reopen();
+    assert_eq!(model.values("b", true), [Some("committed".to_string())]);
+    assert_eq!(model.listed(), Vec::<i64>::new());
+    model.check();
+}
+
+/// Make the progress impossible to store while `run` runs, as a full disk would after
+/// the swaps.
+fn without_storing_progress(model: &Model, run: impl FnOnce()) {
+    let blocked = model.dir.path().join("compacted.tmp");
+    std::fs::create_dir(&blocked).unwrap();
+    run();
+    std::fs::remove_dir(&blocked).unwrap();
+}
+
+/// A log compacted once, so that it has a stored progress, with a transaction after
+/// it that is aborted, and then one of the same producer that commits.
+fn aborted_after_the_progress() -> (Model, i64) {
+    let mut model = Model::new();
+    model.append(&[("z", Some("1"))]);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    model.send(7, &[("a", Some("aborted"))]);
+    let marker = model.abort(7);
+    model.send(7, &[("b", Some("committed"))]);
+    model.commit(7);
+    seal(&mut model, "y");
+    (model, marker)
+}
+
+#[test]
+fn an_abort_marker_outlives_passes_that_could_not_store_their_progress() {
+    let (mut model, marker) = aborted_after_the_progress();
+    let progress = model.progress();
+    without_storing_progress(&model, || {
+        assert!(model.compact(FIRST).is_err());
+        assert!(model.compact(LATER).is_err());
+    });
+    assert_eq!(model.progress(), progress);
+    assert!(model.markers().iter().any(|m| m.0 == marker));
+    model.check();
+    model.reopen();
+    assert_eq!(model.values("b", true), [Some("committed".to_string())]);
+    model.check();
+    model.compact(2 * LATER).unwrap();
+    model.compact(4 * LATER).unwrap();
+    assert!(!model.markers().iter().any(|m| m.0 == marker));
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn a_commit_marker_given_its_time_by_a_pass_that_failed_is_still_right() {
+    let mut model = Model::new();
+    // So that there is a stored progress already.
+    model.append(&[("z", Some("1"))]);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    model.send(7, &[("k", Some("old"))]);
+    let first = model.commit(7);
+    model.send(8, &[("j", Some("1"))]);
+    let second = model.commit(8);
+    model.append(&[("k", Some("new"))]);
+    seal(&mut model, "y");
+    without_storing_progress(&model, || assert!(model.compact(FIRST).is_err()));
+    assert_eq!(model.markers(), [(first, true, true), (second, true, false)]);
+    model.check();
+    model.reopen();
+    model.compact(LATER).unwrap();
+    assert_eq!(model.markers(), [(second, true, false)]);
+    model.check();
+    model.check_against_a_start();
+}
+
+/// A log whose pass renamed the progress into place and then failed to sync the folder,
+/// so that the list still holds what the stored progress has passed.
+fn untrimmed() -> (Model, i64) {
+    let (model, marker) = aborted_after_the_progress();
+    // Count the file operations of a pass: its last is the sync of the progress.
+    let operations = {
+        let copy = model.copy();
+        let count = Rc::new(Cell::new(0));
+        let seen = count.clone();
+        fault::watch(move |event| {
+            if matches!(event, Event::Operation(_)) {
+                seen.set(seen.get() + 1);
+            }
+        });
+        copy.compact(LATER).unwrap();
+        fault::unwatch();
+        count.get()
+    };
+    assert!(failing_at(&model, operations, false).unwrap().is_err());
+    assert!(model.progress() > Some(marker));
+    assert!(!model.listed().is_empty());
+    (model, marker)
+}
+
+/// The next pass takes the progress for stored and removes a marker before it, so the
+/// list must say the same first.
+#[test]
+fn a_list_not_trimmed_after_the_progress_is_trimmed_before_the_next_pass() {
+    let (mut model, marker) = untrimmed();
+    // Also while the pass runs, once the marker has gone from the files.
+    let log = model.log.clone();
+    fault::watch(move |event| {
+        if event == Event::Lock {
+            let found = committed(&log.lock().unwrap(), 0);
+            assert!(found.iter().any(|e| e.key.as_deref() == Some("b")), "{found:?}");
+        }
+    });
+    model.compact(2 * LATER).unwrap();
+    fault::unwatch();
+    assert!(!model.markers().iter().any(|m| m.0 == marker));
+    assert_eq!(model.listed(), Vec::<i64>::new());
+    model.check();
+    model.reopen();
+    model.check();
+}
+
+/// A pass that ends at once has trimmed the list too, as a start does.
+#[test]
+fn a_pass_that_is_stopped_at_once_leaves_the_list_as_a_start_does() {
+    let (model, _) = untrimmed();
+    let stop = AtomicBool::new(true);
+    assert_eq!(compact(&model.log, LATER, &stop).unwrap(), Pass::Stopped);
+    assert_eq!(model.listed(), Vec::<i64>::new());
+    model.check_against_a_start();
+    model.check();
+}
+
+/// A fetch plans under the lock and reads without it. Whole passes between the two,
+/// with their trims, must not show it a record of an aborted transaction.
+#[test]
+fn a_fetch_planned_before_passes_shows_no_aborted_record() {
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("aborted"))]);
+    model.abort(7);
+    model.send(7, &[("b", Some("committed"))]);
+    model.commit(7);
+    seal(&mut model, "x");
+    let planned = model.lock().read_plan(0, 1 << 20, true, true).unwrap();
+    model.compact(FIRST).unwrap();
+    model.compact(LATER).unwrap();
+    assert_eq!(model.listed(), Vec::<i64>::new());
+    let read = planned.execute().unwrap();
+    let keys: Vec<_> = shown(&read.records, &read.aborted).into_iter().map(|e| e.key).collect();
+    assert_eq!(keys, [Some("b".to_string())]);
 }
 
 #[test]
@@ -792,6 +1388,12 @@ fn a_log_that_takes_no_writes_or_has_no_topic_is_left_alone() {
 fn due() -> Model {
     let mut model = Model::new();
     let old = Some("a value that the next ones make old");
+    // A transaction whose records are all superseded, and an aborted one: the pass
+    // under test removes both markers.
+    model.send(7, &[("a", old)]);
+    model.commit(7);
+    model.send(8, &[("deleted", old)]);
+    model.abort(8);
     model.append(&[("deleted", old), ("a", old)]);
     model.roll();
     model.append(&[("kept-1", Some("1")), ("a", old)]);
@@ -805,6 +1407,11 @@ fn due() -> Model {
     model.append(&[("large", Some(&large))]);
     model.roll();
     model.append(&[("kept-2", Some("1")), ("a", old)]);
+    // Aborted in what the pass reads for the first time, and one that commits.
+    model.send(8, &[("a", Some("aborted")), ("kept-2", Some("aborted"))]);
+    model.send(7, &[("in-a-transaction", Some("1"))]);
+    model.abort(8);
+    model.commit(7);
     model.roll();
     model.append(&[("kept-3", Some("1")), ("a", Some("newest"))]);
     model.roll();
@@ -819,6 +1426,11 @@ fn due() -> Model {
         .filter(|w| before.iter().filter(|&&b| b >= w[0] && b < w[1]).count() > 1)
         .count();
     assert!(merging >= 2, "{before:?} became {after:?}");
+    let markers = |m: &Model| m.markers().len();
+    assert!(
+        markers(&done) < markers(&model) && !done.listed().iter().any(|f| model.listed().contains(f)),
+        "the pass drops no marker and no entry"
+    );
     model
 }
 
@@ -996,11 +1608,8 @@ fn a_start_that_fails(part: usize) {
                 opened.is_err(),
                 "state {n}: operation {m} of the start failed unnoticed"
             );
-            let mut after = Model {
-                dir,
-                log: model.log.clone(),
-                written: model.written.clone(),
-            };
+            let mut after = model.copy();
+            after.dir = dir;
             after.reopen();
             after.check();
             after.no_swap_left();
@@ -1198,12 +1807,12 @@ fn a_topic_deleted_and_made_again_during_a_pass_is_not_written_into() {
     assert!(deleted > 8, "{deleted}");
 }
 
-#[test]
-fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes() {
+/// The stop is told at each file operation in turn, shared out as the failures are.
+fn a_pass_told_to_stop(part: usize) {
     let template = due();
     let mut stopped = 0;
     let mut after_a_swap = 0;
-    for n in 1.. {
+    for n in (part + 1..).step_by(PARTS) {
         let model = template.copy();
         let stop = Arc::new(AtomicBool::new(false));
         let tell = stop.clone();
@@ -1233,7 +1842,22 @@ fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes() {
             model.check();
         }
     }
-    assert!(stopped > 10 && after_a_swap > 0, "{stopped} {after_a_swap}");
+    assert!(stopped > 3 && after_a_swap > 0, "{stopped} {after_a_swap}");
+}
+
+#[test]
+fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes_1() {
+    a_pass_told_to_stop(0);
+}
+
+#[test]
+fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes_2() {
+    a_pass_told_to_stop(1);
+}
+
+#[test]
+fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes_3() {
+    a_pass_told_to_stop(2);
 }
 
 #[test]
@@ -1314,13 +1938,14 @@ fn a_reader_reads_on_while_files_are_swapped() {
     };
     let log = model.log.clone();
     let written = model.written.clone();
+    let aborted = model.aborted.clone();
     let end = model.end();
     let reads = Rc::new(Cell::new(0));
     let seen = reads.clone();
     fault::watch(move |event| {
         if event == Event::Lock {
             let found = read(&log.lock().unwrap(), 0);
-            check(&written, &found, (0, end), (0, end)).unwrap();
+            check(&written, &aborted, false, &found, (0, end), (0, end)).unwrap();
             seen.set(seen.get() + 1);
         }
     });
@@ -1424,12 +2049,15 @@ fn expire_all(log: &Mutex<PartitionLog>) -> usize {
 
 /// After retention, what is left from the new start is still right.
 fn check_from_the_start(model: &Model) {
-    let (start, end) = {
+    let (start, end, stable) = {
         let log = model.lock();
-        (log.log_start_offset(), log.log_end_offset())
+        (log.log_start_offset(), log.log_end_offset(), log.last_stable_offset())
     };
-    let written: Vec<Entry> = model.written.iter().filter(|e| e.offset >= start).cloned().collect();
-    check(&written, &model.read(start), (start, end), (start, end)).unwrap();
+    let left = || model.written.iter().filter(|e| e.offset >= start).cloned();
+    let (written, bounds): (Vec<Entry>, _) = (left().collect(), (start, end));
+    check(&written, &model.aborted, false, &model.read(start), bounds, bounds).unwrap();
+    let decided: Vec<Entry> = left().filter(|e| e.offset < stable).collect();
+    check(&decided, &model.aborted, true, &model.committed(start), bounds, bounds).unwrap();
 }
 
 #[test]

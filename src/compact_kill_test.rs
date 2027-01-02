@@ -23,7 +23,7 @@ use rdkafka::consumer::{BaseConsumer, Consumer};
 use rdkafka::error::KafkaError;
 use rdkafka::message::Message;
 use rdkafka::{Offset, TopicPartitionList};
-use std::collections::{BTreeMap, HashMap};
+use std::collections::{BTreeMap, HashMap, HashSet};
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -44,8 +44,17 @@ pub(crate) struct Entry {
     pub value: Option<String>,
 }
 
-/// What a compacted log may read, given everything that was written to it.
-pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expected: (i64, i64)) -> Result<(), String> {
+/// What a compacted log may read, given everything that was written to it. `aborted`
+/// holds the offsets of the records of aborted transactions: a `committed` reader sees
+/// none of them, and another may see them until they are compacted away.
+pub(crate) fn check(
+    written: &[Entry],
+    aborted: &HashSet<i64>,
+    committed: bool,
+    read: &[Entry],
+    bounds: (i64, i64),
+    expected: (i64, i64),
+) -> Result<(), String> {
     if bounds != expected {
         return Err(format!("the log runs from {bounds:?}, not {expected:?}"));
     }
@@ -59,13 +68,17 @@ pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expec
         if by_offset.get(&entry.offset) != Some(&entry) {
             return Err(format!("{entry:?} was never written so"));
         }
+        if committed && aborted.contains(&entry.offset) {
+            return Err(format!("an aborted record is shown: {entry:?}"));
+        }
     }
-    let latest: BTreeMap<&str, &Entry> = written
-        .iter()
-        .filter_map(|e| e.key.as_deref().map(|k| (k, e)))
-        .collect();
+    let stays = || written.iter().filter(|e| !aborted.contains(&e.offset));
+    let latest: BTreeMap<&str, &Entry> = stays().filter_map(|e| e.key.as_deref().map(|k| (k, e))).collect();
     for (key, latest) in latest {
-        let found: Vec<&Entry> = read.iter().filter(|e| e.key.as_deref() == Some(key)).collect();
+        let found: Vec<&Entry> = read
+            .iter()
+            .filter(|e| e.key.as_deref() == Some(key) && !aborted.contains(&e.offset))
+            .collect();
         let there = found.iter().any(|e| e.offset == latest.offset);
         if latest.value.is_some() && !there {
             return Err(format!("the latest value of {key} is gone: {latest:?}"));
@@ -74,7 +87,7 @@ pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expec
             return Err(format!("the deleted key {key} has come back: {found:?}"));
         }
     }
-    for entry in written.iter().filter(|e| e.key.is_none()) {
+    for entry in stays().filter(|e| e.key.is_none()) {
         if !read.contains(entry) {
             return Err(format!("a record without a key is gone: {entry:?}"));
         }
@@ -141,7 +154,8 @@ fn the_check_notices_what_is_wrong() {
     ];
     let bounds = (0, 6);
     let read = |offsets: &[usize]| -> Vec<Entry> { offsets.iter().map(|&i| written[i].clone()).collect() };
-    let good = |read: &[Entry]| check(&written, read, bounds, bounds);
+    let none = HashSet::new();
+    let good = |read: &[Entry]| check(&written, &none, true, read, bounds, bounds);
     // Not compacted, compacted, and compacted after the delete's time.
     good(&read(&[0, 1, 2, 3, 4, 5])).unwrap();
     good(&read(&[2, 3, 4, 5])).unwrap();
@@ -166,8 +180,36 @@ fn the_check_notices_what_is_wrong() {
         assert!(good(&bad).is_err(), "{what}");
     }
     let all = read(&[2, 3, 4, 5]);
-    assert!(check(&written, &all, (1, 6), bounds).is_err(), "another start");
-    assert!(check(&written, &all, (0, 5), bounds).is_err(), "another end");
+    assert!(
+        check(&written, &none, true, &all, (1, 6), bounds).is_err(),
+        "another start"
+    );
+    assert!(
+        check(&written, &none, true, &all, (0, 5), bounds).is_err(),
+        "another end"
+    );
+
+    // The same log when the transactions of offsets 3 and 2 were aborted.
+    let aborted = HashSet::from([2, 3]);
+    let committed = |read: &[Entry]| check(&written, &aborted, true, read, bounds, bounds);
+    let uncommitted = |read: &[Entry]| check(&written, &aborted, false, read, bounds, bounds);
+    // Compacted: the record of `a` before the aborted one is its latest.
+    committed(&read(&[0, 4, 5])).unwrap();
+    uncommitted(&read(&[0, 2, 3, 4, 5])).unwrap();
+    uncommitted(&read(&[0, 4, 5])).unwrap();
+    for (what, bad) in [
+        ("an aborted record shown", read(&[0, 3, 4, 5])),
+        ("an aborted record without a key shown", read(&[0, 2, 4, 5])),
+        ("a committed record lost for an aborted one", read(&[4, 5])),
+        ("a committed record missing", read(&[0, 4])),
+        ("an old value back", read(&[0, 1, 5])),
+    ] {
+        assert!(committed(&bad).is_err(), "{what}");
+    }
+    assert!(
+        uncommitted(&read(&[3, 4, 5])).is_err(),
+        "a committed record lost for an aborted one"
+    );
 }
 
 fn config(dir: &Path) -> BrokerConfig {
@@ -362,7 +404,7 @@ impl Load {
         let address = std::fs::read_to_string(self.dir.path().join("address")).unwrap();
         let (read, bounds) = tokio::task::spawn_blocking(move || read(&address)).await.unwrap();
         let end = self.written.last().unwrap().offset + 1;
-        check(&self.written, &read, bounds, (0, end)).unwrap();
+        check(&self.written, &HashSet::new(), true, &read, bounds, (0, end)).unwrap();
         assert!(read.len() < self.written.len(), "nothing was compacted");
         drop(broker);
     }
