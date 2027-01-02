@@ -711,7 +711,7 @@ fn a_partition_counts_as_compacted_from_its_first_swap() {
     let seen = failed.clone();
     let dir = model.dir.path().to_path_buf();
     fault::watch(move |event| {
-        if event == Event::Operation
+        if matches!(event, Event::Operation(_))
             && !seen.get()
             && std::fs::read_dir(&dir)
                 .unwrap()
@@ -1012,6 +1012,30 @@ fn a_copy_as_large_as_its_original_does_not_take_its_index() {
     }
 }
 
+/// A crash may leave a change to the folder that is not on disk yet: the rename of a
+/// copy, or the removal of a list. A start makes it durable before it removes anything
+/// because of it.
+#[test]
+fn a_start_syncs_the_folder_before_it_removes_anything_for_a_swap() {
+    for stage in [Stage::Listed, Stage::Renamed] {
+        for (n, model) in unfinished(&due(), stage) {
+            let dir = copy_of(model.dir.path());
+            let operations = Rc::new(RefCell::new(Vec::new()));
+            let seen = operations.clone();
+            fault::watch(move |event| {
+                if let Event::Operation(kind) = event {
+                    seen.borrow_mut().push(kind);
+                }
+            });
+            PartitionLog::open(dir.path(), config()).unwrap();
+            fault::unwatch();
+            let operations = operations.borrow();
+            let first = operations.iter().find(|&&kind| kind == "sync_dir" || kind == "remove");
+            assert_eq!(first, Some(&"sync_dir"), "{stage:?} {n}: {operations:?}");
+        }
+    }
+}
+
 // What goes on beside a pass.
 
 /// Run a pass and call `at` once, before the `n`-th time a step takes the lock.
@@ -1104,7 +1128,7 @@ fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes() {
         let count = Rc::new(Cell::new(0));
         let seen = count.clone();
         fault::watch(move |event| {
-            if event == Event::Operation {
+            if matches!(event, Event::Operation(_)) {
                 seen.set(seen.get() + 1);
                 if seen.get() == n {
                     tell.store(true, Ordering::SeqCst);
@@ -1128,6 +1152,23 @@ fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes() {
         }
     }
     assert!(stopped > 10 && after_a_swap > 0, "{stopped} {after_a_swap}");
+}
+
+#[test]
+fn a_pass_told_to_stop_before_it_begins_reads_no_batch() {
+    let model = sample();
+    let reads = Rc::new(Cell::new(0));
+    let seen = reads.clone();
+    fault::watch(move |event| {
+        if event == Event::Operation("read") {
+            seen.set(seen.get() + 1);
+        }
+    });
+    let result = compact(&model.log, FIRST, &AtomicBool::new(true)).unwrap();
+    fault::unwatch();
+    assert_eq!(result, Pass::Stopped);
+    // How far earlier passes got, and nothing of the segments.
+    assert_eq!(reads.get(), 1);
 }
 
 #[test]

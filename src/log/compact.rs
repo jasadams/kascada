@@ -255,7 +255,7 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
     if plan.sources.is_empty() {
         return Ok(Pass::Nothing);
     }
-    if holds_transactions(&plan)? {
+    if holds_transactions(&plan, stop)? {
         return Ok(Pass::Transactional);
     }
     let (latest, upto) = map(&plan, stop, slots)?;
@@ -319,11 +319,12 @@ fn batch_at(file: &File, size: u64, position: u64) -> Result<(BatchHeader, Vec<u
 /// (docs/compaction.md, "Transactions"), which are not built. Compacting them as plain
 /// records could show an aborted record to a committed reader, or lose a committed one,
 /// so a partition that holds any is left as it is.
-fn holds_transactions(plan: &Plan) -> Result<bool> {
+fn holds_transactions(plan: &Plan, stop: &AtomicBool) -> Result<bool> {
     let all = plan.sources.iter().map(|s| (&s.file, s.size));
     for (file, size) in all.chain(plan.rest.iter().map(|(file, size)| (file, *size))) {
         let mut position = 0;
         while position < size {
+            check_stop(stop)?;
             let header = header_at(file, size, position)?;
             if header.is_transactional() || header.is_control() {
                 return Ok(true);
@@ -651,6 +652,14 @@ fn undo(log: &mut PartitionLog) -> Result<()> {
 pub(super) fn recover(dir: &Path) -> Result<()> {
     let names = files::names(dir)?;
     let base_of = |name: &str, extension: &str| name.strip_suffix(extension)?.parse::<i64>().ok();
+    // The crash may have left the rename of a copy, or the removal of a list, not yet
+    // on disk. Nothing is removed on the strength of it before it is.
+    if names
+        .iter()
+        .any(|n| base_of(n, ".replaces").is_some() || base_of(n, ".cleaned").is_some())
+    {
+        files::sync_dir(dir)?;
+    }
     for base in names.iter().filter_map(|n| base_of(n, ".replaces")) {
         let list = list_path(dir, base);
         // Without the copy, the rename happened.

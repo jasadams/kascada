@@ -7,15 +7,15 @@ use std::io;
 use std::os::unix::fs::FileExt;
 use std::path::Path;
 
-fn operation() -> io::Result<()> {
+fn operation(_kind: &'static str) -> io::Result<()> {
     #[cfg(test)]
-    fault::check()?;
+    fault::check(_kind)?;
     Ok(())
 }
 
 /// Create an empty file, or empty the one there, to write and read.
 pub fn create(path: &Path) -> io::Result<File> {
-    operation()?;
+    operation("create")?;
     OpenOptions::new()
         .create(true)
         .truncate(true)
@@ -25,23 +25,23 @@ pub fn create(path: &Path) -> io::Result<File> {
 }
 
 pub fn write_at(file: &File, data: &[u8], position: u64) -> io::Result<()> {
-    operation()?;
+    operation("write")?;
     file.write_all_at(data, position)
 }
 
 pub fn set_len(file: &File, len: u64) -> io::Result<()> {
-    operation()?;
+    operation("set_len")?;
     file.set_len(len)
 }
 
 pub fn read_at(file: &File, data: &mut [u8], position: u64) -> io::Result<()> {
-    operation()?;
+    operation("read")?;
     file.read_exact_at(data, position)
 }
 
 /// The whole of a file, or `None` when there is none.
 pub fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
-    operation()?;
+    operation("read")?;
     match fs::read(path) {
         Ok(data) => Ok(Some(data)),
         Err(e) if e.kind() == io::ErrorKind::NotFound => Ok(None),
@@ -50,18 +50,18 @@ pub fn read(path: &Path) -> io::Result<Option<Vec<u8>>> {
 }
 
 pub fn sync(file: &File) -> io::Result<()> {
-    operation()?;
+    operation("sync")?;
     file.sync_all()
 }
 
 pub fn rename(from: &Path, to: &Path) -> io::Result<()> {
-    operation()?;
+    operation("rename")?;
     fs::rename(from, to)
 }
 
 /// Remove a file. One that is gone already is no error.
 pub fn remove(path: &Path) -> io::Result<()> {
-    operation()?;
+    operation("remove")?;
     match fs::remove_file(path) {
         Err(e) if e.kind() != io::ErrorKind::NotFound => Err(e),
         _ => Ok(()),
@@ -70,7 +70,7 @@ pub fn remove(path: &Path) -> io::Result<()> {
 
 /// The names of the files in a directory.
 pub fn names(dir: &Path) -> io::Result<Vec<String>> {
-    operation()?;
+    operation("list")?;
     let mut names = Vec::new();
     for entry in fs::read_dir(dir)? {
         if let Ok(name) = entry?.file_name().into_string() {
@@ -81,7 +81,7 @@ pub fn names(dir: &Path) -> io::Result<Vec<String>> {
 }
 
 pub fn sync_dir(dir: &Path) -> io::Result<()> {
-    operation()?;
+    operation("sync_dir")?;
     File::open(dir)?.sync_all()
 }
 
@@ -93,8 +93,8 @@ pub(crate) mod fault {
     /// What a test is told of.
     #[derive(Debug, Clone, Copy, PartialEq, Eq)]
     pub(crate) enum Event {
-        /// A file operation is about to be made.
-        Operation,
+        /// A file operation of this kind is about to be made.
+        Operation(&'static str),
         /// A step of compaction is about to take the partition's lock.
         Lock,
     }
@@ -139,8 +139,8 @@ pub(crate) mod fault {
         WATCHER.set(Some(watcher));
     }
 
-    pub(super) fn check() -> io::Result<()> {
-        tell(Event::Operation);
+    pub(super) fn check(kind: &'static str) -> io::Result<()> {
+        tell(Event::Operation(kind));
         match PLAN.get() {
             None => Ok(()),
             Some((0, persistent)) => {
