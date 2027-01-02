@@ -441,6 +441,12 @@ async fn killed_again_while_the_copy_is_removed() {
     killed_at(&["CompactCopied:3", "RecoverCopyRemoved:1"]).await;
 }
 
+/// With the list still there, the copy goes only after it.
+#[tokio::test]
+async fn killed_while_the_copy_of_a_listed_swap_is_removed() {
+    killed_at(&["CompactListed:3", "RecoverCopyRemoved:1"]).await;
+}
+
 #[tokio::test]
 async fn killed_again_while_an_unfinished_swap_is_undone() {
     killed_at(&["CompactListed:3", "RecoverListRemoved:1"]).await;

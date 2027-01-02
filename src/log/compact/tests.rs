@@ -495,6 +495,29 @@ fn a_batch_with_more_keys_than_the_map_holds_stops_compaction_until_a_restart() 
     model.check();
 }
 
+/// The batches of the log from `offset` on, as they are in the files.
+fn batches_from(model: &Model, offset: i64) -> Vec<u8> {
+    let log = model.lock();
+    let read = log.read_plan(offset, 1 << 20, true, false).unwrap();
+    read.execute().unwrap().records.to_vec()
+}
+
+#[test]
+fn what_follows_the_end_of_a_pass_is_copied_as_it_is() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("1")), ("b", Some("1"))]);
+    model.append(&[("c", None), ("d", Some("1"))]);
+    model.append(&[("a", Some("2")), ("c", None)]);
+    model.roll();
+    model.append(&[("e", Some("1"))]);
+    let after = batches_from(&model, 2);
+    // Room for the keys of the first batch only.
+    let pass = run(&model.log, FIRST, &AtomicBool::new(false), 3).unwrap();
+    assert_eq!(pass, Pass::Done { upto: 2 });
+    assert_eq!(batches_from(&model, 2), after);
+    model.check();
+}
+
 /// Change the checksum of the first batch of the segment at `base`: the records still
 /// read as they were, and the batch is damaged.
 fn damage(model: &Model, base: i64) {
