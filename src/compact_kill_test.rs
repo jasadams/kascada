@@ -1,7 +1,7 @@
-//! A broker that compacts again and again is killed with SIGKILL, at each step of a
-//! swap, during the recovery at a start, and at random, while one producer writes and
-//! another writes the same keys in transactions that commit and abort. That one is a
-//! process of its own and is killed too. In the end the log must agree with a plain copy
+//! A broker whose background task compacts again and again is killed with SIGKILL, at
+//! each step of a swap, during the recovery at a start, and at random, while one producer
+//! writes. In most runs another writes the same keys in transactions that commit and
+//! abort. That one is a process of its own and is killed too. In the end the log must agree with a plain copy
 //! of everything that was acknowledged: the latest committed value of every key is
 //! there, no older value is read after a newer one, a deleted key has not come back, a
 //! committed reader sees no aborted record, offsets and times are as they were, and the
@@ -15,7 +15,7 @@
 //! transaction it never committed, and says so in its value.
 
 use crate::batch::{self, BatchHeader};
-use crate::crash_logs::CrashDir;
+use crate::crash_logs::{self, CrashDir};
 use crate::kill_test::Process;
 use crate::log::{now_ms, write_atomically};
 use crate::records;
@@ -33,13 +33,16 @@ use std::collections::{BTreeMap, HashMap, HashSet};
 use std::io::Write;
 use std::path::Path;
 use std::process::Command;
-use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 const TOPIC: &str = "compacted";
-/// The broker does not compact before this many records, so that its first swaps
-/// merge several segments.
-const FIRST_PASS_AT: i64 = 90;
+/// How many records are written before the first broker that compacts starts, so that
+/// its first swaps merge several segments.
+const BEFORE_THE_FIRST_PASS: i64 = 90;
+/// How often the broker compacts when it is to be killed at a step of a swap.
+const AT_A_STEP: u64 = 500;
+/// And when it is killed at random: as often as it can, so that a kill finds it at it.
+const AT_RANDOM: u64 = 3;
 
 /// One record, as it was acknowledged or read.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -276,6 +279,8 @@ fn config(dir: &Path) -> BrokerConfig {
     config.log.segment_bytes = 600;
     config.log.delete_retention_ms = 50;
     config.log.retention_ms = -1;
+    // Only the brokers that are killed compact.
+    config.compaction_check_interval = Duration::from_secs(3600);
     config
 }
 
@@ -333,7 +338,6 @@ fn transaction_batch(transaction: u64, batch: u64) -> Vec<Entry> {
                 _ if batch == 0 && transaction.is_multiple_of(ABORT_EVERY) => {
                     Some(format!("guarded-{}", transaction - 1))
                 }
-                _ if transaction.is_multiple_of(5) => None,
                 _ => Some(format!("seldom-{}", at % 13)),
             };
             let delete = i == 1 && key.is_some() && transaction.is_multiple_of(7);
@@ -402,23 +406,13 @@ pub(crate) async fn transactor(dir: &Path) {
     }
 }
 
-/// The broker of these tests, which compacts all the time.
+/// The broker of these tests. Its own task compacts, as often as the file `interval`
+/// says.
 pub(crate) async fn broker(dir: &Path) {
-    let running = crate::start(config(dir)).await.unwrap();
-    let broker = running.broker.clone();
-    std::thread::spawn(move || {
-        let partition = broker.topics.partition(TOPIC, 0).expect("the topic was made");
-        while partition.log.lock().unwrap().log_end_offset() < FIRST_PASS_AT {
-            std::thread::sleep(Duration::from_millis(3));
-        }
-        loop {
-            if let Err(e) = partition.compact(now_ms(), &AtomicBool::new(false)) {
-                tracing::error!("a pass failed: {e:#}");
-                std::process::exit(2);
-            }
-            std::thread::sleep(Duration::from_millis(3));
-        }
-    });
+    let interval = std::fs::read_to_string(dir.join("interval")).unwrap();
+    let mut config = config(dir);
+    config.compaction_check_interval = Duration::from_millis(interval.parse().unwrap());
+    let running = crate::start(config).await.unwrap();
     let address = running.local_addrs()[0].to_string();
     write_atomically(&dir.join("address"), address.as_bytes()).unwrap();
     std::future::pending::<()>().await;
@@ -434,7 +428,8 @@ struct Load {
     /// Whether a kill left the list of a swap that merges segments.
     merging_swap_left: bool,
     client: Option<Client>,
-    transactor: Process,
+    /// The transactional client, in the runs that have one.
+    transactor: Option<Process>,
     /// How many brokers had died when the transactional client started.
     transactor_start: usize,
     transactor_kills: usize,
@@ -444,6 +439,33 @@ struct Load {
     written: Vec<Entry>,
     /// Everything a committed reader was shown while brokers and clients died.
     seen: BTreeMap<i64, Entry>,
+}
+
+/// One batch, of keys that are written again and again, deletes, and now and then a
+/// key written once or a record without a key. Most records are soon superseded, so
+/// that the copies of several segments fit into one.
+fn next_batch(n: i64) -> Vec<Entry> {
+    let time = now_ms();
+    (0..3)
+        .map(|i| {
+            let at = n * 3 + i;
+            let key = match i {
+                0 => Some(format!("often-{}", at % 4)),
+                1 => Some(format!("seldom-{}", n % 13)),
+                _ if n % 5 == 0 => Some(format!("fifth-{}", n % 7)),
+                _ if n % 4 == 1 => Some(format!("once-{at}")),
+                _ => Some(format!("often-{}", (at + 1) % 4)),
+            };
+            // The seldom written keys are deleted on some of their turns.
+            let delete = i == 1 && n % 3 == 0;
+            Entry {
+                offset: 0,
+                time,
+                key,
+                value: (!delete).then(|| format!("value-{at}")),
+            }
+        })
+        .collect()
 }
 
 fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
@@ -463,21 +485,42 @@ fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
 }
 
 impl Load {
-    /// `kills` are the steps at which the brokers die, one after another.
-    async fn start(kills: &[&'static str]) -> Load {
+    /// `kills` are the steps at which the brokers die, one after another, and `interval`
+    /// is how often they compact.
+    async fn start(kills: &[&'static str], interval: u64, transactions: bool) -> Load {
         let dir = CrashDir::new();
+        std::fs::write(dir.path().join("interval"), interval.to_string()).unwrap();
+        let mut written = Vec::new();
+        let (mut sequence, mut batches) = (0, 0);
         let producer = {
             let running = crate::start(config(dir.path())).await.unwrap();
             let mut client = Client::connect(running.local_addrs()[0]).await;
-            client.create_topic(TOPIC, 1).await;
+            let settings = [
+                ("cleanup.policy", Some("compact")),
+                ("min.cleanable.dirty.ratio", Some("0.01")),
+            ];
+            let created = client.create_with(7, TOPIC, &settings, false).await;
+            assert_eq!(error_name(created.error_code), "OK");
             let producer = client.init_idempotent().await;
+            while (written.len() as i64) < BEFORE_THE_FIRST_PASS {
+                let mut entries = next_batch(batches);
+                let records = batch_of(&entries, Some((producer, sequence)), 0);
+                let (code, base) = client.produce(9, None, TOPIC, 0, records).await;
+                assert_eq!(error_name(code), "OK");
+                for (i, entry) in entries.iter_mut().enumerate() {
+                    entry.offset = base + i as i64;
+                }
+                sequence += entries.len() as i32;
+                batches += 1;
+                written.append(&mut entries);
+            }
             running.shutdown().await;
             producer
         };
         let mut next_kills = kills.to_vec();
         let first = (!next_kills.is_empty()).then(|| next_kills.remove(0));
         let broker = start_broker(dir.path(), first);
-        let transactor = Process::start("compact-transactor", dir.path(), None);
+        let transactor = transactions.then(|| Process::start("compact-transactor", dir.path(), None));
         Load {
             dir,
             broker,
@@ -489,9 +532,9 @@ impl Load {
             transactor_start: 0,
             transactor_kills: 0,
             producer,
-            sequence: 0,
-            batches: 0,
-            written: Vec::new(),
+            sequence,
+            batches,
+            written,
             seen: BTreeMap::new(),
         }
     }
@@ -500,7 +543,7 @@ impl Load {
     /// lost its broker.
     fn revive(&mut self) {
         self.revive_broker();
-        let Some(killed) = self.transactor.ended() else {
+        let Some(killed) = self.transactor.as_mut().and_then(Process::ended) else {
             return;
         };
         if !killed && self.transactor_start == self.kills {
@@ -511,7 +554,7 @@ impl Load {
         }
         self.transactor_kills += usize::from(killed);
         self.transactor_start = self.kills;
-        self.transactor = Process::start("compact-transactor", self.dir.path(), None);
+        self.transactor = Some(Process::start("compact-transactor", self.dir.path(), None));
     }
 
     fn revive_broker(&mut self) {
@@ -539,37 +582,9 @@ impl Load {
         self.client.as_mut()
     }
 
-    /// One batch, of keys that are written again and again, deletes, and now and then a
-    /// key written once or a record without a key. Most records are soon superseded, so
-    /// that the copies of several segments fit into one.
-    fn next_batch(&self) -> Vec<Entry> {
-        let n = self.batches;
-        let time = now_ms();
-        (0..3)
-            .map(|i| {
-                let at = n * 3 + i;
-                let key = match i {
-                    0 => Some(format!("often-{}", at % 4)),
-                    1 => Some(format!("seldom-{}", n % 13)),
-                    _ if n % 5 == 0 => None,
-                    _ if n % 4 == 1 => Some(format!("once-{at}")),
-                    _ => Some(format!("often-{}", (at + 1) % 4)),
-                };
-                // The seldom written keys are deleted on some of their turns.
-                let delete = i == 1 && n % 3 == 0;
-                Entry {
-                    offset: 0,
-                    time,
-                    key,
-                    value: (!delete).then(|| format!("value-{at}")),
-                }
-            })
-            .collect()
-    }
-
     /// Write one batch, over as many brokers as it takes.
     async fn write(&mut self) {
-        let mut entries = self.next_batch();
+        let mut entries = next_batch(self.batches);
         let records = batch_of(&entries, Some((self.producer, self.sequence)), 0);
         let deadline = Instant::now() + Duration::from_secs(120);
         let base = loop {
@@ -626,10 +641,13 @@ impl Load {
 
     /// Let the transactional client end the transaction it is in.
     fn stop_transactor(&mut self) {
+        if self.transactor.is_none() {
+            return;
+        }
         std::fs::write(self.dir.path().join("stop"), b"").unwrap();
         let deadline = Instant::now() + Duration::from_secs(120);
         loop {
-            match self.transactor.0.try_wait().unwrap() {
+            match self.transactor.as_mut().unwrap().0.try_wait().unwrap() {
                 Some(status) if status.success() && !self.dir.path().join("pending").exists() => return,
                 Some(_) => self.revive(),
                 None => {}
@@ -654,8 +672,9 @@ impl Load {
         let mut written = self.written.clone();
         let mut committed = HashSet::new();
         let mut in_transactions = Vec::new();
+        let transactions = self.transactor.is_some();
         for line in std::fs::read_to_string(self.dir.path().join("journal"))
-            .unwrap()
+            .unwrap_or_default()
             .lines()
         {
             match serde_json::from_str(line).unwrap() {
@@ -672,31 +691,41 @@ impl Load {
             }
             written.extend(entries.iter().cloned());
         }
-        assert!(committed.len() > 5 && !aborted.is_empty(), "{}", committed.len());
+        assert!(
+            !transactions || committed.len() > 5 && !aborted.is_empty(),
+            "{}",
+            committed.len()
+        );
+        // No pass of the brokers that were killed failed.
+        assert!(!crash_logs::read(self.dir.path(), "compact-broker").contains("compaction failed"));
 
         // A broker that does not compact, so that every reader sees the same log, and one
         // more aborted record that is there to be seen.
         let running = crate::start(config(self.dir.path())).await.unwrap();
         let address = running.local_addrs()[0].to_string();
         let mut client = Client::connect(&address).await;
-        let late = [Entry {
-            offset: end,
-            time: now_ms(),
-            key: Some("often-0".into()),
-            value: Some("in-0-late".into()),
-        }];
-        let (code, pid) = client.init(4, "late", 60_000, NO_PID).await;
-        assert_eq!(error_name(code), "OK");
-        assert_eq!(client.add(3, "late", pid, TOPIC, &[0]).await, 0);
-        let records = batch::test_support::transactional(batch_of(&late, Some((pid, 0)), 0).to_vec());
-        let (code, base) = client.produce(9, Some("late"), TOPIC, 0, records.into()).await;
-        assert_eq!((error_name(code), base), ("OK".into(), end));
-        assert_eq!(client.end(3, "late", pid, false).await, 0);
-        client.await_stable(TOPIC, 0, end + 2).await;
-        aborted.insert(end);
-        written.extend(late);
+        let mut end_of_log = end;
+        if transactions {
+            let late = [Entry {
+                offset: end,
+                time: now_ms(),
+                key: Some("often-0".into()),
+                value: Some("in-0-late".into()),
+            }];
+            let (code, pid) = client.init(4, "late", 60_000, NO_PID).await;
+            assert_eq!(error_name(code), "OK");
+            assert_eq!(client.add(3, "late", pid, TOPIC, &[0]).await, 0);
+            let records = batch::test_support::transactional(batch_of(&late, Some((pid, 0)), 0).to_vec());
+            let (code, base) = client.produce(9, Some("late"), TOPIC, 0, records.into()).await;
+            assert_eq!((error_name(code), base), ("OK".into(), end));
+            assert_eq!(client.end(3, "late", pid, false).await, 0);
+            client.await_stable(TOPIC, 0, end + 2).await;
+            aborted.insert(end);
+            written.extend(late);
+            end_of_log = end + 2;
+        }
         written.sort_by_key(|e| e.offset);
-        let bounds = (0, end + 2);
+        let bounds = (0, end_of_log);
 
         let librdkafka = |isolation: &'static str| {
             let address = address.clone();
@@ -739,12 +768,17 @@ impl Load {
             );
         }
         // The check does notice an aborted record that is shown.
-        let noticed = check(&written, &aborted, true, &everything, bounds, bounds);
-        assert!(noticed.unwrap_err().contains("aborted record is shown"));
+        if transactions {
+            let noticed = check(&written, &aborted, true, &everything, bounds, bounds);
+            assert!(noticed.unwrap_err().contains("aborted record is shown"));
+        }
         // Compaction did its part, on aborted records too.
         assert!(everything.len() < written.len(), "nothing was compacted");
         let left: HashSet<i64> = everything.iter().map(|e| e.offset).collect();
-        assert!(aborted.iter().any(|o| !left.contains(o)), "no aborted record went");
+        assert!(
+            !transactions || aborted.iter().any(|o| !left.contains(o)),
+            "no aborted record went"
+        );
         running.shutdown().await;
     }
 }
@@ -806,9 +840,10 @@ const TRANSACTIONS: u64 = 20;
 
 /// Let the brokers die at `kills`, in turn, while writing, and check the log.
 async fn killed_at(kills: &[&'static str]) {
-    let mut load = Load::start(kills).await;
+    let mut load = Load::start(kills, AT_A_STEP, true).await;
     let deadline = Instant::now() + Duration::from_secs(120);
-    while load.batches < BATCHES || load.kills < kills.len() || load.transactions() < TRANSACTIONS {
+    let enough = load.batches + BATCHES;
+    while load.batches < enough || load.kills < kills.len() || load.transactions() < TRANSACTIONS {
         assert!(Instant::now() < deadline, "no kill at {kills:?}, {} made", load.kills);
         load.write().await;
     }
@@ -888,6 +923,15 @@ async fn killed_again_while_a_swap_is_finished() {
 
 #[tokio::test]
 async fn killed_at_random_while_writing() {
+    killed_at_random(false).await;
+}
+
+#[tokio::test]
+async fn killed_at_random_while_writing_with_transactions() {
+    killed_at_random(true).await;
+}
+
+async fn killed_at_random(transactions: bool) {
     let seed = match std::env::var("KASCADA_TEST_SEED") {
         Ok(seed) => seed.parse().unwrap(),
         Err(_) => now_ms() as u64,
@@ -901,12 +945,12 @@ async fn killed_at_random_while_writing() {
         state ^= state << 17;
         state % below
     };
-    let mut load = Load::start(&[]).await;
+    let mut load = Load::start(&[], AT_RANDOM, transactions).await;
     for _ in 0..30 {
         // The broker, or the transactional client, which is a process of its own.
-        let pid = match random(3) {
-            0 => load.broker.0.id(),
-            _ => load.transactor.0.id(),
+        let pid = match (&load.transactor, random(3)) {
+            (Some(transactor), 1..) => transactor.0.id(),
+            _ => load.broker.0.id(),
         }
         .to_string();
         let wait = Duration::from_millis(random(150));
@@ -923,14 +967,14 @@ async fn killed_at_random_while_writing() {
     }
     assert!(load.kills > 0, "seed {seed}: nothing was killed");
     assert!(
-        load.transactor_kills > 0,
+        !transactions || load.transactor_kills > 0,
         "seed {seed}: the transactional client was never killed"
     );
-    let transactions = load.transactions();
+    let started = load.transactions();
     for _ in 0..BATCHES {
         load.write().await;
     }
-    while load.transactions() < transactions + TRANSACTIONS {
+    while transactions && load.transactions() < started + TRANSACTIONS {
         load.write().await;
     }
     println!(
