@@ -33,6 +33,7 @@ Point any Kafka client at `localhost:9092`. The image's health check is
 | Offsets | Earliest, latest and timestamp lookups |
 | Log directories | DescribeLogDirs: partition sizes, and a storage error while writes are failing |
 | Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
+| Transactions | Transactional producers (`transactional.id`): commit and abort across partitions, fencing and timeouts. See [Transactions](#transactions) |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
 | Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
 
@@ -40,7 +41,10 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 
 **Not supported yet.** Each fails clearly instead of pretending:
 
-- Transactions: transactional producers are refused.
+- Consumer offsets inside a transaction (`sendOffsetsToTransaction`): the client's call fails.
+- Kafka's second transaction protocol (KIP-890), and the requests that list and describe
+  transactions.
+- Kafka Streams cannot run: it needs compacted topics.
 - Compaction: `cleanup.policy=compact` is refused.
 - Replication and multiple brokers.
 - TLS and SASL.
@@ -52,6 +56,8 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 
 - With `--fsync true` (the default), every produce and offset commit is written
   and fsynced before it is acknowledged.
+- Changes to transactions and commit or abort markers are fsynced before they are
+  acknowledged, whatever `--fsync` says.
 - On restart, a torn write at the end of a log is cut off.
 - Deleting a topic removes its committed offsets. An offset belongs to the topic it
   was committed for, by topic ID, so a topic created again with the same name starts
@@ -61,6 +67,32 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 - If DeleteTopics cannot delete a topic, it answers `KAFKA_STORAGE_ERROR` for it.
 - Consumer group membership lives in memory. After a restart, consumers rejoin
   automatically, and their committed offsets are kept.
+
+## Transactions
+
+An unchanged Kafka client uses transactions as on Apache Kafka. Readers with
+`isolation.level=read_committed` (librdkafka's default) see every record of a committed
+transaction and none of an aborted or open one, also after the client or the broker stops
+part way. Kascada has Kafka's first transaction protocol, and a commit is answered once
+the transaction can be read.
+
+| Setting | Environment variable | Default | Kafka's name |
+| --- | --- | --- | --- |
+| `--transaction-max-timeout-ms` | `KASCADA_TRANSACTION_MAX_TIMEOUT_MS` | 15 minutes | `transaction.max.timeout.ms` |
+| `--transactional-id-expiration-ms` | `KASCADA_TRANSACTIONAL_ID_EXPIRATION_MS` | 7 days | `transactional.id.expiration.ms` |
+
+- **Choose a transaction timeout that outlasts an outage.** The broker aborts a transaction
+  open for longer than its producer's `transaction.timeout.ms`, and time keeps counting
+  while the broker is down. A job that saves its work with a checkpoint needs a timeout
+  longer than its longest checkpoint plus the longest outage it must survive.
+- **Flink's default transaction timeout is 1 hour**, above the 15-minute maximum, so it is
+  refused. Set `transaction.timeout.ms` in the job, or raise the maximum.
+- A transactional ID unused for the expiry time, with nothing open, is forgotten. A job
+  that commits a saved transaction after that can no longer learn whether it was committed.
+- **Going back to 0.1.1 after using transactions is not supported**: it would show
+  uncommitted and aborted data to committed readers.
+- The broker refuses to start if a partition holds an open transaction that
+  `transactions.journal` does not know, because the file was removed or damaged.
 
 ## Health check
 
@@ -79,6 +111,7 @@ It covers everything the broker writes for clients:
 | --- | --- | --- |
 | `<topic>-<partition>` | Producing to that partition. It refuses all writes until a restart. | Restart |
 | `offsets.journal` | Committing offsets. All commits are refused until a restart. | Restart |
+| `transactions.journal` | Storing a change to a transaction. All transaction requests are refused until a restart. | Restart |
 | `topics.json` | Creating or deleting a topic | Restart, or the next one that succeeds |
 | `next-producer-id` | Starting an idempotent producer | Restart, or the next one that succeeds |
 
@@ -102,6 +135,8 @@ src/
   topics.rs      topic registry (topics.json) and topic settings
   groups.rs      consumer group state machine
   offsets.rs     committed offsets journal
+  transactions.rs  transaction coordinator
+  journal.rs     the journal file that offsets and transactions are stored in
 ```
 
 On disk, under `--data-dir`:
@@ -113,6 +148,7 @@ On disk, under `--data-dir`:
 | `<topic>-<partition>/<offset>.producers` | Producer state snapshot, written when a segment is sealed. |
 | `topics.json` | The list of topics. |
 | `offsets.journal` | Committed offsets. |
+| `transactions.journal` | Each transactional ID: its producer, and the state of its transaction. |
 | `broker.json` | Cluster ID. |
 | `next-producer-id` | The next producer ID to hand out. |
 
@@ -126,7 +162,7 @@ The architecture leaves room to grow into:
 
 - **Multiple brokers.** Partition ownership is already explicit.
 - **Higher write throughput.** Group commit of fsyncs, and per-core partition ownership.
-- **Transactions and compaction.**
+- **Compaction.**
 
 ## Development
 
@@ -135,6 +171,9 @@ cargo test                     # unit tests and librdkafka client tests
 cargo clippy --all-targets
 cargo run --example groups -- localhost:9092   # list consumer groups
 cargo run --example ends -- localhost:9092     # list partition offsets
+cargo run --release --example measure -- OLD_BINARY NEW_BINARY  # compare two builds' speed
+ci/wire-tests-on-kafka.sh      # the transaction wire tests against Apache Kafka (needs Java)
+ci/java-client-test.sh         # the Java client's transactions against Kascada (needs Java)
 ```
 
 The client tests build librdkafka (a C library, used only by the tests) from source the

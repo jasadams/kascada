@@ -476,8 +476,8 @@ async fn timestamp_lookups_work_inside_every_compression_codec() {
     broker.shutdown().await;
 }
 
-/// Clients cannot start a transaction yet, so the transactions are written through
-/// the broker's own types. The reader is an unchanged librdkafka consumer.
+/// The transactions are written through the broker's own types, so that an open one
+/// can be left in the middle of the others.
 #[tokio::test(flavor = "multi_thread")]
 async fn a_committed_reader_skips_aborted_and_open_transactions() {
     let dir = tempfile::tempdir().unwrap();
@@ -564,5 +564,94 @@ async fn a_committed_reader_skips_aborted_and_open_transactions() {
         }
         assert_eq!(got, expected, "{isolation}");
     }
+    broker.shutdown().await;
+}
+
+/// Every record of partitions 0 and 1 as a reader at this isolation level sees them.
+fn read_to_end(addr: &str, topic: &str, isolation: &str) -> Vec<String> {
+    let c: BaseConsumer = consumer(
+        addr,
+        isolation,
+        &[("isolation.level", isolation), ("enable.partition.eof", "true")],
+    );
+    let mut tpl = TopicPartitionList::new();
+    for p in 0..2 {
+        tpl.add_partition_offset(topic, p, Offset::Beginning).unwrap();
+    }
+    c.assign(&tpl).unwrap();
+    let mut got = Vec::new();
+    let mut ended = HashSet::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(20);
+    while ended.len() < 2 {
+        assert!(std::time::Instant::now() < deadline, "no end of partition: {got:?}");
+        match c.poll(Duration::from_millis(200)) {
+            Some(Ok(m)) => got.push(String::from_utf8(m.payload().unwrap().to_vec()).unwrap()),
+            Some(Err(KafkaError::PartitionEOF(p))) => {
+                ended.insert(p);
+            }
+            Some(Err(e)) => panic!("{e}"),
+            None => {}
+        }
+    }
+    got.sort();
+    got
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transactional_producer_commits_and_aborts() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    create_topic(&addr, "t", 2, &[]).await;
+    let p = producer(&addr, &[("transactional.id", "librdkafka")]);
+    let timeout = Duration::from_secs(20);
+    p.init_transactions(timeout).unwrap();
+    let write = async |prefix: &str| {
+        for partition in 0..2 {
+            let value = format!("{prefix}-{partition}");
+            send(&p, "t", Some(partition), "k", &value, 1_700_000_000_000).await;
+        }
+    };
+    for (prefix, commit) in [("first", true), ("dropped", false), ("second", true)] {
+        p.begin_transaction().unwrap();
+        write(prefix).await;
+        if commit {
+            p.commit_transaction(timeout).unwrap();
+        } else {
+            p.abort_transaction(timeout).unwrap();
+        }
+    }
+    p.begin_transaction().unwrap();
+    write("open").await;
+
+    let committed = ["first-0", "first-1", "second-0", "second-1"];
+    assert_eq!(read_to_end(&addr, "t", "read_committed"), committed);
+    let all = [
+        "dropped-0",
+        "dropped-1",
+        "first-0",
+        "first-1",
+        "open-0",
+        "open-1",
+        "second-0",
+        "second-1",
+    ];
+    assert_eq!(read_to_end(&addr, "t", "read_uncommitted"), all);
+
+    // Consumer offsets inside a transaction are not offered, and the client says so.
+    let reader: BaseConsumer = consumer(&addr, "in-a-transaction", &[]);
+    reader.subscribe(&["t"]).unwrap();
+    let mut offsets = TopicPartitionList::new();
+    offsets.add_partition_offset("t", 0, Offset::Offset(1)).unwrap();
+    let group = loop {
+        reader.poll(Duration::from_millis(100));
+        if let Some(group) = reader.group_metadata() {
+            break group;
+        }
+    };
+    let refused = p.send_offsets_to_transaction(&offsets, &group, timeout).unwrap_err();
+    let KafkaError::Transaction(e) = &refused else {
+        panic!("{refused}");
+    };
+    assert!(e.to_string().contains("AddOffsetsToTxn"), "{e}");
     broker.shutdown().await;
 }

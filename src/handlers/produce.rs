@@ -9,7 +9,12 @@ use kafka_protocol::messages::{ProduceRequest, ProduceResponse};
 
 pub async fn produce(conn: &Connection, req: ProduceRequest) -> Result<ProduceResponse> {
     let mut response = ProduceResponse::default();
-    let transactional = req.transactional_id.is_some();
+    // Kafka refuses the whole request.
+    let missing_id = req.transactional_id.is_none()
+        && req.topic_data.iter().flat_map(|t| &t.partition_data).any(|p| {
+            let header = p.records.as_deref().map(batch::parse_header);
+            header.is_some_and(|h| h.is_ok_and(|h| h.is_transactional()))
+        });
     let bad_acks = !matches!(req.acks, -1..=1);
     for topic in req.topic_data {
         let name = topic.name.0.to_string();
@@ -23,8 +28,8 @@ pub async fn produce(conn: &Connection, req: ProduceRequest) -> Result<ProduceRe
             r.log_start_offset = -1;
             let result = if bad_acks {
                 Err((ResponseError::InvalidRequiredAcks, None))
-            } else if transactional {
-                Err((ResponseError::InvalidRecord, Some("transactions are not supported")))
+            } else if missing_id {
+                Err((ResponseError::TransactionalIdAuthorizationFailed, None))
             } else {
                 append(conn, &name, p.index, p.records.unwrap_or_default()).await?
             };
@@ -58,10 +63,11 @@ async fn append(conn: &Connection, topic: &str, partition: i32, records: bytes::
             return Ok(Err((ResponseError::CorruptMessage, None)));
         }
     };
-    if batches.iter().any(|(h, _)| h.is_transactional() || h.is_control()) {
+    // Markers are the broker's alone to write.
+    if batches.iter().any(|(h, _)| h.is_control()) {
         return Ok(Err((
             ResponseError::InvalidRecord,
-            Some("transactions are not supported"),
+            Some("control batches are written by the broker"),
         )));
     }
     let result = tokio::task::spawn_blocking(move || {

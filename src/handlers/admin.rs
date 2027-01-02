@@ -1,4 +1,4 @@
-//! Metadata, topic administration, coordinator lookup and producer IDs.
+//! Metadata, topic administration and coordinator lookup.
 
 use super::{code, sb, topic_name};
 use crate::broker::Connection;
@@ -17,8 +17,8 @@ use kafka_protocol::messages::metadata_response::{
 };
 use kafka_protocol::messages::{
     BrokerId, CreateTopicsRequest, CreateTopicsResponse, DeleteTopicsRequest, DeleteTopicsResponse,
-    DescribeLogDirsRequest, DescribeLogDirsResponse, FindCoordinatorRequest, FindCoordinatorResponse,
-    InitProducerIdRequest, InitProducerIdResponse, MetadataRequest, MetadataResponse, ProducerId,
+    DescribeLogDirsRequest, DescribeLogDirsResponse, FindCoordinatorRequest, FindCoordinatorResponse, MetadataRequest,
+    MetadataResponse,
 };
 use std::collections::BTreeMap;
 use std::sync::Arc;
@@ -262,13 +262,14 @@ pub async fn describe_log_dirs(conn: &Connection, req: DescribeLogDirsRequest) -
 }
 
 const GROUP_KEY: i8 = 0;
+const TRANSACTION_KEY: i8 = 1;
 
 pub fn find_coordinator(conn: &Connection, req: FindCoordinatorRequest, version: i16) -> FindCoordinatorResponse {
     let node = BrokerId(conn.broker.config.node_id);
     let host = sb(conn.listener.advertised_host.clone());
     let port = conn.listener.advertised_port as i32;
-    let unsupported = req.key_type != GROUP_KEY;
-    let message = unsupported.then(|| sb("transactions are not supported"));
+    let unsupported = !matches!(req.key_type, GROUP_KEY | TRANSACTION_KEY);
+    let message = unsupported.then(|| sb("only consumer groups and transactional IDs have a coordinator"));
     let mut response = FindCoordinatorResponse::default();
     if version >= 4 {
         for key in req.coordinator_keys {
@@ -297,22 +298,4 @@ pub fn find_coordinator(conn: &Connection, req: FindCoordinatorRequest, version:
         response.port = port;
     }
     response
-}
-
-pub async fn init_producer_id(conn: &Connection, req: InitProducerIdRequest) -> Result<InitProducerIdResponse> {
-    let mut response = InitProducerIdResponse::default();
-    response.producer_id = ProducerId(-1);
-    response.producer_epoch = -1;
-    if req.transactional_id.is_some() {
-        // Transactional producers cannot be served; fail them instead of pretending.
-        response.error_code = ResponseError::TransactionalIdAuthorizationFailed.code();
-        return Ok(response);
-    }
-    let b = conn.broker.clone();
-    let id = tokio::task::spawn_blocking(move || b.producer_ids.allocate())
-        .await?
-        .inspect_err(|e| tracing::error!("producer ID allocation failed: {e:#}"))?;
-    response.producer_id = ProducerId(id);
-    response.producer_epoch = 0;
-    Ok(response)
 }

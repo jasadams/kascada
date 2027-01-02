@@ -1,5 +1,7 @@
 //! Wire-level tests at specific API versions, which real clients may not negotiate.
 
+mod support;
+
 use bytes::{Bytes, BytesMut};
 use kafka_protocol::messages::create_topics_request::CreatableTopic;
 use kafka_protocol::messages::describe_log_dirs_request::DescribableLogDirTopic;
@@ -11,63 +13,12 @@ use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartiti
 use kafka_protocol::messages::offset_fetch_request::OffsetFetchRequestTopic;
 use kafka_protocol::messages::produce_request::{PartitionProduceData, TopicProduceData};
 use kafka_protocol::messages::*;
-use kafka_protocol::protocol::{Decodable, Encodable, HeaderVersion, Request, StrBytes};
+use kafka_protocol::protocol::StrBytes;
 use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use std::path::Path;
 use std::time::Duration;
-use tokio::io::{AsyncReadExt, AsyncWriteExt};
-use tokio::net::TcpStream;
-
-struct Client {
-    stream: TcpStream,
-    correlation: i32,
-}
-
-impl Client {
-    async fn connect(broker: &RunningBroker) -> Client {
-        Client {
-            stream: TcpStream::connect(broker.local_addrs()[0]).await.unwrap(),
-            correlation: 0,
-        }
-    }
-
-    async fn send<R: Request>(&mut self, version: i16, request: R) -> R::Response {
-        self.try_send(version, request)
-            .await
-            .expect("broker closed the connection")
-    }
-
-    /// `None` when the broker closed the connection instead of answering.
-    async fn try_send<R: Request>(&mut self, version: i16, request: R) -> Option<R::Response> {
-        self.write(version, request).await;
-        self.read::<R>(version).await
-    }
-
-    async fn write<R: Request>(&mut self, version: i16, request: R) {
-        self.correlation += 1;
-        let mut header = RequestHeader::default();
-        header.request_api_key = R::KEY;
-        header.request_api_version = version;
-        header.correlation_id = self.correlation;
-        header.client_id = Some(StrBytes::from_static_str("protocol-test"));
-        let mut buf = BytesMut::new();
-        header.encode(&mut buf, R::header_version(version)).unwrap();
-        request.encode(&mut buf, version).unwrap();
-        self.stream.write_i32(buf.len() as i32).await.unwrap();
-        self.stream.write_all(&buf).await.unwrap();
-    }
-
-    async fn read<R: Request>(&mut self, version: i16) -> Option<R::Response> {
-        let len = self.stream.read_i32().await.ok()?;
-        let mut body = vec![0u8; len as usize];
-        self.stream.read_exact(&mut body).await.unwrap();
-        let mut body = Bytes::from(body);
-        let header = ResponseHeader::decode(&mut body, R::Response::header_version(version)).unwrap();
-        assert_eq!(header.correlation_id, self.correlation);
-        Some(R::Response::decode(&mut body, version).unwrap())
-    }
-}
+use support::wire::{Client, NO_PID, Pid, error_name, record_batch};
 
 async fn start() -> (RunningBroker, tempfile::TempDir) {
     let dir = tempfile::tempdir().unwrap();
@@ -144,7 +95,7 @@ async fn try_produce(client: &mut Client, topic: &'static str, partition: i32, r
 #[tokio::test]
 async fn list_offsets_answers_at_every_advertised_version() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "lo", 1).await;
     produce(&mut client, "lo", 0, batch(10)).await;
     let (_, min, max) = *kascada::SUPPORTED_APIS
@@ -172,7 +123,7 @@ async fn list_offsets_answers_at_every_advertised_version() {
 #[tokio::test]
 async fn fetch_respects_the_response_byte_limit_across_partitions() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "limits", 2).await;
     produce(&mut client, "limits", 0, batch(500)).await;
     produce(&mut client, "limits", 1, batch(500)).await;
@@ -204,7 +155,7 @@ async fn fetch_respects_the_response_byte_limit_across_partitions() {
 #[tokio::test]
 async fn a_batch_that_cannot_be_decoded_fails_only_its_partition() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "garbled", 1).await;
     // A well-formed batch header that claims LZ4 but holds garbage. The CRC is valid,
     // so the broker stores it as it stores every batch, without decompressing.
@@ -271,7 +222,7 @@ async fn the_probe_fails_while_a_partition_cannot_be_written() {
     let mut config = config(root.path());
     config.log.segment_bytes = 200;
     let broker = kascada::start(config.clone()).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "ok", 1).await;
     create(&mut client, "bad", 2).await;
     produce(&mut client, "bad", 1, batch(100)).await;
@@ -297,7 +248,7 @@ async fn the_probe_fails_while_a_partition_cannot_be_written() {
 
     broker.shutdown().await;
     let broker = kascada::start(config).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     produce(&mut client, "bad", 1, batch(100)).await;
     let (healthy, output) = probe(&broker).await;
     assert!(healthy, "{output}");
@@ -309,7 +260,7 @@ async fn the_probe_fails_while_offsets_cannot_be_committed() {
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("data");
     let broker = kascada::start(config(&data)).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
 
     fail_offsets_journal(&mut client, &root, &data).await;
@@ -324,7 +275,7 @@ async fn the_probe_fails_while_offsets_cannot_be_committed() {
 
     broker.shutdown().await;
     let broker = kascada::start(config(&data)).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     let resp = client.send(6, req).await;
     assert_eq!(resp.topics[0].partitions[0].error_code, 0);
     let (healthy, output) = probe(&broker).await;
@@ -344,7 +295,7 @@ async fn the_probe_fails_while_topics_or_producer_ids_cannot_be_saved() {
 
     // The broker drops the connection when it cannot save a producer ID.
     std::fs::rename(&data, &moved).unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     let request = producer_id.clone();
     let failed = tokio::spawn(async move { client.send(4, request).await }).await;
     assert!(failed.is_err());
@@ -357,7 +308,7 @@ async fn the_probe_fails_while_topics_or_producer_ids_cannot_be_saved() {
 
     // These recover without a restart: the next one that succeeds clears the error.
     std::fs::rename(&moved, &data).unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_eq!(client.send(4, producer_id).await.error_code, 0);
     let (healthy, output) = probe(&broker).await;
     assert!(healthy, "{output}");
@@ -372,7 +323,7 @@ async fn the_probe_fails_while_topics_or_producer_ids_cannot_be_saved() {
     assert!(output.contains("topics.json: "), "{output}");
 
     std::fs::remove_dir(&blocker).unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     let (healthy, output) = probe(&broker).await;
     assert!(healthy, "{output}");
@@ -382,7 +333,7 @@ async fn the_probe_fails_while_topics_or_producer_ids_cannot_be_saved() {
 #[tokio::test]
 async fn deleting_a_topic_does_not_fail_the_probe() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "gone", 1).await;
     produce(&mut client, "gone", 0, batch(10)).await;
     let mut req = DeleteTopicsRequest::default();
@@ -397,7 +348,7 @@ async fn deleting_a_topic_does_not_fail_the_probe() {
 #[tokio::test]
 async fn describe_log_dirs_reports_partition_sizes_at_every_advertised_version() {
     let (broker, dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "a", 2).await;
     create(&mut client, "b", 1).await;
     let records = batch(10);
@@ -538,7 +489,7 @@ async fn a_recreated_topic_has_no_offsets_after_a_delete_with_a_failed_journal()
     let root = tempfile::tempdir().unwrap();
     let data = root.path().join("data");
     let broker = kascada::start(config(&data)).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     commit(&mut client, "g", "t", 5).await;
 
@@ -550,13 +501,13 @@ async fn a_recreated_topic_has_no_offsets_after_a_delete_with_a_failed_journal()
     );
 
     let deleted = client.try_send(5, delete_request(&["t"])).await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     assert_nothing_committed(&mut client, "g", "t").await;
 
     broker.shutdown().await;
     let broker = kascada::start(config(&data)).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_nothing_committed(&mut client, "g", "t").await;
     // The topic was deleted, so the client is told so: the leftovers cannot be used.
     assert_eq!(delete_errors(&deleted.expect("no response to DeleteTopics")), [0]);
@@ -566,7 +517,7 @@ async fn a_recreated_topic_has_no_offsets_after_a_delete_with_a_failed_journal()
 #[tokio::test]
 async fn a_recreated_topic_has_no_offsets_after_its_files_could_not_be_removed() {
     let (broker, dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     commit(&mut client, "g", "t", 5).await;
 
@@ -577,12 +528,12 @@ async fn a_recreated_topic_has_no_offsets_after_its_files_could_not_be_removed()
     client.try_send(5, delete_request(&["t"])).await;
     std::fs::remove_file(&partition).unwrap();
 
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     assert_nothing_committed(&mut client, "g", "t").await;
     broker.shutdown().await;
     let broker = kascada::start(config(dir.path())).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_nothing_committed(&mut client, "g", "t").await;
     broker.shutdown().await;
 }
@@ -590,7 +541,7 @@ async fn a_recreated_topic_has_no_offsets_after_its_files_could_not_be_removed()
 #[tokio::test]
 async fn a_recreated_topic_has_no_offsets_after_a_stop_part_way_through_a_delete() {
     let (broker, dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     create(&mut client, "kept", 1).await;
     commit(&mut client, "g", "t", 5).await;
@@ -603,7 +554,7 @@ async fn a_recreated_topic_has_no_offsets_after_a_stop_part_way_through_a_delete
     let broker = kascada::start(config(dir.path())).await.unwrap();
     let journal = std::fs::read_to_string(dir.path().join("offsets.journal")).unwrap();
     assert!(!journal.contains(r#""topic":"t""#), "leftovers kept: {journal}");
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     assert_nothing_committed(&mut client, "g", "t").await;
     assert_eq!(committed(&mut client, "keeper", "kept").await, 7);
@@ -621,12 +572,12 @@ fn a_commit_written_after_its_topic_was_deleted_does_not_reach_the_new_topic() {
         .unwrap();
     runtime.block_on(async {
         let (broker, _dir) = start().await;
-        let mut client = Client::connect(&broker).await;
+        let mut client = Client::connect(broker.local_addrs()[0]).await;
         create(&mut client, "t", 1).await;
 
         let (release, held) = std::sync::mpsc::channel::<()>();
         let blocker = tokio::task::spawn_blocking(move || held.recv());
-        client.write(6, commit_request("g", "t", 5)).await;
+        client.write(6, commit_request("g", "t", 5)).await.unwrap();
         // Let the broker read the request and queue its write.
         tokio::time::sleep(std::time::Duration::from_millis(500)).await;
         assert!(broker.broker.topics.delete("t").is_ok());
@@ -644,7 +595,7 @@ fn a_commit_written_after_its_topic_was_deleted_does_not_reach_the_new_topic() {
 #[tokio::test]
 async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_only() {
     let (broker, dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     broker.shutdown().await;
 
@@ -661,7 +612,7 @@ async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_on
     .unwrap();
 
     let broker = kascada::start(config(dir.path())).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_eq!(committed(&mut client, "g-t", "t").await, 5);
     // A topic created later is not the one a leftover was made for.
     create(&mut client, "gone", 1).await;
@@ -670,7 +621,7 @@ async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_on
 
     // The kept offset now belongs to this topic, not to the next one with its name.
     let broker = kascada::start(config(dir.path())).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_eq!(committed(&mut client, "g-t", "t").await, 5);
     assert!(broker.broker.topics.delete("t").is_ok());
     create(&mut client, "t", 1).await;
@@ -679,7 +630,7 @@ async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_on
 
     // Starting rewrites the journal, which must keep each offset's topic ID.
     let broker = kascada::start(config(dir.path())).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_nothing_committed(&mut client, "g-t", "t").await;
     broker.shutdown().await;
 }
@@ -687,7 +638,7 @@ async fn offsets_journalled_without_a_topic_id_are_kept_for_the_current_topic_on
 #[tokio::test]
 async fn a_topic_that_cannot_be_deleted_fails_alone_and_keeps_the_connection() {
     let (broker, dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     for topic in ["a", "bad", "c"] {
         create(&mut client, topic, 1).await;
     }
@@ -726,7 +677,7 @@ async fn a_topic_that_cannot_be_deleted_fails_alone_and_keeps_the_connection() {
 #[tokio::test]
 async fn groups_with_only_committed_offsets_are_listed_as_empty() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "t", 1).await;
     create(&mut client, "other", 1).await;
     // Two topics for one group, which must still be listed once.
@@ -742,8 +693,8 @@ async fn groups_with_only_committed_offsets_are_listed_as_empty() {
     join.protocol_type = StrBytes::from_static_str("consumer");
     join.protocols.push(protocol);
     join.session_timeout_ms = 30_000;
-    let mut member = Client::connect(&broker).await;
-    member.write(0, join).await;
+    let mut member = Client::connect(broker.local_addrs()[0]).await;
+    member.write(0, join).await.unwrap();
     // The broker answers only when the rebalance delay is over, so watch for the member here.
     let joined = async {
         while !list_groups(&mut client, 4, &[])
@@ -799,7 +750,7 @@ async fn groups_with_only_committed_offsets_are_listed_as_empty() {
     broker.shutdown().await;
 }
 
-// Transactions. Clients cannot start one yet, so these write through the broker's own types.
+// Transactions. These write through the broker's own types.
 
 /// Register `producer_id` with the partition and append one transactional record.
 fn write_in_transaction(broker: &RunningBroker, topic: &str, producer_id: i64, sequence: i32) {
@@ -895,7 +846,7 @@ async fn list_offset(client: &mut Client, topic: &'static str, timestamp: i64, i
 #[tokio::test]
 async fn fetch_and_list_offsets_respect_the_isolation_level() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "iso", 1).await;
     produce(&mut client, "iso", 0, batch(10)).await; // 0, at time 1000
     write_in_transaction(&broker, "iso", 5, 0); // 1, at time 2000
@@ -927,11 +878,11 @@ async fn fetch_and_list_offsets_respect_the_isolation_level() {
 #[tokio::test]
 async fn a_marker_wakes_a_waiting_committed_fetch() {
     let (broker, _dir) = start().await;
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     create(&mut client, "wake", 1).await;
     write_in_transaction(&broker, "wake", 5, 0);
 
-    client.write(12, fetch_request("wake", 0, 1, 60_000)).await;
+    client.write(12, fetch_request("wake", 0, 1, 60_000)).await.unwrap();
     // It waits: there is nothing committed to give it.
     let early = tokio::time::timeout(Duration::from_millis(300), client.stream.peek(&mut [0])).await;
     assert!(early.is_err(), "answered before the transaction ended");
@@ -956,7 +907,7 @@ async fn a_data_directory_written_by_0_1_1_opens() {
     // and a group that committed offset 4.
     copy_dir(Path::new("tests/fixtures/data-0.1.1"), root.path());
     let broker = kascada::start(config(root.path())).await.unwrap();
-    let mut client = Client::connect(&broker).await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
     assert_eq!(list_offset(&mut client, "old", -1, 1).await, 6);
     let got = fetched(&mut client, fetch_request("old", 0, 1, 0)).await;
     assert_eq!(got, (vec![0, 1], 6, vec![]));
@@ -980,6 +931,156 @@ fn copy_dir(from: &Path, to: &Path) {
             copy_dir(&entry.path(), &target);
         } else {
             std::fs::copy(entry.path(), target).unwrap();
+        }
+    }
+}
+
+#[tokio::test]
+async fn only_the_transaction_requests_that_work_are_offered() {
+    let (broker, _dir) = start().await;
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    let offered = client.send(3, ApiVersionsRequest::default()).await;
+    let range = |key: ApiKey| {
+        let found = offered.api_keys.iter().find(|a| a.api_key == key as i16);
+        found.map(|a| (a.min_version, a.max_version))
+    };
+    assert_eq!(range(ApiKey::AddPartitionsToTxn), Some((0, 3)));
+    assert_eq!(range(ApiKey::EndTxn), Some((0, 3)));
+    assert_eq!(range(ApiKey::AddOffsetsToTxn), None);
+    assert_eq!(range(ApiKey::TxnOffsetCommit), None);
+    // Asked all the same, the broker hangs up rather than pretend.
+    let mut add = AddOffsetsToTxnRequest::default();
+    add.group_id = group_id("g");
+    assert!(client.try_send(3, add).await.is_none());
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    assert!(client.try_send(3, TxnOffsetCommitRequest::default()).await.is_none());
+
+    // Only groups and transactional IDs have a coordinator here.
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    let (code, _) = client.find_coordinator(4, "share", 2).await;
+    assert_eq!(error_name(code), "InvalidRequest");
+    broker.shutdown().await;
+}
+
+/// A connection with a new transactional producer and partition 0 of `t` added.
+async fn transaction(broker: &RunningBroker) -> (Client, Pid) {
+    let mut client = Client::connect(broker.local_addrs()[0]).await;
+    client.create_topic("t", 1).await;
+    let (code, pid) = client.init(4, "id", 60_000, NO_PID).await;
+    assert_eq!(code, 0, "{}", error_name(code));
+    assert_eq!(client.add(3, "id", pid, "t", &[0]).await, 0);
+    (client, pid)
+}
+
+#[tokio::test]
+async fn a_commit_is_answered_only_once_it_can_be_read() {
+    let (broker, _dir) = start().await;
+    let (mut client, pid) = transaction(&broker).await;
+    let records = record_batch(pid, 0, true, "x");
+    assert_eq!(client.produce(9, Some("id"), "t", 0, records).await, (0, 0));
+    assert_eq!(client.end(3, "id", pid, true).await, 0);
+    // No waiting: the marker was written before the answer.
+    let got = client.fetch(12, "t", 0, 0, 1).await;
+    assert_eq!((got.batches.len(), got.last_stable_offset), (2, 2));
+    broker.shutdown().await;
+}
+
+#[tokio::test]
+async fn a_client_cannot_write_a_marker() {
+    let (broker, _dir) = start().await;
+    let (mut client, pid) = transaction(&broker).await;
+    let mut marker = kascada::batch::marker(pid.id, pid.epoch, true, 1_000);
+    let (code, _) = client.produce(9, Some("id"), "t", 0, Bytes::from(marker.clone())).await;
+    assert_eq!(error_name(code), "InvalidRecord");
+    // Nor one that does not say it is part of a transaction.
+    marker[22] &= !0x10;
+    let crc = crc32c::crc32c(&marker[21..]);
+    marker[17..21].copy_from_slice(&crc.to_be_bytes());
+    let (code, _) = client.produce(9, Some("id"), "t", 0, Bytes::from(marker)).await;
+    assert_eq!(error_name(code), "InvalidRecord");
+    assert_eq!(client.list_offset(6, "t", 0, -1, 0).await, (0, 0));
+    broker.shutdown().await;
+}
+
+/// `kascada serve` as a process, killed when dropped.
+struct Served {
+    child: std::process::Child,
+    address: String,
+    _dir: tempfile::TempDir,
+}
+
+impl Drop for Served {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
+
+async fn serve(args: &[&str], env: &[(&str, &str)]) -> Served {
+    let dir = tempfile::tempdir().unwrap();
+    // A port that was free a moment ago.
+    let port = std::net::TcpListener::bind("127.0.0.1:0")
+        .unwrap()
+        .local_addr()
+        .unwrap()
+        .port();
+    let address = format!("127.0.0.1:{port}");
+    let child = std::process::Command::new(env!("CARGO_BIN_EXE_kascada"))
+        .args(["serve", "--listener", &format!("{address}={address}")])
+        .arg("--data-dir")
+        .arg(dir.path())
+        .args(args)
+        .envs(env.iter().copied())
+        .stdout(std::process::Stdio::null())
+        .spawn()
+        .unwrap();
+    let served = Served {
+        child,
+        address,
+        _dir: dir,
+    };
+    for _ in 0..600 {
+        if Client::try_connect(&served.address).await.is_ok() {
+            return served;
+        }
+        tokio::time::sleep(Duration::from_millis(50)).await;
+    }
+    panic!("kascada did not start with {args:?}");
+}
+
+#[tokio::test]
+async fn the_longest_transaction_timeout_is_a_setting() {
+    for (args, env) in [
+        (&["--transaction-max-timeout-ms", "1000"][..], &[][..]),
+        (&[], &[("KASCADA_TRANSACTION_MAX_TIMEOUT_MS", "1000")]),
+    ] {
+        let broker = serve(args, env).await;
+        let mut client = Client::connect(&broker.address).await;
+        let (code, _) = client.init(4, "id", 1_001, NO_PID).await;
+        assert_eq!(error_name(code), "InvalidTransactionTimeout", "{args:?} {env:?}");
+        assert_eq!(client.init(4, "id", 1_000, NO_PID).await.0, 0);
+    }
+}
+
+#[tokio::test]
+async fn the_time_an_unused_transactional_id_is_kept_is_a_setting() {
+    // Both at once: the broker looks for unused IDs every 10 seconds.
+    let flag = serve(&["--transactional-id-expiration-ms", "1"], &[]).await;
+    let env = serve(&[], &[("KASCADA_TRANSACTIONAL_ID_EXPIRATION_MS", "1")]).await;
+    for broker in [&flag, &env] {
+        let mut client = Client::connect(&broker.address).await;
+        let (code, pid) = client.init(4, "id", 1_000, NO_PID).await;
+        assert_eq!(code, 0, "{}", error_name(code));
+        let deadline = std::time::Instant::now() + Duration::from_secs(60);
+        // A commit with nothing open, until the ID is no longer known.
+        loop {
+            let code = client.end(3, "id", pid, true).await;
+            if error_name(code) == "InvalidProducerIdMapping" {
+                break;
+            }
+            assert_eq!(error_name(code), "InvalidTxnState");
+            assert!(std::time::Instant::now() < deadline, "never forgotten");
+            tokio::time::sleep(Duration::from_millis(500)).await;
         }
     }
 }

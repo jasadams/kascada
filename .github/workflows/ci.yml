@@ -30,3 +30,35 @@ jobs:
         run: cargo test --locked
       - name: Container image builds
         run: docker build -t kascada:ci .
+
+  kafka-answers:
+    name: The same answers as Apache Kafka
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup show active-toolchain
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: Swatinem/rust-cache@v2
+      - name: Transaction wire tests on Apache Kafka 4.4.0
+        run: ci/wire-tests-on-kafka.sh
+
+  java-client:
+    name: Java client
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install toolchain
+        run: rustup show active-toolchain
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: Swatinem/rust-cache@v2
+      - name: Transactions with the Java client 4.4.0
+        run: ci/java-client-test.sh

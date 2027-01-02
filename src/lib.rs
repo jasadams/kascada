@@ -13,6 +13,15 @@ mod records;
 pub mod topics;
 pub mod transactions;
 
+// The tests inside the library use the wire client of the tests outside it.
+#[cfg(test)]
+extern crate self as kascada;
+#[cfg(test)]
+mod kill_test;
+#[cfg(test)]
+#[path = "../tests/support/wire.rs"]
+mod wire;
+
 pub use broker::{Broker, BrokerConfig, Listener, RunningBroker, start};
 pub use handlers::SUPPORTED_APIS;
 pub use probe::probe;

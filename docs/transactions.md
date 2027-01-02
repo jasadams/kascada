@@ -1,7 +1,7 @@
 # Design: Kafka-compatible transactions (KAS-95)
 
-Status: approved by the owner on 2 January 2027, with the three choices below as recommended. Not
-built yet: see the [build plan](#build-plan).
+Status: approved by the owner on 2 January 2027, with the three choices below as recommended. Steps
+1 to 4 of the [build plan](#build-plan) are built; looking inside and consumer offsets are not.
 
 A producer writes to several partitions and then commits or aborts all of it at once.
 Readers that ask for committed data see every record of a committed transaction and none
@@ -69,6 +69,7 @@ Asked directly at the versions above, with the first protocol. Kascada gives the
 | Resend of a stored batch while the transaction is open | OK, with the first offset |
 | Transactional batch in a request without a transactional ID | `TRANSACTIONAL_ID_AUTHORIZATION_FAILED` |
 | `InitProducerId` while a transaction is open | The open one is aborted, and the epoch rises |
+| The new producer then commits or aborts with nothing open | `INVALID_TXN_STATE` |
 | Old epoch: commit, or add a partition | `PRODUCER_FENCED` |
 | Old epoch: write | `INVALID_PRODUCER_EPOCH` |
 | `InitProducerId` that names an old epoch | `PRODUCER_FENCED` |
@@ -134,8 +135,8 @@ be read. The reader of that file must accept the present layout too, because bro
 1. A new ID gets a new producer ID and epoch 0. A known one keeps its producer ID and the epoch
    goes up by one.
 2. If a transaction was open, one journal line raises the epoch and decides to abort. Abort
-   markers with the new epoch are written, and then the answer is sent. The markers lock the old
-   producer out of those partitions.
+   markers with the new epoch are written, a second line records the ID as `Empty` at that epoch,
+   and then the answer is sent. The markers lock the old producer out of those partitions.
 3. If a decided transaction still misses markers, the answer is `CONCURRENT_TRANSACTIONS`, which
    clients retry.
 4. A request may name the producer ID and epoch it had (version 3 and later). They must be the

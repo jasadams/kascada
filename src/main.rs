@@ -61,6 +61,12 @@ struct Serve {
     /// How long a new consumer group waits for more members before its first rebalance.
     #[arg(long, env = "KASCADA_GROUP_INITIAL_REBALANCE_DELAY_MS", default_value_t = 3000)]
     group_initial_rebalance_delay_ms: u64,
+    /// The longest transaction timeout a producer may ask for.
+    #[arg(long, env = "KASCADA_TRANSACTION_MAX_TIMEOUT_MS", default_value_t = 15 * 60 * 1000)]
+    transaction_max_timeout_ms: i32,
+    /// A transactional ID unused for this long, with no transaction open, is forgotten.
+    #[arg(long, env = "KASCADA_TRANSACTIONAL_ID_EXPIRATION_MS", default_value_t = 7 * 24 * 3600 * 1000)]
+    transactional_id_expiration_ms: i64,
 }
 
 #[tokio::main]
@@ -93,6 +99,8 @@ async fn serve(args: Serve) -> Result<()> {
         initial_rebalance_delay: Duration::from_millis(args.group_initial_rebalance_delay_ms),
         ..GroupConfig::default()
     };
+    config.transaction_max_timeout_ms = args.transaction_max_timeout_ms;
+    config.transactional_id_expiration_ms = args.transactional_id_expiration_ms;
     let running = kascada::start(config).await?;
     tracing::info!("kascada ready");
     let mut term = tokio::signal::unix::signal(tokio::signal::unix::SignalKind::terminate())?;

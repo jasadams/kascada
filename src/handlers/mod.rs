@@ -4,6 +4,7 @@ mod admin;
 mod fetch;
 mod groups;
 mod produce;
+mod transactions;
 
 pub use admin::WRITE_ERRORS_TAG;
 
@@ -37,6 +38,9 @@ pub const SUPPORTED_APIS: &[(ApiKey, i16, i16)] = &[
     (ApiKey::CreateTopics, 2, 7),
     (ApiKey::DeleteTopics, 1, 5),
     (ApiKey::InitProducerId, 0, 4),
+    // Only Kafka's first transaction protocol: higher versions belong to the second.
+    (ApiKey::AddPartitionsToTxn, 0, 3),
+    (ApiKey::EndTxn, 0, 3),
     (ApiKey::DescribeLogDirs, 1, 4),
 ];
 
@@ -90,7 +94,13 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
         RequestKind::CreateTopics(r) => ResponseKind::CreateTopics(admin::create_topics(conn, r).await?),
         RequestKind::DeleteTopics(r) => ResponseKind::DeleteTopics(admin::delete_topics(conn, r).await?),
         RequestKind::FindCoordinator(r) => ResponseKind::FindCoordinator(admin::find_coordinator(conn, r, version)),
-        RequestKind::InitProducerId(r) => ResponseKind::InitProducerId(admin::init_producer_id(conn, r).await?),
+        RequestKind::InitProducerId(r) => {
+            ResponseKind::InitProducerId(transactions::init_producer_id(conn, r, version).await?)
+        }
+        RequestKind::AddPartitionsToTxn(r) => {
+            ResponseKind::AddPartitionsToTxn(transactions::add_partitions(conn, r, version).await?)
+        }
+        RequestKind::EndTxn(r) => ResponseKind::EndTxn(transactions::end_txn(conn, r, version).await?),
         RequestKind::DescribeLogDirs(r) => ResponseKind::DescribeLogDirs(admin::describe_log_dirs(conn, r).await?),
         RequestKind::Produce(r) => {
             let acks = r.acks;
