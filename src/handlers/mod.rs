@@ -42,6 +42,9 @@ pub const SUPPORTED_APIS: &[(ApiKey, i16, i16)] = &[
     // Only Kafka's first transaction protocol: higher versions belong to the second.
     (ApiKey::AddPartitionsToTxn, 0, 3),
     (ApiKey::EndTxn, 0, 3),
+    // Consumer offsets inside a transaction.
+    (ApiKey::AddOffsetsToTxn, 0, 3),
+    (ApiKey::TxnOffsetCommit, 0, 3),
     (ApiKey::DescribeLogDirs, 1, 4),
     // Looking inside transactions.
     (ApiKey::ListTransactions, 0, 2),
@@ -113,6 +116,12 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
         RequestKind::DescribeProducers(r) => {
             ResponseKind::DescribeProducers(inspect::describe_producers(conn, r).await?)
         }
+        RequestKind::AddOffsetsToTxn(r) => {
+            ResponseKind::AddOffsetsToTxn(transactions::add_offsets(conn, r, version).await?)
+        }
+        RequestKind::TxnOffsetCommit(r) => {
+            ResponseKind::TxnOffsetCommit(transactions::txn_offset_commit(conn, r).await?)
+        }
         RequestKind::DescribeLogDirs(r) => ResponseKind::DescribeLogDirs(admin::describe_log_dirs(conn, r).await?),
         RequestKind::Produce(r) => {
             let acks = r.acks;
@@ -131,7 +140,7 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
         RequestKind::DescribeGroups(r) => ResponseKind::DescribeGroups(groups::describe(conn, r)),
         RequestKind::ListGroups(r) => ResponseKind::ListGroups(groups::list(conn, r)),
         RequestKind::OffsetCommit(r) => ResponseKind::OffsetCommit(groups::offset_commit(conn, r).await?),
-        RequestKind::OffsetFetch(r) => ResponseKind::OffsetFetch(groups::offset_fetch(conn, r, version)),
+        RequestKind::OffsetFetch(r) => ResponseKind::OffsetFetch(groups::offset_fetch(conn, r, version).await?),
         other => bail!("no handler for {other:?}"),
     };
     encode(api, version, correlation_id, &response).map(Some)

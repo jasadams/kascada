@@ -33,7 +33,7 @@ Point any Kafka client at `localhost:9092`. The image's health check is
 | Offsets | Earliest, latest and timestamp lookups |
 | Log directories | DescribeLogDirs: partition sizes, and a storage error while writes are failing |
 | Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
-| Transactions | Transactional producers (`transactional.id`): commit and abort across partitions, fencing and timeouts. See [Transactions](#transactions) |
+| Transactions | Transactional producers (`transactional.id`): commit and abort across partitions, consumer offsets in the same transaction (`sendOffsetsToTransaction`), fencing and timeouts. See [Transactions](#transactions) |
 | Looking inside transactions | ListTransactions, DescribeTransactions, DescribeProducers (`kafka-transactions.sh`) |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
 | Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
@@ -42,7 +42,6 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 
 **Not supported yet.** Each fails clearly instead of pretending:
 
-- Consumer offsets inside a transaction (`sendOffsetsToTransaction`): the client's call fails.
 - Kafka's second transaction protocol (KIP-890).
 - Aborting another producer's transaction from outside (`kafka-transactions.sh abort`,
   which sends WriteTxnMarkers): it fails with `The node does not support WRITE_TXN_MARKERS`.
@@ -77,6 +76,15 @@ An unchanged Kafka client uses transactions as on Apache Kafka. Readers with
 transaction and none of an aborted or open one, also after the client or the broker stops
 part way. Kascada has Kafka's first transaction protocol, and a commit is answered once
 the transaction can be read.
+
+A program that reads, processes and writes can commit its position in the same transaction as
+its output (`sendOffsetsToTransaction`), so that each input's result is there once, also after
+either side crashes. A consumer that takes over waits while an offset is still waiting for its
+transaction to end.
+
+- **librdkafka and a restart of the broker:** librdkafka 2.16 forgets a broker it cannot reach
+  and can then stall in `sendOffsetsToTransaction`. With one broker, set
+  `metadata.recovery.strategy=none`.
 
 | Setting | Environment variable | Default | Kafka's name |
 | --- | --- | --- | --- |
@@ -229,7 +237,8 @@ cargo run --example ends -- localhost:9092     # list partition offsets
 cargo run --release --example measure -- OLD_BINARY NEW_BINARY  # compare two builds' speed
 ci/wire-tests-on-kafka.sh      # the transaction wire tests against Apache Kafka (needs Java)
 ci/java-client-test.sh         # the Java client, Kafka's transaction tool and Flink against
-                               # Kascada (needs a JDK and Maven)
+                               # Kascada, and a read-process-write program with kills
+                               # (needs a JDK and Maven)
 ```
 
 The client tests build librdkafka (a C library, used only by the tests) from source the

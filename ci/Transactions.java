@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.Set;
 import org.apache.kafka.clients.admin.Admin;
 import org.apache.kafka.clients.admin.NewTopic;
 import org.apache.kafka.clients.consumer.ConsumerGroupMetadata;
@@ -14,7 +15,6 @@ import org.apache.kafka.clients.consumer.OffsetAndMetadata;
 import org.apache.kafka.clients.producer.KafkaProducer;
 import org.apache.kafka.clients.producer.ProducerRecord;
 import org.apache.kafka.common.TopicPartition;
-import org.apache.kafka.common.errors.UnsupportedVersionException;
 import org.apache.kafka.common.serialization.StringDeserializer;
 import org.apache.kafka.common.serialization.StringSerializer;
 
@@ -56,21 +56,29 @@ public class Transactions {
             check(read(address, "read_uncommitted"), "dropped-0", "dropped-1", "first-0", "first-1",
                 "open-0", "open-1", "second-0", "second-1");
 
-            // Consumer offsets inside a transaction are not offered, and the client says so.
-            Map<TopicPartition, OffsetAndMetadata> offsets =
-                Map.of(PARTITIONS.get(0), new OffsetAndMetadata(1));
-            try {
-                producer.sendOffsetsToTransaction(offsets, new ConsumerGroupMetadata("group"));
-                throw new AssertionError("sendOffsetsToTransaction did not fail");
-            } catch (Exception e) {
-                for (Throwable cause = e; ; cause = cause.getCause()) {
-                    if (cause == null) {
-                        throw new AssertionError("failed, but not for the missing request", e);
+            // Consumer offsets inside a transaction: they count once it commits. This
+            // consumer assigns partitions itself, so its group has no members.
+            Properties c = new Properties();
+            c.put("bootstrap.servers", address);
+            c.put("group.id", "group");
+            c.put("enable.metrics.push", "false");
+            try (var consumer = new KafkaConsumer<>(c, new StringDeserializer(), new StringDeserializer())) {
+                for (boolean commit : List.of(true, false)) {
+                    producer.commitTransaction();
+                    producer.beginTransaction();
+                    producer.sendOffsetsToTransaction(
+                        Map.of(PARTITIONS.get(0), new OffsetAndMetadata(commit ? 1 : 2)),
+                        new ConsumerGroupMetadata("group"));
+                    if (commit) {
+                        producer.commitTransaction();
+                    } else {
+                        producer.abortTransaction();
                     }
-                    if (cause instanceof UnsupportedVersionException) {
-                        System.out.println("sendOffsetsToTransaction failed: " + cause.getMessage());
-                        break;
+                    long position = consumer.committed(Set.of(PARTITIONS.get(0))).get(PARTITIONS.get(0)).offset();
+                    if (position != 1) {
+                        throw new AssertionError("the group is at " + position);
                     }
+                    producer.beginTransaction();
                 }
             }
         }

@@ -3,6 +3,9 @@
 //!
 //! An offset belongs to the topic it was committed for, identified by its ID, not
 //! only its name: it never counts for a later topic with the same name.
+//!
+//! Every commit gets a stamp that always rises, stored as its `commit_timestamp`,
+//! which says which of two commits is newer. The clock cannot, as it can be set back.
 
 use crate::journal::Journal;
 use anyhow::Result;
@@ -45,8 +48,11 @@ struct Entry {
 pub struct OffsetStore {
     offsets: Mutex<Offsets>,
     journal: Mutex<Journal>,
+    /// The highest stamp given out or read from a journal.
+    stamp: Mutex<i64>,
 }
 
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub struct Commit {
     pub topic: String,
     /// The topic the commit was accepted for.
@@ -61,11 +67,15 @@ impl OffsetStore {
     /// current topic, and is rewritten with its ID.
     pub fn open(data_dir: &Path, current: impl Fn(&str) -> Option<Uuid>) -> Result<Self> {
         let mut journalled = HashMap::new();
+        let mut stamp = 0;
         let path = data_dir.join("offsets.journal");
         let journal = Journal::open(path, "offsets journal", |entry: Entry| {
             let key = (entry.group, entry.topic, entry.partition);
             match entry.value {
-                Some(v) => journalled.insert(key, (entry.topic_id, v)),
+                Some(v) => {
+                    stamp = stamp.max(v.commit_timestamp);
+                    journalled.insert(key, (entry.topic_id, v))
+                }
                 None => journalled.remove(&key),
             };
         })?;
@@ -79,6 +89,7 @@ impl OffsetStore {
         let store = OffsetStore {
             offsets: Mutex::new(offsets),
             journal: Mutex::new(journal),
+            stamp: Mutex::new(stamp),
         };
         // Start from a clean journal so a torn final line is not followed by new data.
         store.compact()?;
@@ -133,20 +144,57 @@ impl OffsetStore {
             .collect()
     }
 
-    /// Durably record a group's commits. A commit for a topic that no longer exists
-    /// is left out, so that it cannot replace one made for its successor. Blocking.
+    /// A stamp higher than every one before: the current time, or the last plus one.
+    pub fn stamp(&self) -> i64 {
+        let mut stamp = self.stamp.lock().unwrap();
+        *stamp = crate::log::now_ms().max(*stamp + 1);
+        *stamp
+    }
+
+    /// Keep later stamps above this one, which another journal holds.
+    pub fn seen_stamp(&self, seen: i64) {
+        let mut stamp = self.stamp.lock().unwrap();
+        *stamp = seen.max(*stamp);
+    }
+
+    /// Durably record a group's commits, as made now. A commit for a topic that no
+    /// longer exists is left out, so that it cannot replace one made for its
+    /// successor. Blocking.
     pub fn commit(&self, group: &str, commits: Vec<Commit>, current: impl Fn(&str) -> Option<Uuid>) -> Result<()> {
         self.write(|_| {
+            // Taken with the journal locked, so commits are written in stamp order.
+            let stamp = self.stamp();
             commits
                 .into_iter()
                 .filter(|c| current(&c.topic) == Some(c.topic_id))
-                .map(|c| Entry {
-                    group: group.to_string(),
-                    topic: c.topic,
-                    partition: c.partition,
-                    topic_id: Some(c.topic_id),
-                    value: Some(c.value),
+                .map(|mut c| {
+                    c.value.commit_timestamp = stamp;
+                    entry(group.to_string(), c)
                 })
+                .collect()
+        })
+    }
+
+    /// Durably record the offsets of a committed transaction, as (group, commit), each
+    /// with the stamp it was accepted with. One is left out if the stored offset is
+    /// newer, or is this one already, so this can be done again after a crash.
+    /// Blocking.
+    pub fn commit_accepted(
+        &self,
+        commits: impl Iterator<Item = (String, Commit)>,
+        current: impl Fn(&str) -> Option<Uuid>,
+    ) -> Result<()> {
+        self.write(|offsets| {
+            commits
+                .filter(|(_, c)| current(&c.topic) == Some(c.topic_id))
+                .filter(|(group, c)| {
+                    offsets
+                        .get(&(group.clone(), c.topic.clone(), c.partition))
+                        .is_none_or(|(id, stored)| {
+                            *id != c.topic_id || stored.commit_timestamp < c.value.commit_timestamp
+                        })
+                })
+                .map(|(group, c)| entry(group, c))
                 .collect()
         })
     }
@@ -166,6 +214,13 @@ impl OffsetStore {
                 })
                 .collect()
         })
+    }
+
+    /// Make the journal's next write fail, with nothing reaching the disk.
+    #[cfg(test)]
+    pub(crate) fn break_journal(&self, data_dir: &Path) {
+        let path = data_dir.join("offsets.journal");
+        self.journal.lock().unwrap().file = std::fs::File::open(path).unwrap();
     }
 
     /// The I/O error that stopped the journal from accepting commits, if there was one.
@@ -217,6 +272,16 @@ impl OffsetStore {
             })
             .collect();
         journal.rewrite(&live)
+    }
+}
+
+fn entry(group: String, c: Commit) -> Entry {
+    Entry {
+        group,
+        topic: c.topic,
+        partition: c.partition,
+        topic_id: Some(c.topic_id),
+        value: Some(c.value),
     }
 }
 

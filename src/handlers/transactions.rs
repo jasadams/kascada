@@ -3,11 +3,18 @@
 use super::topic_name;
 use crate::broker::Connection;
 use crate::log::now_ms;
+use crate::offsets::{Commit, CommittedOffset};
 use crate::transactions::{Producer, TopicPartition, TransactionError};
 use anyhow::Result;
 use kafka_protocol::ResponseError;
 use kafka_protocol::messages::add_partitions_to_txn_response::{
     AddPartitionsToTxnPartitionResult, AddPartitionsToTxnTopicResult,
+};
+use kafka_protocol::messages::txn_offset_commit_response::{
+    TxnOffsetCommitResponsePartition, TxnOffsetCommitResponseTopic,
+};
+use kafka_protocol::messages::{
+    AddOffsetsToTxnRequest, AddOffsetsToTxnResponse, TxnOffsetCommitRequest, TxnOffsetCommitResponse,
 };
 use kafka_protocol::messages::{
     AddPartitionsToTxnRequest, AddPartitionsToTxnResponse, EndTxnRequest, EndTxnResponse, InitProducerIdRequest,
@@ -57,7 +64,7 @@ pub async fn init_producer_id(
     let timeout_ms = req.transaction_timeout_ms;
     let result = tokio::task::spawn_blocking(move || {
         b.transactions
-            .init_producer_id(&id, timeout_ms, named, &b.producer_ids, &b.topics, now_ms())
+            .init_producer_id(&id, timeout_ms, named, &b.producer_ids, &b.topics, &b.offsets, now_ms())
     })
     .await?;
     match result {
@@ -143,9 +150,99 @@ pub async fn end_txn(conn: &Connection, req: EndTxnRequest, version: i16) -> Res
     // The answer comes after every marker is written.
     let result = tokio::task::spawn_blocking(move || {
         b.transactions
-            .end_transaction(&id, producer, commit, &b.topics, now_ms())
+            .end_transaction(&id, producer, commit, &b.topics, &b.offsets, now_ms())
     })
     .await?;
     response.error_code = super::code(result.err().map(|e| kafka_error(e, version <= 1)));
+    Ok(response)
+}
+
+pub async fn add_offsets(
+    conn: &Connection,
+    req: AddOffsetsToTxnRequest,
+    version: i16,
+) -> Result<AddOffsetsToTxnResponse> {
+    let mut response = AddOffsetsToTxnResponse::default();
+    if req.transactional_id.0.is_empty() {
+        response.error_code = ResponseError::InvalidRequest.code();
+        return Ok(response);
+    }
+    let b = conn.broker.clone();
+    let id = req.transactional_id.0.to_string();
+    let group = req.group_id.0.to_string();
+    let producer = Producer {
+        id: req.producer_id.0,
+        epoch: req.producer_epoch,
+    };
+    let result = tokio::task::spawn_blocking(move || b.transactions.add_group(&id, producer, &group, now_ms())).await?;
+    response.error_code = super::code(result.err().map(|e| kafka_error(e, version <= 1)));
+    Ok(response)
+}
+
+pub async fn txn_offset_commit(conn: &Connection, req: TxnOffsetCommitRequest) -> Result<TxnOffsetCommitResponse> {
+    // A partition that does not exist is refused by itself. The rest share one answer.
+    let mut commits = Vec::new();
+    let mut topics = Vec::new();
+    for t in req.topics {
+        let name = t.name.0.to_string();
+        let found = conn.broker.topics.get(&name);
+        let mut topic = TxnOffsetCommitResponseTopic::default();
+        topic.name = t.name;
+        for p in t.partitions {
+            let mut r = TxnOffsetCommitResponsePartition::default();
+            r.partition_index = p.partition_index;
+            match &found {
+                Some(f) if usize::try_from(p.partition_index).is_ok_and(|i| i < f.partitions.len()) => {
+                    commits.push(Commit {
+                        topic: name.clone(),
+                        topic_id: f.id,
+                        partition: p.partition_index,
+                        value: CommittedOffset {
+                            offset: p.committed_offset,
+                            leader_epoch: p.committed_leader_epoch,
+                            metadata: p.committed_metadata.map(|m| m.to_string()),
+                            // The transaction stamps it.
+                            commit_timestamp: 0,
+                        },
+                    });
+                }
+                _ => r.error_code = ResponseError::UnknownTopicOrPartition.code(),
+            }
+            topic.partitions.push(r);
+        }
+        topics.push(topic);
+    }
+    let error = if req.transactional_id.0.is_empty() {
+        Some(ResponseError::InvalidRequest)
+    } else if req.group_id.0.is_empty() {
+        Some(ResponseError::InvalidGroupId)
+    } else {
+        let b = conn.broker.clone();
+        let id = req.transactional_id.0.to_string();
+        let group = req.group_id.0.to_string();
+        let producer = Producer {
+            id: req.producer_id.0,
+            epoch: req.producer_epoch,
+        };
+        let (member, generation) = (req.member_id.to_string(), req.generation_id);
+        tokio::task::spawn_blocking(move || {
+            b.transactions
+                .commit_offsets(&id, producer, &group, commits, &b.offsets, || {
+                    b.groups
+                        .validate_txn_commit(&group, &member, generation)
+                        .map_or(Ok(()), Err)
+                })
+        })
+        .await?
+        // This request's versions all predate PRODUCER_FENCED.
+        .map_or_else(|e| Some(kafka_error(e, true)), Result::err)
+    };
+    for p in topics.iter_mut().flat_map(|t| &mut t.partitions) {
+        if p.error_code == 0 {
+            p.error_code = super::code(error);
+        }
+    }
+    let mut response = TxnOffsetCommitResponse::default();
+    response.topics = topics;
     Ok(response)
 }

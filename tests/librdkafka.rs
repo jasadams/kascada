@@ -641,22 +641,31 @@ async fn a_transactional_producer_commits_and_aborts() {
     ];
     assert_eq!(read_to_end(&addr, "t", "read_uncommitted"), all);
 
-    // Consumer offsets inside a transaction are not offered, and the client says so.
+    // Consumer offsets inside a transaction: they count once it commits.
     let reader: BaseConsumer = consumer(&addr, "in-a-transaction", &[]);
     reader.subscribe(&["t"]).unwrap();
-    let mut offsets = TopicPartitionList::new();
-    offsets.add_partition_offset("t", 0, Offset::Offset(1)).unwrap();
     let group = loop {
         reader.poll(Duration::from_millis(100));
-        if let Some(group) = reader.group_metadata() {
-            break group;
+        if reader.assignment().unwrap().count() == 2 {
+            break reader.group_metadata().unwrap();
         }
     };
-    let refused = p.send_offsets_to_transaction(&offsets, &group, timeout).unwrap_err();
-    let KafkaError::Transaction(e) = &refused else {
-        panic!("{refused}");
+    let position = |offset| {
+        let mut offsets = TopicPartitionList::new();
+        offsets.add_partition_offset("t", 0, Offset::Offset(offset)).unwrap();
+        offsets
     };
-    assert!(e.to_string().contains("AddOffsetsToTxn"), "{e}");
+    let committed = || {
+        let all = reader.committed(timeout).unwrap();
+        all.find_partition("t", 0).unwrap().offset()
+    };
+    p.send_offsets_to_transaction(&position(1), &group, timeout).unwrap();
+    p.commit_transaction(timeout).unwrap();
+    assert_eq!(committed(), Offset::Offset(1));
+    p.begin_transaction().unwrap();
+    p.send_offsets_to_transaction(&position(2), &group, timeout).unwrap();
+    p.abort_transaction(timeout).unwrap();
+    assert_eq!(committed(), Offset::Offset(1));
     broker.shutdown().await;
 }
 
