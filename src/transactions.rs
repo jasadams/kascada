@@ -900,10 +900,10 @@ mod tests {
     #[test]
     fn a_request_that_waited_for_a_forgotten_id_looks_it_up_again() {
         let f = fixture();
-        let producer = f.init("a", None).unwrap();
+        f.init("a", None).unwrap();
         assert!(forget_while_waiting(&f, || holds_the_current_lock(&f)));
 
-        f.init("a", None).unwrap();
+        let producer = f.init("a", None).unwrap();
         let ended = forget_while_waiting(&f, || f.end("a", producer, true));
         assert_eq!(ended, Err(InvalidProducerIdMapping));
 
