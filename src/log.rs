@@ -226,8 +226,9 @@ impl PartitionLog {
                 created_ms: now_ms(),
             };
             match bases.get(i + 1) {
-                Some(_) if seg.load_index() => {
-                    seg.end_offset = last_batch(&seg)?.map_or(*base, |h| h.last_offset() + 1);
+                Some(&next) if seg.load_index() => {
+                    seg.end_offset = indexed_end(&seg, next)
+                        .with_context(|| format!("corrupt sealed segment {}", seg.path.display()))?;
                 }
                 Some(&next) => {
                     scan_segment(&mut seg, Some(next))?;
@@ -767,21 +768,38 @@ fn read_header(file: &File, pos: u64) -> Result<BatchHeader> {
     batch::parse_header(&buf)
 }
 
-fn last_batch(seg: &Segment) -> Result<Option<BatchHeader>> {
-    let mut pos = seg.index.last().map_or(0, |e| e.position);
-    let mut last = None;
+/// Where a sealed segment with a loaded index ends, from the batches after the last
+/// index entry.
+fn indexed_end(seg: &Segment, next_base: i64) -> Result<i64> {
+    let (mut pos, mut end) = seg
+        .index
+        .last()
+        .map_or((0, seg.base_offset), |e| (e.position, e.offset));
     while pos < seg.size {
         let h = read_header(&seg.file, pos)?;
+        check_sealed_offsets(&h, end, next_base)?;
+        end = h.last_offset() + 1;
         pos += h.size as u64;
-        last = Some(h);
     }
-    Ok(last)
+    Ok(end)
+}
+
+/// A sealed segment may skip offsets, as long as they rise and stay below the next
+/// segment. The checksum of a batch does not cover its first offset.
+fn check_sealed_offsets(h: &BatchHeader, end: i64, next_base: i64) -> Result<()> {
+    if h.base_offset < end {
+        bail!("offset {} where {end} or later was expected", h.base_offset);
+    }
+    // The first test keeps `last_offset` from overflowing.
+    if h.base_offset >= next_base || h.last_offset() >= next_base {
+        bail!("offset {} reaches the next segment, at {next_base}", h.base_offset);
+    }
+    Ok(())
 }
 
 /// Rebuild a segment's index by reading every batch. `next_base` is where the
-/// following segment starts. A sealed segment may skip offsets, as long as they rise
-/// and stay below it. The segment being written, which has none following, has no
-/// gaps, and a torn or corrupt tail of it is cut off.
+/// following segment starts. The segment being written, which has none following, has
+/// no gaps, and a torn or corrupt tail of it is cut off.
 fn scan_segment(seg: &mut Segment, next_base: Option<i64>) -> Result<()> {
     let mut pos = 0u64;
     let mut buf = Vec::new();
@@ -796,21 +814,11 @@ fn scan_segment(seg: &mut Segment, next_base: Option<i64>) -> Result<()> {
             }
             // `end_offset` is where the batches read so far end.
             match next_base {
+                Some(next) => check_sealed_offsets(&h, seg.end_offset, next)?,
                 None if h.base_offset != seg.end_offset => {
                     bail!("offset {} where {} was expected", h.base_offset, seg.end_offset);
                 }
-                Some(_) if h.base_offset < seg.end_offset => {
-                    bail!(
-                        "offset {} where {} or later was expected",
-                        h.base_offset,
-                        seg.end_offset
-                    );
-                }
-                // The first test keeps `last_offset` from overflowing.
-                Some(next) if h.base_offset >= next || h.last_offset() >= next => {
-                    bail!("offset {} reaches the next segment, at {next}", h.base_offset);
-                }
-                _ => {}
+                None => {}
             }
             buf.resize(h.size, 0);
             seg.file.read_exact_at(&mut buf, pos)?;
@@ -1646,6 +1654,26 @@ mod tests {
         assert!(refused(|b| *b[1].last_mut().unwrap() ^= 0xff).contains("CRC mismatch"));
         assert!(refused(|b| b[2].truncate(70)).contains("truncated batch"));
         assert!(refused(|b| b[2].truncate(20)).contains("truncated header"));
+    }
+
+    #[test]
+    fn a_damaged_offset_is_refused_when_the_index_is_kept() {
+        // The checksum does not cover a batch's first offset, and the start takes
+        // where an indexed segment ends from it.
+        for offset in [2, 7, i64::MAX] {
+            let dir = tempfile::tempdir().unwrap();
+            gapped(dir.path(), 1, &[0, 3, 6, 9, 12, 15]);
+            drop(PartitionLog::open(dir.path(), LogConfig::default()).unwrap());
+            let path = segment_path(dir.path(), 0);
+            let mut data = fs::read(&path).unwrap();
+            let last = data.len() / 3 * 2;
+            batch::assign(&mut data[last..], offset, 0);
+            fs::write(&path, data).unwrap();
+            assert!(path.with_extension("index").exists());
+            let refused = PartitionLog::open(dir.path(), LogConfig::default()).err();
+            let refused = format!("{:#}", refused.expect("a damaged segment was accepted"));
+            assert!(refused.contains("corrupt sealed segment"), "{offset}: {refused}");
+        }
     }
 
     #[test]
