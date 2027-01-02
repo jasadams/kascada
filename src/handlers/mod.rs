@@ -5,9 +5,11 @@ mod fetch;
 mod groups;
 mod inspect;
 mod produce;
+mod request_log;
 mod transactions;
 
 pub use admin::WRITE_ERRORS_TAG;
+pub(crate) use request_log::TARGET as REQUEST_LOG;
 
 use crate::broker::Connection;
 use anyhow::{Result, bail};
@@ -96,6 +98,11 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
     let header = RequestHeader::decode(&mut frame, api.request_header_version(version))?;
     let request = RequestKind::decode(api, &mut frame, version)?;
     let client_id = header.client_id.as_ref().map(|c| c.to_string()).unwrap_or_default();
+    // Nothing is put together unless it will be logged.
+    let logged = tracing::enabled!(target: request_log::TARGET, tracing::Level::DEBUG)
+        .then(|| request_log::asked(&request))
+        .flatten()
+        .map(|asked| format!("[{client_id}] {asked}"));
     let response = match request {
         RequestKind::ApiVersions(_) => ResponseKind::ApiVersions(api_versions(None)),
         RequestKind::Metadata(r) => ResponseKind::Metadata(admin::metadata(conn, r, version).await?),
@@ -143,6 +150,11 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
         RequestKind::OffsetFetch(r) => ResponseKind::OffsetFetch(groups::offset_fetch(conn, r, version).await?),
         other => bail!("no handler for {other:?}"),
     };
+    if let Some(asked) = logged
+        && let Some(answered) = request_log::answered(&response)
+    {
+        tracing::debug!(target: request_log::TARGET, "{asked} -> {answered}");
+    }
     encode(api, version, correlation_id, &response).map(Some)
 }
 

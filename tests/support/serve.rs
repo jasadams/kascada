@@ -2,16 +2,19 @@
 
 #![allow(dead_code)] // Each test target uses its own part of it.
 
+use super::crash_logs::CrashDir;
 use super::wire::Client;
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
-use tempfile::TempDir;
+
+/// For a crash test: the broker's log goes to a file, which is kept if the test fails.
+pub const LOGGED: [(&str, &str); 2] = [("RUST_LOG", "kascada=debug"), ("NO_COLOR", "1")];
 
 /// A running broker, killed when dropped.
 pub struct Served {
     child: Child,
     pub address: String,
-    dir: TempDir,
+    dir: CrashDir,
     args: Vec<String>,
     env: Vec<(String, String)>,
 }
@@ -44,20 +47,31 @@ impl Served {
     }
 }
 
-fn spawn(address: &str, dir: &TempDir, args: &[String], env: &[(String, String)]) -> Child {
+fn spawn(address: &str, dir: &CrashDir, args: &[String], env: &[(String, String)]) -> Child {
+    let stdout = if env.iter().any(|(name, _)| name == "RUST_LOG") {
+        let log = dir.path().join("broker.log");
+        std::fs::OpenOptions::new()
+            .create(true)
+            .append(true)
+            .open(log)
+            .unwrap()
+            .into()
+    } else {
+        Stdio::null()
+    };
     Command::new(env!("CARGO_BIN_EXE_kascada"))
         .args(["serve", "--listener", &format!("{address}={address}")])
         .arg("--data-dir")
         .arg(dir.path())
         .args(args)
         .envs(env.iter().map(|(k, v)| (k, v)))
-        .stdout(Stdio::null())
+        .stdout(stdout)
         .spawn()
         .unwrap()
 }
 
 pub async fn serve(args: &[&str], env: &[(&str, &str)]) -> Served {
-    let dir = tempfile::tempdir().unwrap();
+    let dir = CrashDir::new();
     // A port that was free a moment ago.
     let port = std::net::TcpListener::bind("127.0.0.1:0")
         .unwrap()

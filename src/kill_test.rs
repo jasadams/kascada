@@ -9,6 +9,7 @@
 //! "What Koral can rely on" says, and after a crash learns from the broker's answer
 //! whether its last transaction was committed.
 
+use crate::crash_logs::{self, CrashDir};
 use crate::log::write_atomically;
 use crate::wire::{Client, NO_PID, Pid, error_name, record_batch};
 use crate::{BrokerConfig, Listener};
@@ -39,6 +40,7 @@ pub(crate) const KILL_AT: &str = "KASCADA_TEST_KILL_AT";
 
 /// A crash point was reached. Kills this process if it was told to.
 pub fn reached(step: &str) {
+    tracing::debug!("reached {step}");
     static TOLD: OnceLock<Option<(String, AtomicUsize)>> = OnceLock::new();
     let told = TOLD.get_or_init(|| {
         let told = std::env::var(KILL_AT).ok()?;
@@ -50,6 +52,7 @@ pub fn reached(step: &str) {
         && left.fetch_sub(1, Ordering::SeqCst) == 1
     {
         let pid = std::process::id().to_string();
+        tracing::debug!("killing this process at {step}");
         Command::new("kill").args(["-KILL", &pid]).status().unwrap();
         loop {
             std::thread::park();
@@ -66,6 +69,8 @@ fn child() {
         std::thread::sleep(Duration::from_secs(300));
         std::process::exit(1);
     });
+    crash_logs::subscribe();
+    tracing::debug!(role = ?std::env::var(ROLE), "started");
     let runtime = tokio::runtime::Runtime::new().unwrap();
     match std::env::var(ROLE).as_deref() {
         Ok("broker") => runtime.block_on(broker(&dir)),
@@ -252,19 +257,15 @@ fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
         if broker.ended().is_some() {
             return broker;
         }
-        assert!(Instant::now() < deadline, "no broker: {}", log(dir, "broker"));
+        assert!(Instant::now() < deadline, "no broker");
         std::thread::sleep(Duration::from_millis(5));
     }
     broker
 }
 
-pub(crate) fn log(dir: &Path, role: &str) -> String {
-    std::fs::read_to_string(dir.join(format!("{role}.log"))).unwrap_or_default()
-}
-
 /// The running broker and producer over one data directory.
 struct Copy {
-    dir: tempfile::TempDir,
+    dir: CrashDir,
     broker: Process,
     producer: Process,
     broker_kills: usize,
@@ -273,7 +274,7 @@ struct Copy {
 
 impl Copy {
     async fn start(broker_kill_at: Option<&str>, producer_kill_at: Option<&str>) -> Copy {
-        let dir = tempfile::tempdir().unwrap();
+        let dir = CrashDir::new();
         {
             let running = crate::start(config(dir.path())).await.unwrap();
             let mut client = Client::connect(running.local_addrs()[0]).await;
@@ -301,14 +302,10 @@ impl Copy {
         if producer == Some(false) {
             // The broker may be on its way down.
             std::thread::sleep(Duration::from_millis(200));
-            assert!(
-                self.broker.ended().is_some(),
-                "the producer failed: {}",
-                log(dir, "producer")
-            );
+            assert!(self.broker.ended().is_some(), "the producer failed");
         }
         if let Some(killed) = self.broker.ended() {
-            assert!(killed, "the broker failed: {}", log(dir, "broker"));
+            assert!(killed, "the broker failed");
             self.broker_kills += 1;
             producer = self.producer.ended().or(Some(false));
             self.broker = start_broker(dir, None);
@@ -329,12 +326,7 @@ impl Copy {
     fn run_until(&mut self, done: u64) {
         let deadline = Instant::now() + Duration::from_secs(120);
         while self.done() < done {
-            assert!(
-                Instant::now() < deadline,
-                "stuck at {}: {}",
-                self.done(),
-                log(self.dir.path(), "producer")
-            );
+            assert!(Instant::now() < deadline, "stuck at {}", self.done());
             self.revive();
             std::thread::sleep(Duration::from_millis(5));
         }
@@ -352,7 +344,7 @@ impl Copy {
                 Some(_) => self.revive(),
                 None => {}
             }
-            assert!(Instant::now() < deadline, "did not stop: {}", log(dir, "producer"));
+            assert!(Instant::now() < deadline, "did not stop");
             std::thread::sleep(Duration::from_millis(10));
         }
         let total = load(dir).done;

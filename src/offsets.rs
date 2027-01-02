@@ -7,6 +7,7 @@
 //! Every commit gets a stamp that always rises, stored as its `commit_timestamp`,
 //! which says which of two commits is newer. The clock cannot, as it can be set back.
 
+use crate::handlers::REQUEST_LOG;
 use crate::journal::Journal;
 use anyhow::Result;
 use serde::{Deserialize, Serialize};
@@ -193,6 +194,26 @@ impl OffsetStore {
                         .is_none_or(|(id, stored)| {
                             *id != c.topic_id || stored.commit_timestamp < c.value.commit_timestamp
                         })
+                })
+                .inspect(|(group, c)| {
+                    // The fields are only looked up when the event is logged.
+                    let stored = || {
+                        let key = (group.clone(), c.topic.clone(), c.partition);
+                        offsets
+                            .get(&key)
+                            .filter(|(id, _)| *id == c.topic_id)
+                            .map(|(_, v)| v.offset)
+                    };
+                    tracing::debug!(
+                        target: REQUEST_LOG,
+                        %group,
+                        topic = %c.topic,
+                        partition = c.partition,
+                        offset = c.value.offset,
+                        stored = ?stored(),
+                        lowered = stored().is_some_and(|s| s > c.value.offset),
+                        "transaction's offset"
+                    );
                 })
                 .map(|(group, c)| entry(group, c))
                 .collect()

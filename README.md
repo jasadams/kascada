@@ -85,6 +85,11 @@ transaction to end.
 - **librdkafka and a restart of the broker:** librdkafka 2.16 forgets a broker it cannot reach
   and can then stall in `sendOffsetsToTransaction`. With one broker, set
   `metadata.recovery.strategy=none`.
+- **librdkafka and a group with no committed offsets:** if the partitions are rebalanced
+  while librdkafka 2.16 is still looking up where to start (`auto.offset.reset`), a late
+  answer can send a partition back to there while it is being read, and a program that
+  copies records copies them twice, with transactions too. Commit a starting offset for
+  every partition before such a program starts.
 
 | Setting | Environment variable | Default | Kafka's name |
 | --- | --- | --- | --- |
@@ -243,6 +248,10 @@ ci/java-client-test.sh         # the Java client, Kafka's transaction tool and F
 
 The client tests build librdkafka (a C library, used only by the tests) from source the
 first time, which needs `cmake`.
+
+`RUST_LOG=kascada=debug` logs what is asked and answered for groups, offsets and
+transactions, and what is appended, never a record's key or value. A crash test that
+fails keeps the logs of all its processes in `target/crash-logs/`.
 
 ### Releasing
 

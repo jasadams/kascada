@@ -24,6 +24,11 @@ cargo test
 `tests/librdkafka.rs`. Add a client test for any new client-visible behaviour, and
 a unit test for storage or group logic.
 
+A crash test, for any feature, logs what each of its processes does and keeps the logs
+when it fails: use `CrashDir` and `subscribe` in `src/crash_logs.rs`, or in Java do as
+`ci/ReadProcessWrite.java` does. They are kept in `target/crash-logs/`, and CI uploads
+them. Read them before naming a cause.
+
 For changes that could affect Arcstream, run its stack on Kascada as described in
 the README and check that data reaches FlareDB and the query API.
 

@@ -8,6 +8,7 @@
 //! rescanned and any torn tail left by a crash is truncated.
 
 use crate::batch::{self, BatchHeader};
+use crate::handlers::REQUEST_LOG;
 use crate::producer::{AbortedTransaction, ActiveProducer, ProducerCheck, ProducerStates};
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
@@ -319,6 +320,18 @@ impl PartitionLog {
 
         let base_offset = self.next_offset;
         self.write(&out, &assigned, self.config.fsync)?;
+        for (h, _) in &assigned {
+            tracing::debug!(
+                target: REQUEST_LOG,
+                log = ?self.dir.file_name(),
+                producer = h.producer_id,
+                epoch = h.producer_epoch,
+                base = h.base_offset,
+                last = h.last_offset(),
+                transactional = h.is_transactional(),
+                "appended"
+            );
+        }
         let now = now_ms();
         for (h, _) in &assigned {
             self.producers.apply(h, now);
@@ -345,6 +358,7 @@ impl PartitionLog {
         batch::assign(&mut out, offset, 0);
         let header = batch::parse_header(&out).map_err(AppendError::Io)?;
         self.write(&out, &[(header, 0)], true)?;
+        tracing::debug!(target: REQUEST_LOG, log = ?self.dir.file_name(), producer = producer_id, epoch, commit, offset, "marker");
         self.producers.apply_marker(&header, commit, now);
         Ok(offset)
     }
