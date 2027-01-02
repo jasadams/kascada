@@ -32,7 +32,8 @@ Point any Kafka client at `localhost:9092`. The image's health check is
 | Fetch | Long polling (`fetch.min.bytes` / `fetch.wait.max.ms`), byte limits, read_committed |
 | Offsets | Earliest, latest and timestamp lookups |
 | Log directories | DescribeLogDirs: partition sizes, and a storage error while writes are failing |
-| Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
+| Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes`, and the settings of [compacted topics](#compacted-topics) |
+| Compaction | `cleanup.policy` `compact`, `delete`, both, or empty. See [Compacted topics](#compacted-topics) |
 | Transactions | Transactional producers (`transactional.id`): commit and abort across partitions, consumer offsets in the same transaction (`sendOffsetsToTransaction`), fencing and timeouts. See [Transactions](#transactions) |
 | Looking inside transactions | ListTransactions, DescribeTransactions, DescribeProducers (`kafka-transactions.sh`) |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
@@ -45,8 +46,7 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 - Kafka's second transaction protocol (KIP-890).
 - Aborting another producer's transaction from outside (`kafka-transactions.sh abort`,
   which sends WriteTxnMarkers): it fails with `The node does not support WRITE_TXN_MARKERS`.
-- Kafka Streams cannot run: it needs compacted topics.
-- Compaction: `cleanup.policy=compact` is refused.
+- Kafka Streams is out of scope.
 - Replication and multiple brokers.
 - TLS and SASL.
 - Static group membership: the API versions that carry `group.instance.id` are not offered.
@@ -164,6 +164,41 @@ Intel i5-8259U with an NVMe disk and btrfs:
 The markers that end a transaction are written one after another, one for each partition,
 so the time grows with the number of partitions.
 
+## Compacted topics
+
+A topic with `cleanup.policy=compact` keeps at least the latest record of every key, so a
+reader that starts at the beginning gets the current state without the whole history.
+Offsets never change, and gaps appear. A record with a key and no value deletes its key.
+Clients use these topics as on Apache Kafka; Flink's `upsert-kafka` tables are one use.
+
+| Topic setting | Default | What it does |
+| --- | --- | --- |
+| `cleanup.policy` | `delete` | `delete`, `compact`, both, or empty, which keeps everything |
+| `min.cleanable.dirty.ratio` | 0.5 | A partition is compacted when more than this share of it has not been |
+| `delete.retention.ms` | 1 day | How long a delete stays readable after compaction first reaches it |
+| `min.compaction.lag.ms` | 0 | Nothing younger than this is compacted |
+| `max.compaction.lag.ms` | unlimited | A partition with a record older than this is compacted whatever its share |
+
+- **Settings are given when the topic is created** and cannot be changed afterwards. Flink's
+  `upsert-kafka` does not create topics: create yours with `cleanup.policy=compact` first,
+  because a topic that is created by writing to it deletes by age.
+- **A record without a key is refused** with `INVALID_RECORD`, with its whole batch.
+- **One background task looks every 15 seconds.** It does not touch the segment being written.
+  `max.compaction.lag.ms` also seals that segment, at the next write after the time.
+- **Retention** (`retention.ms`, `retention.bytes`) applies to `delete` and `compact,delete`.
+- **Memory:** a pass uses up to 128 MB for its table of keys, only while it runs, and one
+  pass runs at a time. On top of that it holds the batch it is working on, unpacked, which
+  for a batch that compresses well is far larger than `max.message.bytes`, and the list of
+  aborted transactions, which is small unless nearly everything was aborted.
+- **Disk:** a pass needs room for a copy of one segment.
+- **Not promised:** when older records of a key are gone. Only the latest is promised to stay.
+  A delete is removed by a later pass, and a partition with nothing new is not compacted again,
+  so in a topic that is written no more it stays.
+- **Differences from Kafka:** topic settings Kascada does not know are refused, and because
+  Kascada's segments are 128 MB by default and Kafka's 1 GB, it compacts sooner.
+- A batch that cannot be read stops compaction of its partition, with an error in the log,
+  until the broker is started again. Nothing is dropped.
+
 ## Health check
 
 `kascada probe HOST:PORT` exits 0 when the broker answers and no write has failed.
@@ -201,6 +236,8 @@ src/
   handlers/      one function per Kafka request, wire types in and out
   id_pattern.rs  ListTransactions' pattern for transactional IDs
   log.rs         partition log: segment files, index, recovery, retention
+  log/           compaction of a partition
+  records.rs     the records inside a batch
   batch.rs       record batch header parsing and validation
   producer.rs    producer IDs and idempotent sequence checks
   topics.rs      topic registry (topics.json) and topic settings
@@ -217,6 +254,8 @@ On disk, under `--data-dir`:
 | `<topic>-<partition>/<offset>.log` | Record batches. |
 | `<topic>-<partition>/<offset>.index` | Offset index, written when a segment is sealed. |
 | `<topic>-<partition>/<offset>.producers` | Producer state snapshot, written when a segment is sealed. |
+| `<topic>-<partition>/compacted` | How far compaction got. |
+| `<topic>-<partition>/<offset>.cleaned`, `.replaces` | A copy that compaction is putting in place. |
 | `topics.json` | The list of topics. |
 | `offsets.journal` | Committed offsets. |
 | `transactions.journal` | Each transactional ID: its producer, and the state of its transaction. |
@@ -225,15 +264,15 @@ On disk, under `--data-dir`:
 
 The broker is pure Rust, with no C libraries. The wire protocol uses the
 [`kafka-protocol`](https://crates.io/crates/kafka-protocol) crate. Batches are stored
-compressed and are only decompressed for timestamp lookups: gzip and snappy by that
-crate, LZ4 by `lz4_flex` and zstd by `ruzstd`. Storage and I/O are plain `std::fs` on Tokio's blocking pool, and each
+compressed and are only decompressed for timestamp lookups, and in compacted topics to
+check for keys and to compact: gzip and snappy by that crate, LZ4 by `lz4_flex` and zstd by
+`ruzstd`. Storage and I/O are plain `std::fs` on Tokio's blocking pool, and each
 partition's log sits behind a mutex.
 
 The architecture leaves room to grow into:
 
 - **Multiple brokers.** Partition ownership is already explicit.
 - **Higher write throughput.** Group commit of fsyncs, and per-core partition ownership.
-- **Compaction.**
 
 ## Development
 
@@ -243,10 +282,11 @@ cargo clippy --all-targets
 cargo run --example groups -- localhost:9092   # list consumer groups
 cargo run --example ends -- localhost:9092     # list partition offsets
 cargo run --release --example measure -- OLD_BINARY NEW_BINARY run 7 6000000 4 200  # compare two builds' speed (Linux)
-ci/wire-tests-on-kafka.sh      # the transaction wire tests against Apache Kafka (needs Java)
+ci/wire-tests-on-kafka.sh      # the transaction and compaction wire tests against Apache
+                               # Kafka (needs Java)
 ci/java-client-test.sh         # the Java client, Kafka's transaction tool and Flink against
-                               # Kascada, and a read-process-write program with kills
-                               # (needs a JDK and Maven)
+                               # Kascada, with transactions and compacted topics, and a
+                               # read-process-write program with kills (needs a JDK and Maven)
 ```
 
 The client tests build librdkafka (a C library, used only by the tests) from source the

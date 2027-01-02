@@ -1,6 +1,6 @@
 # Design: compacted topics (KAS-102)
 
-Status: approved by the owner on 2 January 2027, with the three choices as recommended.
+Status: built. Approved by the owner on 2 January 2027, with the three choices as recommended.
 
 A compacted topic keeps at least the latest record of every key, instead of deleting by age or
 size. A reader that starts at the beginning gets the current state without the whole history.
@@ -209,7 +209,7 @@ That mode already accepts losing data in a power cut.
 
 ## Build plan
 
-Each step can be merged alone. `compact` stays refused until the last one.
+Each step could be merged alone, and `compact` was refused until the last one. All are done.
 
 1. **Read across gaps:** fetch and time lookup go on to the next segment, and a start accepts gaps.
 2. **Rewrite a batch** without some of its records, in every codec, compared with what Kafka writes.
@@ -218,12 +218,11 @@ Each step can be merged alone. `compact` stays refused until the last one.
 5. **Switch it on:** the settings, the refusal of records without a key, the background task, the client
    tests and the README.
 
-Building starts once transactions are finished and measured.
-
 ## Not checked yet
 
-- What current Flink, Kafka Connect and schema registries ask for when they create compacted topics. Step 5
-  checks Flink. A setting we refuse would show as a clear error.
-- Nothing was run with librdkafka or Flink for this design. That a topic with an empty key accepts it, and the
+- What Kafka Connect and schema registries ask for when they create compacted topics. Flink's
+  `upsert-kafka` connector does not create topics, so it asks for nothing. A setting we refuse would show as a
+  clear error.
+- Nothing was run with librdkafka or Flink for the design; the tests of step 5 have since. That a topic with an empty key accepts it, and the
   reasons Kafka keeps empty batches, were read from its compiled classes and not tried.
 - How long a pass takes. Kafka does not slow its own down by default, and neither does this design.
