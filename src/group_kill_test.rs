@@ -85,6 +85,8 @@ pub(crate) fn processor(dir: &Path) {
     let mut client = ClientConfig::new();
     client
         .set("bootstrap.servers", &address)
+        // So that the broker's log says which processor asked.
+        .set("client.id", format!("copier-{name}"))
         .set("metadata.recovery.strategy", "none");
     let producer: BaseProducer = client
         .clone()

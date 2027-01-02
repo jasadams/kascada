@@ -17,7 +17,7 @@ use rdkafka::{Offset, TopicPartitionList};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
-use support::serve::serve;
+use support::serve::{LOGGED, serve};
 
 async fn start(dir: &Path) -> (RunningBroker, String) {
     let mut config = BrokerConfig::new(
@@ -671,7 +671,7 @@ async fn a_transactional_producer_commits_and_aborts() {
 
 #[tokio::test(flavor = "multi_thread")]
 async fn a_transaction_carries_on_after_the_broker_is_killed() {
-    let mut broker = serve(&[], &[]).await;
+    let mut broker = serve(&[], &LOGGED).await;
     let addr = broker.address.clone();
     let timeout = Duration::from_secs(30);
     for (topic, commit) in [("committed", true), ("aborted", false)] {

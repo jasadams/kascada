@@ -49,22 +49,29 @@ pub(crate) fn read(dir: &Path, role: &str) -> String {
 }
 
 fn keep(from: &Path, to: &Path) {
+    let logs: Vec<_> = std::fs::read_dir(from)
+        .into_iter()
+        .flatten()
+        .flatten()
+        .filter(|file| file.path().extension().is_some_and(|e| e == "log"))
+        .collect();
+    if logs.is_empty() {
+        return;
+    }
     let _ = std::fs::create_dir_all(to);
-    for file in std::fs::read_dir(from).into_iter().flatten().flatten() {
+    for file in logs {
         let path = file.path();
-        if path.extension().is_some_and(|e| e == "log") {
-            let _ = std::fs::copy(&path, to.join(file.file_name()));
-            let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap_or_default()).into_owned();
-            let lines: Vec<&str> = text.lines().collect();
-            println!("\n==== {}", file.file_name().to_string_lossy());
-            let start = lines.len().saturating_sub(PRINTED);
-            // A position that went back is worth seeing however long ago it was.
-            for line in lines[..start].iter().filter(|l| l.contains("lowered=true")) {
-                println!("{line}");
-            }
-            for line in &lines[start..] {
-                println!("{line}");
-            }
+        let _ = std::fs::copy(&path, to.join(file.file_name()));
+        let text = String::from_utf8_lossy(&std::fs::read(&path).unwrap_or_default()).into_owned();
+        let lines: Vec<&str> = text.lines().collect();
+        println!("\n==== {}", file.file_name().to_string_lossy());
+        let start = lines.len().saturating_sub(PRINTED);
+        // A position that went back is worth seeing however long ago it was.
+        for line in lines[..start].iter().filter(|l| l.contains("lowered=true")) {
+            println!("{line}");
+        }
+        for line in &lines[start..] {
+            println!("{line}");
         }
     }
     println!("\nthe whole logs are in {}", to.display());

@@ -110,9 +110,12 @@ public class ReadProcessWrite {
         void run() throws Exception {
             Properties p = client(address);
             p.put("transactional.id", "copier-" + name);
+            // So that the broker's log says which processor asked.
+            p.put("client.id", "copier-" + name);
             p.put("transaction.timeout.ms", "10000");
             Properties c = client(address);
             c.put("group.id", GROUP);
+            c.put("client.id", "copier-" + name);
             // There is always a position, so having to look one up is a failure.
             c.put("auto.offset.reset", "none");
             c.put("enable.auto.commit", "false");
@@ -201,7 +204,6 @@ public class ReadProcessWrite {
             try (var socket = new ServerSocket(0)) {
                 address = "127.0.0.1:" + socket.getLocalPort();
             }
-            startBroker();
         }
 
         void startBroker() throws Exception {
@@ -376,6 +378,7 @@ public class ReadProcessWrite {
         int records = 48;
         String name = (dieAt.equals("-") ? "broker-at-" + killBrokerAt : "processor-at-" + dieAt).replace(':', '-');
         try (var pipeline = new Pipeline(binary, name); var admin = Admin.create(client(pipeline.address))) {
+            pipeline.startBroker();
             prepare(admin, pipeline.address, records);
             // Both are told, as one of them may copy too little to reach the step.
             for (int n = 0; n < 2; n++) {
@@ -400,6 +403,7 @@ public class ReadProcessWrite {
         System.out.println("repeat with KASCADA_TEST_SEED=" + seed);
         var random = new Random(seed);
         try (var pipeline = new Pipeline(binary, "random"); var admin = Admin.create(client(pipeline.address))) {
+            pipeline.startBroker();
             prepare(admin, pipeline.address, records);
             for (int n = 0; n < 2; n++) {
                 pipeline.startProcessor(n, "-", "-");

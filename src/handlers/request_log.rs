@@ -10,7 +10,11 @@ pub const TARGET: &str = "kascada::requests";
 /// The parts of a request worth logging, or `None` for a request that is not logged.
 pub fn asked(request: &RequestKind) -> Option<String> {
     Some(match request {
-        RequestKind::FindCoordinator(r) => format!("FindCoordinator key={:?} type={}", r.key, r.key_type),
+        // From version 4 the keys, and their answers, are lists.
+        RequestKind::FindCoordinator(r) => format!(
+            "FindCoordinator key={:?} keys={:?} type={}",
+            r.key, r.coordinator_keys, r.key_type
+        ),
         RequestKind::JoinGroup(r) => format!("JoinGroup group={} member={:?}", r.group_id.0, r.member_id),
         RequestKind::SyncGroup(r) => format!(
             "SyncGroup group={} member={:?} generation={}",
@@ -119,7 +123,16 @@ pub fn asked(request: &RequestKind) -> Option<String> {
 /// What was answered, or `None` for an answer that says nothing: a heartbeat that is fine.
 pub fn answered(response: &ResponseKind) -> Option<String> {
     Some(match response {
-        ResponseKind::FindCoordinator(r) => format!("error={} node={}", r.error_code, r.node_id.0),
+        ResponseKind::FindCoordinator(r) if r.coordinators.is_empty() => {
+            format!("error={} node={}", r.error_code, r.node_id.0)
+        }
+        ResponseKind::FindCoordinator(r) => format!(
+            "(key, error, node)={:?}",
+            r.coordinators
+                .iter()
+                .map(|c| (c.key.as_str(), c.error_code, c.node_id.0))
+                .collect::<Vec<_>>()
+        ),
         ResponseKind::JoinGroup(r) => format!(
             "error={} generation={} member={:?} leader={:?}",
             r.error_code, r.generation_id, r.member_id, r.leader
@@ -226,9 +239,29 @@ mod tests {
     use super::*;
     use crate::handlers::sb;
     use kafka_protocol::messages::fetch_response::{FetchableTopicResponse, PartitionData};
+    use kafka_protocol::messages::find_coordinator_response::Coordinator;
     use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartition, OffsetCommitRequestTopic};
     use kafka_protocol::messages::produce_request::{PartitionProduceData, TopicProduceData};
-    use kafka_protocol::messages::{FetchResponse, OffsetCommitRequest, ProduceRequest};
+    use kafka_protocol::messages::{
+        BrokerId, FetchResponse, FindCoordinatorRequest, FindCoordinatorResponse, OffsetCommitRequest, ProduceRequest,
+    };
+
+    #[test]
+    fn a_coordinator_lookup_of_several_keys_shows_each_key_and_answer() {
+        let mut request = FindCoordinatorRequest::default();
+        request.coordinator_keys.push(sb("my-group"));
+        let mut coordinator = Coordinator::default();
+        coordinator.key = sb("my-group");
+        coordinator.error_code = 42;
+        coordinator.node_id = BrokerId(-1);
+        let mut response = FindCoordinatorResponse::default();
+        response.coordinators.push(coordinator);
+
+        let asked = asked(&RequestKind::FindCoordinator(request)).unwrap();
+        assert!(asked.contains("my-group"), "{asked}");
+        let answered = answered(&ResponseKind::FindCoordinator(response)).unwrap();
+        assert!(answered.contains(r#""my-group", 42, -1"#), "{answered}");
+    }
 
     #[test]
     fn no_record_or_metadata_is_ever_logged() {
