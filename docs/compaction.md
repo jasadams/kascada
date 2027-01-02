@@ -147,10 +147,11 @@ sealed, synced segment, that record belongs to no aborted or open transaction, a
 
 Two mistakes are possible here, and each needs its rule and its test:
 
-1. **An aborted record shown to a committed reader.** A fetch reads the records first and asks for the
-   aborted list after. If a swap and a trim come between, the fetch holds aborted records and a list that
-   does not name them. So the partition counts its swaps, and a fetch that finds the count changed reads
-   again.
+1. **An aborted record shown to a committed reader.** A fetch reads the records without the partition's
+   lock. If it asked for the aborted list afterwards, a swap and a trim could come between, and the fetch
+   would hold aborted records and a list that does not name them. So it takes the list in the same hold of
+   the lock as it takes the file, and the two are of one moment. Below the last stable offset every aborted
+   transaction has its entry, and a read stays in one segment.
 2. **A committed record hidden.** A client drops a producer's records from the start of an aborted
    transaction until it sees the abort marker. An entry that outlives its marker would hide what that
    producer committed later. The list is saved in a snapshot, which can be older than a compaction. So a

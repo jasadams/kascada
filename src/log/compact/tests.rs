@@ -1,9 +1,7 @@
 use super::*;
-use crate::compact_kill_test::{Entry, batch_of, check};
-use crate::compacted;
+use crate::compact_kill_test::{Entry, batch_of, check, entries_of, shown, split};
 use crate::log::files::fault::{self, Event};
-use crate::log::{AppendError, Appended, LogConfig};
-use crate::producer::AbortedTransaction;
+use crate::log::{AppendError, Appended, LogConfig, ReadResult};
 use crate::topics::TopicRegistry;
 use crate::wire::Pid;
 use std::cell::{Cell, RefCell};
@@ -302,32 +300,6 @@ fn entries_at(offset: i64, records: &[Written]) -> Vec<Entry> {
         .collect()
 }
 
-/// The records of a data batch.
-fn entries_of(data: &[u8]) -> Vec<Entry> {
-    let text = |b: bytes::Bytes| String::from_utf8(b.to_vec()).unwrap();
-    compacted::decode(data)
-        .into_iter()
-        .map(|r| Entry {
-            offset: r.offset,
-            time: r.timestamp,
-            key: r.key.map(text),
-            value: r.value.map(text),
-        })
-        .collect()
-}
-
-/// The batches of what one read returned.
-fn split(mut records: &[u8]) -> Vec<(BatchHeader, Vec<u8>)> {
-    let mut out = Vec::new();
-    while !records.is_empty() {
-        let header = batch::parse_header(records).unwrap();
-        let (one, rest) = records.split_at(header.size);
-        out.push((header, one.to_vec()));
-        records = rest;
-    }
-    out
-}
-
 /// Every batch from `offset` to the end.
 fn batches(log: &PartitionLog, mut offset: i64) -> Vec<(BatchHeader, Vec<u8>)> {
     let mut out = Vec::new();
@@ -349,27 +321,10 @@ fn read(log: &PartitionLog, offset: i64) -> Vec<Entry> {
         .collect()
 }
 
-/// What the Java client shows a committed reader of one answer to a fetch: it drops
-/// what a listed producer wrote from the listed offset on, until its abort marker.
-fn shown(records: &[u8], aborted: &[AbortedTransaction]) -> Vec<Entry> {
-    let mut aborted: Vec<_> = aborted.iter().map(|a| (a.first_offset, a.producer_id)).collect();
-    aborted.sort_unstable();
-    let mut next = aborted.into_iter().peekable();
-    let mut dropping = HashSet::new();
-    let mut out = Vec::new();
-    for (header, data) in split(records) {
-        while let Some((_, producer)) = next.next_if(|a| a.0 <= header.last_offset()) {
-            dropping.insert(producer);
-        }
-        if header.is_control() {
-            if !batch::marker_commits(&data).unwrap() {
-                dropping.remove(&header.producer_id);
-            }
-        } else if !(header.is_transactional() && dropping.contains(&header.producer_id)) {
-            out.extend(entries_of(&data));
-        }
-    }
-    out
+/// What a committed reader is shown of one read.
+fn seen(read: &ReadResult) -> Vec<Entry> {
+    let aborted: Vec<_> = read.aborted.iter().map(|a| (a.producer_id, a.first_offset)).collect();
+    shown(&read.records, &aborted)
 }
 
 fn committed(log: &PartitionLog, mut offset: i64) -> Vec<Entry> {
@@ -379,7 +334,7 @@ fn committed(log: &PartitionLog, mut offset: i64) -> Vec<Entry> {
         if read.records.is_empty() {
             return out;
         }
-        out.extend(shown(&read.records, &read.aborted));
+        out.extend(seen(&read));
         offset = read.end_offset;
     }
 }
@@ -955,6 +910,43 @@ fn an_open_transaction_at_the_start_leaves_nothing_to_do() {
     assert_eq!(model.files(), before);
 }
 
+/// What DescribeProducers, ListTransactions and readers are told of transactions is the
+/// same before a pass, after it and after a start. Every marker of the finished ones goes.
+#[test]
+fn a_pass_changes_nothing_of_what_is_said_of_producers() {
+    let mut model = Model::new();
+    for producer in [7, 8] {
+        model.send(producer, &[("a", Some("1"))]);
+    }
+    model.commit(7);
+    model.abort(8);
+    model.append(&[("a", Some("2"))]);
+    seal(&mut model, "x");
+    let open = model.send(9, &[("a", Some("open"))]);
+    seal(&mut model, "y");
+    let said = |model: &Model| {
+        let log = model.lock();
+        let mut open: Vec<i64> = log.open_transactions().collect();
+        open.sort_unstable();
+        (
+            log.active_producers(),
+            open,
+            log.last_stable_offset(),
+            log.log_end_offset(),
+        )
+    };
+    let before = said(&model);
+    assert_eq!((before.1.as_slice(), before.2), ([9].as_slice(), open));
+    for now in [FIRST, LATER, 2 * LATER] {
+        model.compact(now).unwrap();
+        assert_eq!(said(&model), before, "after the pass at {now}");
+        model.check_against_a_start();
+    }
+    assert_eq!(model.markers(), []);
+    model.reopen();
+    assert_eq!(said(&model), before, "after a start");
+}
+
 #[test]
 fn a_commit_marker_stays_while_a_record_of_its_transaction_does_and_then_goes() {
     let mut model = Model::new();
@@ -1286,7 +1278,7 @@ fn a_fetch_planned_before_passes_shows_no_aborted_record() {
     model.compact(LATER).unwrap();
     assert_eq!(model.listed(), Vec::<i64>::new());
     let read = planned.execute().unwrap();
-    let keys: Vec<_> = shown(&read.records, &read.aborted).into_iter().map(|e| e.key).collect();
+    let keys: Vec<_> = seen(&read).into_iter().map(|e| e.key).collect();
     assert_eq!(keys, [Some("b".to_string())]);
 }
 
@@ -1858,6 +1850,46 @@ fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes_2() {
 #[test]
 fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes_3() {
     a_pass_told_to_stop(2);
+}
+
+/// A transaction that opens during a pass writes after everything the pass compacts,
+/// also when its segment is sealed before the pass is done.
+#[test]
+fn a_transaction_that_opens_during_a_pass_changes_nothing_of_it() {
+    let template = due();
+    let mut opened = 0;
+    for n in 1.. {
+        let mut model = template.copy();
+        let log = model.log.clone();
+        let end = model.end();
+        let during = entries_at(end, &[("a", Some("during"))]);
+        let data = batch_of(&during, Some((Pid { id: 9, epoch: 0 }, 0)), 0);
+        let data = batch::test_support::transactional(data.to_vec());
+        // So that the segment of the open transaction is sealed and not the last one
+        // before an empty segment.
+        let after = entries_at(end + 1, &[("b", Some("after"))]);
+        let plain = batch_of(&after, None, 0);
+        let Some(result) = before_lock(&model, n, move || {
+            let mut log = log.lock().unwrap();
+            log.register_producer(9, 0);
+            let batches = batch::split_and_validate(&data).unwrap();
+            log.append(&data, &batches).unwrap();
+            log.roll().unwrap();
+            let batches = batch::split_and_validate(&plain).unwrap();
+            log.append(&plain, &batches).unwrap();
+        }) else {
+            break;
+        };
+        assert!(matches!(result, Ok(Pass::Done { .. })), "lock {n}: {result:?}");
+        opened += 1;
+        model.written.extend(during);
+        model.written.extend(after);
+        model.end_written = end + 2;
+        assert_eq!(model.lock().last_stable_offset(), end);
+        model.check();
+        model.check_against_a_start();
+    }
+    assert!(opened > 8, "{opened}");
 }
 
 #[test]
