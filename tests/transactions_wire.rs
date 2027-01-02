@@ -490,9 +490,17 @@ async fn a_batch_outside_a_transaction_from_a_producer_that_has_one_open() {
 async fn an_empty_transactional_id() {
     let broker = Broker::start().await;
     let mut client = broker.client().await;
+    let topic = unique("empty");
+    client.create_topic(&topic, 1).await;
     client.await_coordinator(&unique("empty")).await;
+    // Nobody can have a producer ID for an empty ID, so any will do.
+    let pid = Pid { id: 1, epoch: 0 };
     for v in BOTH {
         let (code, _) = client.init(v.init, "", MINUTE, NO_PID).await;
+        assert_code(code, Some(InvalidRequest), v);
+        let code = client.add(v.add, "", pid, &topic, &[0]).await;
+        assert_code(code, Some(InvalidRequest), v);
+        let code = client.end(v.end, "", pid, true).await;
         assert_code(code, Some(InvalidRequest), v);
     }
     broker.stop().await;

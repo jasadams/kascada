@@ -100,6 +100,8 @@ pub async fn add_partitions(
     // One partition that does not exist and none is added.
     let error = if missing {
         Some(ResponseError::OperationNotAttempted)
+    } else if req.v3_and_below_transactional_id.0.is_empty() {
+        Some(ResponseError::InvalidRequest)
     } else {
         let b = conn.broker.clone();
         let id = req.v3_and_below_transactional_id.0.to_string();
@@ -126,6 +128,11 @@ pub async fn add_partitions(
 }
 
 pub async fn end_txn(conn: &Connection, req: EndTxnRequest, version: i16) -> Result<EndTxnResponse> {
+    let mut response = EndTxnResponse::default();
+    if req.transactional_id.0.is_empty() {
+        response.error_code = ResponseError::InvalidRequest.code();
+        return Ok(response);
+    }
     let b = conn.broker.clone();
     let id = req.transactional_id.0.to_string();
     let producer = Producer {
@@ -139,7 +146,6 @@ pub async fn end_txn(conn: &Connection, req: EndTxnRequest, version: i16) -> Res
             .end_transaction(&id, producer, commit, &b.topics, now_ms())
     })
     .await?;
-    let mut response = EndTxnResponse::default();
     response.error_code = super::code(result.err().map(|e| kafka_error(e, version <= 1)));
     Ok(response)
 }
