@@ -60,5 +60,5 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: Swatinem/rust-cache@v2
-      - name: Transactions with the Java client 4.4.0
+      - name: Transactions with the Java client 4.4.0, kafka-transactions.sh and Flink 2.3.1
         run: ci/java-client-test.sh

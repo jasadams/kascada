@@ -34,6 +34,7 @@ Point any Kafka client at `localhost:9092`. The image's health check is
 | Log directories | DescribeLogDirs: partition sizes, and a storage error while writes are failing |
 | Topics | Auto-creation, CreateTopics, DeleteTopics; `retention.ms`, `retention.bytes`, `segment.bytes`, `segment.ms`, `max.message.bytes` |
 | Transactions | Transactional producers (`transactional.id`): commit and abort across partitions, fencing and timeouts. See [Transactions](#transactions) |
+| Looking inside transactions | ListTransactions, DescribeTransactions, DescribeProducers (`kafka-transactions.sh`) |
 | Consumer groups | JoinGroup, SyncGroup, Heartbeat, LeaveGroup, DescribeGroups, ListGroups |
 | Committed offsets | OffsetCommit / OffsetFetch for group members and for consumers that assign partitions themselves (Flink) |
 
@@ -42,8 +43,9 @@ The exact API versions are in [`src/handlers/mod.rs`](src/handlers/mod.rs).
 **Not supported yet.** Each fails clearly instead of pretending:
 
 - Consumer offsets inside a transaction (`sendOffsetsToTransaction`): the client's call fails.
-- Kafka's second transaction protocol (KIP-890), and the requests that list and describe
-  transactions.
+- Kafka's second transaction protocol (KIP-890).
+- Aborting another producer's transaction from outside (`kafka-transactions.sh abort`,
+  which sends WriteTxnMarkers): it fails with `The node does not support WRITE_TXN_MARKERS`.
 - Kafka Streams cannot run: it needs compacted topics.
 - Compaction: `cleanup.policy=compact` is refused.
 - Replication and multiple brokers.
@@ -94,6 +96,46 @@ the transaction can be read.
 - The broker refuses to start if a partition holds an open transaction that
   `transactions.journal` does not know, because the file was removed or damaged.
 
+### Finding a stuck transaction
+
+A committed reader stops at the first record of the oldest transaction still open in a
+partition. To find it, with Kafka's own tool:
+
+```sh
+kafka-transactions.sh --bootstrap-server HOST:PORT \
+  describe-producers --topic TOPIC --partition 0
+```
+
+A producer with a `CurrentTransactionStartOffset` other than -1 has a transaction open from
+that offset; the lowest one holds the readers. Then find its transactional ID by its
+producer ID, and see its state and partitions:
+
+```sh
+kafka-transactions.sh --bootstrap-server HOST:PORT list | grep PRODUCER_ID
+kafka-transactions.sh --bootstrap-server HOST:PORT describe --transactional-id ID
+```
+
+- `Ongoing`: the producer has not ended it. It is aborted at its timeout. To end it sooner,
+  start a producer with the same transactional ID, which aborts it.
+- `PrepareCommit` or `PrepareAbort` that stays: a marker could not be written. `kascada probe`
+  names the partition. Fix the cause and restart the broker.
+
+While `transactions.journal` cannot be written, `list` and `describe` are refused like every
+transaction request; `describe-producers` still answers.
+
+`list --transactional-id-pattern` takes the part of Kafka's regular expression syntax that
+Kascada can apply exactly as Kafka does. Anything else is refused as invalid: `\p{..}`,
+`\b`, hex and octal escapes, nested or combined character classes (`[a&&b]`, `[[a]]`), and
+repetition counts written as Kafka would read them as text (`a{ 2}`).
+
+### Flink
+
+For a job that runs for long, set the sink's transaction naming to `POOLING`
+(`setTransactionNamingStrategy(TransactionNamingStrategy.POOLING)`). The default,
+`INCREMENTING`, uses a new transactional ID for each checkpoint and writer, and each is kept
+for 7 days: at one checkpoint every 10 seconds, about 60,000 for each writer. `POOLING`
+reuses a few.
+
 A commit takes this long once its records are stored, as the median of 200 commits on an
 Intel i5-8259U with an NVMe disk and btrfs:
 
@@ -141,6 +183,7 @@ src/
   probe.rs       the health check client
   broker.rs      listeners, connections, shared state, background tasks
   handlers/      one function per Kafka request, wire types in and out
+  id_pattern.rs  ListTransactions' pattern for transactional IDs
   log.rs         partition log: segment files, index, recovery, retention
   batch.rs       record batch header parsing and validation
   producer.rs    producer IDs and idempotent sequence checks
@@ -185,7 +228,8 @@ cargo run --example groups -- localhost:9092   # list consumer groups
 cargo run --example ends -- localhost:9092     # list partition offsets
 cargo run --release --example measure -- OLD_BINARY NEW_BINARY  # compare two builds' speed
 ci/wire-tests-on-kafka.sh      # the transaction wire tests against Apache Kafka (needs Java)
-ci/java-client-test.sh         # the Java client's transactions against Kascada (needs Java)
+ci/java-client-test.sh         # the Java client, Kafka's transaction tool and Flink against
+                               # Kascada (needs a JDK and Maven)
 ```
 
 The client tests build librdkafka (a C library, used only by the tests) from source the

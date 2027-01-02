@@ -1,7 +1,7 @@
 # Design: Kafka-compatible transactions (KAS-95)
 
 Status: approved by the owner on 2 January 2027, with the three choices below as recommended. Steps
-1 to 4 of the [build plan](#build-plan) are built; looking inside and consumer offsets are not.
+1 to 5 of the [build plan](#build-plan) are built; consumer offsets are not.
 
 A producer writes to several partitions and then commits or aborts all of it at once.
 Readers that ask for committed data see every record of a committed transaction and none
