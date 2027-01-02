@@ -1176,7 +1176,14 @@ fn offsets_partition(group: &str) -> i32 {
     let hash = group
         .encode_utf16()
         .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
-    (hash & i32::MAX) % 50
+    hash.checked_abs().unwrap_or(0) % 50
+}
+
+/// Two groups that Kafka 4.4.0 keeps in one partition, the first by a negative hash.
+#[test]
+fn the_offsets_partition_is_kafkas() {
+    assert_eq!(offsets_partition("not-added-8181e84d99a74924950d40ddc2557035"), 13);
+    assert_eq!(offsets_partition("other-56befa395e3c436c815ac400d7547080"), 13);
 }
 
 #[tokio::test]
