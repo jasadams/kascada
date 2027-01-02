@@ -8,9 +8,11 @@
 
 use super::{PartitionLog, Segment, files, segment_path, write_atomically};
 use crate::batch::{self, BatchHeader};
+use crate::producer::AbortedTransaction;
 use crate::records;
 use anyhow::{Context, Result, anyhow};
 use std::collections::hash_map::RandomState;
+use std::collections::{HashMap, HashSet};
 use std::fs::File;
 use std::hash::BuildHasher;
 use std::path::{Path, PathBuf};
@@ -37,8 +39,6 @@ pub enum Pass {
     Deleted,
     /// Retention removed a segment that was being copied.
     Overtaken,
-    /// The partition holds transactions, which are not compacted yet.
-    Transactional,
     /// The log takes no writes after an I/O error.
     Unwritable,
 }
@@ -180,18 +180,45 @@ struct Plan {
     dir: PathBuf,
     /// The segments that may be compacted.
     sources: Vec<Source>,
-    /// The segments after them, which are only looked at.
-    rest: Vec<(Arc<File>, u64)>,
-    /// Where the first of `rest` starts.
+    /// Where the first segment that may not be compacted starts.
     boundary: i64,
+    /// The aborted transactions that may have records in `sources`.
+    aborted: Aborted,
     /// How far earlier passes got.
     cleaned_to: i64,
     segment_bytes: u64,
     delete_retention_ms: i64,
 }
 
+/// Where each producer's aborted transactions lie: their first offset and that of
+/// their marker, in the order of the markers.
+#[derive(Default)]
+struct Aborted(HashMap<i64, Vec<(i64, i64)>>);
+
+impl Aborted {
+    fn new(transactions: &[AbortedTransaction]) -> Aborted {
+        let mut by_producer: HashMap<i64, Vec<(i64, i64)>> = HashMap::new();
+        for a in transactions {
+            let found = by_producer.entry(a.producer_id).or_default();
+            found.push((a.first_offset, a.marker_offset()));
+        }
+        Aborted(by_producer)
+    }
+
+    /// Whether the batch is of an aborted transaction. A producer has one transaction
+    /// open in a partition at a time, so every transactional batch it wrote from the
+    /// first offset of one up to its marker belongs to it.
+    fn holds(&self, batch: &BatchHeader) -> bool {
+        let Some(found) = self.0.get(&batch.producer_id).filter(|_| batch.is_transactional()) else {
+            return false;
+        };
+        let next = found.partition_point(|&(_, marker)| marker < batch.base_offset);
+        found.get(next).is_some_and(|&(first, _)| first <= batch.base_offset)
+    }
+}
+
 fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
-    let log = open(log)?;
+    let mut log = open(log)?;
     if log.failed.is_some() {
         return Err(Ended(Pass::Unwritable).into());
     }
@@ -199,13 +226,26 @@ fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
         return Err(Unreadable(why.clone()).into());
     }
     let stored = read_progress(&log.dir)?;
+    let cleaned_to = stored.unwrap_or(0).max(log.log_start_offset());
+    // Nothing of these is left. A start drops them too, and so does the end of a pass,
+    // unless the sync after storing the progress failed. No marker may go while its
+    // transaction is listed.
+    log.producers.forget_aborted_before(cleaned_to);
     let mut sealed = log.segments.len() - 1;
     // Never the last sealed one while the segment being written is empty: a reader
     // could then never reach the end.
     if log.segments[sealed].size == 0 {
         sealed = sealed.saturating_sub(1);
     }
-    Ok(Plan {
+    // Only what lies wholly before the oldest open transaction. One that opens later
+    // writes after all of it.
+    let stable = log.last_stable_offset();
+    while sealed > 0 && log.segments[sealed].base_offset > stable {
+        sealed -= 1;
+    }
+    let boundary = log.segments[sealed].base_offset;
+    let aborted = log.producers.aborted(log.log_start_offset(), boundary.max(cleaned_to));
+    let mut plan = Plan {
         dir: log.dir.clone(),
         sources: log.segments[..sealed]
             .iter()
@@ -216,18 +256,19 @@ fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
                 size: s.size,
             })
             .collect(),
-        rest: log.segments[sealed..]
-            .iter()
-            .map(|s| (s.file.clone(), s.size))
-            .collect(),
-        boundary: log.segments[sealed].base_offset,
-        cleaned_to: stored.unwrap_or(0).max(log.log_start_offset()),
+        boundary,
+        aborted: Aborted::default(),
+        cleaned_to,
         segment_bytes: log.config.segment_bytes,
         delete_retention_ms: log.config.delete_retention_ms,
-    })
+    };
+    // Only the copy of the list is made under the lock.
+    drop(log);
+    plan.aborted = Aborted::new(&aborted);
+    Ok(plan)
 }
 
-fn read_progress(dir: &Path) -> Result<Option<i64>> {
+pub(super) fn read_progress(dir: &Path) -> Result<Option<i64>> {
     let path = dir.join(PROGRESS);
     let Some(data) = files::read(&path)? else {
         return Ok(None);
@@ -258,17 +299,18 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
     if plan.sources.is_empty() {
         return Ok(Pass::Nothing);
     }
-    if holds_transactions(&plan, stop)? {
-        return Ok(Pass::Transactional);
-    }
     let (latest, upto) = map(&plan, stop, slots)?;
     let keep = Keep {
         latest,
         upto,
         now,
         horizon: now.saturating_add(plan.delete_retention_ms),
+        aborted: std::mem::take(&mut plan.aborted),
+        cleaned_to: plan.cleaned_to,
         stop,
     };
+    // The producers that have a record in the copies since their last marker.
+    let mut writing = HashSet::new();
 
     // Each group gives up its files once it is swapped, so that their room is freed and
     // the pass needs room for one copy only.
@@ -276,13 +318,15 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
     sources.truncate(sources.partition_point(|s| s.base < upto));
     while !sources.is_empty() {
         check_stop(stop)?;
-        let (copy, taken) = write_copy(log, &plan, &keep, &sources)?;
+        let (copy, taken) = write_copy(log, &plan, &keep, &mut writing, &sources)?;
         let originals: Vec<Source> = sources.drain(..taken).collect();
         swap(log, &plan, &originals, copy)?;
     }
-    let locked = open(log)?;
+    let mut locked = open(log)?;
     store_progress(&locked, upto)?;
     reached("CompactStored", &plan.dir, upto);
+    // Their markers are passed, so none of their records is left.
+    locked.producers.forget_aborted_before(upto);
     Ok(Pass::Done { upto })
 }
 
@@ -316,26 +360,6 @@ fn batch_at(file: &File, size: u64, position: u64) -> Result<(BatchHeader, Vec<u
         return Err(Unreadable(format!("CRC mismatch in the batch at offset {}", header.base_offset)).into());
     }
     Ok((header, data))
-}
-
-/// Records of aborted and open transactions and their markers need rules of their own
-/// (docs/compaction.md, "Transactions"), which are not built. Compacting them as plain
-/// records could show an aborted record to a committed reader, or lose a committed one,
-/// so a partition that holds any is left as it is.
-fn holds_transactions(plan: &Plan, stop: &AtomicBool) -> Result<bool> {
-    let all = plan.sources.iter().map(|s| (&s.file, s.size));
-    for (file, size) in all.chain(plan.rest.iter().map(|(file, size)| (file, *size))) {
-        let mut position = 0;
-        while position < size {
-            check_stop(stop)?;
-            let header = header_at(file, size, position)?;
-            if header.is_transactional() || header.is_control() {
-                return Ok(true);
-            }
-            position += header.size as u64;
-        }
-    }
-    Ok(false)
 }
 
 /// The latest offset of each key, by a 128-bit hash of the key: a table with no room
@@ -386,7 +410,8 @@ impl Latest {
     }
 }
 
-/// Read what no pass has compacted yet. Returns the latest offsets, and where the pass
+/// Read what no pass has compacted yet. Markers and the records of aborted
+/// transactions are the latest of no key. Returns the latest offsets, and where the pass
 /// ends: at the last whole batch whose keys fitted.
 fn map(plan: &Plan, stop: &AtomicBool, slots: usize) -> Result<(Latest, i64)> {
     let mut latest = Latest::new(slots);
@@ -398,6 +423,11 @@ fn map(plan: &Plan, stop: &AtomicBool, slots: usize) -> Result<(Latest, i64)> {
             let header = header_at(&source.file, source.size, position)?;
             if header.last_offset() >= plan.cleaned_to {
                 let (_, data) = batch_at(&source.file, source.size, position)?;
+                if header.is_control() || plan.aborted.holds(&header) {
+                    mapped = Some(header.last_offset() + 1);
+                    position += header.size as u64;
+                    continue;
+                }
                 let unreadable = |e| Unreadable(format!("batch at offset {}: {e:#}", header.base_offset));
                 let unpacked = records::unpack(&data).map_err(unreadable)?;
                 for record in records::split(&unpacked, header.base_offset, header.record_count).map_err(unreadable)? {
@@ -428,35 +458,61 @@ struct Keep<'a> {
     /// Batches from this offset on are copied as they are.
     upto: i64,
     now: i64,
-    /// The time to go that a delete gets when a pass first reaches it.
+    /// The time to go that a delete or a marker gets.
     horizon: i64,
+    aborted: Aborted,
+    /// How far earlier passes got.
+    cleaned_to: i64,
     stop: &'a AtomicBool,
 }
 
 impl Keep<'_> {
-    /// The batch as it goes into a copy, or `None` when nothing of it stays.
-    fn batch(&self, header: &BatchHeader, data: Vec<u8>) -> Result<Option<Vec<u8>>> {
+    /// The batch as it goes into a copy, or `None` when nothing of it stays. `writing`
+    /// is kept up to date, and decides on commit markers.
+    fn batch(&self, header: &BatchHeader, data: Vec<u8>, writing: &mut HashSet<i64>) -> Result<Option<Vec<u8>>> {
         if header.base_offset >= self.upto {
             return Ok(Some(data));
         }
+        let unreadable = |e| Unreadable(format!("batch at offset {}: {e:#}", header.base_offset));
         let expired = header.delete_horizon().is_some_and(|time| time < self.now);
-        batch::rewrite(&data, Some(self.horizon), |record| {
+        if header.is_control() {
+            let commit = batch::marker_commits(&data).map_err(unreadable)?;
+            let has_records = writing.remove(&header.producer_id);
+            if commit && has_records {
+                // Without it, its transaction would be taken for open.
+                return Ok(Some(data));
+            }
+            // An abort marker also ends what a reader drops, so it stays as long as the
+            // transaction may be listed.
+            if expired && (commit || header.base_offset < self.cleaned_to) {
+                return Ok(None);
+            }
+            return Ok(batch::rewrite(&data, Some(self.horizon), |_| true).map_err(unreadable)?);
+        }
+        if self.aborted.holds(header) {
+            return Ok(None);
+        }
+        let kept = batch::rewrite(&data, Some(self.horizon), |record| {
             // A record without a key is never dropped.
             record.key.is_none_or(|key| {
                 self.latest.get(key).is_none_or(|latest| latest <= record.offset) && (record.has_value || !expired)
             })
         })
-        .map_err(|e| Unreadable(format!("batch at offset {}: {e:#}", header.base_offset)).into())
+        .map_err(unreadable)?;
+        if kept.is_some() && header.is_transactional() {
+            writing.insert(header.producer_id);
+        }
+        Ok(kept)
     }
 
     /// Append what stays of `source` to `copy`. `false` when the next batch would take
     /// the copy past `limit`.
-    fn copy(&self, source: &Source, copy: &mut Segment, limit: u64) -> Result<bool> {
+    fn copy(&self, source: &Source, copy: &mut Segment, limit: u64, writing: &mut HashSet<i64>) -> Result<bool> {
         let mut position = 0;
         while position < source.size {
             check_stop(self.stop)?;
             let (header, data) = batch_at(&source.file, source.size, position)?;
-            if let Some(data) = self.batch(&header, data)? {
+            if let Some(data) = self.batch(&header, data, writing)? {
                 if copy.size + data.len() as u64 > limit {
                     return Ok(false);
                 }
@@ -480,7 +536,13 @@ fn list_path(dir: &Path, base: i64) -> PathBuf {
 
 /// Step 1: write and sync the copy of the first of `sources`, and of as many after it
 /// as fit in one segment with it. Returns the copy and how many it took.
-fn write_copy(log: &Mutex<PartitionLog>, plan: &Plan, keep: &Keep, sources: &[Source]) -> Result<(Segment, usize)> {
+fn write_copy(
+    log: &Mutex<PartitionLog>,
+    plan: &Plan,
+    keep: &Keep,
+    writing: &mut HashSet<i64>,
+    sources: &[Source],
+) -> Result<(Segment, usize)> {
     let base = sources[0].base;
     let file = {
         let mut log = open(log)?;
@@ -503,7 +565,7 @@ fn write_copy(log: &Mutex<PartitionLog>, plan: &Plan, keep: &Keep, sources: &[So
         created_ms: super::now_ms(),
     };
     // One segment is copied whole, however large its copy.
-    keep.copy(&sources[0], &mut copy, u64::MAX)?;
+    keep.copy(&sources[0], &mut copy, u64::MAX, writing)?;
     let mut taken = 1;
     while let Some(next) = sources.get(taken) {
         let before = (
@@ -513,7 +575,10 @@ fn write_copy(log: &Mutex<PartitionLog>, plan: &Plan, keep: &Keep, sources: &[So
             copy.bytes_since_index,
             copy.max_timestamp,
         );
-        if !keep.copy(next, &mut copy, plan.segment_bytes)? {
+        let writing_before = writing.clone();
+        if !keep.copy(next, &mut copy, plan.segment_bytes, writing)? {
+            // It is read again for the next copy.
+            *writing = writing_before;
             let entries;
             (
                 copy.size,

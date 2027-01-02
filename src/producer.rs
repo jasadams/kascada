@@ -70,11 +70,17 @@ pub enum ProducerCheck {
 pub struct AbortedTransaction {
     pub producer_id: i64,
     pub first_offset: i64,
-    /// Offset of the abort marker.
     marker_offset: i64,
     /// The last stable offset once the marker was written. Every transaction that
     /// ends later starts at or after it.
     last_stable_offset: i64,
+}
+
+impl AbortedTransaction {
+    /// Offset of its abort marker.
+    pub fn marker_offset(&self) -> i64 {
+        self.marker_offset
+    }
 }
 
 /// Producer state for one partition.
@@ -255,9 +261,10 @@ impl ProducerStates {
         found
     }
 
-    /// Forget aborted transactions whose markers were deleted with the log's start.
-    pub fn forget_aborted_before(&mut self, log_start_offset: i64) {
-        let gone = self.aborted.partition_point(|a| a.marker_offset < log_start_offset);
+    /// Forget aborted transactions whose markers lie before `offset`, the log's start
+    /// or how far compaction got: none of their records is left.
+    pub fn forget_aborted_before(&mut self, offset: i64) {
+        let gone = self.aborted.partition_point(|a| a.marker_offset < offset);
         self.aborted.drain(..gone);
     }
 

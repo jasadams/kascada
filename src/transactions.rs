@@ -855,7 +855,8 @@ mod tests {
             let partition = self.partition(n);
             let log = partition.log.lock().unwrap();
             let end = log.log_end_offset();
-            let aborted = log.aborted_transactions(0, end).unwrap().len();
+            let read = log.read_plan(0, usize::MAX, true, true).unwrap().execute().unwrap();
+            let aborted = read.aborted.len();
             (end, log.last_stable_offset(), aborted)
         }
 

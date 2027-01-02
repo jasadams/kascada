@@ -174,8 +174,8 @@ pub struct ReadResult {
     pub records: Bytes,
     /// The offset after the last batch in `records`.
     pub end_offset: i64,
-    /// A committed read that must ask [`PartitionLog::aborted_transactions`] about `records`.
-    pub may_hold_aborted: bool,
+    /// The aborted transactions that may have records in a committed read.
+    pub aborted: Vec<AbortedTransaction>,
 }
 
 /// Errors when reading at an offset.
@@ -403,15 +403,6 @@ impl PartitionLog {
         self.segments.last_mut().unwrap().file = Arc::new(full);
     }
 
-    /// The aborted transactions that may have records in `from..to`.
-    pub fn aborted_transactions(&self, from: i64, to: i64) -> Result<Vec<AbortedTransaction>, ReadError> {
-        // Retention may have run since the records were read, and taken markers with it.
-        if from < self.log_start_offset() {
-            return Err(ReadError::OffsetOutOfRange);
-        }
-        Ok(self.producers.aborted(from, to))
-    }
-
     fn check_writable(&self) -> Result<(), AppendError> {
         if self.closed {
             return Err(AppendError::Closed);
@@ -510,17 +501,26 @@ impl PartitionLog {
             .iter()
             .find(|s| s.size > 0 && s.end_offset > offset)
             .unwrap_or(&self.segments[i]);
+        let upto = if committed {
+            self.last_stable_offset()
+        } else {
+            self.next_offset
+        };
+        // Taken with the files, so that the two are of one moment: compaction removes
+        // records, and then the entries that name them. Below the last stable offset
+        // every abort has its entry, and a read stays in this segment.
+        let aborted = if committed && self.producers.has_aborted_from(offset) {
+            self.producers.aborted(offset, upto.min(seg.end_offset))
+        } else {
+            Vec::new()
+        };
         Ok(ReadPlan {
             file: seg.file.clone(),
             start: seg.lookup(offset),
             end: seg.size,
             offset,
-            upto: if committed {
-                self.last_stable_offset()
-            } else {
-                self.next_offset
-            },
-            may_hold_aborted: committed && self.producers.has_aborted_from(offset),
+            upto,
+            aborted,
             max_bytes,
             allow_oversized_first,
         })
@@ -671,8 +671,10 @@ impl PartitionLog {
                 pos += header.size as u64;
             }
         }
-        // A snapshot can be older than the last retention run.
-        self.producers.forget_aborted_before(self.log_start_offset());
+        // A snapshot can be older than the last retention run or compaction pass.
+        let compacted = compact::read_progress(&self.dir)?.unwrap_or(0);
+        self.producers
+            .forget_aborted_before(compacted.max(self.log_start_offset()));
         Ok(())
     }
 
@@ -737,7 +739,8 @@ pub struct ReadPlan {
     offset: i64,
     /// Batches from this offset on are left out.
     upto: i64,
-    may_hold_aborted: bool,
+    /// Those that may have records before `upto` in this segment.
+    aborted: Vec<AbortedTransaction>,
     max_bytes: usize,
     allow_oversized_first: bool,
 }
@@ -776,10 +779,12 @@ impl ReadPlan {
             end_offset = h.last_offset() + 1;
         }
         buf.truncate(cut);
+        let mut aborted = self.aborted;
+        aborted.retain(|a| a.first_offset < end_offset);
         Ok(ReadResult {
             records: Bytes::from(buf),
             end_offset,
-            may_hold_aborted: self.may_hold_aborted,
+            aborted,
         })
     }
 }
@@ -1175,14 +1180,9 @@ mod tests {
             .iter()
             .map(|(h, _)| h.base_offset)
             .collect();
-        let aborted = if read.may_hold_aborted {
-            log.aborted_transactions(from, read.end_offset).unwrap()
-        } else {
-            Vec::new()
-        };
         (
             offsets,
-            aborted.iter().map(|a| (a.producer_id, a.first_offset)).collect(),
+            read.aborted.iter().map(|a| (a.producer_id, a.first_offset)).collect(),
         )
     }
 
@@ -1414,6 +1414,56 @@ mod tests {
         append(&mut log, batch(1, 0, -1, -1, -1)).unwrap();
         assert!(matches!(log.write_marker(7, 0, true), Err(AppendError::Io(_))));
         assert!(log.write_error().is_some());
+    }
+
+    /// A read takes the list with its files. It is the one that asking for what the
+    /// read returned gives.
+    #[test]
+    fn a_read_lists_the_transactions_of_what_it_returns() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), config()).unwrap();
+        for producer in 1..=5 {
+            log.register_producer(producer, 0);
+        }
+        let mut sequences = [0; 6];
+        let mut send = |log: &mut PartitionLog, producer: i64| {
+            log.register_producer(producer, 0);
+            append(log, txn(1, producer, 0, sequences[producer as usize])).unwrap();
+            sequences[producer as usize] += 1;
+        };
+        // One transaction that spans all of it, and short ones that overlap.
+        send(&mut log, 1);
+        for round in 0..6 {
+            send(&mut log, 2);
+            send(&mut log, 3);
+            log.write_marker(2, 0, round % 2 == 0).unwrap();
+            send(&mut log, 4);
+            log.write_marker(3, 0, false).unwrap();
+            append(&mut log, batch(1, 0, -1, -1, -1)).unwrap();
+            log.write_marker(4, 0, false).unwrap();
+        }
+        log.write_marker(1, 0, false).unwrap();
+        send(&mut log, 5);
+        send(&mut log, 2);
+        log.write_marker(2, 0, false).unwrap();
+        assert!(log.segments.len() > 5);
+        let mut listed = 0;
+        for from in 0..=log.log_end_offset() {
+            for max_bytes in [1, 100, 250, 1 << 20] {
+                for committed in [false, true] {
+                    let read = log.read_plan(from, max_bytes, true, committed).unwrap();
+                    let read = read.execute().unwrap();
+                    let expected = if committed && log.producers.has_aborted_from(from) {
+                        log.producers.aborted(from, read.end_offset)
+                    } else {
+                        Vec::new()
+                    };
+                    assert_eq!(read.aborted, expected, "from {from}, {max_bytes} bytes");
+                    listed += read.aborted.len();
+                }
+            }
+        }
+        assert!(listed > 100, "{listed}");
     }
 
     #[test]

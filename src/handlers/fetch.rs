@@ -111,30 +111,18 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
                         plan,
                     )
                 };
-                let mut aborted = Vec::new();
                 let read = match plan {
                     None => Ok(None),
                     Some(Err(e)) => Err(e),
-                    Some(Ok(p)) => {
-                        let read = p.execute()?;
-                        if read.may_hold_aborted {
-                            let log = partition.log.lock().unwrap();
-                            log.aborted_transactions(offset, read.end_offset).map(|found| {
-                                aborted = found;
-                                Some(read)
-                            })
-                        } else {
-                            Ok(Some(read))
-                        }
-                    }
+                    Some(Ok(p)) => Ok(Some(p.execute()?)),
                 };
-                anyhow::Ok((high_watermark, last_stable, log_start, aborted, read))
+                anyhow::Ok((high_watermark, last_stable, log_start, read))
             })
             .await?;
             let topic = response.responses[w.topic].topic.0.to_string();
             let data = &mut response.responses[w.topic].partitions[w.slot];
             // A failed read affects only this partition; keep the connection.
-            let (high_watermark, last_stable, log_start, aborted, read) = match result {
+            let (high_watermark, last_stable, log_start, read) = match result {
                 Ok(r) => r,
                 Err(e) => {
                     tracing::error!(topic = %topic, partition = data.partition_index, "read failed: {e:#}");
@@ -153,17 +141,7 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
             data.last_stable_offset = last_stable;
             data.log_start_offset = log_start;
             data.records = None;
-            data.aborted_transactions = Some(
-                aborted
-                    .iter()
-                    .map(|a| {
-                        let mut t = AbortedTransaction::default();
-                        t.producer_id = ProducerId(a.producer_id);
-                        t.first_offset = a.first_offset;
-                        t
-                    })
-                    .collect(),
-            );
+            data.aborted_transactions = Some(Vec::new());
             match read {
                 Err(ReadError::OffsetOutOfRange) => {
                     data.error_code = ResponseError::OffsetOutOfRange.code();
@@ -171,6 +149,13 @@ pub async fn fetch(conn: &Connection, req: FetchRequest, version: i16) -> Result
                 }
                 Ok(None) => {}
                 Ok(Some(read)) => {
+                    let listed = read.aborted.iter().map(|a| {
+                        let mut t = AbortedTransaction::default();
+                        t.producer_id = ProducerId(a.producer_id);
+                        t.first_offset = a.first_offset;
+                        t
+                    });
+                    data.aborted_transactions = Some(listed.collect());
                     total += read.records.len();
                     data.records = Some(read.records);
                 }

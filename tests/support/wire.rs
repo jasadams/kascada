@@ -8,6 +8,7 @@ use kafka_protocol::ResponseError;
 use kafka_protocol::messages::add_partitions_to_txn_request::AddPartitionsToTxnTopic;
 use kafka_protocol::messages::create_topics_request::CreatableTopic;
 use kafka_protocol::messages::fetch_request::{FetchPartition, FetchTopic};
+use kafka_protocol::messages::fetch_response;
 use kafka_protocol::messages::join_group_request::JoinGroupRequestProtocol;
 use kafka_protocol::messages::list_offsets_request::{ListOffsetsPartition, ListOffsetsTopic};
 use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartition, OffsetCommitRequestTopic};
@@ -382,7 +383,14 @@ impl Client {
 
     /// Fetch one partition from `offset` without waiting. Both brokers must know the
     /// topic by name, so this stays below version 13.
-    pub async fn fetch(&mut self, version: i16, topic: &str, partition: i32, offset: i64, isolation: i8) -> Fetch {
+    pub async fn fetch_partition(
+        &mut self,
+        version: i16,
+        topic: &str,
+        partition: i32,
+        offset: i64,
+        isolation: i8,
+    ) -> Option<fetch_response::PartitionData> {
         let mut p = FetchPartition::default();
         p.partition = partition;
         p.fetch_offset = offset;
@@ -397,9 +405,17 @@ impl Client {
         req.session_epoch = -1;
         req.isolation_level = isolation;
         req.topics.push(t);
-        let resp = self.send(version, req).await;
-        let p = &resp.responses[0].partitions[0];
+        // `None` when the broker closed the connection instead of answering.
+        let mut resp = self.try_send(version, req).await?;
+        let p = resp.responses.remove(0).partitions.remove(0);
         assert_eq!(error_name(p.error_code), "OK");
+        Some(p)
+    }
+
+    /// The batches of one fetch.
+    pub async fn fetch(&mut self, version: i16, topic: &str, partition: i32, offset: i64, isolation: i8) -> Fetch {
+        let answer = self.fetch_partition(version, topic, partition, offset, isolation).await;
+        let p = answer.expect("broker closed the connection");
         let records = p.records.clone().unwrap_or_default();
         let mut batches = Vec::new();
         let mut at = 0;

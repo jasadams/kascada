@@ -1,20 +1,25 @@
 //! A broker that compacts again and again is killed with SIGKILL, at each step of a
-//! swap, during the recovery at a start, and at random, while a producer writes. In the
-//! end the log must agree with a plain copy of everything that was acknowledged: the
-//! latest value of every key is there, no older value is read after a newer one, a
-//! deleted key has not come back, offsets and times are as they were, and the log starts
-//! and ends where it did.
+//! swap, during the recovery at a start, and at random, while one producer writes and
+//! another writes the same keys in transactions that commit and abort. That one is a
+//! process of its own and is killed too. In the end the log must agree with a plain copy
+//! of everything that was acknowledged: the latest committed value of every key is
+//! there, no older value is read after a newer one, a deleted key has not come back, a
+//! committed reader sees no aborted record, offsets and times are as they were, and the
+//! log starts and ends where it did. librdkafka and the wire client both read it at the
+//! end, and a committed reader reads it all along, between the kills.
 //!
 //! The processes and the crash points are those of `kill_test`. The producer is
-//! idempotent and sends a batch again until it is answered, so every record in the log
-//! was acknowledged.
+//! idempotent and sends a batch again until it is answered, so every record it writes
+//! was acknowledged. The transactional one writes down each record it was answered for,
+//! and each transaction it committed. A record it was not answered for is of a
+//! transaction it never committed, and says so in its value.
 
 use crate::batch::{self, BatchHeader};
 use crate::crash_logs::CrashDir;
 use crate::kill_test::Process;
 use crate::log::{now_ms, write_atomically};
 use crate::records;
-use crate::wire::{Client, Pid, error_name};
+use crate::wire::{Client, NO_PID, Pid, error_name};
 use crate::{BrokerConfig, Listener};
 use bytes::{Bytes, BytesMut};
 use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
@@ -23,7 +28,9 @@ use rdkafka::consumer::{BaseConsumer, Consumer};
 use rdkafka::error::KafkaError;
 use rdkafka::message::Message;
 use rdkafka::{Offset, TopicPartitionList};
-use std::collections::{BTreeMap, HashMap};
+use serde::{Deserialize, Serialize};
+use std::collections::{BTreeMap, HashMap, HashSet};
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 use std::sync::atomic::AtomicBool;
@@ -35,7 +42,7 @@ const TOPIC: &str = "compacted";
 const FIRST_PASS_AT: i64 = 90;
 
 /// One record, as it was acknowledged or read.
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 pub(crate) struct Entry {
     pub offset: i64,
     pub time: i64,
@@ -44,8 +51,17 @@ pub(crate) struct Entry {
     pub value: Option<String>,
 }
 
-/// What a compacted log may read, given everything that was written to it.
-pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expected: (i64, i64)) -> Result<(), String> {
+/// What a compacted log may read, given everything that was written to it. `aborted`
+/// holds the offsets of the records of aborted transactions: a `committed` reader sees
+/// none of them, and another may see them until they are compacted away.
+pub(crate) fn check(
+    written: &[Entry],
+    aborted: &HashSet<i64>,
+    committed: bool,
+    read: &[Entry],
+    bounds: (i64, i64),
+    expected: (i64, i64),
+) -> Result<(), String> {
     if bounds != expected {
         return Err(format!("the log runs from {bounds:?}, not {expected:?}"));
     }
@@ -59,13 +75,17 @@ pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expec
         if by_offset.get(&entry.offset) != Some(&entry) {
             return Err(format!("{entry:?} was never written so"));
         }
+        if committed && aborted.contains(&entry.offset) {
+            return Err(format!("an aborted record is shown: {entry:?}"));
+        }
     }
-    let latest: BTreeMap<&str, &Entry> = written
-        .iter()
-        .filter_map(|e| e.key.as_deref().map(|k| (k, e)))
-        .collect();
+    let stays = || written.iter().filter(|e| !aborted.contains(&e.offset));
+    let latest: BTreeMap<&str, &Entry> = stays().filter_map(|e| e.key.as_deref().map(|k| (k, e))).collect();
     for (key, latest) in latest {
-        let found: Vec<&Entry> = read.iter().filter(|e| e.key.as_deref() == Some(key)).collect();
+        let found: Vec<&Entry> = read
+            .iter()
+            .filter(|e| e.key.as_deref() == Some(key) && !aborted.contains(&e.offset))
+            .collect();
         let there = found.iter().any(|e| e.offset == latest.offset);
         if latest.value.is_some() && !there {
             return Err(format!("the latest value of {key} is gone: {latest:?}"));
@@ -74,12 +94,62 @@ pub(crate) fn check(written: &[Entry], read: &[Entry], bounds: (i64, i64), expec
             return Err(format!("the deleted key {key} has come back: {found:?}"));
         }
     }
-    for entry in written.iter().filter(|e| e.key.is_none()) {
+    for entry in stays().filter(|e| e.key.is_none()) {
         if !read.contains(entry) {
             return Err(format!("a record without a key is gone: {entry:?}"));
         }
     }
     Ok(())
+}
+
+/// The records of a data batch.
+pub(crate) fn entries_of(data: &[u8]) -> Vec<Entry> {
+    let text = |b: Bytes| String::from_utf8(b.to_vec()).unwrap();
+    crate::compacted::decode(data)
+        .into_iter()
+        .map(|r| Entry {
+            offset: r.offset,
+            time: r.timestamp,
+            key: r.key.map(text),
+            value: r.value.map(text),
+        })
+        .collect()
+}
+
+/// The batches of what one read returned.
+pub(crate) fn split(mut records: &[u8]) -> Vec<(BatchHeader, Vec<u8>)> {
+    let mut out = Vec::new();
+    while !records.is_empty() {
+        let header = batch::parse_header(records).unwrap();
+        let (one, rest) = records.split_at(header.size);
+        out.push((header, one.to_vec()));
+        records = rest;
+    }
+    out
+}
+
+/// What the Java client shows a reader of one answer to a fetch: it drops what a listed
+/// producer wrote from the listed offset on, until its abort marker. `aborted` holds the
+/// producer ID and first offset of each, and is empty for a reader of everything.
+pub(crate) fn shown(records: &[u8], aborted: &[(i64, i64)]) -> Vec<Entry> {
+    let mut aborted: Vec<_> = aborted.iter().map(|&(producer, first)| (first, producer)).collect();
+    aborted.sort_unstable();
+    let mut next = aborted.into_iter().peekable();
+    let mut dropping = HashSet::new();
+    let mut out = Vec::new();
+    for (header, data) in split(records) {
+        while let Some((_, producer)) = next.next_if(|a| a.0 <= header.last_offset()) {
+            dropping.insert(producer);
+        }
+        if header.is_control() {
+            if !batch::marker_commits(&data).unwrap() {
+                dropping.remove(&header.producer_id);
+            }
+        } else if !(header.is_transactional() && dropping.contains(&header.producer_id)) {
+            out.extend(entries_of(&data));
+        }
+    }
+    out
 }
 
 /// A batch of `entries`, which have no offsets yet, from `producer` or from none.
@@ -141,7 +211,8 @@ fn the_check_notices_what_is_wrong() {
     ];
     let bounds = (0, 6);
     let read = |offsets: &[usize]| -> Vec<Entry> { offsets.iter().map(|&i| written[i].clone()).collect() };
-    let good = |read: &[Entry]| check(&written, read, bounds, bounds);
+    let none = HashSet::new();
+    let good = |read: &[Entry]| check(&written, &none, true, read, bounds, bounds);
     // Not compacted, compacted, and compacted after the delete's time.
     good(&read(&[0, 1, 2, 3, 4, 5])).unwrap();
     good(&read(&[2, 3, 4, 5])).unwrap();
@@ -166,8 +237,36 @@ fn the_check_notices_what_is_wrong() {
         assert!(good(&bad).is_err(), "{what}");
     }
     let all = read(&[2, 3, 4, 5]);
-    assert!(check(&written, &all, (1, 6), bounds).is_err(), "another start");
-    assert!(check(&written, &all, (0, 5), bounds).is_err(), "another end");
+    assert!(
+        check(&written, &none, true, &all, (1, 6), bounds).is_err(),
+        "another start"
+    );
+    assert!(
+        check(&written, &none, true, &all, (0, 5), bounds).is_err(),
+        "another end"
+    );
+
+    // The same log when the transactions of offsets 3 and 2 were aborted.
+    let aborted = HashSet::from([2, 3]);
+    let committed = |read: &[Entry]| check(&written, &aborted, true, read, bounds, bounds);
+    let uncommitted = |read: &[Entry]| check(&written, &aborted, false, read, bounds, bounds);
+    // Compacted: the record of `a` before the aborted one is its latest.
+    committed(&read(&[0, 4, 5])).unwrap();
+    uncommitted(&read(&[0, 2, 3, 4, 5])).unwrap();
+    uncommitted(&read(&[0, 4, 5])).unwrap();
+    for (what, bad) in [
+        ("an aborted record shown", read(&[0, 3, 4, 5])),
+        ("an aborted record without a key shown", read(&[0, 2, 4, 5])),
+        ("a committed record lost for an aborted one", read(&[4, 5])),
+        ("a committed record missing", read(&[0, 4])),
+        ("an old value back", read(&[0, 1, 5])),
+    ] {
+        assert!(committed(&bad).is_err(), "{what}");
+    }
+    assert!(
+        uncommitted(&read(&[3, 4, 5])).is_err(),
+        "a committed record lost for an aborted one"
+    );
 }
 
 fn config(dir: &Path) -> BrokerConfig {
@@ -178,6 +277,129 @@ fn config(dir: &Path) -> BrokerConfig {
     config.log.delete_retention_ms = 50;
     config.log.retention_ms = -1;
     config
+}
+
+const TRANSACTIONAL_ID: &str = "compacting";
+/// Every this many transactions, one is aborted on purpose.
+const ABORT_EVERY: u64 = 3;
+
+/// What the transactional client writes down as it goes.
+#[derive(Serialize, Deserialize)]
+enum Line {
+    Wrote { transaction: u64, entries: Vec<Entry> },
+    Committed(u64),
+}
+
+/// A transaction whose records are all written down, and whose commit may or may not
+/// have happened.
+#[derive(Serialize, Deserialize)]
+struct Pending {
+    transaction: u64,
+    producer_id: i64,
+    epoch: i16,
+}
+
+fn journal(dir: &Path, line: &Line) {
+    let mut data = serde_json::to_vec(line).unwrap();
+    data.push(b'\n');
+    let file = std::fs::OpenOptions::new()
+        .append(true)
+        .create(true)
+        .open(dir.join("journal"));
+    file.unwrap().write_all(&data).unwrap();
+}
+
+/// A number no transaction has had, so that a record tells which one it is of.
+fn next_transaction(dir: &Path) -> u64 {
+    let path = dir.join("transaction");
+    let last = std::fs::read_to_string(&path).map_or(0, |s| s.parse().unwrap());
+    write_atomically(&path, (last + 1u64).to_string().as_bytes()).unwrap();
+    last + 1
+}
+
+/// The records of one batch of `transaction`, with keys the other producer writes too.
+fn transaction_batch(transaction: u64, batch: u64) -> Vec<Entry> {
+    let time = now_ms();
+    (0..2)
+        .map(|i| {
+            let at = transaction * 7 + batch * 2 + i;
+            let key = match i {
+                0 => Some(format!("often-{}", at % 4)),
+                // A key that one committed transaction writes, and after it only one
+                // that aborts: were that one taken for its latest, the value would go.
+                _ if batch == 0 && transaction % ABORT_EVERY == ABORT_EVERY - 1 => {
+                    Some(format!("guarded-{transaction}"))
+                }
+                _ if batch == 0 && transaction.is_multiple_of(ABORT_EVERY) => {
+                    Some(format!("guarded-{}", transaction - 1))
+                }
+                _ if transaction.is_multiple_of(5) => None,
+                _ => Some(format!("seldom-{}", at % 13)),
+            };
+            let delete = i == 1 && key.is_some() && transaction.is_multiple_of(7);
+            Entry {
+                offset: 0,
+                time,
+                key,
+                value: (!delete).then(|| format!("in-{transaction}-{batch}-{i}")),
+            }
+        })
+        .collect()
+}
+
+/// Write in transactions until the file `stop` appears.
+pub(crate) async fn transactor(dir: &Path) {
+    let address = std::fs::read_to_string(dir.join("address")).unwrap();
+    let mut client = Client::connect(&address).await;
+    // First the commit a crash may have interrupted, with no InitProducerId before it.
+    let waiting = dir.join("pending");
+    if let Ok(data) = std::fs::read(&waiting) {
+        let pending: Pending = serde_json::from_slice(&data).unwrap();
+        let pid = Pid {
+            id: pending.producer_id,
+            epoch: pending.epoch,
+        };
+        let code = client.end(3, TRANSACTIONAL_ID, pid, true).await;
+        assert_eq!(error_name(code), "OK");
+        journal(dir, &Line::Committed(pending.transaction));
+        std::fs::remove_file(&waiting).unwrap();
+    }
+    // This aborts the transaction a kill left open.
+    let (code, pid) = client.init(4, TRANSACTIONAL_ID, 60_000, NO_PID).await;
+    assert_eq!(error_name(code), "OK");
+    let mut sequence = 0;
+    while !dir.join("stop").exists() {
+        let transaction = next_transaction(dir);
+        assert_eq!(client.add(3, TRANSACTIONAL_ID, pid, TOPIC, &[0]).await, 0);
+        for batch in 0..1 + transaction % 3 {
+            let mut entries = transaction_batch(transaction, batch);
+            let codec = (transaction % 5) as i16;
+            let records = batch_of(&entries, Some((pid, sequence)), codec).to_vec();
+            let records = Bytes::from(batch::test_support::transactional(records));
+            let (code, base) = client.produce(9, Some(TRANSACTIONAL_ID), TOPIC, 0, records).await;
+            assert_eq!(error_name(code), "OK");
+            for (i, entry) in entries.iter_mut().enumerate() {
+                entry.offset = base + i as i64;
+            }
+            sequence += entries.len() as i32;
+            journal(dir, &Line::Wrote { transaction, entries });
+        }
+        if transaction.is_multiple_of(ABORT_EVERY) {
+            let code = client.end(3, TRANSACTIONAL_ID, pid, false).await;
+            assert_eq!(error_name(code), "OK");
+            continue;
+        }
+        let pending = Pending {
+            transaction,
+            producer_id: pid.id,
+            epoch: pid.epoch,
+        };
+        write_atomically(&waiting, &serde_json::to_vec(&pending).unwrap()).unwrap();
+        let code = client.end(3, TRANSACTIONAL_ID, pid, true).await;
+        assert_eq!(error_name(code), "OK");
+        journal(dir, &Line::Committed(transaction));
+        std::fs::remove_file(&waiting).unwrap();
+    }
 }
 
 /// The broker of these tests, which compacts all the time.
@@ -212,10 +434,16 @@ struct Load {
     /// Whether a kill left the list of a swap that merges segments.
     merging_swap_left: bool,
     client: Option<Client>,
+    transactor: Process,
+    /// How many brokers had died when the transactional client started.
+    transactor_start: usize,
+    transactor_kills: usize,
     producer: Pid,
     sequence: i32,
     batches: i64,
     written: Vec<Entry>,
+    /// Everything a committed reader was shown while brokers and clients died.
+    seen: BTreeMap<i64, Entry>,
 }
 
 fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
@@ -249,6 +477,7 @@ impl Load {
         let mut next_kills = kills.to_vec();
         let first = (!next_kills.is_empty()).then(|| next_kills.remove(0));
         let broker = start_broker(dir.path(), first);
+        let transactor = Process::start("compact-transactor", dir.path(), None);
         Load {
             dir,
             broker,
@@ -256,15 +485,36 @@ impl Load {
             kills: 0,
             merging_swap_left: false,
             client: None,
+            transactor,
+            transactor_start: 0,
+            transactor_kills: 0,
             producer,
             sequence: 0,
             batches: 0,
             written: Vec::new(),
+            seen: BTreeMap::new(),
         }
     }
 
-    /// Start the broker again if it has been killed.
+    /// Start again whatever has been killed, and the transactional client when it has
+    /// lost its broker.
     fn revive(&mut self) {
+        self.revive_broker();
+        let Some(killed) = self.transactor.ended() else {
+            return;
+        };
+        if !killed && self.transactor_start == self.kills {
+            // The broker may be on its way down.
+            std::thread::sleep(Duration::from_millis(200));
+            assert!(self.broker.ended().is_some(), "the transactional client failed");
+            self.revive_broker();
+        }
+        self.transactor_kills += usize::from(killed);
+        self.transactor_start = self.kills;
+        self.transactor = Process::start("compact-transactor", self.dir.path(), None);
+    }
+
+    fn revive_broker(&mut self) {
         while let Some(killed) = self.broker.ended() {
             assert!(killed, "the broker failed");
             self.kills += 1;
@@ -351,28 +601,178 @@ impl Load {
         self.written.append(&mut entries);
         self.sequence += 3;
         self.batches += 1;
+        if self.batches % 5 == 0 {
+            self.read_along().await;
+        }
     }
 
-    /// Check what a reader sees after one more start.
+    /// Read what is committed, unless the broker dies on the way.
+    async fn read_along(&mut self) {
+        let Some(client) = self.client().await else { return };
+        let Some(read) = wire_read(client, 1).await else {
+            self.client = None;
+            return;
+        };
+        for entry in read {
+            let first = self.seen.entry(entry.offset).or_insert_with(|| entry.clone());
+            assert_eq!(*first, entry, "an offset has changed");
+        }
+    }
+
+    /// How many transactions the transactional client has started.
+    fn transactions(&self) -> u64 {
+        std::fs::read_to_string(self.dir.path().join("transaction")).map_or(0, |s| s.parse().unwrap())
+    }
+
+    /// Let the transactional client end the transaction it is in.
+    fn stop_transactor(&mut self) {
+        std::fs::write(self.dir.path().join("stop"), b"").unwrap();
+        let deadline = Instant::now() + Duration::from_secs(120);
+        loop {
+            match self.transactor.0.try_wait().unwrap() {
+                Some(status) if status.success() && !self.dir.path().join("pending").exists() => return,
+                Some(_) => self.revive(),
+                None => {}
+            }
+            assert!(Instant::now() < deadline, "did not stop");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    /// Check what readers see after one more start.
     async fn finish(mut self) {
         self.revive();
         assert_eq!(self.next_kills, Vec::<&str>::new(), "a kill never happened");
+        self.stop_transactor();
         drop(self.broker);
         let broker = start_broker(self.dir.path(), None);
         let address = std::fs::read_to_string(self.dir.path().join("address")).unwrap();
-        let (read, bounds) = tokio::task::spawn_blocking(move || read(&address)).await.unwrap();
-        let end = self.written.last().unwrap().offset + 1;
-        check(&self.written, &read, bounds, (0, end)).unwrap();
-        assert!(read.len() < self.written.len(), "nothing was compacted");
+        let end = Client::connect(&address).await.list_offset(2, TOPIC, 0, -1, 0).await.1;
         drop(broker);
+
+        // Everything acknowledged, and which of it was aborted.
+        let mut written = self.written.clone();
+        let mut committed = HashSet::new();
+        let mut in_transactions = Vec::new();
+        for line in std::fs::read_to_string(self.dir.path().join("journal"))
+            .unwrap()
+            .lines()
+        {
+            match serde_json::from_str(line).unwrap() {
+                Line::Wrote { transaction, entries } => in_transactions.push((transaction, entries)),
+                Line::Committed(transaction) => {
+                    committed.insert(transaction);
+                }
+            }
+        }
+        let mut aborted = HashSet::new();
+        for (transaction, entries) in &in_transactions {
+            if !committed.contains(transaction) {
+                aborted.extend(entries.iter().map(|e| e.offset));
+            }
+            written.extend(entries.iter().cloned());
+        }
+        assert!(committed.len() > 5 && !aborted.is_empty(), "{}", committed.len());
+
+        // A broker that does not compact, so that every reader sees the same log, and one
+        // more aborted record that is there to be seen.
+        let running = crate::start(config(self.dir.path())).await.unwrap();
+        let address = running.local_addrs()[0].to_string();
+        let mut client = Client::connect(&address).await;
+        let late = [Entry {
+            offset: end,
+            time: now_ms(),
+            key: Some("often-0".into()),
+            value: Some("in-0-late".into()),
+        }];
+        let (code, pid) = client.init(4, "late", 60_000, NO_PID).await;
+        assert_eq!(error_name(code), "OK");
+        assert_eq!(client.add(3, "late", pid, TOPIC, &[0]).await, 0);
+        let records = batch::test_support::transactional(batch_of(&late, Some((pid, 0)), 0).to_vec());
+        let (code, base) = client.produce(9, Some("late"), TOPIC, 0, records.into()).await;
+        assert_eq!((error_name(code), base), ("OK".into(), end));
+        assert_eq!(client.end(3, "late", pid, false).await, 0);
+        client.await_stable(TOPIC, 0, end + 2).await;
+        aborted.insert(end);
+        written.extend(late);
+        written.sort_by_key(|e| e.offset);
+        let bounds = (0, end + 2);
+
+        let librdkafka = |isolation: &'static str| {
+            let address = address.clone();
+            tokio::task::spawn_blocking(move || read(&address, isolation))
+        };
+        let (read_committed, committed_bounds) = librdkafka("read_committed").await.unwrap();
+        let (read_uncommitted, uncommitted_bounds) = librdkafka("read_uncommitted").await.unwrap();
+        assert_eq!((committed_bounds, uncommitted_bounds), (bounds, bounds));
+        assert_eq!(wire_read(&mut client, 1).await.unwrap(), read_committed, "committed");
+        assert_eq!(
+            wire_read(&mut client, 0).await.unwrap(),
+            read_uncommitted,
+            "uncommitted"
+        );
+
+        check(&written, &aborted, true, &read_committed, bounds, bounds).unwrap();
+        // A reader of everything may also see what the transactional client was killed
+        // before it was answered for, which it never committed.
+        let acknowledged: HashSet<i64> = written.iter().map(|e| e.offset).collect();
+        let everything: Vec<Entry> = read_uncommitted
+            .into_iter()
+            .filter(|e| {
+                let never_committed = e
+                    .value
+                    .as_deref()
+                    .and_then(|v| v.strip_prefix("in-")?.split('-').next()?.parse().ok())
+                    .is_some_and(|t: u64| !committed.contains(&t));
+                acknowledged.contains(&e.offset) || !never_committed
+            })
+            .collect();
+        check(&written, &aborted, false, &everything, bounds, bounds).unwrap();
+        // While the log changed, a committed reader was shown only what was committed.
+        let by_offset: HashMap<i64, &Entry> = written.iter().map(|e| (e.offset, e)).collect();
+        assert!(!self.seen.is_empty(), "nothing was read along");
+        for entry in self.seen.values() {
+            assert_eq!(by_offset.get(&entry.offset), Some(&entry), "never written so");
+            assert!(
+                !aborted.contains(&entry.offset),
+                "an aborted record was shown: {entry:?}"
+            );
+        }
+        // The check does notice an aborted record that is shown.
+        let noticed = check(&written, &aborted, true, &everything, bounds, bounds);
+        assert!(noticed.unwrap_err().contains("aborted record is shown"));
+        // Compaction did its part, on aborted records too.
+        assert!(everything.len() < written.len(), "nothing was compacted");
+        let left: HashSet<i64> = everything.iter().map(|e| e.offset).collect();
+        assert!(aborted.iter().any(|o| !left.contains(o)), "no aborted record went");
+        running.shutdown().await;
+    }
+}
+
+/// Everything in the partition as the wire client reads it, with the Java client's rule
+/// for aborted transactions. Isolation level 1 reads committed records only.
+async fn wire_read(client: &mut Client, isolation: i8) -> Option<Vec<Entry>> {
+    let mut out = Vec::new();
+    let mut offset = 0;
+    loop {
+        let answer = client.fetch_partition(11, TOPIC, 0, offset, isolation).await?;
+        let records = answer.records.unwrap_or_default();
+        let Some((last, _)) = split(&records).pop() else {
+            return Some(out);
+        };
+        let aborted = answer.aborted_transactions.iter().flatten();
+        let aborted: Vec<_> = aborted.map(|a| (a.producer_id.0, a.first_offset)).collect();
+        out.extend(shown(&records, &aborted));
+        offset = last.last_offset() + 1;
     }
 }
 
 /// Everything in the partition as librdkafka reads it, and where the log starts and ends.
-fn read(address: &str) -> (Vec<Entry>, (i64, i64)) {
+fn read(address: &str, isolation: &str) -> (Vec<Entry>, (i64, i64)) {
     let consumer: BaseConsumer = ClientConfig::new()
         .set("bootstrap.servers", address)
         .set("group.id", "reader")
+        .set("isolation.level", isolation)
         .set("check.crcs", "true")
         .set("enable.partition.eof", "true")
         .set("enable.auto.commit", "false")
@@ -402,12 +802,13 @@ fn read(address: &str) -> (Vec<Entry>, (i64, i64)) {
 }
 
 const BATCHES: i64 = 60;
+const TRANSACTIONS: u64 = 20;
 
 /// Let the brokers die at `kills`, in turn, while writing, and check the log.
 async fn killed_at(kills: &[&'static str]) {
     let mut load = Load::start(kills).await;
     let deadline = Instant::now() + Duration::from_secs(120);
-    while load.batches < BATCHES || load.kills < kills.len() {
+    while load.batches < BATCHES || load.kills < kills.len() || load.transactions() < TRANSACTIONS {
         assert!(Instant::now() < deadline, "no kill at {kills:?}, {} made", load.kills);
         load.write().await;
     }
@@ -502,7 +903,12 @@ async fn killed_at_random_while_writing() {
     };
     let mut load = Load::start(&[]).await;
     for _ in 0..30 {
-        let pid = load.broker.0.id().to_string();
+        // The broker, or the transactional client, which is a process of its own.
+        let pid = match random(3) {
+            0 => load.broker.0.id(),
+            _ => load.transactor.0.id(),
+        }
+        .to_string();
         let wait = Duration::from_millis(random(150));
         let killer = std::thread::spawn(move || {
             std::thread::sleep(wait);
@@ -516,9 +922,23 @@ async fn killed_at_random_while_writing() {
         load.revive();
     }
     assert!(load.kills > 0, "seed {seed}: nothing was killed");
+    assert!(
+        load.transactor_kills > 0,
+        "seed {seed}: the transactional client was never killed"
+    );
+    let transactions = load.transactions();
     for _ in 0..BATCHES {
         load.write().await;
     }
-    println!("seed {seed}: {} kills, {} records", load.kills, load.written.len());
+    while load.transactions() < transactions + TRANSACTIONS {
+        load.write().await;
+    }
+    println!(
+        "seed {seed}: {} broker and {} transactional client kills, {} plain records, {} transactions",
+        load.kills,
+        load.transactor_kills,
+        load.written.len(),
+        load.transactions()
+    );
     load.finish().await;
 }
