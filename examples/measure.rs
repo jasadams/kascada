@@ -103,7 +103,13 @@ async fn ordinary(binary: &str, records: usize) -> (f64, f64) {
     assert_eq!(producer.in_flight_count(), 0);
     let produce = records as f64 / started.elapsed().as_secs_f64();
 
-    let consumer: BaseConsumer = broker.client(&[("group.id", "speed"), ("enable.auto.commit", "false")]);
+    // The client pauses a partition once enough records are waiting in its queue, by default
+    // for a whole second. That pause, not the broker, would set the time to read.
+    let consumer: BaseConsumer = broker.client(&[
+        ("group.id", "speed"),
+        ("enable.auto.commit", "false"),
+        ("fetch.queue.backoff.ms", "0"),
+    ]);
     let mut assignment = TopicPartitionList::new();
     for partition in 0..PARTITIONS {
         assignment
