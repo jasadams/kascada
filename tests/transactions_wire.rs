@@ -1434,3 +1434,30 @@ async fn a_transaction_that_has_only_offsets_times_out() {
     }
     broker.stop().await;
 }
+
+#[tokio::test]
+async fn a_transaction_that_has_only_offsets_is_listed_and_described() {
+    let broker = Broker::start().await;
+    let mut c = Copier::new(&broker, "offsets-shown", OFFSETS[1]).await;
+    let mut client = broker.client().await;
+    let before = now_ms();
+    c.add_offsets().await;
+    assert_eq!(c.offer(5).await, [OK]);
+
+    let d = described(&mut client, &c.id, "Ongoing").await;
+    assert_eq!(d.pid, c.pid);
+    assert!(d.started_ms >= before && d.started_ms <= now_ms(), "{}", d.started_ms);
+    // Kafka shows the group as a partition of its offsets topic. Kascada has no such
+    // topic, and neither has any other partition to show.
+    assert!(d.topics.iter().all(|t| t.0 == "__consumer_offsets"), "{:?}", d.topics);
+    for v in LIST_VERSIONS {
+        let got = client.list_transactions(v, &states(&["Ongoing"])).await;
+        assert_eq!(listed(&got, &[&c.id]), pairs(&[(&c.id, "Ongoing")]), "v{v}");
+    }
+
+    c.end(true).await;
+    described(&mut client, &c.id, "CompleteCommit").await;
+    let got = client.list_transactions(0, &Filters::default()).await;
+    assert_eq!(listed(&got, &[&c.id]), pairs(&[(&c.id, "CompleteCommit")]));
+    broker.stop().await;
+}
