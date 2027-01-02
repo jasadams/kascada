@@ -1,7 +1,8 @@
 #!/usr/bin/env bash
 # Run the unchanged Java client's transactions, and Kafka's transaction tool, against
-# Kascada, then a Flink job with exactly-once output in both of the sink's naming modes,
-# rewritten batches, and a read-process-write program that is killed again and again.
+# Kascada, then side by side a Flink job with exactly-once output in both of the sink's
+# naming modes, a Flink upsert table on a compacted topic and the Java client on one,
+# then rewritten batches, and a read-process-write program that is killed again and again.
 # Needs a JDK, 17 or later, and Maven.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -76,25 +77,32 @@ if aborted=$(tool abort --topic stuck-topic --partition 0 --start-offset 0 2>&1)
 fi
 expect "$aborted" "does not support WRITE_TXN_MARKERS" abort
 
-# The Flink job, once for each way the sink can name its transactions, side by side.
+# The Flink job, once for each way the sink can name its transactions, the upsert table
+# and the Java client on compacted topics, side by side.
 flink=$run/flink-libs
 mvn -q -B -C -f ci/flink/pom.xml dependency:copy-dependencies -DoutputDirectory="$flink"
-"$javac" -d "$run/flink" -cp "$flink/*" ci/flink/ExactlyOnce.java
+"$javac" -d "$run/flink" -cp "$flink/*" ci/flink/ExactlyOnce.java ci/flink/Upsert.java
+names=()
 jobs=()
-for naming in INCREMENTING POOLING; do
-  "$java" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -cp "$run/flink:$flink/*" \
-    ExactlyOnce "127.0.0.1:$port" "$naming" > "$run/flink-$naming.log" 2>&1 &
+start() {
+  names+=("$1")
+  "${@:2}" > "$run/job-$1.log" 2>&1 &
   jobs+=($!)
+}
+flink_job() {
+  "$java" -Dorg.slf4j.simpleLogger.defaultLogLevel=warn -cp "$run/flink:$flink/*" "$@"
+}
+for naming in INCREMENTING POOLING; do
+  start "$naming" flink_job ExactlyOnce "127.0.0.1:$port" "$naming"
 done
+start upsert flink_job Upsert "127.0.0.1:$port"
+start compaction "$java" -cp "$kafka/libs/*" ci/Compaction.java "127.0.0.1:$port"
 failed=
-for job in 0 1; do
-  wait "${jobs[$job]}" || failed=yes
+for job in "${!jobs[@]}"; do
+  wait "${jobs[$job]}" || { failed=yes; echo "the ${names[$job]} job failed" >&2; cat "$run/job-${names[$job]}.log"; }
 done
-if [ -n "$failed" ]; then
-  cat "$run"/flink-*.log
-  exit 1
-fi
-grep -h "^failing\|^INCREMENTING\|^POOLING" "$run"/flink-*.log
+[ -z "$failed" ] || exit 1
+grep -h "^failing\|^INCREMENTING\|^POOLING\|^upsert table\|^compacted topics" "$run"/job-*.log
 
 # Batches rewritten without some of their records, beside what Kafka made of the same ones.
 KAFKA_CLASSPATH="$kafka/libs/*" cargo test --locked --test rewritten_batches -- --ignored
