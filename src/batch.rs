@@ -1,11 +1,12 @@
 //! Kafka record batches (message format v2).
 //!
-//! The broker stores batches exactly as clients send them. It only reads the
-//! fixed batch header and rewrites two fields on append: the base offset and the
-//! partition leader epoch. Neither is covered by the batch CRC, so the client's
-//! checksum stays valid.
+//! The broker stores batches exactly as clients send them. On append it only reads the
+//! fixed batch header and rewrites two fields: the base offset and the partition
+//! leader epoch. Neither is covered by the batch CRC, so the client's checksum stays
+//! valid. Compaction writes a batch again, see [`rewrite`].
 
-use anyhow::{Result, bail};
+use crate::records;
+use anyhow::{Context, Result, bail};
 
 /// Size of the fixed v2 batch header, up to and including the record count.
 pub const HEADER_LEN: usize = 61;
@@ -28,6 +29,8 @@ const RECORD_COUNT: usize = 57;
 
 const TRANSACTIONAL_FLAG: i16 = 0x10;
 const CONTROL_FLAG: i16 = 0x20;
+const LOG_APPEND_TIME_FLAG: i16 = 0x08;
+const DELETE_HORIZON_FLAG: i16 = 0x40;
 
 /// The header fields of one record batch.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -173,16 +176,97 @@ pub fn marker(producer_id: i64, epoch: i16, commit: bool, timestamp: i64) -> Vec
     b[PRODUCER_EPOCH..PRODUCER_EPOCH + 2].copy_from_slice(&epoch.to_be_bytes());
     b[BASE_SEQUENCE..BASE_SEQUENCE + 4].copy_from_slice(&(-1i32).to_be_bytes());
     b[RECORD_COUNT..RECORD_COUNT + 4].copy_from_slice(&1i32.to_be_bytes());
-    let crc = crc32c::crc32c(&b[ATTRIBUTES..]);
-    b[CRC..CRC + 4].copy_from_slice(&crc.to_be_bytes());
+    seal(&mut b);
     b
 }
 
-/// Whether a marker built by [`marker`] commits its transaction.
-pub fn marker_commits(batch: &[u8]) -> bool {
-    // The type is the last byte of the key, 8 bytes into the record.
-    batch[HEADER_LEN + 8] == 1
+/// Whether a marker commits its transaction. One that has a time for deletes to go holds
+/// its record at another place than one built by [`marker`].
+pub fn marker_commits(batch: &[u8]) -> Result<bool> {
+    let unpacked = records::unpack(batch)?;
+    let count = parse_header(batch)?.record_count;
+    let records = records::split(&unpacked, 0, count)?;
+    // The key is a version and then the type.
+    match records.first().and_then(|r| r.key) {
+        Some([_, _, 0, 0]) => Ok(false),
+        Some([_, _, 0, 1]) => Ok(true),
+        key => bail!("not a commit or abort marker: key {key:?}"),
+    }
 }
+
+/// Write a batch again with only the records `keep` wants, as compaction does. `None`
+/// when it wants none. A batch that loses nothing comes back byte for byte.
+///
+/// The records that stay are copied as they are, and the codec, the first and last
+/// offset, the producer and the sequence numbers stay. The base timestamp stays too, even
+/// when the first record goes, where Kafka moves it: a record's time is the same either way.
+///
+/// `delete_horizon` is the time for deletes to go. It is stored, in Kafka's format, if the
+/// batch has none yet and a record without a value stays, or the batch is a marker. Give it
+/// for a marker only when nothing of its transaction is left.
+pub fn rewrite(
+    batch: &[u8],
+    delete_horizon: Option<i64>,
+    mut keep: impl FnMut(&Record) -> bool,
+) -> Result<Option<Vec<u8>>> {
+    let header = parse_header(batch)?;
+    if header.size != batch.len() {
+        bail!("record batch of {} bytes says it has {}", batch.len(), header.size);
+    }
+    if !crc_matches(batch) {
+        bail!("record batch CRC mismatch");
+    }
+    let unpacked = records::unpack(batch)?;
+    let all = records::split(&unpacked, header.base_offset, header.record_count)?;
+    let count = all.len();
+    let kept: Vec<Record> = all.into_iter().filter(|r| keep(r)).collect();
+    if kept.is_empty() {
+        return Ok(None);
+    }
+    let has_horizon = header.attributes & DELETE_HORIZON_FLAG != 0;
+    let horizon = delete_horizon.filter(|_| !has_horizon && (header.is_control() || kept.iter().any(|r| !r.has_value)));
+    if kept.len() == count && horizon.is_none() {
+        return Ok(Some(batch.to_vec()));
+    }
+
+    // A record's time is the base timestamp and its difference, so the differences move
+    // against the base timestamp.
+    let base_timestamp = horizon.unwrap_or(header.base_timestamp);
+    let shift = header.base_timestamp.wrapping_sub(base_timestamp);
+    let mut records = Vec::new();
+    for record in &kept {
+        record.write(record.timestamp_delta().wrapping_add(shift), &mut records);
+    }
+    // With LogAppendTime the newest time is the time of every record, and stays.
+    let max_timestamp = if header.attributes & LOG_APPEND_TIME_FLAG != 0 {
+        header.max_timestamp
+    } else {
+        let times = kept
+            .iter()
+            .map(|r| header.base_timestamp.wrapping_add(r.timestamp_delta()));
+        times.max().unwrap_or(header.max_timestamp)
+    };
+    let attributes = header.attributes | if horizon.is_some() { DELETE_HORIZON_FLAG } else { 0 };
+
+    let mut out = batch[..HEADER_LEN].to_vec();
+    out.extend_from_slice(&records::pack(records, attributes)?);
+    let length = i32::try_from(out.len() - LOG_OVERHEAD).context("rewritten batch is too large")?;
+    out[BATCH_LENGTH..BATCH_LENGTH + 4].copy_from_slice(&length.to_be_bytes());
+    out[ATTRIBUTES..ATTRIBUTES + 2].copy_from_slice(&attributes.to_be_bytes());
+    out[BASE_TIMESTAMP..BASE_TIMESTAMP + 8].copy_from_slice(&base_timestamp.to_be_bytes());
+    out[MAX_TIMESTAMP..MAX_TIMESTAMP + 8].copy_from_slice(&max_timestamp.to_be_bytes());
+    out[RECORD_COUNT..RECORD_COUNT + 4].copy_from_slice(&(kept.len() as i32).to_be_bytes());
+    seal(&mut out);
+    Ok(Some(out))
+}
+
+/// Write a batch's checksum over its contents.
+fn seal(batch: &mut [u8]) {
+    let crc = crc32c::crc32c(&batch[ATTRIBUTES..]);
+    batch[CRC..CRC + 4].copy_from_slice(&crc.to_be_bytes());
+}
+
+pub use crate::records::Record;
 
 /// Assign the broker's base offset and leader epoch to a batch in place.
 pub fn assign(batch: &mut [u8], base_offset: i64, leader_epoch: i32) {
@@ -241,6 +325,7 @@ pub mod test_support {
 mod tests {
     use super::test_support::batch;
     use super::*;
+    use crate::compacted;
 
     #[test]
     fn parses_and_validates_a_batch() {
@@ -291,6 +376,222 @@ mod tests {
             .collect()
     }
 
+    /// Every field of the header but the base timestamp, the length and the checksum,
+    /// which the comments below are about.
+    const SAME_AS_KAFKA: [std::ops::Range<usize>; 3] = [0..8, 12..17, 21..27];
+    const SAME_AS_KAFKA_AFTER_TIMES: std::ops::Range<usize> = 35..HEADER_LEN;
+
+    /// What a client reads of a record: its offset, time, key and value.
+    type Seen = (i64, i64, Option<bytes::Bytes>, Option<bytes::Bytes>);
+
+    fn seen(batch: &[u8]) -> Vec<Seen> {
+        let header = parse_header(batch).unwrap();
+        let appended = header.attributes & 0x08 != 0;
+        compacted::decode(batch)
+            .into_iter()
+            .map(|r| {
+                // With LogAppendTime every record has the batch's newest time.
+                let time = if appended { header.max_timestamp } else { r.timestamp };
+                (r.offset, time, r.key, r.value)
+            })
+            .collect()
+    }
+
+    /// Each record's bytes from its offset on: offset, key, value and headers.
+    fn after_times(batch: &[u8]) -> Vec<Vec<u8>> {
+        let unpacked = crate::records::unpack(batch).unwrap();
+        crate::records::split(&unpacked, 0, parse_header(batch).unwrap().record_count)
+            .unwrap()
+            .iter()
+            .map(|r| r.rest().to_vec())
+            .collect()
+    }
+
+    fn compare_with_kafka(input: &str, output: &str) {
+        let after = compacted::batches(output);
+        let mut compared = 0;
+        for (i, before) in compacted::batches(input).iter().enumerate() {
+            let what = format!("{input}, batch {i}");
+            let kafka = compacted::counterpart(before, &after);
+            let ours = compacted::rewrite_as(before, kafka);
+            let (Some(ours), Some(kafka)) = (&ours, kafka) else {
+                assert_eq!(ours.as_deref(), kafka, "{what}");
+                continue;
+            };
+            compared += 1;
+            if kafka == before {
+                assert_eq!(ours, before, "{what}: a batch that loses nothing changed");
+                continue;
+            }
+            for range in SAME_AS_KAFKA.into_iter().chain([SAME_AS_KAFKA_AFTER_TIMES]) {
+                assert_eq!(
+                    ours[range.clone()],
+                    kafka[range.clone()],
+                    "{what}: header bytes {range:?}"
+                );
+            }
+            let header = parse_header(ours).unwrap();
+            assert_eq!(header.size, ours.len(), "{what}");
+            assert!(crc_matches(ours), "{what}");
+            // The base timestamp is Kafka's where a time for deletes is stored. Elsewhere
+            // it stays, because the records that stay are copied as they are. Kafka makes
+            // it the first kept record's time when the first record goes, which no client
+            // can tell: a record's time is the same either way.
+            let stored = !compacted::has_delete_horizon(before) && compacted::has_delete_horizon(kafka);
+            let expected = if stored { kafka } else { before.as_slice() };
+            assert_eq!(
+                header.base_timestamp,
+                parse_header(expected).unwrap().base_timestamp,
+                "{what}"
+            );
+            assert_eq!(seen(ours), seen(kafka), "{what}");
+            assert_eq!(after_times(ours), after_times(kafka), "{what}");
+        }
+        assert!(compared > 0, "{input}: nothing compared");
+    }
+
+    #[test]
+    fn rewrites_batches_as_kafka_does() {
+        for name in compacted::DATA {
+            compare_with_kafka(&format!("{name}.produced"), &format!("{name}.compacted"));
+            compare_with_kafka(&format!("{name}.compacted"), &format!("{name}.compacted-again"));
+        }
+        compare_with_kafka("transactions.produced", "transactions.compacted");
+    }
+
+    /// With LogAppendTime the newest time is the time of every record, whatever base
+    /// timestamp and difference say.
+    #[test]
+    fn the_newest_time_stays_with_log_append_time() {
+        for before in compacted::batches("append-time.produced") {
+            let header = parse_header(&before).unwrap();
+            let first = header.base_offset;
+            let Some(after) = rewrite(&before, Some(1), |r| r.offset == first).unwrap() else {
+                panic!("the first record went");
+            };
+            assert_eq!(parse_header(&after).unwrap().max_timestamp, header.max_timestamp);
+        }
+    }
+
+    /// The differences are negative when the time to go is after the records, and
+    /// positive when it is before them.
+    #[test]
+    fn a_time_for_deletes_keeps_every_records_time() {
+        for name in compacted::DATA.into_iter().filter(|n| *n != "append-time") {
+            for before in compacted::batches(&format!("{name}.produced")) {
+                for horizon in [0, i64::from(u32::MAX), 4_000_000_000_000] {
+                    let after = rewrite(&before, Some(horizon), |_| true).unwrap().unwrap();
+                    let has_delete = seen(&before).iter().any(|r| r.3.is_none());
+                    assert_eq!(compacted::has_delete_horizon(&after), has_delete);
+                    if has_delete {
+                        assert_eq!(parse_header(&after).unwrap().base_timestamp, horizon);
+                    } else {
+                        assert_eq!(after, before);
+                    }
+                    assert_eq!(seen(&after), seen(&before), "{name} {horizon}");
+                    assert_eq!(after_times(&after), after_times(&before), "{name} {horizon}");
+                }
+            }
+        }
+    }
+
+    #[test]
+    fn no_record_kept_gives_no_batch() {
+        for before in compacted::batches("none.produced") {
+            assert_eq!(rewrite(&before, Some(1), |_| false).unwrap(), None);
+        }
+    }
+
+    #[test]
+    fn a_damaged_batch_is_never_rewritten() {
+        for name in ["none.produced", "zstd.produced", "transactions.compacted"] {
+            for before in compacted::batches(name) {
+                // The base offset and the leader epoch are the broker's, outside the checksum.
+                for at in (BATCH_LENGTH..LEADER_EPOCH).chain(MAGIC..before.len()) {
+                    let mut damaged = before.clone();
+                    damaged[at] ^= 0x01;
+                    assert!(rewrite(&damaged, None, |_| true).is_err(), "{name}, byte {at}");
+                }
+                assert!(rewrite(&before[..before.len() - 1], None, |_| true).is_err());
+                assert!(rewrite(&before[..HEADER_LEN - 1], None, |_| true).is_err());
+            }
+        }
+    }
+
+    /// A batch whose checksum is right over records that cannot be read.
+    #[test]
+    fn records_that_cannot_be_read_are_an_error() {
+        let good = batch(3, 1_000, -1, -1, -1);
+        let sealed = |mut b: Vec<u8>| {
+            let length = (b.len() - LOG_OVERHEAD) as i32;
+            b[BATCH_LENGTH..BATCH_LENGTH + 4].copy_from_slice(&length.to_be_bytes());
+            let crc = crc32c::crc32c(&b[ATTRIBUTES..]);
+            b[CRC..CRC + 4].copy_from_slice(&crc.to_be_bytes());
+            b
+        };
+        assert!(rewrite(&sealed(good.clone()), None, |_| true).is_ok());
+        let changed = |at: usize, value: u8| {
+            let mut b = good.clone();
+            b[at] = value;
+            sealed(b)
+        };
+        let mut cases = vec![
+            // Fewer and more records than the header counts.
+            changed(RECORD_COUNT + 3, 2),
+            changed(RECORD_COUNT + 3, 4),
+            changed(RECORD_COUNT, 0xff),
+            // A record longer than what is left, of negative length, and shorter than its parts.
+            changed(HEADER_LEN, 0x7e),
+            changed(HEADER_LEN, 0x01),
+            changed(HEADER_LEN, 0x0a),
+            // A key longer than the record.
+            changed(HEADER_LEN + 4, 0x40),
+        ];
+        // A record cut short, and a number that never ends.
+        cases.push(sealed(good[..good.len() - 1].to_vec()));
+        cases.push(sealed([&good[..HEADER_LEN], &[0xff; 20]].concat()));
+        // One record, given as the bytes after its length: attributes, timestamp
+        // difference, offset difference, key, value, headers.
+        let one = |body: &[u8]| {
+            let mut b = good[..HEADER_LEN].to_vec();
+            b[RECORD_COUNT..].copy_from_slice(&1i32.to_be_bytes());
+            b.push(2 * body.len() as u8);
+            b.extend_from_slice(body);
+            sealed(b)
+        };
+        assert!(rewrite(&one(&[0, 0, 0, 1, 1, 0]), None, |_| true).is_ok());
+        // A byte after the headers.
+        cases.push(one(&[0, 0, 0, 1, 1, 0, 0]));
+        // A number of more than 64 bits.
+        cases.push(one(&[&[0][..], &[0x80; 10], &[0, 1, 1, 0]].concat()));
+        // A header with no name.
+        cases.push(one(&[0, 0, 0, 1, 1, 2, 1, 1]));
+        // Fewer than no records.
+        let mut none = good[..HEADER_LEN].to_vec();
+        none[RECORD_COUNT..].copy_from_slice(&(-1i32).to_be_bytes());
+        cases.push(sealed(none));
+        for name in ["gzip", "snappy", "lz4", "zstd"] {
+            // Not compressed in the way the attributes say.
+            let mut b = compacted::batches(&format!("{name}.produced"))[0].clone();
+            b[HEADER_LEN..].fill(0x55);
+            cases.push(sealed(b));
+        }
+        for (i, case) in cases.iter().enumerate() {
+            assert!(rewrite(case, None, |_| true).is_err(), "case {i}");
+        }
+    }
+
+    /// Kafka's markers with a time to go, which are three bytes longer.
+    #[test]
+    fn reads_markers_that_have_a_time_to_go() {
+        let markers: Vec<_> = compacted::batches("transactions.compacted")
+            .into_iter()
+            .filter(|b| parse_header(b).unwrap().is_control() && compacted::has_delete_horizon(b))
+            .collect();
+        let commits: Vec<bool> = markers.iter().map(|m| marker_commits(m).unwrap()).collect();
+        assert_eq!(commits, [true, false]);
+    }
+
     /// Markers written by Apache Kafka 4.4.0.
     #[test]
     fn markers_match_kafkas_bytes() {
@@ -309,7 +610,7 @@ mod tests {
             let mut ours = marker(34, 0, commits, timestamp);
             assign(&mut ours, offset, 0);
             assert_eq!(ours, kafka);
-            assert_eq!(marker_commits(&kafka), commits);
+            assert_eq!(marker_commits(&kafka).unwrap(), commits);
             let header = split_and_validate(&kafka).unwrap()[0].0;
             assert!(header.is_transactional() && header.is_control());
         }
