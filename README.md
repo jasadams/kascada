@@ -239,7 +239,7 @@ cargo test                     # unit tests and librdkafka client tests
 cargo clippy --all-targets
 cargo run --example groups -- localhost:9092   # list consumer groups
 cargo run --example ends -- localhost:9092     # list partition offsets
-cargo run --release --example measure -- OLD_BINARY NEW_BINARY  # compare two builds' speed
+cargo run --release --example measure -- OLD_BINARY NEW_BINARY run 7 6000000 4 200  # compare two builds' speed (Linux)
 ci/wire-tests-on-kafka.sh      # the transaction wire tests against Apache Kafka (needs Java)
 ci/java-client-test.sh         # the Java client, Kafka's transaction tool and Flink against
                                # Kascada, and a read-process-write program with kills
