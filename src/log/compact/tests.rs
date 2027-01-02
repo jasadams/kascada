@@ -1940,31 +1940,8 @@ fn a_pass_told_to_stop_before_it_begins_reads_no_batch() {
     assert_eq!(reads.get(), 1);
 }
 
-/// What this thread logs while `run` runs.
-fn logged(run: impl FnOnce()) -> String {
-    #[derive(Clone, Default)]
-    struct Lines(Arc<Mutex<Vec<u8>>>);
-    impl std::io::Write for Lines {
-        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
-            self.0.lock().unwrap().extend_from_slice(data);
-            Ok(data.len())
-        }
-        fn flush(&mut self) -> std::io::Result<()> {
-            Ok(())
-        }
-    }
-    let lines = Lines::default();
-    let writer = lines.clone();
-    let subscriber = tracing_subscriber::fmt().with_writer(move || writer.clone()).finish();
-    // With a single subscriber in the process, a message first reached on another
-    // test's thread, which has none, would be turned off for this one too.
-    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
-    tracing::subscriber::with_default(subscriber, run);
-    String::from_utf8(lines.0.lock().unwrap().clone()).unwrap()
-}
-
 #[test]
-fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
+fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_an_error() {
     let mut model = due();
     let stop = Arc::new(AtomicBool::new(false));
     let told = stop.clone();
@@ -1974,19 +1951,11 @@ fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
         Event::Operation("remove") => fault::fail_at(1, false),
         _ => {}
     });
-    let mut result = None;
-    let log = logged(|| result = Some(compact(&model.log, LATER, &stop)));
+    let result = compact(&model.log, LATER, &stop);
     fault::unwatch();
     assert!(fault::clear(), "nothing failed");
-    assert!(result.unwrap().is_err());
-    assert!(
-        log.contains("ERROR") && log.contains("undoing the swap failed"),
-        "{log:?}"
-    );
-    assert!(
-        !log.contains("compaction failed"),
-        "the pass did not just stop: {log:?}"
-    );
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(error.starts_with("undoing the swap failed"), "{error}");
     recovers(&mut model);
 }
 

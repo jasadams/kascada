@@ -229,18 +229,8 @@ impl Broker {
         due.into_iter().map(|(_, topic, i)| (topic, i)).collect()
     }
 
-    fn compact(&self, topic: &Topic, partition: usize, failures: &mut Failures) {
-        match topic.partitions[partition].compact(crate::log::now_ms(), &self.stopping) {
-            Ok(Pass::Done { upto }) => {
-                failures.over(topic, partition);
-                tracing::info!(topic = %topic.name, partition, upto, "compacted");
-            }
-            // The log changed after it was found due, or the broker is stopping.
-            Ok(_) => {}
-            Err(e) => {
-                failures.failed(topic, partition, &e);
-            }
-        }
+    fn compact(&self, topic: &Topic, partition: usize) -> Result<Pass> {
+        topic.partitions[partition].compact(crate::log::now_ms(), &self.stopping)
     }
 
     fn flush_all(&self) {
@@ -328,7 +318,7 @@ async fn group_ticker(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
 
 /// What compaction failed at, by topic ID and partition, so that a failure that stays is
 /// logged once and not at every round.
-#[derive(Default)]
+#[derive(Clone, Default)]
 struct Failures(HashMap<(Uuid, usize), String>);
 
 impl Failures {
@@ -341,6 +331,21 @@ impl Failures {
             self.0.insert((topic.id, partition), message);
         }
         news
+    }
+
+    /// Log how a pass ended.
+    fn record(&mut self, topic: &Topic, partition: usize, pass: Result<Pass>) {
+        match pass {
+            Ok(Pass::Done { upto }) => {
+                self.over(topic, partition);
+                tracing::info!(topic = %topic.name, partition, upto, "compacted");
+            }
+            // The log changed after it was found due, or the broker is stopping.
+            Ok(_) => {}
+            Err(e) => {
+                self.failed(topic, partition, &e);
+            }
+        }
     }
 
     fn over(&mut self, topic: &Topic, partition: usize) {
@@ -363,11 +368,16 @@ async fn cleaner_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
         tokio::select! {
             _ = retention.tick() => enforce_retention(&broker).await,
             _ = compaction.tick() => {
+                // A panic is a bug, which its message reports. It must not end this
+                // task: the other partitions and retention still have their turns.
                 let b = broker.clone();
-                let mut f = failures;
-                let Ok((due, mut f)) = tokio::task::spawn_blocking(move || (b.due_for_compaction(&mut f), f)).await
-                else {
-                    return;
+                let mut f = failures.clone();
+                let due = match tokio::task::spawn_blocking(move || (b.due_for_compaction(&mut f), f)).await {
+                    Ok((due, f)) => {
+                        failures = f;
+                        due
+                    }
+                    Err(_) => Vec::new(),
                 };
                 for (topic, partition) in due {
                     if *stop.borrow() {
@@ -378,15 +388,11 @@ async fn cleaner_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
                         _ = retention.tick() => enforce_retention(&broker).await,
                         () = std::future::ready(()) => {}
                     }
-                    let b = broker.clone();
-                    let pass = tokio::task::spawn_blocking(move || {
-                        b.compact(&topic, partition, &mut f);
-                        f
-                    });
-                    let Ok(after) = pass.await else { return };
-                    f = after;
+                    let (b, t) = (broker.clone(), topic.clone());
+                    let pass = tokio::task::spawn_blocking(move || b.compact(&t, partition)).await;
+                    let pass = pass.unwrap_or_else(|_| Err(anyhow::anyhow!("the pass panicked")));
+                    failures.record(&topic, partition, pass);
                 }
-                failures = f;
             }
             _ = stop.changed() => return,
         }

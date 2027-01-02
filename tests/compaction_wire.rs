@@ -132,11 +132,11 @@ async fn the_dirty_ratio_is_from_0_to_1() {
         |value: &str, why: &str| format!("Invalid value {value} for configuration min.cleanable.dirty.ratio: {why}");
     for v in BOTH {
         for value in [
-            "0", "1", "0.5", " 0.5 ", "+0.5", "5e-1", ".5", "1.", "-0.0", "NaN", "0.5d",
+            "0", "1", "0.5", " 0.5 ", "+0.5", "5e-1", ".5", "1.", "-0.0", "NaN", "0.5d", "0x1p-1", "0X.8P0d",
         ] {
             accepted(&mut client, v, &ratio(value)).await;
         }
-        for (value, printed) in [("1.1", "1.1"), ("2", "2.0")] {
+        for (value, printed) in [("1.1", "1.1"), ("2", "2.0"), ("0x1.8p0", "1.5")] {
             let message = invalid(printed, "Value must be no more than 1");
             refused(&mut client, v, &ratio(value), &message).await;
         }
@@ -154,7 +154,7 @@ async fn the_dirty_ratio_is_from_0_to_1() {
             &invalid("Infinity", "Value must be no more than 1"),
         )
         .await;
-        for value in ["x", "inf", ""] {
+        for value in ["x", "inf", "", "0x1", "0xp1", "0x1p", "1p1"] {
             refused(
                 &mut client,
                 v,
@@ -816,6 +816,34 @@ async fn the_maximum_lag_seals_at_the_next_write() {
             &[record(3, "k", Some("3")), record(4, "k", Some("new"))],
         )
         .await;
+    }
+    broker.stop().await;
+}
+
+/// The maximum lag goes by the time of a segment's first record, and one without a time
+/// is never overdue.
+#[tokio::test]
+async fn a_record_without_a_time_is_never_overdue_for_compaction() {
+    let broker = Broker::start().await;
+    let mut client = broker.client().await;
+    for v in BOTH {
+        let settings = [
+            ("cleanup.policy", Some("compact")),
+            ("max.compaction.lag.ms", Some("1000")),
+            ("min.cleanable.dirty.ratio", Some("1")),
+        ];
+        let name = topic(&mut client, v, &settings).await;
+        write(&mut client, v, &name, &[("k", Some("1"), -1), ("k", Some("2"), -1)]).await;
+        tokio::time::sleep(Duration::from_millis(1500)).await;
+        // The segment is sealed by the clock.
+        write(&mut client, v, &name, &[("k", Some("3"), now())]).await;
+        tokio::time::sleep(Duration::from_secs(2)).await;
+        let all = [
+            record(0, "k", Some("1")),
+            record(1, "k", Some("2")),
+            record(2, "k", Some("3")),
+        ];
+        assert_eq!(read(&mut client, v, &name, 0, 0).await, all, "{v:?}");
     }
     broker.stop().await;
 }

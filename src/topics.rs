@@ -385,21 +385,42 @@ fn at_least(key: &str, value: &str, least: i64) -> Result<i64, String> {
     Ok(n)
 }
 
+/// Java's hexadecimal form, such as "-0x1.8p1": the binary exponent must be there.
+fn hexadecimal(number: &str) -> Option<f64> {
+    let (sign, unsigned) = match number.strip_prefix('-') {
+        Some(unsigned) => (-1.0, unsigned),
+        None => (1.0, number.strip_prefix('+').unwrap_or(number)),
+    };
+    let (mantissa, exponent) = unsigned.get(2..)?.split_once(['p', 'P'])?;
+    let (whole, fraction) = mantissa.split_once('.').unwrap_or((mantissa, ""));
+    let mut digits = whole.chars().chain(fraction.chars()).peekable();
+    digits.peek()?;
+    let all = digits.try_fold(0.0, |n, c| Some(n * 16.0 + f64::from(c.to_digit(16)?)))?;
+    // Far beyond any double's exponent either way.
+    let exponent = exponent.parse::<i32>().ok()?.clamp(-100_000, 100_000);
+    if all == 0.0 {
+        // Not NaN, which zero times an endless power would be.
+        return Some(sign * all);
+    }
+    Some(sign * all * 2f64.powi(exponent - 4 * i32::try_from(fraction.len()).ok()?))
+}
+
 /// A number from 0 to 1. Like Java, it takes "NaN", which is in no range and passes
-/// both limits, and a number that ends in "d" or "f".
+/// both limits, a number that ends in "d" or "f", and one written in hexadecimal.
 fn ratio(key: &str, value: &str) -> Result<f64, String> {
     let text = trim(value);
     let unsigned = text.strip_prefix(['+', '-']).unwrap_or(text);
-    let digits = if matches!(unsigned, "NaN" | "Infinity") {
-        Some(text)
+    let parsed = if matches!(unsigned, "NaN" | "Infinity") {
+        text.parse().ok()
     } else {
         let number = text.strip_suffix(['d', 'D', 'f', 'F']).unwrap_or(text);
         let decimal = |b: u8| b.is_ascii_digit() || matches!(b, b'.' | b'e' | b'E' | b'+' | b'-');
-        number.bytes().all(decimal).then_some(number)
+        match unsigned.strip_prefix("0x").or_else(|| unsigned.strip_prefix("0X")) {
+            Some(_) => hexadecimal(number),
+            None => number.bytes().all(decimal).then(|| number.parse().ok()).flatten(),
+        }
     };
-    let n: f64 = digits
-        .and_then(|d| d.parse().ok())
-        .ok_or_else(|| invalid(key, value, "Not a number of type DOUBLE"))?;
+    let n: f64 = parsed.ok_or_else(|| invalid(key, value, "Not a number of type DOUBLE"))?;
     // Java prints a whole number with ".0", as Rust's debug format does.
     let printed = || {
         if n.is_infinite() {

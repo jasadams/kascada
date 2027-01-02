@@ -151,7 +151,8 @@ pub fn due(log: &Mutex<PartitionLog>, now: i64) -> Result<Option<f64>> {
                 Some(time) => time,
                 None => header_at(&segment.file, segment.size, 0)?.max_timestamp,
             };
-            lagged = now.saturating_sub(first) > max_lag;
+            // As in Kafka, a segment whose first record has no time is never overdue.
+            lagged = first > 0 && now.saturating_sub(first) > max_lag;
         }
     }
     let share = if dirty == 0 {
@@ -170,31 +171,26 @@ pub fn compact(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool) -> Result
 }
 
 fn run(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> Result<Pass> {
-    let (one, dir) = {
-        let log = log.lock().unwrap();
-        (log.cleaner.pass.clone(), log.dir.clone())
-    };
+    let one = log.lock().unwrap().cleaner.pass.clone();
     let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
     let e = match pass(log, now, stop, slots) {
         Ok(how) => return Ok(how),
         Err(e) => e,
     };
-    let undo_failed = |again: &anyhow::Error| {
-        tracing::error!(log = ?dir.file_name(), "undoing the swap failed, and is tried again: {again:#}");
-    };
+    // Nothing is logged here. The caller tries again at every round, and logs a
+    // failure once.
     if let Some(&Ended(how)) = e.downcast_ref::<Ended>() {
         // Nothing has been swapped, or the topic is gone.
-        abandon(log).inspect_err(undo_failed)?;
+        abandon(log).context("undoing the swap failed, and is tried again")?;
         return Ok(how);
     }
     if e.is::<Unreadable>() {
         log.lock().unwrap().cleaner.unreadable = Some(format!("{e:#}"));
     }
-    tracing::error!(log = ?dir.file_name(), "compaction failed: {e:#}");
-    if let Err(again) = abandon(log) {
-        undo_failed(&again);
+    match abandon(log) {
+        Ok(()) => Err(e),
+        Err(again) => Err(e.context(format!("undoing the swap failed too, and is tried again: {again:#}"))),
     }
-    Err(e)
 }
 
 /// Undo a swap that has not got as far as the rename. From then on it waits for the

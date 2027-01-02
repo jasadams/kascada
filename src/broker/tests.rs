@@ -4,6 +4,7 @@
 use super::*;
 use crate::batch;
 use crate::compact_kill_test::{Entry, batch_of};
+use crate::crash_logs::logged;
 use crate::log::files::fault;
 use crate::log::now_ms;
 use crate::topics::Partition;
@@ -258,6 +259,133 @@ async fn a_pass_that_keeps_failing_is_tried_again_and_keeps_its_retention() {
     std::fs::remove_dir(copy).unwrap();
     wait_for("another try", || compacted(dir.path(), "mended")).await;
     running.shutdown().await;
+}
+
+#[test]
+fn a_partition_that_keeps_failing_stops_being_logged() {
+    let dir = tempfile::tempdir().unwrap();
+    let broker = Broker::open(config(dir.path())).unwrap();
+    let partition = topic(
+        &broker,
+        "t",
+        &[("cleanup.policy", "compact"), ("min.cleanable.dirty.ratio", "0")],
+    );
+    // A directory where the copy goes fails the pass, and the removal that undoes it.
+    std::fs::create_dir(file(dir.path(), "t", "00000000000000000000.cleaned")).unwrap();
+    twice(&partition, now_ms());
+    let t = broker.topics.get("t").unwrap();
+    let mut failures = Failures::default();
+    let mut rounds = || {
+        logged(|| {
+            for _ in 0..5 {
+                let pass = broker.compact(&t, 0);
+                failures.record(&t, 0, pass);
+            }
+        })
+    };
+    let first = rounds();
+    let errors = first.lines().filter(|l| l.contains("ERROR")).count();
+    assert!((1..=2).contains(&errors), "{first}");
+    assert!(first.contains("undoing the swap"), "{first}");
+    let later = rounds();
+    assert!(!later.contains("ERROR"), "{later}");
+}
+
+/// A pass that panics is a bug, and the other partitions still need their turns.
+#[test]
+fn a_pass_that_panics_does_not_end_the_task() {
+    let dir = tempfile::tempdir().unwrap();
+    let broker = Broker::open(config(dir.path())).unwrap();
+    let partition = topic(
+        &broker,
+        "t",
+        &[("cleanup.policy", "compact"), ("min.cleanable.dirty.ratio", "0")],
+    );
+    twice(&partition, now_ms());
+    drop((partition, broker));
+    let panicked = Arc::new(AtomicBool::new(false));
+    let once = panicked.clone();
+    // The first time a pass asks for the partition's lock, before it has it.
+    let runtime = tokio::runtime::Builder::new_current_thread()
+        .enable_all()
+        .on_thread_start(move || {
+            let once = once.clone();
+            fault::watch(move |event| {
+                if event == fault::Event::Lock && !once.swap(true, Ordering::SeqCst) {
+                    panic!("a pass that panics, for this test");
+                }
+            });
+        })
+        .build()
+        .unwrap();
+    runtime.block_on(async {
+        let running = crate::start(config(dir.path())).await.unwrap();
+        wait_for("a later round", || compacted(dir.path(), "t")).await;
+        running.shutdown().await;
+    });
+    assert!(panicked.load(Ordering::SeqCst), "nothing panicked");
+}
+
+#[tokio::test]
+async fn a_partition_that_stays_due_and_fails_does_not_end_the_round() {
+    let dir = tempfile::tempdir().unwrap();
+    let running = crate::start(config(dir.path())).await.unwrap();
+    let broker = running.broker.clone();
+    let eager = [("cleanup.policy", "compact"), ("min.cleanable.dirty.ratio", "0")];
+    let sound = topic(&broker, "sound", &eager);
+    twice(&sound, now_ms());
+    wait_for("the sound one", || compacted(dir.path(), "sound")).await;
+    // Its pass fails every time, and leaves a swap that keeps it due.
+    let failing = topic(&broker, "failing", &eager);
+    std::fs::create_dir(file(dir.path(), "failing", "00000000000000000000.cleaned")).unwrap();
+    twice(&failing, now_ms());
+    tokio::time::sleep(10 * TICK).await;
+    // All of the failing one waits and only part of the sound one, so it comes first.
+    let progress = file(dir.path(), "sound", "compacted");
+    let before = std::fs::read(&progress).unwrap();
+    {
+        let mut log = sound.log.lock().unwrap();
+        append(&mut log, &["c".into()], "value", now_ms());
+        log.roll().unwrap();
+        append(&mut log, &["last".into()], "value", now_ms());
+    }
+    wait_for("the sound one again", || std::fs::read(&progress).unwrap() != before).await;
+    running.shutdown().await;
+}
+
+#[test]
+fn the_compaction_settings_survive_a_restart() {
+    let dir = tempfile::tempdir().unwrap();
+    let broker = Broker::open(config(dir.path())).unwrap();
+    topic(
+        &broker,
+        "set",
+        &[
+            ("cleanup.policy", "compact,delete"),
+            ("min.cleanable.dirty.ratio", "0.25"),
+            ("delete.retention.ms", "11"),
+            ("min.compaction.lag.ms", "12"),
+            ("max.compaction.lag.ms", "13"),
+        ],
+    );
+    topic(&broker, "kept", &[("cleanup.policy", "")]);
+    drop(broker);
+    let broker = Broker::open(config(dir.path())).unwrap();
+    let of = |name: &str| {
+        let partition = broker.topics.get(name).unwrap().partitions[0].clone();
+        let c = partition.log.lock().unwrap().config().clone();
+        (
+            c.compact,
+            c.delete,
+            c.min_cleanable_dirty_ratio,
+            c.delete_retention_ms,
+            c.min_compaction_lag_ms,
+            c.max_compaction_lag_ms,
+        )
+    };
+    assert_eq!(of("set"), (true, true, 0.25, 11, 12, 13));
+    let kept = of("kept");
+    assert_eq!((kept.0, kept.1), (false, false));
 }
 
 /// Enough keys, over and over, for a pass to take a while.
