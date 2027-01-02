@@ -198,6 +198,9 @@ struct Pipeline {
     processors: [Process; 2],
     /// Records in the input.
     records: u64,
+    /// Asks for the group's positions. Kept, as a connection for every question would
+    /// use up the machine's ports.
+    asking: Option<Client>,
     broker_kills: usize,
     processor_kills: usize,
 }
@@ -258,6 +261,7 @@ impl Pipeline {
             broker,
             processors,
             records,
+            asking: None,
             broker_kills: 0,
             processor_kills: 0,
         }
@@ -290,8 +294,12 @@ impl Pipeline {
 
     /// The input records the group's positions are past, when the broker can say and
     /// none of them waits for a transaction.
-    async fn done(&self) -> Option<u64> {
-        let mut client = Client::try_connect(&self.address).await.ok()?;
+    async fn done(&mut self) -> Option<u64> {
+        // One that fails is not put back.
+        let mut client = match self.asking.take() {
+            Some(client) => client,
+            None => Client::try_connect(&self.address).await.ok()?,
+        };
         let mut request = kafka_protocol::messages::OffsetFetchRequest::default();
         request.group_id = kafka_protocol::messages::GroupId(crate::wire::string(GROUP));
         request.require_stable = true;
@@ -299,6 +307,7 @@ impl Pipeline {
         let answer = tokio::time::timeout(Duration::from_secs(5), client.try_send(7, request))
             .await
             .ok()??;
+        self.asking = Some(client);
         let mut done = 0;
         for partition in answer.topics.iter().flat_map(|t| &t.partitions) {
             if partition.error_code != 0 {
@@ -458,13 +467,14 @@ async fn processors_and_the_broker_are_killed_at_random() {
         state % below
     };
     let mut pipeline = Pipeline::start(600, None, None).await;
-    for _ in 0..16 {
+    for kill in 0..16 {
         let wait = Instant::now() + Duration::from_millis(random(1_500));
         while Instant::now() < wait {
             pipeline.revive();
             tokio::time::sleep(Duration::from_millis(2)).await;
         }
-        match random(3) {
+        // The broker, then a processor, then any, so that both are killed in every run.
+        match if kill < 2 { kill } else { random(3) } {
             0 => pipeline.broker.0.kill().unwrap(),
             n => pipeline.processors[n as usize - 1].0.kill().unwrap(),
         }
@@ -476,11 +486,10 @@ async fn processors_and_the_broker_are_killed_at_random() {
         pipeline.broker_kills > 0 && pipeline.processor_kills > 0,
         "seed {seed}: nothing was killed"
     );
+    let copied = pipeline.done().await;
     println!(
-        "seed {seed}: {} broker and {} processor kills, {:?} records copied at the last",
-        pipeline.broker_kills,
-        pipeline.processor_kills,
-        pipeline.done().await
+        "seed {seed}: {} broker and {} processor kills, {copied:?} records copied at the last",
+        pipeline.broker_kills, pipeline.processor_kills
     );
     pipeline.finish().await;
 }

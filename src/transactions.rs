@@ -162,6 +162,9 @@ use tests::crash_point;
 pub struct Transactions {
     ids: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     journal: Mutex<MapJournal<Record>>,
+    /// Offsets whose sender is being checked, by transactional ID: a group and its
+    /// partitions. They wait like the ones in a record, but are not stored yet.
+    checking: Mutex<HashMap<String, (String, Vec<TopicPartition>)>>,
     max_timeout_ms: i32,
     expiration_ms: i64,
 }
@@ -183,6 +186,7 @@ impl Transactions {
         let this = Transactions {
             ids: Mutex::new(ids),
             journal: Mutex::new(journal),
+            checking: Mutex::default(),
             max_timeout_ms,
             expiration_ms,
         };
@@ -388,8 +392,9 @@ impl Transactions {
             if before.state != State::Ongoing || !before.groups.contains(group) {
                 return Err(InvalidTxnState);
             }
-            let mut record = before.clone();
+            let mut record = before;
             let stamp = offsets.stamp();
+            let partitions: Vec<TopicPartition> = commits.iter().map(|c| (c.topic_id, c.partition)).collect();
             for mut commit in commits {
                 commit.value.commit_timestamp = stamp;
                 record.offsets.retain(|w| {
@@ -401,29 +406,45 @@ impl Transactions {
                     commit,
                 });
             }
-            self.save(id, record)?;
-            // Asked after the offsets are stored, where OffsetFetch sees them: a member
-            // that takes over the partitions either sees them waiting, or took over
-            // before this and the sender is refused.
+            // Asked while OffsetFetch already sees the offsets waiting: a member that takes
+            // over the partitions either sees them, or took over before this and the sender
+            // is refused. Nothing of a refused request is ever stored.
+            self.checking
+                .lock()
+                .unwrap()
+                .insert(id.to_string(), (group.to_string(), partitions));
             let allowed = allowed();
-            if allowed.is_err() {
-                self.save(id, before)?;
-            }
+            let stored = match allowed {
+                Ok(()) => self.save(id, record),
+                Err(_) => Ok(()),
+            };
+            self.checking.lock().unwrap().remove(id);
+            stored?;
             Ok(allowed)
         })
     }
 
     /// The partitions of a group that have an offset waiting for a commit.
     pub fn waiting_offsets(&self, group: &str) -> HashSet<TopicPartition> {
-        self.journal
+        // Before the journal: an offset leaves `checking` only once the journal has it.
+        let mut waiting: HashSet<TopicPartition> = self
+            .checking
             .lock()
             .unwrap()
-            .live()
             .values()
-            .flat_map(|r| &r.offsets)
-            .filter(|w| w.group == group)
-            .map(|w| (w.commit.topic_id, w.commit.partition))
-            .collect()
+            .filter(|(g, _)| g == group)
+            .flat_map(|(_, partitions)| partitions.iter().copied())
+            .collect();
+        let journal = self.journal.lock().unwrap();
+        waiting.extend(
+            journal
+                .live()
+                .values()
+                .flat_map(|r| &r.offsets)
+                .filter(|w| w.group == group)
+                .map(|w| (w.commit.topic_id, w.commit.partition)),
+        );
+        waiting
     }
 
     /// Commit or abort. When this returns `Ok`, every partition has its marker.
@@ -2066,6 +2087,25 @@ mod tests {
                 Err("removed")
             });
         assert_eq!(refused, Ok(Err("removed")));
+        assert_eq!(f.record("a"), before);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+    }
+
+    #[test]
+    fn a_crash_while_the_sender_is_checked_keeps_nothing_of_the_request() {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        let before = f.record("a");
+        let commits = vec![f.offset(0, 99)];
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            f.transactions
+                .commit_offsets("a", producer, GROUP, commits, &f.offsets, || -> Result<(), ()> {
+                    panic!("stopped while the sender is checked")
+                })
+        }));
+        assert!(stopped.is_err());
+        f.reopen();
         assert_eq!(f.record("a"), before);
         f.end("a", producer, true).unwrap();
         assert_eq!(f.position(), Some(5));

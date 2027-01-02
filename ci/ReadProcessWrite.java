@@ -352,7 +352,8 @@ public class ReadProcessWrite {
                     pipeline.revive();
                     Thread.sleep(5);
                 }
-                int which = random.nextInt(3);
+                // The broker, then a processor, then any, so that both are killed in every run.
+                int which = kill < 2 ? kill : random.nextInt(3);
                 Process victim = which == 0 ? pipeline.broker : pipeline.processors[which - 1];
                 victim.destroyForcibly().waitFor();
                 pipeline.revive();
