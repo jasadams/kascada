@@ -76,8 +76,8 @@ fi
 expect "$aborted" "does not support WRITE_TXN_MARKERS" abort
 
 # The Flink job, once for each way the sink can name its transactions, side by side.
-flink=target/flink-libs
-mvn -q -B -C -f ci/flink/pom.xml dependency:copy-dependencies -DoutputDirectory="$PWD/$flink"
+flink=$run/flink-libs
+mvn -q -B -C -f ci/flink/pom.xml dependency:copy-dependencies -DoutputDirectory="$flink"
 "$javac" -d "$run/flink" -cp "$flink/*" ci/flink/ExactlyOnce.java
 jobs=()
 for naming in INCREMENTING POOLING; do
