@@ -157,6 +157,17 @@ fn send(producer: &BaseProducer, n: usize, value: &[u8]) {
     }
 }
 
+/// Wait until every record is stored. `flush` and `commit_transaction` call the client's
+/// `poll`, which always waits for its whole time, 100 ms, even when the answers arrive
+/// sooner. That wait, not the broker, would set the rate of small transactions.
+fn drain(producer: &BaseProducer) {
+    let deadline = Instant::now() + TIMEOUT;
+    while let Err(error) = producer.flush(Duration::from_millis(1)) {
+        assert_eq!(error, KafkaError::Flush(RDKafkaErrorCode::OperationTimedOut));
+        assert!(Instant::now() < deadline, "records were not stored in time");
+    }
+}
+
 /// Produce and then fetch `records` records of 100 bytes, split between the clients.
 async fn throughput(binary: &str, mode: Mode, records: usize, clients: usize) -> (Cost, Cost) {
     let broker = Broker::start(binary);
@@ -189,11 +200,12 @@ async fn throughput(binary: &str, mode: Mode, records: usize, clients: usize) ->
                     for first in (0..each).step_by(size) {
                         producer.begin_transaction().unwrap();
                         (first..each.min(first + size)).for_each(|n| send(&producer, n, &value));
+                        drain(&producer);
                         producer.commit_transaction(TIMEOUT).unwrap();
                     }
                 }
             }
-            producer.flush(TIMEOUT).unwrap();
+            drain(&producer);
             assert_eq!(producer.in_flight_count(), 0);
         },
     );
