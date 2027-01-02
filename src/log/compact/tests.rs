@@ -839,6 +839,37 @@ fn aborted_records_go_and_do_not_count_as_the_latest() {
     model.check_against_a_start();
 }
 
+/// A producer's committed records lie before the markers of the transactions it
+/// aborts later, and are no part of them.
+#[test]
+fn what_a_producer_committed_stays_when_it_aborts_afterwards() {
+    let mut model = Model::new();
+    model.send(7, &[("mine", Some("committed")), ("", Some("committed"))]);
+    model.commit(7);
+    model.send(7, &[("other", Some("aborted")), ("mine", Some("aborted"))]);
+    model.abort(7);
+    // Between two aborted ones, so the right one of several is asked.
+    model.send(7, &[("between", Some("committed"))]);
+    model.commit(7);
+    model.send(7, &[("between", Some("aborted")), ("last", Some("aborted"))]);
+    model.abort(7);
+    seal(&mut model, "x");
+    model.compact(FIRST).unwrap();
+    let s = |s: &str| Some(s.to_string());
+    let left = [
+        (s("mine"), s("committed")),
+        (None, s("committed")),
+        (s("between"), s("committed")),
+        (s("x"), s("filler")),
+    ];
+    for read in [model.read(0), model.committed(0)] {
+        let found: Vec<_> = read.into_iter().map(|e| (e.key, e.value)).collect();
+        assert_eq!(found, left);
+    }
+    model.check();
+    model.check_against_a_start();
+}
+
 /// A marker's record has a key too, which says whether it commits. It is not a key of
 /// anyone's data.
 #[test]
