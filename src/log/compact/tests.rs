@@ -873,6 +873,8 @@ fn can_fail_and_is_tried_again(stage: Stage) {
             assert!(result.is_err(), "{n} {m}");
             assert!(model.lock().cleaner.swap.is_some(), "{n} {m}: nothing left to do");
             model.check();
+            // A crash here would leave what a start can make sense of.
+            model.copy().check();
         }
         let result = failing_at(&model, 1, false).unwrap();
         assert!(result.is_err(), "{n}");
