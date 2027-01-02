@@ -251,7 +251,7 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
             None => {}
         }
     }
-    let plan = plan(log)?;
+    let mut plan = plan(log)?;
     if plan.sources.is_empty() {
         return Ok(Pass::Nothing);
     }
@@ -267,13 +267,15 @@ fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) ->
         stop,
     };
 
-    let sources = &plan.sources[..plan.sources.partition_point(|s| s.base < upto)];
-    let mut at = 0;
-    while at < sources.len() {
+    // Each group gives up its files once it is swapped, so that their room is freed and
+    // the pass needs room for one copy only.
+    let mut sources = std::mem::take(&mut plan.sources);
+    sources.truncate(sources.partition_point(|s| s.base < upto));
+    while !sources.is_empty() {
         check_stop(stop)?;
-        let (copy, taken) = write_copy(log, &plan, &keep, &sources[at..])?;
-        swap(log, &plan, &sources[at..at + taken], copy)?;
-        at += taken;
+        let (copy, taken) = write_copy(log, &plan, &keep, &sources)?;
+        let originals: Vec<Source> = sources.drain(..taken).collect();
+        swap(log, &plan, &originals, copy)?;
     }
     let locked = open(log)?;
     store_progress(&locked, upto)?;

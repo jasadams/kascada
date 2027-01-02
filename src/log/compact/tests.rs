@@ -1191,6 +1191,29 @@ fn readers_and_writers_on_other_threads_go_on_during_passes() {
     model.check_against_a_start();
 }
 
+/// A file that has been replaced is closed at once, so that it frees its room: a copy
+/// needs room for one segment, not for all of them.
+#[test]
+fn what_a_swap_replaced_is_not_held_until_the_pass_ends() {
+    let model = due();
+    let originals: Vec<_> = model.lock().segments.iter().map(|s| Arc::downgrade(&s.file)).collect();
+    let replaced = originals.len() - 2;
+    let held = Rc::new(RefCell::new(Vec::new()));
+    let seen = held.clone();
+    fault::watch(move |event| {
+        if event == Event::Lock {
+            let alive = originals[..replaced].iter().filter(|f| f.upgrade().is_some()).count();
+            seen.borrow_mut().push(alive);
+        }
+    });
+    model.compact(LATER).unwrap();
+    fault::unwatch();
+    // Fewer as the swaps go, and none when the progress is stored.
+    let held = held.borrow();
+    assert_eq!(held.first(), Some(&replaced), "{held:?}");
+    assert_eq!(held.last(), Some(&0), "{held:?}");
+}
+
 #[test]
 fn one_pass_at_a_time() {
     let model = sample();
