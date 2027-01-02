@@ -62,9 +62,11 @@ task stops between two batches when the broker shuts down.
 - **The maximum lag also seals the segment being written,** at the next write after that time. Kafka does
   it at the next write too: with no more writes, four records of one key were all still there after 7
   seconds with a limit of 2. One more write, and only the latest of them and the new record were left. The age
-  is counted from the segment's first record, as in Kafka, so a restart does not begin the wait again.
+  is the time of the batch being written minus that of the segment's first one, as in Kafka. So a restart does
+  not begin the wait again, and loading old records does not seal a segment at every write.
 - **Retention** applies to `delete` and `compact,delete`. `compact` alone and the empty policy ignore it.
-  A sealed segment with nothing left in it counts as expired.
+  A sealed segment with nothing left in it does not stop retention, but goes only together with the next one
+  that retention deletes. Otherwise the start of the log would move although nothing had expired.
 
 ## How
 
@@ -77,11 +79,13 @@ task stops between two batches when the broker shuts down.
    has a higher offset, or if its transaction was aborted. Neighbouring segments whose copies fit in
    `segment.bytes` together become one, or small files would pile up. If the pass ends inside a segment,
    everything after that offset is copied too. The partition's lock is not held.
-3. **Swap.** Sync the copy, take the lock for a moment, and put it in place of the originals. If the topic was
-   deleted, the pass stops. Creating the copy's file checks that under the lock too, so that nothing is
-   written into a new topic of the same name. A read that is under way goes on with the old file, which it
-   has open.
+3. **Swap.** Sync the copy, take the lock for a moment, and put it in place of the originals. A read that
+   is under way goes on with the old file, which it has open.
 4. **Remember** how far compaction got, in a small file in the partition's folder.
+
+**If the topic is deleted during a pass,** the pass stops. A new topic can have the same name and so the same
+folder. So every file the pass creates, renames or deletes there, in any step, is done under the lock, after
+checking that the partition is still open.
 
 **Rewriting a batch.** A batch that loses nothing is copied byte for byte. Otherwise the records left are
 copied as they are, and the header gets a new length, count, newest time and checksum. The first and last
@@ -94,7 +98,7 @@ because a record's time is still base plus difference. Nothing else has to be st
 not start the wait again.
 
 **A batch that cannot be read** (its checksum is wrong) stops compaction of that partition, with an error
-in the log. It is never dropped.
+in the log, until the broker is started again. It is never dropped.
 
 ## Safety
 
@@ -120,7 +124,9 @@ small file that names the other originals, those to delete: all but the first, w
 **If a step fails,** for example on a full disk, the error is logged and the pass ends. It must not go on to the
 next swap: that could remove a delete while older records of its key are still in the part that failed.
 
-- **Before the rename,** the swap is undone as at a start, and the originals stay in use.
+- **Before the rename,** the swap is undone as at a start, and the originals stay in use. `.cleaned` is not touched until
+  `.replaces` is gone and that is synced. If undoing fails, it is tried again before anything else is compacted in
+  that partition.
 - **From the rename on,** it only goes forward. The copy is in use, and the steps left are tried again before
   anything else is compacted in that partition. Otherwise a second `.cleaned` could stand next to the old
   `.replaces`, a crash would take the finished swap for an undone one, and an old value could come back.
@@ -159,8 +165,9 @@ Duplicate detection after a restart uses the snapshot made when the segment bein
 Compaction does not touch that segment or that snapshot, so it still works when a producer's last batch has been
 compacted away. Kafka keeps an empty batch for this. Kascada does not need one, but it does need the
 snapshot: in a compacted partition, older snapshots and the log itself no longer tell the whole story. So if
-the newest is missing, the broker refuses to start and names it, as it does today for a damaged one. A crash
-cannot cause this, because the snapshot is written before the segment it belongs to.
+the newest is missing, the broker refuses to start and names it, as it does today for a damaged one. This
+applies once the segment being written starts above offset 0; before that there is no snapshot, and nothing
+has been compacted. A crash cannot cause it, because the snapshot is written before its segment.
 
 ## What changes in today's code
 
@@ -173,6 +180,12 @@ cannot cause this, because the snapshot is written before the segment it belongs
   each batch to start where the last one ended, and would refuse a compacted segment. It must accept gaps, as
   long as offsets rise and stay below the next segment.
 - **The time index** of a copied segment is made from what is left.
+
+## One case left open
+
+With `--fsync false`, a power cut can lose everything in the segment being written. If the last sealed segment
+had just lost its last record to compaction, a reader that waits for the very end waits until the next write.
+That mode already accepts losing data in a power cut.
 
 ## Tests
 
