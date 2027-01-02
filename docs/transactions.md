@@ -257,8 +257,22 @@ after the markers and before `CompleteCommit`. An abort drops them. `OffsetFetch
   for each batch read. No lock and no sync is added.
 - **Each transaction:** one sync for each `AddPartitionsToTxn`, one for the decision, one for each
   partition's marker, and one for completion. A transaction over 12 partitions, added in one
-  request, takes 15, on top of those for its data. Markers are written one after another at first;
-  step 4 measures it.
+  request, takes 15, on top of those for its data. Markers are written one after another.
+- **Measured** on 2 January 2027 with `examples/measure.rs`, on an Intel i5-8259U with an NVMe disk and
+  btrfs, `--fsync true`, records of 100 bytes, 4 partitions and 4 clients at once. Each rate is the middle
+  one of 7 rounds.
+
+  | | Records sent a second | Broker's processor time for a million sent | For a million read |
+  | --- | --- | --- | --- |
+  | 0.1.1, no transactions | 2,130,000 | 0.17 s | 0.08 s |
+  | With this change, no transactions | 2,260,000 | 0.17 s | 0.08 s |
+  | 10,000 records in a transaction | 312,000 | 1.12 s | 0.08 s |
+  | 1,000 records in a transaction | 28,000 | 8.92 s | 0.12 s |
+
+  The rates without transactions went from 1.0 to 2.4 million between rounds, so their difference says
+  nothing. A commit took 7 ms over 1 partition, 29 ms over 12 and 106 ms over 50, with one client. In both
+  sizes the broker finished about 30 transactions a second, so what a transaction costs hardly depends on
+  how many records it has. Apache Kafka was not measured.
 - **With `--fsync false`,** the journal and the markers are still synced. Syncing a marker also syncs the
   data before it in the same file, and full files are always synced, so a committed transaction
   survives a power cut. Without this, the journal could say that a transaction is complete while its
