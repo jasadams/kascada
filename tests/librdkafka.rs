@@ -20,9 +20,13 @@ use std::time::Duration;
 use support::serve::{LOGGED, serve};
 
 async fn start(dir: &Path) -> (RunningBroker, String) {
+    start_advertising(dir, "127.0.0.1:0").await
+}
+
+async fn start_advertising(dir: &Path, advertised: &str) -> (RunningBroker, String) {
     let mut config = BrokerConfig::new(
         dir.to_path_buf(),
-        vec!["127.0.0.1:0=127.0.0.1:0".parse::<Listener>().unwrap()],
+        vec![format!("127.0.0.1:0={advertised}").parse::<Listener>().unwrap()],
     );
     config.groups = GroupConfig {
         initial_rebalance_delay: Duration::ZERO,
@@ -699,4 +703,56 @@ async fn a_transaction_carries_on_after_the_broker_is_killed() {
         let seen: &[&str] = if commit { &all } else { &[] };
         assert_eq!(read_to_end(&addr, topic, "read_committed"), seen, "{topic}");
     }
+}
+
+/// A partition is given up while the client still waits to hear where it starts, then given
+/// back with a committed offset. The late answer must not move it.
+/// The cause and how to avoid it are in docs/client-problems.md.
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "fails because of a fault in librdkafka 2.16.0: run it after updating rdkafka"]
+async fn a_late_starting_offset_does_not_repeat_records() {
+    a_late_starting_offset("earliest").await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+#[ignore = "fails because of a fault in librdkafka 2.16.0: run it after updating rdkafka"]
+async fn a_late_starting_offset_does_not_skip_records() {
+    a_late_starting_offset("latest").await;
+}
+
+async fn a_late_starting_offset(reset: &'static str) {
+    let dir = tempfile::tempdir().unwrap();
+    let listener = tokio::net::TcpListener::bind("127.0.0.1:0").await.unwrap();
+    let addr = listener.local_addr().unwrap().to_string();
+    let (_broker, broker_addr) = start_advertising(dir.path(), &addr).await;
+    let is_held = support::relay::hold_first_list_offsets(listener, broker_addr);
+
+    create_topic(&addr, "t", 1, &[]).await;
+    let p = producer(&addr, &[]);
+    for n in 0..20 {
+        send(&p, "t", Some(0), "k", &n.to_string(), 1).await;
+    }
+    let received = tokio::task::spawn_blocking(move || {
+        // Small fetches, so that the client hasn't read everything when the answer comes.
+        let small = ("fetch.message.max.bytes", "100");
+        let c: BaseConsumer = consumer(&addr, "g", &[("auto.offset.reset", reset), small]);
+        let mut partition = TopicPartitionList::new();
+        partition.add_partition("t", 0);
+        c.assign(&partition).unwrap();
+        is_held.recv_timeout(Duration::from_secs(10)).unwrap();
+        c.unassign().unwrap();
+
+        let mut ten = TopicPartitionList::new();
+        ten.add_partition_offset("t", 0, Offset::Offset(10)).unwrap();
+        c.commit(&ten, CommitMode::Sync).unwrap();
+        c.assign(&partition).unwrap();
+        let mut received = Vec::new();
+        while let Some(m) = c.poll(Duration::from_secs(5)) {
+            received.push(m.unwrap().offset());
+        }
+        received
+    })
+    .await
+    .unwrap();
+    assert_eq!(received, (10..20).collect::<Vec<i64>>());
 }

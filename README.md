@@ -87,9 +87,12 @@ transaction to end.
   `metadata.recovery.strategy=none`.
 - **librdkafka and a group with no committed offsets:** if the partitions are rebalanced
   while librdkafka 2.16 is still looking up where to start (`auto.offset.reset`), a late
-  answer can send a partition back to there while it is being read, and a program that
-  copies records copies them twice, with transactions too. Commit a starting offset for
-  every partition before such a program starts.
+  answer can move a partition that is being read. With `latest`, librdkafka's default,
+  records are skipped; with `earliest` they are read again, and a program that copies them
+  copies them twice, with transactions too. Commit a starting offset for every partition
+  before such a program starts.
+
+The details and the evidence are in [docs/client-problems.md](docs/client-problems.md).
 
 | Setting | Environment variable | Default | Kafka's name |
 | --- | --- | --- | --- |
