@@ -1084,3 +1084,32 @@ async fn the_time_an_unused_transactional_id_is_kept_is_a_setting() {
         }
     }
 }
+
+#[test]
+fn a_transaction_setting_below_one_is_refused() {
+    for setting in ["--transaction-max-timeout-ms", "--transactional-id-expiration-ms"] {
+        for value in ["0", "-1"] {
+            let dir = tempfile::tempdir().unwrap();
+            let mut child = std::process::Command::new(env!("CARGO_BIN_EXE_kascada"))
+                .args(["serve", "--listener", "127.0.0.1:0", "--data-dir"])
+                .arg(dir.path())
+                .arg(format!("{setting}={value}"))
+                .stderr(std::process::Stdio::null())
+                .stdout(std::process::Stdio::null())
+                .spawn()
+                .unwrap();
+            let deadline = std::time::Instant::now() + Duration::from_secs(30);
+            let status = loop {
+                if let Some(status) = child.try_wait().unwrap() {
+                    break status;
+                }
+                if std::time::Instant::now() > deadline {
+                    child.kill().unwrap();
+                    panic!("kascada started with {setting}={value}");
+                }
+                std::thread::sleep(Duration::from_millis(20));
+            };
+            assert!(!status.success(), "{setting}={value}");
+        }
+    }
+}

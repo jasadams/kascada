@@ -12,7 +12,6 @@
 use crate::log::write_atomically;
 use crate::wire::{Client, NO_PID, Pid, error_name, record_batch};
 use crate::{BrokerConfig, Listener};
-use kafka_protocol::ResponseError;
 use rdkafka::config::ClientConfig;
 use rdkafka::consumer::{BaseConsumer, Consumer};
 use rdkafka::error::KafkaError;
@@ -133,13 +132,11 @@ async fn producer(dir: &Path) {
             epoch: pending.epoch,
         };
         let code = client.end(3, &id(saved.slot), pid, true).await;
-        if code == 0 {
-            saved.done = pending.end;
-            saved.slot ^= 1;
-        } else {
-            // The transaction timed out and its records are lost: they are written again.
-            assert_eq!(error_name(code), error_name(ResponseError::ProducerFenced.code()));
-        }
+        // Anything else means the records are lost. Nothing here runs long enough for
+        // the transaction to time out, so the broker must never have dropped it.
+        assert_eq!(error_name(code), "OK");
+        saved.done = pending.end;
+        saved.slot ^= 1;
         save(dir, &saved);
     }
 
@@ -465,6 +462,11 @@ async fn the_broker_is_killed_after_init_producer_id() {
 #[tokio::test]
 async fn the_broker_is_killed_after_partitions_are_added() {
     killed_at(Some("Added:3"), None).await;
+}
+
+#[tokio::test]
+async fn the_broker_is_killed_with_a_commit_it_has_not_decided() {
+    killed_at(Some("Ending:3"), None).await;
 }
 
 #[tokio::test]

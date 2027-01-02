@@ -45,6 +45,10 @@ pub async fn init_producer_id(
         response.producer_epoch = 0;
         return Ok(response);
     };
+    if id.is_empty() {
+        response.error_code = ResponseError::InvalidRequest.code();
+        return Ok(response);
+    }
     // A producer that had no ID yet, and versions before 3, send -1.
     let named = (req.producer_id.0 != -1).then_some(Producer {
         id: req.producer_id.0,

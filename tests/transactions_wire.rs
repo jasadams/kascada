@@ -11,7 +11,7 @@ mod support;
 use kafka_protocol::ResponseError;
 use kafka_protocol::ResponseError::*;
 use kascada::{BrokerConfig, Listener, RunningBroker};
-use support::wire::{Client, NO_PID, Pid, error_name, record_batch};
+use support::wire::{Client, NO_PID, PATIENCE, Pid, error_name, record_batch};
 
 /// The request versions of one run. FindCoordinator can ask for a transactional ID
 /// from version 1.
@@ -126,9 +126,19 @@ impl Producer {
     /// Produce one transactional record with this producer ID and epoch.
     async fn write_as(&mut self, pid: Pid, partition: i32, sequence: i32) -> (i16, i64) {
         let records = record_batch(pid, sequence, true, "x");
-        self.client
-            .produce(self.v.produce, Some(&self.id), &self.topic, partition, records)
-            .await
+        let deadline = std::time::Instant::now() + PATIENCE;
+        loop {
+            let answer = self
+                .client
+                .produce(self.v.produce, Some(&self.id), &self.topic, partition, records.clone())
+                .await;
+            // Apache Kafka says this, for the client to try again, while it is still
+            // completing the producer's last transaction.
+            if answer.0 != NotEnoughReplicas.code() || std::time::Instant::now() > deadline {
+                return answer;
+            }
+            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        }
     }
 
     async fn write(&mut self, partition: i32, sequence: i32) -> (i16, i64) {
@@ -445,16 +455,45 @@ async fn a_partition_to_add_does_not_exist() {
 }
 
 /// A new producer aborts the open transaction and then, with nothing of its own open,
-/// sends an abort.
+/// sends a commit or an abort.
 #[tokio::test]
-async fn an_abort_by_the_producer_that_replaced_one_with_a_transaction_open() {
+async fn a_commit_or_abort_by_the_producer_that_replaced_one_with_a_transaction_open() {
     let broker = Broker::start().await;
     for v in BOTH {
-        let mut p = Producer::new(&broker, "successor", v).await;
+        for commit in [true, false] {
+            let mut p = Producer::new(&broker, "successor", v).await;
+            p.open().await;
+            let (code, new) = p.init(NO_PID).await;
+            assert_code(code, None, v);
+            assert_code(p.end_as(new, commit).await, Some(InvalidTxnState), v);
+        }
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn a_batch_outside_a_transaction_from_a_producer_that_has_one_open() {
+    let broker = Broker::start().await;
+    for v in BOTH {
+        let mut p = Producer::new(&broker, "plain", v).await;
         p.open().await;
-        let (code, new) = p.init(NO_PID).await;
-        assert_code(code, None, v);
-        assert_code(p.end_as(new, false).await, Some(InvalidTxnState), v);
+        let records = record_batch(p.pid, 1, false, "x");
+        let (code, _) = p.client.produce(v.produce, Some(&p.id), &p.topic, 0, records).await;
+        assert_code(code, Some(InvalidTxnState), v);
+        let topic = p.topic.clone();
+        assert_eq!(p.client.list_offset(v.list, &topic, 0, -1, 0).await, (0, 1), "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn an_empty_transactional_id() {
+    let broker = Broker::start().await;
+    let mut client = broker.client().await;
+    client.await_coordinator(&unique("empty")).await;
+    for v in BOTH {
+        let (code, _) = client.init(v.init, "", MINUTE, NO_PID).await;
+        assert_code(code, Some(InvalidRequest), v);
     }
     broker.stop().await;
 }

@@ -72,6 +72,8 @@ struct Record {
 enum Step {
     Initialised,
     Added,
+    /// A commit or abort has arrived and nothing is stored yet.
+    Ending,
     Decided,
     MarkerWritten,
     Marked,
@@ -286,6 +288,7 @@ impl Transactions {
     ) -> Result<(), TransactionError> {
         self.check_available()?;
         let record = self.owned(id, producer)?;
+        crash_point(Step::Ending);
         match (record.state, commit) {
             (State::Ongoing, _) => {
                 let record = self.decide(id, record, commit, now)?;

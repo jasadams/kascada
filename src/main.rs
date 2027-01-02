@@ -62,10 +62,12 @@ struct Serve {
     #[arg(long, env = "KASCADA_GROUP_INITIAL_REBALANCE_DELAY_MS", default_value_t = 3000)]
     group_initial_rebalance_delay_ms: u64,
     /// The longest transaction timeout a producer may ask for.
-    #[arg(long, env = "KASCADA_TRANSACTION_MAX_TIMEOUT_MS", default_value_t = 15 * 60 * 1000)]
+    #[arg(long, env = "KASCADA_TRANSACTION_MAX_TIMEOUT_MS", default_value_t = 15 * 60 * 1000,
+          value_parser = clap::value_parser!(i32).range(1..))]
     transaction_max_timeout_ms: i32,
     /// A transactional ID unused for this long, with no transaction open, is forgotten.
-    #[arg(long, env = "KASCADA_TRANSACTIONAL_ID_EXPIRATION_MS", default_value_t = 7 * 24 * 3600 * 1000)]
+    #[arg(long, env = "KASCADA_TRANSACTIONAL_ID_EXPIRATION_MS", default_value_t = 7 * 24 * 3600 * 1000,
+          value_parser = clap::value_parser!(i64).range(1..))]
     transactional_id_expiration_ms: i64,
 }
 

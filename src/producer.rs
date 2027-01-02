@@ -35,7 +35,8 @@ pub enum ProducerCheck {
     },
     OutOfOrder,
     FencedEpoch,
-    /// A transactional batch from a producer that is not registered at its epoch.
+    /// A transactional batch from a producer that is not registered at its epoch, or
+    /// a plain batch from one whose transaction is open.
     NotRegistered,
 }
 
@@ -70,6 +71,10 @@ impl ProducerStates {
         let entry = self.producers.get(&batch.producer_id);
         if entry.is_some_and(|e| batch.producer_epoch < e.epoch) {
             return ProducerCheck::FencedEpoch;
+        }
+        // A plain record would belong to no transaction and survive an abort.
+        if !batch.is_transactional() && self.open.contains_key(&batch.producer_id) {
+            return ProducerCheck::NotRegistered;
         }
         // Before the duplicate check: Kafka refuses a resent batch once its transaction has ended.
         if batch.is_transactional() {
