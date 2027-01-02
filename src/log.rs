@@ -524,8 +524,16 @@ impl PartitionLog {
         let mut total = self.size();
         // What an open transaction wrote, and everything after it, stays.
         let last_stable = self.last_stable_offset();
-        while self.segments.len() > 1 && self.segments[1].base_offset <= last_stable {
-            let oldest = &self.segments[0];
+        // A segment with nothing left in it has no age of its own. It goes with the next
+        // one that is deleted: alone, it would move the start of the log although
+        // nothing had expired.
+        let mut empty = 0;
+        while self.segments.len() > empty + 1 && self.segments[empty + 1].base_offset <= last_stable {
+            let oldest = &self.segments[empty];
+            if oldest.size == 0 {
+                empty += 1;
+                continue;
+            }
             let expired = self.config.retention_ms >= 0
                 && oldest.max_timestamp >= 0
                 && oldest.max_timestamp < now - self.config.retention_ms;
@@ -535,11 +543,13 @@ impl PartitionLog {
             if !(expired || oversized) {
                 break;
             }
-            let seg = self.segments.remove(0);
-            total -= seg.size;
-            fs::remove_file(&seg.path)?;
-            let _ = fs::remove_file(seg.index_path());
-            removed += 1;
+            total -= oldest.size;
+            for seg in self.segments.drain(..=empty) {
+                fs::remove_file(&seg.path)?;
+                let _ = fs::remove_file(seg.index_path());
+                removed += 1;
+            }
+            empty = 0;
         }
         if removed > 0 {
             self.producers.forget_aborted_before(self.log_start_offset());
@@ -1645,5 +1655,39 @@ mod tests {
         let log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
         assert_eq!(log.log_end_offset(), 3);
         assert_eq!(read_all(&log, 0).len(), 1);
+    }
+
+    #[test]
+    fn retention_takes_an_empty_segment_only_with_the_one_after_it() {
+        let dir = tempfile::tempdir().unwrap();
+        // Segment 0 is empty, 9 holds old records, 18 is empty and 27 holds new ones.
+        gapped(dir.path(), 4, &[9, 27, 36]);
+        let settings = LogConfig {
+            retention_ms: 1_000,
+            ..LogConfig::default()
+        };
+        let mut log = PartitionLog::open(dir.path(), settings).unwrap();
+        // Nothing has expired, so the start stays.
+        assert_eq!(log.enforce_retention(1_000).unwrap(), 0);
+        assert_eq!(log.log_start_offset(), 0);
+        // Segment 9 has: it goes with the empty one before it. The one after it stays.
+        assert_eq!(log.enforce_retention(2_000).unwrap(), 2);
+        assert_eq!(log.log_start_offset(), 18);
+        assert_eq!(log.enforce_retention(4_000).unwrap(), 2);
+        assert_eq!(log.log_start_offset(), 36);
+    }
+
+    #[test]
+    fn retention_by_size_does_not_move_past_an_empty_segment_alone() {
+        let dir = tempfile::tempdir().unwrap();
+        gapped(dir.path(), 2, &[9, 18]);
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        log.config.retention_ms = -1;
+        // Deleting segment 9 would leave less than the limit, so it and segment 0 stay.
+        log.config.retention_bytes = log.size() as i64;
+        assert_eq!(log.enforce_retention(now_ms()).unwrap(), 0);
+        log.config.retention_bytes = log.segments.last().unwrap().size as i64;
+        assert_eq!(log.enforce_retention(now_ms()).unwrap(), 2);
+        assert_eq!(log.log_start_offset(), 18);
     }
 }
