@@ -198,7 +198,9 @@ impl Broker {
         let now = crate::log::now_ms();
         for topic in self.topics.all() {
             for (i, p) in topic.partitions.iter().enumerate() {
-                match p.log.lock().unwrap().enforce_retention(now) {
+                // A panic left this one locked for good. The others have their turns.
+                let Ok(mut log) = p.log.lock() else { continue };
+                match log.enforce_retention(now) {
                     Ok(0) => {}
                     Ok(n) => {
                         tracing::info!(topic = %topic.name, partition = i, segments = n, "deleted segments past retention")
@@ -216,6 +218,11 @@ impl Broker {
         // The registry is not locked while the partitions are looked at.
         for topic in self.topics.all() {
             for (i, p) in topic.partitions.iter().enumerate().filter(|(_, p)| p.compacted) {
+                if p.log.is_poisoned() {
+                    let why = anyhow::anyhow!("a panic left the partition locked, until the broker is started again");
+                    failures.failed(&topic, i, &why);
+                    continue;
+                }
                 match p.due(crate::log::now_ms()) {
                     Ok(Some(share)) => due.push((share, topic.clone(), i)),
                     Ok(None) => {}

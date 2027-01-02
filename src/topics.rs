@@ -396,8 +396,12 @@ fn hexadecimal(number: &str) -> Option<f64> {
     let mut digits = whole.chars().chain(fraction.chars()).peekable();
     digits.peek()?;
     let all = digits.try_fold(0.0, |n, c| Some(n * 16.0 + f64::from(c.to_digit(16)?)))?;
-    // Far beyond any double's exponent either way.
-    let exponent = exponent.parse::<i32>().ok()?.clamp(-100_000, 100_000);
+    // Any number of digits, and far beyond any double's exponent either way.
+    let digits = exponent.strip_prefix(['+', '-']).unwrap_or(exponent);
+    if !digits.bytes().all(|b| b.is_ascii_digit()) {
+        return None;
+    }
+    let exponent = exponent.parse::<f64>().ok()?.clamp(-1e5, 1e5) as i32;
     if all == 0.0 {
         // Not NaN, which zero times an endless power would be.
         return Some(sign * all);

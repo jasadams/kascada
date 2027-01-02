@@ -353,6 +353,39 @@ async fn a_partition_that_stays_due_and_fails_does_not_end_the_round() {
     running.shutdown().await;
 }
 
+/// A panic in a pass that held the partition's lock leaves the lock unusable. It is a
+/// bug, and the other partitions still need compaction and retention.
+#[tokio::test]
+async fn a_partition_that_a_panic_left_locked_holds_no_other_back() {
+    let dir = tempfile::tempdir().unwrap();
+    let running = crate::start(config(dir.path())).await.unwrap();
+    let broker = running.broker.clone();
+    // Topics are visited by name, so this one is first.
+    let broken = topic(&broker, "a-broken", &[("cleanup.policy", "compact,delete")]);
+    std::thread::spawn(move || {
+        let _log = broken.log.lock().unwrap();
+        panic!("a panic under the partition's lock, for this test");
+    })
+    .join()
+    .unwrap_err();
+    let sound = topic(
+        &broker,
+        "sound",
+        &[("cleanup.policy", "compact"), ("min.cleanable.dirty.ratio", "0")],
+    );
+    twice(&sound, now_ms());
+    let expiring = topic(&broker, "x-expiring", &[("retention.ms", "2000")]);
+    {
+        let mut log = expiring.log.lock().unwrap();
+        append(&mut log, &["a".into()], "value", now_ms() - 2_000);
+        log.roll().unwrap();
+    }
+    wait_for("the sound one", || compacted(dir.path(), "sound")).await;
+    wait_for("retention", || expiring.log.lock().unwrap().log_start_offset() > 0).await;
+    // Shutdown flushes every partition, which the broken one cannot take.
+    drop(running);
+}
+
 #[test]
 fn the_compaction_settings_survive_a_restart() {
     let dir = tempfile::tempdir().unwrap();

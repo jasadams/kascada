@@ -132,7 +132,20 @@ async fn the_dirty_ratio_is_from_0_to_1() {
         |value: &str, why: &str| format!("Invalid value {value} for configuration min.cleanable.dirty.ratio: {why}");
     for v in BOTH {
         for value in [
-            "0", "1", "0.5", " 0.5 ", "+0.5", "5e-1", ".5", "1.", "-0.0", "NaN", "0.5d", "0x1p-1", "0X.8P0d",
+            "0",
+            "1",
+            "0.5",
+            " 0.5 ",
+            "+0.5",
+            "5e-1",
+            ".5",
+            "1.",
+            "-0.0",
+            "NaN",
+            "0.5d",
+            "0x1p-1",
+            "0X.8P0d",
+            "0x0p99999999999",
         ] {
             accepted(&mut client, v, &ratio(value)).await;
         }
@@ -821,19 +834,19 @@ async fn the_maximum_lag_seals_at_the_next_write() {
 }
 
 /// The maximum lag goes by the time of a segment's first record, and one without a time
-/// is never overdue.
+/// (-1, or 0) is never overdue.
 #[tokio::test]
 async fn a_record_without_a_time_is_never_overdue_for_compaction() {
     let broker = Broker::start().await;
     let mut client = broker.client().await;
-    for v in BOTH {
+    for (v, none) in BOTH.into_iter().flat_map(|v| [(v, -1), (v, 0)]) {
         let settings = [
             ("cleanup.policy", Some("compact")),
             ("max.compaction.lag.ms", Some("1000")),
             ("min.cleanable.dirty.ratio", Some("1")),
         ];
         let name = topic(&mut client, v, &settings).await;
-        write(&mut client, v, &name, &[("k", Some("1"), -1), ("k", Some("2"), -1)]).await;
+        write(&mut client, v, &name, &[("k", Some("1"), none), ("k", Some("2"), none)]).await;
         tokio::time::sleep(Duration::from_millis(1500)).await;
         // The segment is sealed by the clock.
         write(&mut client, v, &name, &[("k", Some("3"), now())]).await;
@@ -843,7 +856,7 @@ async fn a_record_without_a_time_is_never_overdue_for_compaction() {
             record(1, "k", Some("2")),
             record(2, "k", Some("3")),
         ];
-        assert_eq!(read(&mut client, v, &name, 0, 0).await, all, "{v:?}");
+        assert_eq!(read(&mut client, v, &name, 0, 0).await, all, "{v:?} {none}");
     }
     broker.stop().await;
 }
