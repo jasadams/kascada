@@ -160,7 +160,7 @@ impl Transactions {
     ) -> Result<Producer, TransactionError> {
         self.locked(id, || {
             self.check_available()?;
-            if timeout_ms > self.max_timeout_ms {
+            if timeout_ms <= 0 || timeout_ms > self.max_timeout_ms {
                 return Err(InvalidTransactionTimeout);
             }
             let allocate = || {
@@ -326,16 +326,10 @@ impl Transactions {
             State::Empty | State::CompleteCommit | State::CompleteAbort
                 if now - record.changed_ms > self.expiration_ms =>
             {
-                self.forget(id)
+                // `locked` then takes the ID out of the map. A failure is logged.
+                let _ = self.write(id, None);
             }
             _ => {}
-        }
-    }
-
-    /// The caller holds the lock of `id`.
-    fn forget(&self, id: &str) {
-        if self.write(id, None).is_ok() {
-            self.ids.lock().unwrap().remove(id);
         }
     }
 
@@ -379,7 +373,7 @@ impl Transactions {
         let record = self.record(id).ok_or(InvalidProducerIdMapping)?;
         if record.producer.id != producer.id {
             Err(InvalidProducerIdMapping)
-        } else if record.producer.epoch != producer.epoch {
+        } else if record.producer.epoch != producer.epoch || producer.epoch > MAX_CLIENT_EPOCH {
             Err(ProducerFenced)
         } else {
             Ok(record)
@@ -685,6 +679,12 @@ mod tests {
                 .init_producer_id("b", 15 * MINUTE + 1, None, &f.producer_ids, &f.topics, now_ms());
         assert_eq!(too_long, Err(InvalidTransactionTimeout));
         assert_eq!(f.record("b"), None);
+        for timeout in [0, -1] {
+            let refused = f
+                .transactions
+                .init_producer_id("b", timeout, None, &f.producer_ids, &f.topics, now_ms());
+            assert_eq!(refused, Err(InvalidTransactionTimeout));
+        }
         f.transactions
             .init_producer_id("b", 15 * MINUTE, None, &f.producer_ids, &f.topics, now_ms())
             .unwrap();
@@ -811,6 +811,10 @@ mod tests {
         f.write(0, old, 0).unwrap();
         f.check_later(i64::from(MINUTE) * 2);
         assert_eq!(f.record("a").unwrap().producer.epoch, 32_767);
+        // No client is given 32,767, so none may use it.
+        let reserved = Producer { epoch: 32_767, ..old };
+        assert_eq!(f.add("a", reserved, &[0]), Err(ProducerFenced));
+        assert_eq!(f.end("a", reserved, false), Err(ProducerFenced));
         assert_eq!(f.end("a", old, true), Err(ProducerFenced));
         assert!(matches!(f.write(0, old, 1), Err(AppendError::InvalidProducerEpoch)));
         assert_eq!(f.init("a", Some(old)), Err(ProducerFenced));
@@ -858,26 +862,35 @@ mod tests {
         assert!(f.transactions.ids.lock().unwrap().is_empty());
     }
 
-    /// Forget `a` while `request` waits for its lock. `newcomer` runs while a request
-    /// that came after the removal holds the ID, and `request` must not run then.
+    /// Whether the request for `a` that calls this holds the lock that is in the map.
+    fn holds_the_current_lock(f: &Fixture) -> bool {
+        f.transactions.locked("a", || {
+            let current = f.transactions.ids.lock().unwrap().get("a").cloned();
+            current.is_some_and(|lock| lock.try_lock().is_err())
+        })
+    }
+
+    /// Forget `a`, as the running check does, while `request` waits for its turn.
     fn forget_while_waiting<T: Send>(f: &Fixture, request: impl FnOnce() -> T + Send) -> T {
         let lock = f.transactions.ids.lock().unwrap().get("a").unwrap().clone();
-        let guard = lock.lock().unwrap();
+        // Outside the scope: its threads may send after the closure has returned.
+        let (done, result) = mpsc::channel();
+        let (came, newcomer) = mpsc::channel();
         std::thread::scope(|scope| {
-            let (done, result) = mpsc::channel();
-            scope.spawn(move || done.send(request()).unwrap());
-            // The map, this test and the waiting request hold the lock's Arc.
-            while Arc::strong_count(&lock) < 3 {
-                std::thread::yield_now();
-            }
-            let later = now_ms() + 8 * 24 * 3600 * 1000;
-            f.transactions.check_id("a", &f.topics, later);
-            assert_eq!(f.record("a"), None);
             f.transactions.locked("a", || {
-                drop(guard);
+                scope.spawn(move || done.send(request()).unwrap());
+                // The map, this test, `locked` and the waiting request hold the lock's Arc.
+                while Arc::strong_count(&lock) < 4 {
+                    std::thread::yield_now();
+                }
+                let later = now_ms() + 8 * 24 * 3600 * 1000;
+                f.transactions.check_id("a", &f.topics, later);
+                assert_eq!(f.record("a"), None);
+                // A request that arrives now still has to wait its turn.
+                scope.spawn(move || f.transactions.locked("a", || came.send(()).unwrap()));
                 assert!(
-                    result.recv_timeout(Duration::from_millis(200)).is_err(),
-                    "ran while another request held the ID"
+                    newcomer.recv_timeout(Duration::from_millis(200)).is_err(),
+                    "two requests held the ID at once"
                 );
             });
             result.recv_timeout(Duration::from_secs(30)).unwrap()
@@ -888,6 +901,9 @@ mod tests {
     fn a_request_that_waited_for_a_forgotten_id_looks_it_up_again() {
         let f = fixture();
         let producer = f.init("a", None).unwrap();
+        assert!(forget_while_waiting(&f, || holds_the_current_lock(&f)));
+
+        f.init("a", None).unwrap();
         let ended = forget_while_waiting(&f, || f.end("a", producer, true));
         assert_eq!(ended, Err(InvalidProducerIdMapping));
 
@@ -896,6 +912,25 @@ mod tests {
         assert_ne!(new.id, producer.id);
         assert_eq!(new.epoch, 0);
         assert_eq!(f.record("a").unwrap().producer, new);
+    }
+
+    #[test]
+    fn a_request_whose_lock_was_replaced_takes_the_new_one() {
+        let f = fixture();
+        f.init("a", None).unwrap();
+        let lock = f.transactions.ids.lock().unwrap().get("a").unwrap().clone();
+        std::thread::scope(|scope| {
+            let waiting = f.transactions.locked("a", || {
+                let waiting = scope.spawn(|| holds_the_current_lock(&f));
+                while Arc::strong_count(&lock) < 4 {
+                    std::thread::yield_now();
+                }
+                // As after the ID was forgotten and another request came for it.
+                f.transactions.ids.lock().unwrap().insert("a".into(), Arc::default());
+                waiting
+            });
+            assert!(waiting.join().unwrap());
+        });
     }
 
     // Deleted topics.
