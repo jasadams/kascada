@@ -550,6 +550,26 @@ mod tests {
         // A record cut short, and a number that never ends.
         cases.push(sealed(good[..good.len() - 1].to_vec()));
         cases.push(sealed([&good[..HEADER_LEN], &[0xff; 20]].concat()));
+        // One record, given as the bytes after its length: attributes, timestamp
+        // difference, offset difference, key, value, headers.
+        let one = |body: &[u8]| {
+            let mut b = good[..HEADER_LEN].to_vec();
+            b[RECORD_COUNT..].copy_from_slice(&1i32.to_be_bytes());
+            b.push(2 * body.len() as u8);
+            b.extend_from_slice(body);
+            sealed(b)
+        };
+        assert!(rewrite(&one(&[0, 0, 0, 1, 1, 0]), None, |_| true).is_ok());
+        // A byte after the headers.
+        cases.push(one(&[0, 0, 0, 1, 1, 0, 0]));
+        // A number of more than 64 bits.
+        cases.push(one(&[&[0][..], &[0x80; 10], &[0, 1, 1, 0]].concat()));
+        // A header with no name.
+        cases.push(one(&[0, 0, 0, 1, 1, 2, 1, 1]));
+        // Fewer than no records.
+        let mut none = good[..HEADER_LEN].to_vec();
+        none[RECORD_COUNT..].copy_from_slice(&(-1i32).to_be_bytes());
+        cases.push(sealed(none));
         for name in ["gzip", "snappy", "lz4", "zstd"] {
             // Not compressed in the way the attributes say.
             let mut b = compacted::batches(&format!("{name}.produced"))[0].clone();
