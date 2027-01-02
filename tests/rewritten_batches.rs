@@ -3,6 +3,8 @@
 
 mod support;
 
+use bytes::{Bytes, BytesMut};
+use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use rdkafka::admin::{AdminClient, AdminOptions, NewTopic, TopicReplication};
 use rdkafka::client::DefaultClientContext;
@@ -11,16 +13,19 @@ use rdkafka::consumer::{BaseConsumer, Consumer};
 use rdkafka::error::KafkaError;
 use rdkafka::message::{Headers, Message};
 use rdkafka::{Offset, TopicPartitionList};
+use std::io::Write;
 use std::path::Path;
 use std::process::Command;
 use std::time::Duration;
 use support::compacted::{self, DATA, batches, counterpart};
 
-/// Two topics that a client must not be able to tell apart.
+/// Two topics of which a client must read the same records from the second as from the
+/// first, as far as `keeps` wants their offsets.
 struct Pair {
     name: String,
     kafka: Vec<Vec<u8>>,
     ours: Vec<Vec<u8>>,
+    keeps: fn(i64) -> bool,
 }
 
 impl Pair {
@@ -57,11 +62,13 @@ fn data_pairs() -> Vec<Pair> {
             name: name.to_string(),
             kafka,
             ours,
+            keeps: |_| true,
         });
         pairs.push(Pair {
             name: format!("{name}-again"),
             kafka: kafka_again,
             ours: ours_again,
+            keeps: |_| true,
         });
     }
     pairs
@@ -84,7 +91,104 @@ fn marker_pair() -> Pair {
         name: "transactions".to_string(),
         kafka,
         ours,
+        keeps: |_| true,
     }
+}
+
+const LARGE_RECORDS: i64 = 3_000;
+
+/// One batch of several hundred kilobytes, which every codec cuts into several blocks.
+/// Every seventh record is a delete.
+fn large_batch(compression: Compression) -> Vec<u8> {
+    // Digits that repeat too little for the compressed batch to be small.
+    let mut state = 1u64;
+    let mut digits = || {
+        state = state.wrapping_mul(6_364_136_223_846_793_005).wrapping_add(1);
+        format!("{:016x}", state)
+    };
+    let records: Vec<Record> = (0..LARGE_RECORDS)
+        .map(|i| Record {
+            transactional: false,
+            control: false,
+            delete_horizon: false,
+            partition_leader_epoch: 0,
+            producer_id: -1,
+            producer_epoch: -1,
+            timestamp_type: TimestampType::Creation,
+            offset: i,
+            // The encoder keeps one batch while offset minus sequence stays the same.
+            sequence: i as i32,
+            timestamp: 1_000_000 + i,
+            key: Some(Bytes::from(format!("key-{i}"))),
+            value: (i % 7 != 0).then(|| Bytes::from((0..12).map(|_| digits()).collect::<String>())),
+            headers: Default::default(),
+        })
+        .collect();
+    // The protocol crate compresses gzip and snappy itself.
+    let compress = |input: &mut BytesMut, out: &mut BytesMut, c: Compression| -> anyhow::Result<()> {
+        match c {
+            Compression::Lz4 => {
+                let mut encoder = lz4_flex::frame::FrameEncoder::new(Vec::new());
+                encoder.write_all(input)?;
+                out.extend_from_slice(&encoder.finish()?);
+            }
+            Compression::Zstd => out.extend_from_slice(&ruzstd::encoding::compress_to_vec(
+                &input[..],
+                ruzstd::encoding::CompressionLevel::Fastest,
+            )),
+            _ => unreachable!(),
+        }
+        Ok(())
+    };
+    let mut batch = BytesMut::new();
+    let options = RecordEncodeOptions {
+        version: 2,
+        compression,
+    };
+    match compression {
+        Compression::Lz4 | Compression::Zstd => {
+            RecordBatchEncoder::encode_with_custom_compression(&mut batch, &records, &options, Some(compress))
+        }
+        _ => RecordBatchEncoder::encode(&mut batch, &records, &options),
+    }
+    .unwrap();
+    batch.to_vec()
+}
+
+/// A large batch in every codec, and the same without a third of its records and with a
+/// time for deletes. The first topic holds the batch as it was.
+fn large_pairs() -> Vec<Pair> {
+    let keeps: fn(i64) -> bool = |offset| offset % 3 != 1;
+    [
+        ("none", Compression::None),
+        ("gzip", Compression::Gzip),
+        ("snappy", Compression::Snappy),
+        ("lz4", Compression::Lz4),
+        ("zstd", Compression::Zstd),
+    ]
+    .map(|(name, compression)| {
+        let batch = large_batch(compression);
+        let ours = kascada::batch::rewrite(&batch, Some(4_000_000_000_000), |r| keeps(r.offset))
+            .unwrap()
+            .unwrap();
+        assert!(compacted::has_delete_horizon(&ours), "{name}");
+        // Several blocks of 64 KB even as it is written.
+        assert!(ours.len() > 200_000, "{name}: {} bytes", ours.len());
+        Pair {
+            name: format!("large-{name}"),
+            kafka: vec![batch],
+            ours: vec![ours],
+            keeps,
+        }
+    })
+    .into()
+}
+
+fn all_pairs() -> Vec<Pair> {
+    let mut pairs = data_pairs();
+    pairs.push(marker_pair());
+    pairs.extend(large_pairs());
+    pairs
 }
 
 /// What a committed reader of the transactions sees: `z` was aborted.
@@ -154,18 +258,20 @@ fn read(address: &str, topic: &str, isolation: &str) -> Vec<(i64, String)> {
     }
 }
 
-fn kept_records(batches: &[Vec<u8>]) -> usize {
-    let data = batches
+/// How many records a client must read from the second topic.
+fn kept_records(pair: &Pair) -> usize {
+    let data = pair
+        .kafka
         .iter()
         .filter(|b| !kascada::batch::parse_header(b).unwrap().is_control());
-    data.map(|b| compacted::decode(b).len()).sum()
+    let records = data.flat_map(|b| compacted::decode(b));
+    records.filter(|r| (pair.keeps)(r.offset)).count()
 }
 
 #[tokio::test(flavor = "multi_thread")]
 async fn librdkafka_reads_rewritten_batches() {
     let dir = tempfile::tempdir().unwrap();
-    let mut pairs = data_pairs();
-    pairs.push(marker_pair());
+    let pairs = all_pairs();
     let (broker, address) = serving(dir.path(), &pairs).await;
     // A consumer takes about a second to close, so the pairs are read side by side.
     std::thread::scope(|scope| {
@@ -173,8 +279,9 @@ async fn librdkafka_reads_rewritten_batches() {
             let address = &address;
             scope.spawn(move || {
                 let [(kafka, _), (ours, _)] = pair.topics();
-                let expected = read(address, &kafka, "read_uncommitted");
-                assert_eq!(expected.len(), kept_records(&pair.kafka), "{kafka}");
+                let mut expected = read(address, &kafka, "read_uncommitted");
+                expected.retain(|r| (pair.keeps)(r.0));
+                assert_eq!(expected.len(), kept_records(pair), "{kafka}");
                 assert_eq!(read(address, &ours, "read_uncommitted"), expected, "{ours}");
             });
         }
@@ -209,25 +316,28 @@ fn read_with_java(address: &str, isolation: &str, topics: &[String]) -> Vec<Vec<
         .collect()
 }
 
+/// The offset a line of ci/RewrittenBatches.java begins with.
+fn offset_of(line: &str) -> i64 {
+    line.split('\t').next().unwrap().parse().unwrap()
+}
+
 #[tokio::test(flavor = "multi_thread")]
 #[ignore = "needs the Java client: ci/java-client-test.sh runs it"]
 async fn the_java_client_reads_rewritten_batches() {
     let dir = tempfile::tempdir().unwrap();
-    let mut pairs = data_pairs();
-    pairs.push(marker_pair());
+    let pairs = all_pairs();
     let (broker, address) = serving(dir.path(), &pairs).await;
     let topics: Vec<String> = pairs.iter().flat_map(|p| p.topics().map(|(name, _)| name)).collect();
     let read = read_with_java(&address, "read_uncommitted", &topics);
     for (pair, read) in pairs.iter().zip(read.chunks(2)) {
-        assert_eq!(read[0].len(), kept_records(&pair.kafka), "kafka-{}", pair.name);
-        assert_eq!(read[1], read[0], "ours-{}", pair.name);
+        let mut expected = read[0].clone();
+        expected.retain(|line| (pair.keeps)(offset_of(line)));
+        assert_eq!(expected.len(), kept_records(pair), "kafka-{}", pair.name);
+        assert_eq!(read[1], expected, "ours-{}", pair.name);
     }
     let topics = ["kafka-transactions", "ours-transactions"].map(str::to_string);
     for read in read_with_java(&address, "read_committed", &topics) {
-        let offsets: Vec<i64> = read
-            .iter()
-            .map(|l| l.split('\t').next().unwrap().parse().unwrap())
-            .collect();
+        let offsets: Vec<i64> = read.iter().map(|l| offset_of(l)).collect();
         assert_eq!(offsets, COMMITTED);
     }
     broker.shutdown().await;

@@ -4,14 +4,14 @@
 //! protocol crate, LZ4 by `lz4_flex` and zstd by `ruzstd`.
 
 use crate::batch::HEADER_LEN;
-
-/// The byte of a batch whose low bits name its codec.
-const CODEC_BYTE: usize = 22;
 use anyhow::{Context, Result, bail};
 use bytes::{Buf, Bytes, BytesMut};
 use kafka_protocol::compression::{Compressor, Decompressor, Gzip, Snappy};
 use kafka_protocol::records::{Compression, RecordBatchDecoder};
 use std::io::{Read, Write};
+
+/// The byte of a batch whose low bits name its codec.
+const CODEC_BYTE: usize = 22;
 
 /// One record of a batch.
 pub struct Record<'a> {
