@@ -42,11 +42,12 @@ public class ExactlyOnce {
     // One JVM holds the whole job, so these outlive its restart.
     static volatile long failedAt = -1;
     static volatile long restoredFrom = -1;
+    static volatile String uncommitted;
 
     /**
      * Fails the job when a checkpoint is complete. It is chained ahead of the sink's
-     * committer, so the checkpoint's transaction is not committed yet, and it asks the
-     * broker to be sure of that.
+     * committer, so the checkpoint's transaction is not committed yet. It asks the broker
+     * to be sure of that, then and again when the job restarts.
      */
     static class FailBeforeCommit extends ProcessFunction<String, String>
             implements CheckpointedFunction, CheckpointListener {
@@ -74,7 +75,13 @@ public class ExactlyOnce {
 
         @Override
         public void initializeState(FunctionInitializationContext context) {
-            context.getRestoredCheckpointId().ifPresent(id -> restoredFrom = id);
+            context.getRestoredCheckpointId().ifPresent(id -> {
+                // Before the committer is restored, which commits the transaction: nothing
+                // may have committed it since the failure.
+                check(!read(address, topic, "read_committed").contains(uncommitted),
+                        "committed between the failure and the restart: " + uncommitted);
+                restoredFrom = id;
+            });
         }
 
         @Override
@@ -93,9 +100,11 @@ public class ExactlyOnce {
             check(!committed.contains(lastInCheckpoint),
                     "checkpoint " + id + " was already committed at " + lastInCheckpoint);
             failedAt = id;
+            uncommitted = lastInCheckpoint;
             System.out.println("failing after checkpoint " + id + ", whose records up to "
                     + lastInCheckpoint + " are written and not committed");
-            throw new RuntimeException("failing before the commit");
+            // An Error: Flink catches an Exception here and still tells the committer.
+            throw new Error("failing before the commit");
         }
     }
 

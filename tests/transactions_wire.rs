@@ -751,6 +751,14 @@ async fn transactions_are_listed_by_a_pattern_for_their_id() {
         ("%a[a-z--b]", SelectsOrRefused(&["aa", "ab", "a1", "a-"])),
         ("%a[--]", SelectsOrRefused(&["a-"])),
         ("%a[&&]", SelectsOrRefused(&["a&"])),
+        // A class that starts with "--" or "]-" starts a range.
+        ("%a[--z]", SelectsOrRefused(&["aa", "ab", "a1", "a-"])),
+        ("%a[^--a]", SelectsOrRefused(&["ab", "a&", "a{", "a\u{e9}", "a\u{661}"])),
+        ("%a[]-a]", SelectsOrRefused(&["aa"])),
+        (
+            "%a[^]-a]",
+            SelectsOrRefused(&["ab", "a1", "a-", "a&", "a{", "a\u{e9}", "a\u{661}"]),
+        ),
         ("%a[~~]", SelectsOrRefused(&[])),
         ("%a[[a]]", SelectsOrRefused(&[])),
         ("%a{", SelectsOrRefused(&["a{"])),

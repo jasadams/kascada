@@ -85,7 +85,17 @@ impl ast::Visitor for Check<'_> {
 
     fn visit_pre(&mut self, tree: &Ast) -> Result<(), Refused> {
         match tree {
-            Ast::Empty(_) | Ast::Dot(_) | Ast::Concat(_) | Ast::Alternation(_) | Ast::ClassBracketed(_) => {}
+            Ast::Empty(_) | Ast::Dot(_) | Ast::Concat(_) | Ast::Alternation(_) => {}
+            // At the start of a class the crate reads `-` and `]` as themselves, and RE2J
+            // reads "--" and "]-" as the start of a range.
+            Ast::ClassBracketed(class) => {
+                let class = &self.pattern[class.span.start.offset..class.span.end.offset];
+                let body = class.strip_prefix('[').unwrap_or(class);
+                let body = body.strip_prefix('^').unwrap_or(body);
+                if body.starts_with("--") || body.starts_with("]-") {
+                    return Err(Refused);
+                }
+            }
             Ast::Literal(l) => literal(l)?,
             Ast::Flags(set) => flags(&set.flags)?,
             Ast::ClassPerl(class) => self.perl(class),
