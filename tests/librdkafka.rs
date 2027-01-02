@@ -32,6 +32,7 @@ async fn start_advertising(dir: &Path, advertised: &str) -> (RunningBroker, Stri
         initial_rebalance_delay: Duration::ZERO,
         ..GroupConfig::default()
     };
+    config.compaction_check_interval = Duration::from_millis(200);
     let broker = kascada::start(config).await.unwrap();
     let addr = broker.local_addrs()[0].to_string();
     (broker, addr)
@@ -312,9 +313,9 @@ async fn topics_are_auto_created_and_administered() {
     assert_eq!((partition, offset), (0, 0));
 
     let a = admin(&addr);
-    let compact = NewTopic::new("compacted", 1, TopicReplication::Fixed(1)).set("cleanup.policy", "compact");
-    let r = a.create_topics([&compact], &AdminOptions::new()).await.unwrap();
-    assert!(r[0].is_err(), "compaction must be refused, not ignored");
+    let unsupported = NewTopic::new("unsupported", 1, TopicReplication::Fixed(1)).set("min.insync.replicas", "2");
+    let r = a.create_topics([&unsupported], &AdminOptions::new()).await.unwrap();
+    assert!(r[0].is_err(), "a setting must be refused, not ignored");
     let replicated = NewTopic::new("replicated", 1, TopicReplication::Fixed(3));
     assert!(a.create_topics([&replicated], &AdminOptions::new()).await.unwrap()[0].is_err());
     create_topic(&addr, "short", 2, &[("retention.ms", "60000")]).await;
@@ -755,4 +756,197 @@ async fn a_late_starting_offset(reset: &'static str) {
     .await
     .unwrap();
     assert_eq!(received, (10..20).collect::<Vec<i64>>());
+}
+
+/// One record of a compacted topic: offset, key, value (none for a delete) and time.
+type Latest = (i64, String, Option<String>, i64);
+
+fn record(offset: i64, key: &str, value: Option<&str>, time: i64) -> Latest {
+    (offset, key.into(), value.map(Into::into), time)
+}
+
+/// Everything from `offset` to the end, as librdkafka reads it at this isolation level.
+fn read_from(addr: &str, topic: &str, offset: Offset, isolation: &str) -> Vec<Latest> {
+    let c: BaseConsumer = consumer(
+        addr,
+        "compacted-reader",
+        &[
+            ("enable.partition.eof", "true"),
+            ("check.crcs", "true"),
+            ("isolation.level", isolation),
+        ],
+    );
+    let mut assignment = TopicPartitionList::new();
+    assignment.add_partition_offset(topic, 0, offset).unwrap();
+    c.assign(&assignment).unwrap();
+    let mut out = Vec::new();
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        assert!(std::time::Instant::now() < deadline, "no end of {topic}");
+        let text = |bytes: &[u8]| String::from_utf8(bytes.to_vec()).unwrap();
+        match c.poll(Duration::from_millis(100)) {
+            Some(Ok(m)) => out.push((
+                m.offset(),
+                text(m.key().unwrap()),
+                m.payload().map(text),
+                m.timestamp().to_millis().unwrap(),
+            )),
+            Some(Err(KafkaError::PartitionEOF(_))) => return out,
+            Some(Err(e)) => panic!("{e}"),
+            None => {}
+        }
+    }
+}
+
+async fn settles(addr: &str, topic: &str, isolation: &'static str, expected: &[Latest]) {
+    let deadline = std::time::Instant::now() + Duration::from_secs(60);
+    loop {
+        let (a, t) = (addr.to_string(), topic.to_string());
+        let got = tokio::task::spawn_blocking(move || read_from(&a, &t, Offset::Beginning, isolation))
+            .await
+            .unwrap();
+        if got == expected {
+            return;
+        }
+        assert!(
+            std::time::Instant::now() < deadline,
+            "{topic} {isolation}: {got:?}, not {expected:?}"
+        );
+        tokio::time::sleep(Duration::from_millis(200)).await;
+    }
+}
+
+/// Queue a record, so that those queued together go in one batch.
+fn queue(p: &FutureProducer, topic: &str, key: &str, value: Option<&str>, time: i64) {
+    let mut record: FutureRecord<str, str> = FutureRecord::to(topic).partition(0).key(key).timestamp(time);
+    if let Some(value) = value {
+        record = record.payload(value);
+    }
+    // The flush that follows reports what fails.
+    drop(p.send_result(record).map_err(|(e, _)| e).unwrap());
+}
+
+/// The codecs of the batches in a partition's segment files.
+fn codecs_in(dir: &Path) -> HashSet<i16> {
+    let mut codecs = HashSet::new();
+    for file in std::fs::read_dir(dir).unwrap() {
+        let path = file.unwrap().path();
+        if path.extension().is_none_or(|e| e != "log") {
+            continue;
+        }
+        let bytes = std::fs::read(path).unwrap();
+        let mut at = 0;
+        while at < bytes.len() {
+            let header = kascada::batch::parse_header(&bytes[at..]).unwrap();
+            if !header.is_control() {
+                codecs.insert(header.attributes & 7);
+            }
+            at += header.size;
+        }
+    }
+    codecs
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_compacted_topic_is_written_deleted_and_read_in_every_codec() {
+    let dir = tempfile::tempdir().unwrap();
+    let (broker, addr) = start(dir.path()).await;
+    let mut topics = Vec::new();
+    for (number, codec) in ["none", "gzip", "snappy", "lz4", "zstd"].into_iter().enumerate() {
+        topics.push((number as i16, codec, format!("compacted-{codec}")));
+    }
+    let started = std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64;
+    let t = started - 10_000;
+    // The codecs are written and read side by side.
+    let runs = topics.into_iter().map(|(number, codec, topic)| {
+        let (addr, data) = (addr.clone(), dir.path().to_path_buf());
+        tokio::spawn(async move {
+            let settings = [
+                ("cleanup.policy", "compact"),
+                ("segment.ms", "1000"),
+                ("min.cleanable.dirty.ratio", "0.01"),
+            ];
+            create_topic(&addr, &topic, 1, &settings).await;
+            let p = producer(&addr, &[("compression.type", codec), ("linger.ms", "100")]);
+            let value = |v: &str| format!("{v}-{}", "x".repeat(100));
+            queue(&p, &topic, "a", Some(&value("1")), t); // 0
+            queue(&p, &topic, "b", Some(&value("1")), t + 100); // 1
+            queue(&p, &topic, "a", Some(&value("2")), t + 200); // 2
+            queue(&p, &topic, "gone", Some(&value("1")), t + 300); // 3
+            queue(&p, &topic, "gone", None, t + 400); // 4
+            queue(&p, &topic, "b", Some(&value("2")), t + 500); // 5
+            p.flush(Duration::from_secs(30)).unwrap();
+
+            // A committed transaction and an aborted one: 6 and 7, and the marker 8;
+            // 9 and 10, and the marker 11.
+            let x = producer(
+                &addr,
+                &[
+                    ("compression.type", codec),
+                    ("linger.ms", "100"),
+                    ("transactional.id", &topic),
+                ],
+            );
+            x.init_transactions(Duration::from_secs(30)).unwrap();
+            x.begin_transaction().unwrap();
+            queue(&x, &topic, "c", Some(&value("committed")), t + 600);
+            queue(&x, &topic, "d", Some(&value("committed")), t + 700);
+            x.commit_transaction(Duration::from_secs(30)).unwrap();
+            x.begin_transaction().unwrap();
+            queue(&x, &topic, "c", Some(&value("aborted")), t + 800);
+            queue(&x, &topic, "only-aborted", Some(&value("aborted")), t + 900);
+            x.flush(Duration::from_secs(30)).unwrap();
+            x.abort_transaction(Duration::from_secs(30)).unwrap();
+
+            // Seal what was written.
+            tokio::time::sleep(Duration::from_millis(1200)).await;
+            queue(&p, &topic, "roll", Some("r"), started); // 12
+            p.flush(Duration::from_secs(30)).unwrap();
+
+            let left = [
+                record(2, "a", Some(&value("2")), t + 200),
+                record(4, "gone", None, t + 400),
+                record(5, "b", Some(&value("2")), t + 500),
+                record(6, "c", Some(&value("committed")), t + 600),
+                record(7, "d", Some(&value("committed")), t + 700),
+                record(12, "roll", Some("r"), started),
+            ];
+            for isolation in ["read_committed", "read_uncommitted"] {
+                settles(&addr, &topic, isolation, &left).await;
+                // From an offset that is gone, and from one in the middle of the log.
+                for (from, first) in [(0, 0), (1, 0), (3, 1), (8, 5)] {
+                    let (a, n) = (addr.clone(), topic.clone());
+                    let got = tokio::task::spawn_blocking(move || read_from(&a, &n, Offset::Offset(from), isolation))
+                        .await
+                        .unwrap();
+                    assert_eq!(got, left[first..], "{topic} {isolation} from {from}");
+                }
+            }
+            // By time: the first record left at or after it.
+            let c: BaseConsumer = consumer(&addr, "compacted-times", &[]);
+            // A marker has the time it was written, and counts, as in Kafka.
+            for (time, offset) in [(t, 2), (t + 250, 4), (t + 500, 5), (t + 800, 8)] {
+                let mut ask = TopicPartitionList::new();
+                ask.add_partition_offset(&topic, 0, Offset::Offset(time)).unwrap();
+                let found = c.offsets_for_times(ask, Duration::from_secs(30)).unwrap();
+                assert_eq!(
+                    found.find_partition(&topic, 0).unwrap().offset(),
+                    Offset::Offset(offset),
+                    "{topic} at {time}"
+                );
+            }
+            // The records are still in the codec they came in.
+            assert!(
+                codecs_in(&data.join(format!("{topic}-0"))).contains(&number),
+                "{topic} is not stored as {codec}"
+            );
+        })
+    });
+    for run in runs.collect::<Vec<_>>() {
+        run.await.unwrap();
+    }
+    broker.shutdown().await;
 }
