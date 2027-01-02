@@ -2239,3 +2239,43 @@ fn a_log_that_takes_no_writes_or_is_gone_is_not_due() {
     assert!(model.lock().write_marker(1, 0, true).is_err());
     assert_eq!(due_at(&model, FIRST), None);
 }
+
+#[test]
+fn a_swap_undone_without_its_index_does_not_hold_retention_back() {
+    let model = due();
+    let first = model.bases()[0];
+    let index = model.dir.path().join(format!("{first:020}.index"));
+    let dir = model.dir.path().to_path_buf();
+    let (at, mut failed) = (index.clone(), false);
+    // At the rename of the first copy over its original: fail it, and put a directory
+    // where undoing the swap writes the index again.
+    fault::watch(move |event| {
+        let has = |extension: &str| {
+            std::fs::read_dir(&dir)
+                .unwrap()
+                .any(|f| f.unwrap().path().extension().is_some_and(|e| e == extension))
+        };
+        if !failed && event == Event::Operation("rename") && has("replaces") && !at.exists() {
+            failed = true;
+            std::fs::create_dir(&at).unwrap();
+            fault::fail_at(1, false);
+        }
+    });
+    let result = model.compact(LATER);
+    fault::unwatch();
+    assert!(fault::clear(), "nothing failed");
+    let error = format!("{:#}", result.unwrap_err());
+    assert!(error.contains("undoing the swap failed too"), "{error}");
+    // As a full disk leaves it: no index.
+    std::fs::remove_dir(&index).unwrap();
+    let started = model.copy();
+    let before = model.read(0);
+    // No pass has run again.
+    assert!(expire_all(&model.log) > 0, "retention is held back");
+    model.no_swap_left();
+
+    assert!(started.dir.path().join(index.file_name().unwrap()).is_file());
+    assert_eq!(started.read(0), before);
+    started.check();
+    check_from_the_start(&model);
+}

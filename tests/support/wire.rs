@@ -376,7 +376,6 @@ impl Client {
         }
     }
 
-    /// The error code of each partition, in the order asked.
     /// An idempotent producer's ID, asked for again while a new broker's coordinator
     /// is still loading.
     pub async fn init_idempotent_when_ready(&mut self) -> Pid {
@@ -391,6 +390,7 @@ impl Client {
         .await
     }
 
+    /// The error code of each partition, in the order asked.
     pub async fn add_once(
         &mut self,
         version: i16,

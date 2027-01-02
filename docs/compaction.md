@@ -223,6 +223,7 @@ Each step could be merged alone, and `compact` was refused until the last one. A
 - What Kafka Connect and schema registries ask for when they create compacted topics. Flink's
   `upsert-kafka` connector does not create topics, so it asks for nothing. A setting we refuse would show as a
   clear error.
-- Nothing was run with librdkafka or Flink for the design; the tests of step 5 have since. That a topic with an empty key accepts it, and the
-  reasons Kafka keeps empty batches, were read from its compiled classes and not tried.
+- Nothing was run with librdkafka or Flink for the design; the tests of step 5 have since. That a topic
+  with an empty key accepts it, and the reasons Kafka keeps empty batches, were read from its compiled
+  classes and not tried.
 - How long a pass takes. Kafka does not slow its own down by default, and neither does this design.

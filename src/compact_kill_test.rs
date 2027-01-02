@@ -1,12 +1,13 @@
 //! A broker whose background task compacts again and again is killed with SIGKILL, at
 //! each step of a swap, during the recovery at a start, and at random, while one producer
 //! writes. In most runs another writes the same keys in transactions that commit and
-//! abort. That one is a process of its own and is killed too. In the end the log must agree with a plain copy
-//! of everything that was acknowledged: the latest committed value of every key is
-//! there, no older value is read after a newer one, a deleted key has not come back, a
-//! committed reader sees no aborted record, offsets and times are as they were, and the
-//! log starts and ends where it did. librdkafka and the wire client both read it at the
-//! end, and a committed reader reads it all along, between the kills.
+//! abort. That one is a process of its own and is killed too. In the end the log must
+//! agree with a plain copy of everything that was acknowledged: the latest committed
+//! value of every key is there, no older value is read after a newer one, a deleted key
+//! has not come back, a committed reader sees no aborted record, offsets and times are as
+//! they were, and the log starts and ends where it did. librdkafka and the wire client
+//! both read it at the end, and a committed reader reads it all along, between the
+//! kills.
 //!
 //! The processes and the crash points are those of `kill_test`. The producer is
 //! idempotent and sends a batch again until it is answered, so every record it writes
@@ -442,8 +443,8 @@ struct Load {
 }
 
 /// One batch, of keys that are written again and again, deletes, and now and then a
-/// key written once or a record without a key. Most records are soon superseded, so
-/// that the copies of several segments fit into one.
+/// key written once. Most records are soon superseded, so that the copies of several
+/// segments fit into one.
 fn next_batch(n: i64) -> Vec<Entry> {
     let time = now_ms();
     (0..3)

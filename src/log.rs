@@ -1121,11 +1121,17 @@ mod tests {
     #[test]
     fn a_segment_that_starts_with_a_record_without_a_time_is_sealed_by_the_clock() {
         let dir = tempfile::tempdir().unwrap();
-        let mut log = PartitionLog::open(dir.path(), lagging()).unwrap();
+        let hour = 3_600_000;
+        let config = LogConfig {
+            max_compaction_lag_ms: hour,
+            ..lagging()
+        };
+        let mut log = PartitionLog::open(dir.path(), config).unwrap();
         append(&mut log, batch(1, -1, -1, -1, -1)).unwrap();
         append(&mut log, batch(1, now_ms(), -1, -1, -1)).unwrap();
         assert_eq!(log.segments.len(), 1);
-        std::thread::sleep(std::time::Duration::from_millis(150));
+        // As if it had been opened over an hour ago.
+        log.segments[0].created_ms -= hour + 1;
         append(&mut log, batch(1, now_ms(), -1, -1, -1)).unwrap();
         assert_eq!(log.segments.len(), 2);
     }

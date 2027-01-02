@@ -78,6 +78,14 @@ async fn wait_for(what: &str, mut happened: impl FnMut() -> bool) {
     }
 }
 
+/// Whether a pass has gone over all that is sealed and is over, in a partition whose
+/// segment being written holds one record. `compacted` appears before the first swap.
+fn passed(dir: &Path, topic: &str, partition: &Partition) -> bool {
+    let sealed = partition.log.lock().unwrap().log_end_offset() - 1;
+    std::fs::read_to_string(file(dir, topic, "compacted")).is_ok_and(|upto| upto == sealed.to_string())
+        && partition.due(now_ms()).unwrap().is_none()
+}
+
 /// Every file of a partition, with its contents and when it was last changed.
 fn files(dir: &Path, topic: &str) -> BTreeMap<String, (Vec<u8>, std::time::SystemTime)> {
     std::fs::read_dir(dir.join(format!("{topic}-0")))
@@ -156,8 +164,7 @@ async fn an_idle_compacted_topic_settles_and_a_plain_one_is_left_alone() {
         now_ms() - 1_000,
     );
     twice(&eager, now_ms() - 1_000);
-    wait_for("a pass", || compacted(dir.path(), "t")).await;
-    tokio::time::sleep(5 * TICK).await;
+    wait_for("a pass", || passed(dir.path(), "t", &eager)).await;
     let settled = files(dir.path(), "t");
     tokio::time::sleep(10 * TICK).await;
     assert_eq!(files(dir.path(), "t"), settled, "a file changed with nothing to do");
@@ -332,16 +339,17 @@ async fn a_partition_that_stays_due_and_fails_does_not_end_the_round() {
     let running = crate::start(config(dir.path())).await.unwrap();
     let broker = running.broker.clone();
     let eager = [("cleanup.policy", "compact"), ("min.cleanable.dirty.ratio", "0")];
-    let sound = topic(&broker, "sound", &eager);
+    // Topics are looked at by name. So a round that finds what is added to this one
+    // below, looks at the failing one after it, and finds that due too.
+    let sound = topic(&broker, "a-sound", &eager);
     twice(&sound, now_ms());
-    wait_for("the sound one", || compacted(dir.path(), "sound")).await;
+    wait_for("the sound one", || passed(dir.path(), "a-sound", &sound)).await;
     // Its pass fails every time, and leaves a swap that keeps it due.
     let failing = topic(&broker, "failing", &eager);
     std::fs::create_dir(file(dir.path(), "failing", "00000000000000000000.cleaned")).unwrap();
     twice(&failing, now_ms());
-    tokio::time::sleep(10 * TICK).await;
     // All of the failing one waits and only part of the sound one, so it comes first.
-    let progress = file(dir.path(), "sound", "compacted");
+    let progress = file(dir.path(), "a-sound", "compacted");
     let before = std::fs::read(&progress).unwrap();
     {
         let mut log = sound.log.lock().unwrap();

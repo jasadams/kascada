@@ -1,6 +1,7 @@
 #!/usr/bin/env bash
 # Ask Apache Kafka the questions of tests/transactions_wire.rs and
-# tests/compaction_wire.rs, which `cargo test` asks Kascada, so that the expected answers stay Kafka's. Needs Java 17 or later.
+# tests/compaction_wire.rs, which `cargo test` asks Kascada, so that the expected
+# answers stay Kafka's. Needs Java 17 or later.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
