@@ -30,6 +30,9 @@ use std::sync::atomic::AtomicBool;
 use std::time::{Duration, Instant};
 
 const TOPIC: &str = "compacted";
+/// The broker does not compact before this many records, so that its first swaps
+/// merge several segments.
+const FIRST_PASS_AT: i64 = 90;
 
 /// One record, as it was acknowledged or read.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -183,6 +186,9 @@ pub(crate) async fn broker(dir: &Path) {
     let broker = running.broker.clone();
     std::thread::spawn(move || {
         let partition = broker.topics.partition(TOPIC, 0).expect("the topic was made");
+        while partition.log.lock().unwrap().log_end_offset() < FIRST_PASS_AT {
+            std::thread::sleep(Duration::from_millis(3));
+        }
         loop {
             if let Err(e) = partition.compact(now_ms(), &AtomicBool::new(false)) {
                 tracing::error!("a pass failed: {e:#}");
@@ -203,6 +209,8 @@ struct Load {
     /// What to tell the brokers that start after a kill, in turn.
     next_kills: Vec<&'static str>,
     kills: usize,
+    /// Whether a kill left the list of a swap that merges segments.
+    merging_swap_left: bool,
     client: Option<Client>,
     producer: Pid,
     sequence: i32,
@@ -246,6 +254,7 @@ impl Load {
             broker,
             next_kills,
             kills: 0,
+            merging_swap_left: false,
             client: None,
             producer,
             sequence: 0,
@@ -260,6 +269,13 @@ impl Load {
             assert!(killed, "the broker failed");
             self.kills += 1;
             self.client = None;
+            let partition = self.dir.path().join("data").join(format!("{TOPIC}-0"));
+            for file in std::fs::read_dir(partition).unwrap() {
+                let path = file.unwrap().path();
+                if path.extension().is_some_and(|e| e == "replaces") {
+                    self.merging_swap_left |= std::fs::read(path).unwrap() != b"[]";
+                }
+            }
             let next = (!self.next_kills.is_empty()).then(|| self.next_kills.remove(0));
             self.broker = start_broker(self.dir.path(), next);
         }
@@ -273,8 +289,9 @@ impl Load {
         self.client.as_mut()
     }
 
-    /// One batch, of keys that are written again and again, keys written once, deletes
-    /// and now and then a record without a key.
+    /// One batch, of keys that are written again and again, deletes, and now and then a
+    /// key written once or a record without a key. Most records are soon superseded, so
+    /// that the copies of several segments fit into one.
     fn next_batch(&self) -> Vec<Entry> {
         let n = self.batches;
         let time = now_ms();
@@ -285,7 +302,8 @@ impl Load {
                     0 => Some(format!("often-{}", at % 4)),
                     1 => Some(format!("seldom-{}", n % 13)),
                     _ if n % 5 == 0 => None,
-                    _ => Some(format!("once-{at}")),
+                    _ if n % 4 == 1 => Some(format!("once-{at}")),
+                    _ => Some(format!("often-{}", (at + 1) % 4)),
                 };
                 // The seldom written keys are deleted on some of their turns.
                 let delete = i == 1 && n % 3 == 0;
@@ -393,73 +411,78 @@ async fn killed_at(kills: &[&'static str]) {
         assert!(Instant::now() < deadline, "no kill at {kills:?}, {} made", load.kills);
         load.write().await;
     }
+    // A swap of one segment has nothing to lose by being taken for finished.
+    let listed = ["CompactListed:", "CompactIndexRemoved:", "CompactRenamed:"];
+    if listed.iter().any(|step| kills[0].starts_with(step)) {
+        assert!(load.merging_swap_left, "the kill left no merging swap");
+    }
     load.finish().await;
 }
 
 #[tokio::test]
 async fn killed_after_the_copy() {
-    killed_at(&["CompactCopied:3"]).await;
+    killed_at(&["CompactCopied:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_list() {
-    killed_at(&["CompactListed:3"]).await;
+    killed_at(&["CompactListed:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_index_is_removed() {
-    killed_at(&["CompactIndexRemoved:3"]).await;
+    killed_at(&["CompactIndexRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_rename() {
-    killed_at(&["CompactRenamed:3"]).await;
+    killed_at(&["CompactRenamed:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_originals_are_removed() {
-    killed_at(&["CompactOriginalsRemoved:3"]).await;
+    killed_at(&["CompactOriginalsRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_list_is_removed() {
-    killed_at(&["CompactListRemoved:3"]).await;
+    killed_at(&["CompactListRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_index_is_written() {
-    killed_at(&["CompactIndexWritten:3"]).await;
+    killed_at(&["CompactIndexWritten:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_after_the_progress_is_stored() {
-    killed_at(&["CompactStored:3"]).await;
+    killed_at(&["CompactStored:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_again_while_the_copy_is_removed() {
-    killed_at(&["CompactCopied:3", "RecoverCopyRemoved:1"]).await;
+    killed_at(&["CompactCopied:1", "RecoverCopyRemoved:1"]).await;
 }
 
 /// With the list still there, the copy goes only after it.
 #[tokio::test]
 async fn killed_while_the_copy_of_a_listed_swap_is_removed() {
-    killed_at(&["CompactListed:3", "RecoverCopyRemoved:1"]).await;
+    killed_at(&["CompactListed:1", "RecoverCopyRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_again_while_an_unfinished_swap_is_undone() {
-    killed_at(&["CompactListed:3", "RecoverListRemoved:1"]).await;
+    killed_at(&["CompactListed:1", "RecoverListRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_twice_while_an_unfinished_swap_is_undone() {
-    killed_at(&["CompactIndexRemoved:3", "RecoverListRemoved:1", "RecoverCopyRemoved:1"]).await;
+    killed_at(&["CompactIndexRemoved:1", "RecoverListRemoved:1", "RecoverCopyRemoved:1"]).await;
 }
 
 #[tokio::test]
 async fn killed_again_while_a_swap_is_finished() {
-    killed_at(&["CompactRenamed:3", "RecoverOriginalsRemoved:1", "RecoverListRemoved:1"]).await;
+    killed_at(&["CompactRenamed:1", "RecoverOriginalsRemoved:1", "RecoverListRemoved:1"]).await;
 }
 
 #[tokio::test]

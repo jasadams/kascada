@@ -431,6 +431,26 @@ fn a_segment_with_nothing_left_stays_when_it_cannot_be_merged() {
 }
 
 #[test]
+fn a_segment_that_stops_fitting_part_way_is_taken_out_of_the_copy_again() {
+    let mut model = Model::new();
+    let value = "x".repeat(70);
+    model.append(&[("a", Some(&value))]);
+    model.append(&[("b", Some(&value))]);
+    model.roll();
+    // Its first batch fits beside the two above, and its second does not.
+    model.append(&[("c", Some("1"))]);
+    model.append(&[("d", Some(&value))]);
+    model.roll();
+    model.append(&[("e", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.bases(), [0, 2, 4]);
+    let on_disk = std::fs::metadata(segment_path(model.dir.path(), 0)).unwrap().len();
+    assert_eq!(on_disk, model.lock().segments[0].size);
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
 fn merged_copies_keep_within_a_segment() {
     let mut model = Model::new();
     for i in 0..20 {
@@ -544,6 +564,40 @@ fn a_damaged_batch_stops_compaction_and_is_never_dropped() {
     let mut model = model;
     model.reopen();
     assert!(model.compact(FIRST).is_err());
+    assert_eq!(model.files(), before);
+}
+
+/// Found when the keys are read, before any swap that would trust what it holds.
+#[test]
+fn a_damaged_batch_in_the_last_segment_stops_the_pass_before_its_first_swap() {
+    let model = due();
+    let bases = model.bases();
+    damage(&model, bases[bases.len() - 2]);
+    let before = model.files();
+    assert!(model.compact(LATER).is_err());
+    assert_eq!(model.files(), before);
+}
+
+#[test]
+fn a_damaged_batch_past_the_end_of_a_pass_is_not_copied() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("1")), ("b", Some("1"))]);
+    model.append(&[("c", Some("1")), ("d", Some("1"))]);
+    model.append(&[("e", Some("1"))]);
+    model.roll();
+    model.append(&[("f", Some("1"))]);
+    // Room for the keys of the first batch only. The map stops in the second, and the
+    // damage is in the third, which the copy would take as it is.
+    let path = segment_path(model.dir.path(), 0);
+    let data = std::fs::read(&path).unwrap();
+    let mut third = 0;
+    for _ in 0..2 {
+        third += batch::parse_header(&data[third..]).unwrap().size;
+    }
+    let file = std::fs::OpenOptions::new().write(true).open(&path).unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&file, &[0xee; 4], third as u64 + 17).unwrap();
+    let before = model.files();
+    assert!(run(&model.log, FIRST, &AtomicBool::new(false), 3).is_err());
     assert_eq!(model.files(), before);
 }
 
@@ -690,26 +744,37 @@ fn a_log_that_takes_no_writes_or_has_no_topic_is_left_alone() {
 // Failures.
 
 /// A log that a pass has something to do in: deletes whose time has passed, older
-/// records behind them, and several swaps.
+/// records behind them, and swaps that each merge several segments.
 fn due() -> Model {
     let mut model = Model::new();
-    model.append(&[("deleted", Some("old")), ("a", Some("old"))]);
-    model.append(&[
-        ("b", Some("kept")),
-        ("filler-1", Some("a long value to fill the segment up with")),
-    ]);
-    model.append(&[("filler-2", Some("a long value to fill the segment up with, as well"))]);
+    let old = Some("a value that the next ones make old");
+    model.append(&[("deleted", old), ("a", old)]);
+    model.roll();
+    model.append(&[("kept-1", Some("1")), ("a", old)]);
     model.roll();
     model.append(&[("deleted", None), ("a", Some("newer"))]);
-    model.append(&[("filler-3", Some("a long value to fill the segment up with, once more"))]);
     model.roll();
     model.append(&[("c", Some("1"))]);
     model.compact(FIRST).unwrap();
-    model.append(&[("a", Some("newest"))]);
-    model.append(&[("filler-4", Some("a long value to fill the segment up with, and again"))]);
+    // A large record ends the first group, and small ones after it make a second.
+    let large = "x".repeat(300);
+    model.append(&[("large", Some(&large))]);
+    model.roll();
+    model.append(&[("kept-2", Some("1")), ("a", old)]);
+    model.roll();
+    model.append(&[("kept-3", Some("1")), ("a", Some("newest"))]);
     model.roll();
     model.append(&[("c", Some("2"))]);
-    assert!(model.bases().len() >= 3, "{:?}", model.bases());
+    // Two swaps of several segments each, and segments lost to both.
+    let before = model.bases();
+    let done = model.copy();
+    done.compact(LATER).unwrap();
+    let after = done.bases();
+    let merging = after
+        .windows(2)
+        .filter(|w| before.iter().filter(|&&b| b >= w[0] && b < w[1]).count() > 1)
+        .count();
+    assert!(merging >= 2, "{before:?} became {after:?}");
     model
 }
 
