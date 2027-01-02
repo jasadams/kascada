@@ -306,6 +306,20 @@ impl Client {
         partition: i32,
         records: Bytes,
     ) -> (i16, i64) {
+        self.try_produce(version, transactional_id, topic, partition, records)
+            .await
+            .expect("broker closed the connection")
+    }
+
+    /// The same, or `None` when the broker closed the connection instead of answering.
+    pub async fn try_produce(
+        &mut self,
+        version: i16,
+        transactional_id: Option<&str>,
+        topic: &str,
+        partition: i32,
+        records: Bytes,
+    ) -> Option<(i16, i64)> {
         let mut p = PartitionProduceData::default();
         p.index = partition;
         p.records = Some(records);
@@ -317,9 +331,9 @@ impl Client {
         req.acks = -1;
         req.timeout_ms = 30_000;
         req.topic_data.push(t);
-        let resp = self.send(version, req).await;
+        let resp = self.try_send(version, req).await?;
         let p = &resp.responses[0].partition_responses[0];
-        (p.error_code, p.base_offset)
+        Some((p.error_code, p.base_offset))
     }
 
     pub async fn end_once(&mut self, version: i16, id: &str, pid: Pid, commit: bool) -> i16 {

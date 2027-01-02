@@ -1,0 +1,689 @@
+//! Compaction keeps the latest record of every key (docs/compaction.md).
+//!
+//! A pass finds the latest offset of each key, copies what stays of the sealed segments,
+//! and puts each copy in place of its originals in eight steps that a start undoes or
+//! finishes. The partition's lock is taken for each step, and every file a step creates,
+//! renames or removes is handled under it after checking that the topic is still there.
+//! Only the copy is written without it.
+
+use super::{PartitionLog, Segment, files, segment_path, write_atomically};
+use crate::batch::{self, BatchHeader};
+use crate::records;
+use anyhow::{Context, Result, anyhow};
+use std::collections::hash_map::RandomState;
+use std::fs::File;
+use std::hash::BuildHasher;
+use std::path::{Path, PathBuf};
+use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
+
+/// The file that says how far compaction got. A partition that has it may have lost
+/// records, so it is written before the first swap.
+pub(super) const PROGRESS: &str = "compacted";
+
+/// The map of keys is 128 MB of 24 bytes each.
+const SLOTS: usize = 128 * 1024 * 1024 / 24;
+
+/// How a pass ended, when nothing failed.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Pass {
+    /// The log is compacted up to `upto`.
+    Done { upto: i64 },
+    /// There is no sealed segment that may be compacted.
+    Nothing,
+    /// It was told to stop.
+    Stopped,
+    /// The topic was deleted.
+    Deleted,
+    /// Retention removed a segment that was being copied.
+    Overtaken,
+    /// The partition holds transactions, which are not compacted yet.
+    Transactional,
+    /// The log takes no writes after an I/O error.
+    Unwritable,
+}
+
+/// What a partition remembers between passes.
+#[derive(Default)]
+pub(super) struct Cleaner {
+    /// Held for a pass, so that there is one at a time.
+    pass: Arc<Mutex<()>>,
+    /// A swap that is not finished. Nothing else is compacted before it is.
+    swap: Option<Swap>,
+    /// Why a batch could not be compacted. Nothing is until the next start.
+    unreadable: Option<String>,
+}
+
+impl Cleaner {
+    /// The first offset that retention must leave alone, because a swap names files
+    /// from there on.
+    pub(super) fn keeps_from(&self) -> Option<i64> {
+        self.swap.as_ref().filter(|s| s.stage != Stage::Copying).map(|s| s.base)
+    }
+}
+
+struct Swap {
+    /// The first original, whose name the copy takes.
+    base: i64,
+    /// The other originals.
+    others: Vec<i64>,
+    stage: Stage,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+enum Stage {
+    /// There is no list, so only the copy is to be removed.
+    Copying,
+    /// There may be a list. The originals are in use.
+    Listed,
+    /// The copy is in use, and the swap can only go forward.
+    Renamed,
+}
+
+/// Why a pass ended early without a failure.
+#[derive(Debug)]
+struct Ended(Pass);
+
+/// A batch that cannot be compacted.
+#[derive(Debug)]
+struct Unreadable(String);
+
+impl std::fmt::Display for Ended {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        write!(f, "the pass ended: {:?}", self.0)
+    }
+}
+
+impl std::fmt::Display for Unreadable {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        f.write_str(&self.0)
+    }
+}
+
+impl std::error::Error for Ended {}
+impl std::error::Error for Unreadable {}
+
+/// Log a step. In a crash test the process may be killed here.
+fn reached(step: &str, dir: &Path, base: i64) {
+    tracing::debug!(log = ?dir.file_name(), segment = base, "compaction: {step}");
+    #[cfg(test)]
+    crate::kill_test::reached(step);
+}
+
+/// The log under its lock, unless its topic was deleted.
+fn open(log: &Mutex<PartitionLog>) -> Result<MutexGuard<'_, PartitionLog>> {
+    #[cfg(test)]
+    files::fault::tell(files::fault::Event::Lock);
+    let log = log.lock().unwrap();
+    if log.closed {
+        return Err(Ended(Pass::Deleted).into());
+    }
+    Ok(log)
+}
+
+/// Compact what may be compacted of a partition. A `now` past a delete's time lets it
+/// go, and `stop` ends the pass between two batches.
+pub fn compact(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool) -> Result<Pass> {
+    run(log, now, stop, SLOTS)
+}
+
+fn run(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> Result<Pass> {
+    let (one, dir) = {
+        let log = log.lock().unwrap();
+        (log.cleaner.pass.clone(), log.dir.clone())
+    };
+    let _one = one.lock().unwrap_or_else(PoisonError::into_inner);
+    let e = match pass(log, now, stop, slots) {
+        Ok(how) => return Ok(how),
+        Err(e) => e,
+    };
+    let undo_failed = |again: &anyhow::Error| {
+        tracing::error!(log = ?dir.file_name(), "undoing the swap failed, and is tried again: {again:#}");
+    };
+    if let Some(&Ended(how)) = e.downcast_ref::<Ended>() {
+        // Nothing has been swapped, or the topic is gone.
+        abandon(log).inspect_err(undo_failed)?;
+        return Ok(how);
+    }
+    if e.is::<Unreadable>() {
+        log.lock().unwrap().cleaner.unreadable = Some(format!("{e:#}"));
+    }
+    tracing::error!(log = ?dir.file_name(), "compaction failed: {e:#}");
+    if let Err(again) = abandon(log) {
+        undo_failed(&again);
+    }
+    Err(e)
+}
+
+/// Undo a swap that has not got as far as the rename. From then on it waits for the
+/// next pass, which goes forward.
+fn abandon(log: &Mutex<PartitionLog>) -> Result<()> {
+    let mut log = log.lock().unwrap();
+    if log.closed {
+        log.cleaner.swap = None;
+    }
+    match log.cleaner.swap.as_ref().map(|s| s.stage) {
+        Some(Stage::Copying | Stage::Listed) => undo(&mut log),
+        Some(Stage::Renamed) | None => Ok(()),
+    }
+}
+
+/// One sealed segment as a pass found it.
+struct Source {
+    base: i64,
+    end_offset: i64,
+    file: Arc<File>,
+    size: u64,
+}
+
+struct Plan {
+    dir: PathBuf,
+    /// The segments that may be compacted.
+    sources: Vec<Source>,
+    /// The segments after them, which are only looked at.
+    rest: Vec<(Arc<File>, u64)>,
+    /// Where the first of `rest` starts.
+    boundary: i64,
+    /// How far earlier passes got.
+    cleaned_to: i64,
+    segment_bytes: u64,
+    delete_retention_ms: i64,
+}
+
+fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
+    let log = open(log)?;
+    if log.failed.is_some() {
+        return Err(Ended(Pass::Unwritable).into());
+    }
+    if let Some(why) = &log.cleaner.unreadable {
+        return Err(Unreadable(why.clone()).into());
+    }
+    let stored = read_progress(&log.dir)?;
+    let mut sealed = log.segments.len() - 1;
+    // Never the last sealed one while the segment being written is empty: a reader
+    // could then never reach the end.
+    if log.segments[sealed].size == 0 {
+        sealed = sealed.saturating_sub(1);
+    }
+    Ok(Plan {
+        dir: log.dir.clone(),
+        sources: log.segments[..sealed]
+            .iter()
+            .map(|s| Source {
+                base: s.base_offset,
+                end_offset: s.end_offset,
+                file: s.file.clone(),
+                size: s.size,
+            })
+            .collect(),
+        rest: log.segments[sealed..]
+            .iter()
+            .map(|s| (s.file.clone(), s.size))
+            .collect(),
+        boundary: log.segments[sealed].base_offset,
+        cleaned_to: stored.unwrap_or(0).max(log.log_start_offset()),
+        segment_bytes: log.config.segment_bytes,
+        delete_retention_ms: log.config.delete_retention_ms,
+    })
+}
+
+fn read_progress(dir: &Path) -> Result<Option<i64>> {
+    let path = dir.join(PROGRESS);
+    let Some(data) = files::read(&path)? else {
+        return Ok(None);
+    };
+    let offset = String::from_utf8(data).ok().and_then(|s| s.parse().ok());
+    offset.with_context(|| format!("corrupt {}", path.display())).map(Some)
+}
+
+fn store_progress(log: &PartitionLog, offset: i64) -> Result<()> {
+    write_atomically(&log.dir.join(PROGRESS), offset.to_string().as_bytes())
+}
+
+/// A pass that is cut short ends with an [`Ended`].
+fn pass(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> Result<Pass> {
+    // First what an earlier pass left unfinished.
+    {
+        let mut locked = open(log)?;
+        match locked.cleaner.swap.as_ref().map(|s| s.stage) {
+            Some(Stage::Copying | Stage::Listed) => undo(&mut locked)?,
+            Some(Stage::Renamed) => {
+                drop(locked);
+                finish(log)?;
+            }
+            None => {}
+        }
+    }
+    let mut plan = plan(log)?;
+    if plan.sources.is_empty() {
+        return Ok(Pass::Nothing);
+    }
+    if holds_transactions(&plan, stop)? {
+        return Ok(Pass::Transactional);
+    }
+    let (latest, upto) = map(&plan, stop, slots)?;
+    let keep = Keep {
+        latest,
+        upto,
+        now,
+        horizon: now.saturating_add(plan.delete_retention_ms),
+        stop,
+    };
+
+    // Each group gives up its files once it is swapped, so that their room is freed and
+    // the pass needs room for one copy only.
+    let mut sources = std::mem::take(&mut plan.sources);
+    sources.truncate(sources.partition_point(|s| s.base < upto));
+    while !sources.is_empty() {
+        check_stop(stop)?;
+        let (copy, taken) = write_copy(log, &plan, &keep, &sources)?;
+        let originals: Vec<Source> = sources.drain(..taken).collect();
+        swap(log, &plan, &originals, copy)?;
+    }
+    let locked = open(log)?;
+    store_progress(&locked, upto)?;
+    reached("CompactStored", &plan.dir, upto);
+    Ok(Pass::Done { upto })
+}
+
+fn check_stop(stop: &AtomicBool) -> Result<()> {
+    if stop.load(Ordering::SeqCst) {
+        return Err(Ended(Pass::Stopped).into());
+    }
+    Ok(())
+}
+
+fn header_at(file: &File, size: u64, position: u64) -> Result<BatchHeader> {
+    let damaged = |why: String| Unreadable(format!("batch at byte {position} of a segment: {why}"));
+    if size - position < batch::HEADER_LEN as u64 {
+        return Err(damaged("truncated header".into()).into());
+    }
+    let mut bytes = [0u8; batch::HEADER_LEN];
+    files::read_at(file, &mut bytes, position)?;
+    let header = batch::parse_header(&bytes).map_err(|e| damaged(format!("{e:#}")))?;
+    if header.size as u64 > size - position {
+        return Err(damaged("truncated batch".into()).into());
+    }
+    Ok(header)
+}
+
+/// A whole batch whose checksum is right.
+fn batch_at(file: &File, size: u64, position: u64) -> Result<(BatchHeader, Vec<u8>)> {
+    let header = header_at(file, size, position)?;
+    let mut data = vec![0u8; header.size];
+    files::read_at(file, &mut data, position)?;
+    if !batch::crc_matches(&data) {
+        return Err(Unreadable(format!("CRC mismatch in the batch at offset {}", header.base_offset)).into());
+    }
+    Ok((header, data))
+}
+
+/// Records of aborted and open transactions and their markers need rules of their own
+/// (docs/compaction.md, "Transactions"), which are not built. Compacting them as plain
+/// records could show an aborted record to a committed reader, or lose a committed one,
+/// so a partition that holds any is left as it is.
+fn holds_transactions(plan: &Plan, stop: &AtomicBool) -> Result<bool> {
+    let all = plan.sources.iter().map(|s| (&s.file, s.size));
+    for (file, size) in all.chain(plan.rest.iter().map(|(file, size)| (file, *size))) {
+        let mut position = 0;
+        while position < size {
+            check_stop(stop)?;
+            let header = header_at(file, size, position)?;
+            if header.is_transactional() || header.is_control() {
+                return Ok(true);
+            }
+            position += header.size as u64;
+        }
+    }
+    Ok(false)
+}
+
+/// The latest offset of each key, by a 128-bit hash of the key: a table with no room
+/// to grow.
+struct Latest {
+    /// Two halves of the hash, and the offset plus one. All zeros is a free slot.
+    slots: Vec<[u64; 3]>,
+    used: usize,
+    hashers: [RandomState; 2],
+}
+
+impl Latest {
+    fn new(slots: usize) -> Latest {
+        Latest {
+            slots: vec![[0; 3]; slots],
+            used: 0,
+            hashers: [RandomState::new(), RandomState::new()],
+        }
+    }
+
+    /// The slot that holds `key`, or the free one where it would go.
+    fn slot(&self, key: &[u8]) -> (usize, [u64; 2]) {
+        let hash = [self.hashers[0].hash_one(key), self.hashers[1].hash_one(key)];
+        let mut at = (hash[0] % self.slots.len() as u64) as usize;
+        while self.slots[at][2] != 0 && self.slots[at][..2] != hash {
+            at = (at + 1) % self.slots.len();
+        }
+        (at, hash)
+    }
+
+    /// Whether there was room.
+    fn insert(&mut self, key: &[u8], offset: i64) -> bool {
+        let (at, hash) = self.slot(key);
+        if self.slots[at][2] == 0 {
+            // A table that is nearly full is slow to search.
+            if self.used >= self.slots.len() * 9 / 10 {
+                return false;
+            }
+            self.used += 1;
+        }
+        self.slots[at] = [hash[0], hash[1], offset as u64 + 1];
+        true
+    }
+
+    fn get(&self, key: &[u8]) -> Option<i64> {
+        let (at, _) = self.slot(key);
+        self.slots[at][2].checked_sub(1).map(|offset| offset as i64)
+    }
+}
+
+/// Read what no pass has compacted yet. Returns the latest offsets, and where the pass
+/// ends: at the last whole batch whose keys fitted.
+fn map(plan: &Plan, stop: &AtomicBool, slots: usize) -> Result<(Latest, i64)> {
+    let mut latest = Latest::new(slots);
+    let mut mapped = None;
+    for source in plan.sources.iter().filter(|s| s.end_offset > plan.cleaned_to) {
+        let mut position = 0;
+        while position < source.size {
+            check_stop(stop)?;
+            let header = header_at(&source.file, source.size, position)?;
+            if header.last_offset() >= plan.cleaned_to {
+                let (_, data) = batch_at(&source.file, source.size, position)?;
+                let unreadable = |e| Unreadable(format!("batch at offset {}: {e:#}", header.base_offset));
+                let unpacked = records::unpack(&data).map_err(unreadable)?;
+                for record in records::split(&unpacked, header.base_offset, header.record_count).map_err(unreadable)? {
+                    let Some(key) = record.key else { continue };
+                    if !latest.insert(key, record.offset) {
+                        // What this batch has added stays: a key it holds twice is
+                        // kept here, so its older records may go.
+                        let upto = mapped.ok_or_else(|| {
+                            Unreadable(format!(
+                                "the batch at offset {} has more keys than the map holds",
+                                header.base_offset
+                            ))
+                        })?;
+                        return Ok((latest, upto));
+                    }
+                }
+                mapped = Some(header.last_offset() + 1);
+            }
+            position += header.size as u64;
+        }
+    }
+    Ok((latest, plan.boundary.max(plan.cleaned_to)))
+}
+
+/// What a pass keeps.
+struct Keep<'a> {
+    latest: Latest,
+    /// Batches from this offset on are copied as they are.
+    upto: i64,
+    now: i64,
+    /// The time to go that a delete gets when a pass first reaches it.
+    horizon: i64,
+    stop: &'a AtomicBool,
+}
+
+impl Keep<'_> {
+    /// The batch as it goes into a copy, or `None` when nothing of it stays.
+    fn batch(&self, header: &BatchHeader, data: Vec<u8>) -> Result<Option<Vec<u8>>> {
+        if header.base_offset >= self.upto {
+            return Ok(Some(data));
+        }
+        let expired = header.delete_horizon().is_some_and(|time| time < self.now);
+        batch::rewrite(&data, Some(self.horizon), |record| {
+            // A record without a key is never dropped.
+            record.key.is_none_or(|key| {
+                self.latest.get(key).is_none_or(|latest| latest <= record.offset) && (record.has_value || !expired)
+            })
+        })
+        .map_err(|e| Unreadable(format!("batch at offset {}: {e:#}", header.base_offset)).into())
+    }
+
+    /// Append what stays of `source` to `copy`. `false` when the next batch would take
+    /// the copy past `limit`.
+    fn copy(&self, source: &Source, copy: &mut Segment, limit: u64) -> Result<bool> {
+        let mut position = 0;
+        while position < source.size {
+            check_stop(self.stop)?;
+            let (header, data) = batch_at(&source.file, source.size, position)?;
+            if let Some(data) = self.batch(&header, data)? {
+                if copy.size + data.len() as u64 > limit {
+                    return Ok(false);
+                }
+                files::write_at(&copy.file, &data, copy.size)?;
+                copy.record(&batch::parse_header(&data)?, copy.size);
+                copy.size += data.len() as u64;
+            }
+            position += header.size as u64;
+        }
+        Ok(true)
+    }
+}
+
+fn copy_path(dir: &Path, base: i64) -> PathBuf {
+    segment_path(dir, base).with_extension("cleaned")
+}
+
+fn list_path(dir: &Path, base: i64) -> PathBuf {
+    segment_path(dir, base).with_extension("replaces")
+}
+
+/// Step 1: write and sync the copy of the first of `sources`, and of as many after it
+/// as fit in one segment with it. Returns the copy and how many it took.
+fn write_copy(log: &Mutex<PartitionLog>, plan: &Plan, keep: &Keep, sources: &[Source]) -> Result<(Segment, usize)> {
+    let base = sources[0].base;
+    let file = {
+        let mut log = open(log)?;
+        log.cleaner.swap = Some(Swap {
+            base,
+            others: Vec::new(),
+            stage: Stage::Copying,
+        });
+        files::create(&copy_path(&plan.dir, base))?
+    };
+    let mut copy = Segment {
+        base_offset: base,
+        path: segment_path(&plan.dir, base),
+        file: Arc::new(file),
+        size: 0,
+        end_offset: base,
+        index: Vec::new(),
+        bytes_since_index: 0,
+        max_timestamp: -1,
+        created_ms: super::now_ms(),
+    };
+    // One segment is copied whole, however large its copy.
+    keep.copy(&sources[0], &mut copy, u64::MAX)?;
+    let mut taken = 1;
+    while let Some(next) = sources.get(taken) {
+        let before = (
+            copy.size,
+            copy.end_offset,
+            copy.index.len(),
+            copy.bytes_since_index,
+            copy.max_timestamp,
+        );
+        if !keep.copy(next, &mut copy, plan.segment_bytes)? {
+            let entries;
+            (
+                copy.size,
+                copy.end_offset,
+                entries,
+                copy.bytes_since_index,
+                copy.max_timestamp,
+            ) = before;
+            copy.index.truncate(entries);
+            files::set_len(&copy.file, copy.size)?;
+            break;
+        }
+        taken += 1;
+    }
+    files::sync(&copy.file)?;
+    let _open = open(log)?;
+    files::sync_dir(&plan.dir)?;
+    reached("CompactCopied", &plan.dir, base);
+    Ok((copy, taken))
+}
+
+/// Steps 2 to 7: put `copy` in place of `originals`.
+fn swap(log: &Mutex<PartitionLog>, plan: &Plan, originals: &[Source], copy: Segment) -> Result<()> {
+    let base = copy.base_offset;
+    {
+        let log = open(log)?;
+        // From the first swap on, the partition counts as compacted.
+        if read_progress(&plan.dir)?.is_none() {
+            store_progress(&log, plan.cleaned_to)?;
+        }
+    }
+    {
+        let mut log = open(log)?;
+        let at = log.segments.partition_point(|s| s.base_offset < base);
+        let there = log
+            .segments
+            .get(at..at + originals.len())
+            .is_some_and(|found| found.iter().zip(originals).all(|(s, o)| Arc::ptr_eq(&s.file, &o.file)));
+        if !there {
+            return Err(Ended(Pass::Overtaken).into());
+        }
+        let others: Vec<i64> = originals[1..].iter().map(|o| o.base).collect();
+        let list = serde_json::to_vec(&others)?;
+        log.cleaner.swap = Some(Swap {
+            base,
+            others,
+            stage: Stage::Listed,
+        });
+        write_atomically(&list_path(&plan.dir, base), &list)?;
+        reached("CompactListed", &plan.dir, base);
+    }
+    let replaced: Vec<Segment> = {
+        let mut log = open(log)?;
+        files::remove(&copy.index_path())?;
+        files::sync_dir(&plan.dir)?;
+        reached("CompactIndexRemoved", &plan.dir, base);
+        files::rename(&copy_path(&plan.dir, base), &copy.path)?;
+        let at = log.segments.partition_point(|s| s.base_offset < base);
+        let replaced = log.segments.splice(at..at + originals.len(), [copy]).collect();
+        let swap = log.cleaner.swap.as_mut().context("no swap")?;
+        swap.stage = Stage::Renamed;
+        files::sync_dir(&plan.dir)?;
+        reached("CompactRenamed", &plan.dir, base);
+        replaced
+    };
+    // Closing the old files, which frees their blocks, is not done under the lock.
+    drop(replaced);
+    finish(log)
+}
+
+/// Steps 5 to 7, once the copy is in use. Each may be done again.
+fn finish(log: &Mutex<PartitionLog>) -> Result<()> {
+    let (dir, base, others) = {
+        let log = open(log)?;
+        let swap = log.cleaner.swap.as_ref().ok_or_else(|| anyhow!("no swap"))?;
+        (log.dir.clone(), swap.base, swap.others.clone())
+    };
+    {
+        let _open = open(log)?;
+        // The rename must be durable before anything it replaced goes.
+        files::sync_dir(&dir)?;
+        remove_originals(&dir, &others)?;
+        reached("CompactOriginalsRemoved", &dir, base);
+    }
+    {
+        let _open = open(log)?;
+        files::remove(&list_path(&dir, base))?;
+        files::sync_dir(&dir)?;
+        reached("CompactListRemoved", &dir, base);
+    }
+    let mut log = open(log)?;
+    write_index_of(&log, base)?;
+    log.cleaner.swap = None;
+    reached("CompactIndexWritten", &dir, base);
+    Ok(())
+}
+
+fn remove_originals(dir: &Path, bases: &[i64]) -> Result<()> {
+    for &base in bases {
+        let path = segment_path(dir, base);
+        files::remove(&path)?;
+        files::remove(&path.with_extension("index"))?;
+    }
+    files::sync_dir(dir)?;
+    Ok(())
+}
+
+/// Write the index of the sealed segment at `base`, if retention has left it.
+fn write_index_of(log: &PartitionLog, base: i64) -> Result<()> {
+    match log.segments.iter().find(|s| s.base_offset == base) {
+        Some(segment) => segment.write_index(),
+        None => Ok(()),
+    }
+}
+
+/// Undo a swap that has not got as far as the rename, as a start does. The list goes
+/// first: a copy without a list is removed, but a list without a copy means that the
+/// rename happened.
+fn undo(log: &mut PartitionLog) -> Result<()> {
+    let Some(swap) = &log.cleaner.swap else {
+        return Ok(());
+    };
+    let (base, listed) = (swap.base, swap.stage == Stage::Listed);
+    if listed {
+        files::remove(&list_path(&log.dir, base))?;
+        files::sync_dir(&log.dir)?;
+    }
+    files::remove(&copy_path(&log.dir, base))?;
+    files::sync_dir(&log.dir)?;
+    if listed {
+        write_index_of(log, base)?;
+    }
+    log.cleaner.swap = None;
+    reached("CompactUndone", &log.dir, base);
+    Ok(())
+}
+
+/// Undo or finish the swap that a crash left, before any segment is opened.
+pub(super) fn recover(dir: &Path) -> Result<()> {
+    let names = files::names(dir)?;
+    let base_of = |name: &str, extension: &str| name.strip_suffix(extension)?.parse::<i64>().ok();
+    // The crash may have left the rename of a copy, or the removal of a list, not yet
+    // on disk. Nothing is removed on the strength of it before it is.
+    if names
+        .iter()
+        .any(|n| base_of(n, ".replaces").is_some() || base_of(n, ".cleaned").is_some())
+    {
+        files::sync_dir(dir)?;
+    }
+    for base in names.iter().filter_map(|n| base_of(n, ".replaces")) {
+        let list = list_path(dir, base);
+        // Without the copy, the rename happened.
+        if !names.iter().any(|n| base_of(n, ".cleaned") == Some(base)) {
+            let data = files::read(&list)?.context("the list is gone")?;
+            let others: Vec<i64> =
+                serde_json::from_slice(&data).with_context(|| format!("corrupt {}", list.display()))?;
+            remove_originals(dir, &others)?;
+            reached("RecoverOriginalsRemoved", dir, base);
+        }
+        files::remove(&list)?;
+        files::sync_dir(dir)?;
+        reached("RecoverListRemoved", dir, base);
+    }
+    for base in names.iter().filter_map(|n| base_of(n, ".cleaned")) {
+        files::remove(&copy_path(dir, base))?;
+        files::sync_dir(dir)?;
+        reached("RecoverCopyRemoved", dir, base);
+    }
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests;

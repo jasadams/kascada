@@ -23,6 +23,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Properties;
 import java.util.Random;
+import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
@@ -285,7 +286,7 @@ public class ReadProcessWrite {
                         new ListConsumerGroupOffsetsOptions().requireStable(true).timeoutMs(500))
                     .partitionsToOffsetAndMetadata().get().values().stream()
                     .filter(o -> o != null).mapToLong(OffsetAndMetadata::offset).sum();
-            } catch (java.util.concurrent.ExecutionException e) {
+            } catch (ExecutionException e) {
                 return -1;
             }
         }
@@ -441,20 +442,30 @@ public class ReadProcessWrite {
             all.add(() -> killedAt(binary, "-", step));
         }
         var pool = Executors.newFixedThreadPool(3);
-        try {
-            List<Future<?>> running = new ArrayList<>();
-            for (Scenario scenario : all) {
-                running.add(pool.submit(() -> {
-                    scenario.run();
-                    return null;
-                }));
-            }
-            for (Future<?> one : running) {
+        List<Future<?>> running = new ArrayList<>();
+        for (Scenario scenario : all) {
+            running.add(pool.submit(() -> {
+                scenario.run();
+                return null;
+            }));
+        }
+        // Every one is waited for, also after a failure: a scenario that is interrupted
+        // cannot stop its processes and remove its folder.
+        ExecutionException failed = null;
+        for (Future<?> one : running) {
+            try {
                 one.get();
+            } catch (ExecutionException e) {
+                if (failed == null) {
+                    failed = e;
+                } else {
+                    failed.addSuppressed(e);
+                }
             }
-        } finally {
-            pool.shutdownNow();
-            pool.awaitTermination(30, TimeUnit.SECONDS);
+        }
+        pool.shutdown();
+        if (failed != null) {
+            throw failed;
         }
     }
 

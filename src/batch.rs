@@ -57,6 +57,11 @@ impl BatchHeader {
         self.attributes & TRANSACTIONAL_FLAG != 0
     }
 
+    /// When this batch's deletes may go, if compaction has stored a time for that.
+    pub fn delete_horizon(&self) -> Option<i64> {
+        (self.attributes & DELETE_HORIZON_FLAG != 0).then_some(self.base_timestamp)
+    }
+
     pub fn is_control(&self) -> bool {
         self.attributes & CONTROL_FLAG != 0
     }

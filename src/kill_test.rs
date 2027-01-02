@@ -77,6 +77,7 @@ fn child() {
         Ok("producer") => runtime.block_on(producer(&dir)),
         Ok("group-broker") => runtime.block_on(crate::group_kill_test::broker(&dir)),
         Ok("processor") => crate::group_kill_test::processor(&dir),
+        Ok("compact-broker") => runtime.block_on(crate::compact_kill_test::broker(&dir)),
         role => panic!("unknown role {role:?}"),
     }
 }
