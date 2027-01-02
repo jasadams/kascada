@@ -11,8 +11,9 @@
 
 use crate::log::write_atomically;
 use anyhow::{Context, Result};
-use serde::Serialize;
 use serde::de::DeserializeOwned;
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::fs::{File, OpenOptions};
 use std::io::Write;
 use std::path::{Path, PathBuf};
@@ -117,6 +118,72 @@ impl Journal {
     /// The I/O error that stopped the journal from accepting writes, if there was one.
     pub(crate) fn write_error(&self) -> Option<String> {
         self.failed.clone()
+    }
+}
+
+#[derive(Serialize, Deserialize)]
+struct Change<V> {
+    key: String,
+    /// `None` removes the key.
+    value: Option<V>,
+}
+
+/// A journal in which each line replaces or removes the value of one key. It keeps
+/// the last value written for each, and rewrites itself from those alone.
+pub(crate) struct MapJournal<V> {
+    pub(crate) journal: Journal,
+    live: BTreeMap<String, V>,
+}
+
+impl<V: Serialize + DeserializeOwned> MapJournal<V> {
+    pub(crate) fn open(path: PathBuf, name: &'static str) -> Result<Self> {
+        let mut live = BTreeMap::new();
+        let journal = Journal::open(path, name, |change: Change<V>| {
+            match change.value {
+                Some(value) => live.insert(change.key, value),
+                None => live.remove(&change.key),
+            };
+        })?;
+        let mut map = MapJournal { journal, live };
+        map.rewrite()?;
+        Ok(map)
+    }
+
+    /// The last value written for each key.
+    pub(crate) fn live(&self) -> &BTreeMap<String, V> {
+        &self.live
+    }
+
+    /// Write and sync a key's new value, or its removal. Nothing changes if that fails.
+    pub(crate) fn put(&mut self, key: &str, value: Option<V>) -> Result<()> {
+        let change = Change {
+            key: key.to_string(),
+            value,
+        };
+        self.journal.append(std::slice::from_ref(&change))?;
+        match change.value {
+            Some(value) => self.live.insert(change.key, value),
+            None => self.live.remove(&change.key),
+        };
+        if self.journal.has_grown(self.live.len())
+            // The change is already durable; a failed rewrite only stops later ones.
+            && let Err(e) = self.rewrite()
+        {
+            tracing::error!("{} rewrite failed: {e:#}", self.journal.name);
+        }
+        Ok(())
+    }
+
+    fn rewrite(&mut self) -> Result<()> {
+        let live: Vec<Change<&V>> = self
+            .live
+            .iter()
+            .map(|(key, value)| Change {
+                key: key.clone(),
+                value: Some(value),
+            })
+            .collect();
+        self.journal.rewrite(&live)
     }
 }
 

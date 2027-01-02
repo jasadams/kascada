@@ -354,6 +354,18 @@ impl PartitionLog {
         self.producers.last_stable_offset(self.next_offset)
     }
 
+    /// The producers that have a transaction open in this partition.
+    pub fn open_transactions(&self) -> impl Iterator<Item = i64> + '_ {
+        self.producers.open_producers()
+    }
+
+    /// Make the next write fail, as a broken disk would.
+    #[cfg(test)]
+    pub(crate) fn break_writes(&mut self) {
+        let segment = self.segments.last_mut().unwrap();
+        segment.file = Arc::new(File::open(&segment.path).unwrap());
+    }
+
     /// The aborted transactions that may have records in `from..to`.
     pub fn aborted_transactions(&self, from: i64, to: i64) -> Result<Vec<AbortedTransaction>, ReadError> {
         // Retention may have run since the records were read, and taken markers with it.
