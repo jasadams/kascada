@@ -219,7 +219,9 @@ impl Broker {
                 match p.due(crate::log::now_ms()) {
                     Ok(Some(share)) => due.push((share, topic.clone(), i)),
                     Ok(None) => {}
-                    Err(e) => failures.failed(&topic, i, &e),
+                    Err(e) => {
+                        failures.failed(&topic, i, &e);
+                    }
                 }
             }
         }
@@ -235,7 +237,9 @@ impl Broker {
             }
             // The log changed after it was found due, or the broker is stopping.
             Ok(_) => {}
-            Err(e) => failures.failed(topic, partition, &e),
+            Err(e) => {
+                failures.failed(topic, partition, &e);
+            }
         }
     }
 
@@ -328,12 +332,15 @@ async fn group_ticker(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
 struct Failures(HashMap<(Uuid, usize), String>);
 
 impl Failures {
-    fn failed(&mut self, topic: &Topic, partition: usize, error: &anyhow::Error) {
+    /// Returns whether it was logged.
+    fn failed(&mut self, topic: &Topic, partition: usize, error: &anyhow::Error) -> bool {
         let message = format!("{error:#}");
-        if self.0.get(&(topic.id, partition)) != Some(&message) {
+        let news = self.0.get(&(topic.id, partition)) != Some(&message);
+        if news {
             tracing::error!(topic = %topic.name, partition, "compaction failed: {message}");
             self.0.insert((topic.id, partition), message);
         }
+        news
     }
 
     fn over(&mut self, topic: &Topic, partition: usize) {
@@ -481,3 +488,6 @@ pub fn peek_api(frame: &[u8]) -> Option<(i16, i16, i32)> {
     let mut b = frame;
     Some((b.get_i16(), b.get_i16(), b.get_i32()))
 }
+
+#[cfg(test)]
+mod tests;

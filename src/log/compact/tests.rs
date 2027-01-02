@@ -2160,3 +2160,113 @@ fn retention_leaves_the_files_of_an_unfinished_swap() {
         }
     }
 }
+
+// When a pass is due.
+
+/// Change how `model`'s log decides what is due.
+fn set(model: &Model, change: impl Fn(&mut LogConfig)) {
+    let mut log = model.lock();
+    let mut config = log.config().clone();
+    change(&mut config);
+    log.set_config(config);
+}
+
+fn due_at(model: &Model, now: i64) -> Option<f64> {
+    super::due(&model.log, now).unwrap()
+}
+
+/// Two sealed segments of one record each, made at 100 and 101, and one record in the
+/// segment being written.
+fn two_sealed() -> Model {
+    let mut model = Model::new();
+    for value in ["1", "2"] {
+        model.append(&[("a", Some(value))]);
+        model.roll();
+    }
+    model.append(&[("b", Some("1"))]);
+    model
+}
+
+#[test]
+fn a_partition_is_due_when_more_than_the_ratio_of_it_waits() {
+    let mut model = two_sealed();
+    let ratio = |model: &Model, ratio| set(model, |c| c.min_cleanable_dirty_ratio = ratio);
+    // All of it waits.
+    assert_eq!(due_at(&model, FIRST), Some(1.0));
+    for never in [1.0, f64::NAN] {
+        ratio(&model, never);
+        assert_eq!(due_at(&model, FIRST), None, "{never}");
+    }
+    ratio(&model, 0.0);
+    model.compact(FIRST).unwrap();
+    assert_eq!(due_at(&model, FIRST), None, "nothing waits");
+    // More of it: the share that waits is what has not been compacted.
+    model.append(&[("c", Some("1"))]);
+    model.roll();
+    model.append(&[("d", Some("1"))]);
+    let share = due_at(&model, FIRST).unwrap();
+    assert!(share > 0.0 && share < 1.0, "{share}");
+    ratio(&model, share);
+    assert_eq!(due_at(&model, FIRST), None, "it has to be above the ratio");
+    ratio(&model, share - 0.01);
+    assert_eq!(due_at(&model, FIRST), Some(share));
+}
+
+#[test]
+fn only_what_may_be_compacted_makes_a_partition_due() {
+    // The segment being written.
+    let mut model = Model::new();
+    set(&model, |c| c.min_cleanable_dirty_ratio = 0.0);
+    model.append(&[("a", Some("1"))]);
+    model.append(&[("a", Some("2"))]);
+    assert_eq!(due_at(&model, LATER), None);
+    // Records younger than the minimum lag: the newest of the first segment is from 100.
+    let model = two_sealed();
+    set(&model, |c| c.min_compaction_lag_ms = 50);
+    assert_eq!(due_at(&model, 149), None);
+    assert!(due_at(&model, 150).is_some());
+    // From an open transaction on.
+    let mut model = Model::new();
+    model.send(7, &[("a", Some("1"))]);
+    model.roll();
+    model.append(&[("a", Some("2"))]);
+    model.roll();
+    model.append(&[("a", Some("3"))]);
+    assert_eq!(due_at(&model, LATER), None);
+    model.commit(7);
+    assert!(due_at(&model, LATER).is_some());
+}
+
+#[test]
+fn a_partition_with_an_old_enough_record_is_due_whatever_the_share() {
+    let mut model = two_sealed();
+    set(&model, |c| {
+        c.min_cleanable_dirty_ratio = 1.0;
+        c.max_compaction_lag_ms = 500;
+    });
+    // The oldest record is from 100.
+    assert_eq!(due_at(&model, 600), None);
+    assert!(due_at(&model, 601).is_some());
+    // A segment loaded with its index has its first batch read for the time.
+    model.reopen();
+    set(&model, |c| {
+        c.min_cleanable_dirty_ratio = 1.0;
+        c.max_compaction_lag_ms = 500;
+    });
+    assert_eq!(due_at(&model, 600), None);
+    assert!(due_at(&model, 601).is_some());
+    model.compact(601).unwrap();
+    assert_eq!(due_at(&model, LATER), None, "what is compacted is not waiting");
+}
+
+#[test]
+fn a_log_that_takes_no_writes_or_is_gone_is_not_due() {
+    let model = two_sealed();
+    assert!(due_at(&model, FIRST).is_some());
+    model.lock().close();
+    assert_eq!(due_at(&model, FIRST), None);
+    let model = two_sealed();
+    model.lock().break_writes();
+    assert!(model.lock().write_marker(1, 0, true).is_err());
+    assert_eq!(due_at(&model, FIRST), None);
+}

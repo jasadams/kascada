@@ -11,7 +11,7 @@
 //! records anywhere, or all of them.
 
 mod compact;
-mod files;
+pub(crate) mod files;
 
 pub use compact::{Pass, compact, due};
 
@@ -1073,6 +1073,90 @@ mod tests {
         assert!(log.write_error().unwrap().contains("No space left on device"));
         log.close();
         assert_eq!(log.write_error(), None, "a deleted topic is not a failed write");
+    }
+
+    /// The number of segments after writing a record at each of `times` to a compacted
+    /// log with a maximum lag of 100.
+    fn segments_after(config: LogConfig, times: &[i64]) -> Vec<usize> {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), config).unwrap();
+        times
+            .iter()
+            .map(|&time| {
+                append(&mut log, batch(1, time, -1, -1, -1)).unwrap();
+                log.segments.len()
+            })
+            .collect()
+    }
+
+    fn lagging() -> LogConfig {
+        LogConfig {
+            compact: true,
+            max_compaction_lag_ms: 100,
+            ..LogConfig::default()
+        }
+    }
+
+    #[test]
+    fn the_maximum_lag_seals_by_the_times_of_the_records() {
+        // The age is from the segment's first record, and has to be above the lag. Old
+        // records do not seal a segment at every write, and an older one never does.
+        assert_eq!(
+            segments_after(lagging(), &[1_000, 1_050, 1_100, 1_101, 1_102]),
+            [1, 1, 1, 2, 2]
+        );
+        assert_eq!(segments_after(lagging(), &[1_000, 10, 20, 1_090]), [1, 1, 1, 1]);
+        // A record without a time is no older than any other.
+        assert_eq!(segments_after(lagging(), &[1_000, -1]), [1, 1]);
+        // Only a compacted log.
+        let plain = LogConfig {
+            compact: false,
+            ..lagging()
+        };
+        assert_eq!(segments_after(plain, &[1_000, 5_000]), [1, 1]);
+    }
+
+    /// As Kafka does, a segment whose first record has no time counts from when it was
+    /// opened.
+    #[test]
+    fn a_segment_that_starts_with_a_record_without_a_time_is_sealed_by_the_clock() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), lagging()).unwrap();
+        append(&mut log, batch(1, -1, -1, -1, -1)).unwrap();
+        append(&mut log, batch(1, now_ms(), -1, -1, -1)).unwrap();
+        assert_eq!(log.segments.len(), 1);
+        std::thread::sleep(std::time::Duration::from_millis(150));
+        append(&mut log, batch(1, now_ms(), -1, -1, -1)).unwrap();
+        assert_eq!(log.segments.len(), 2);
+    }
+
+    #[test]
+    fn a_restart_does_not_begin_the_wait_again() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), lagging()).unwrap();
+        append(&mut log, batch(1, 1_000, -1, -1, -1)).unwrap();
+        drop(log);
+        let mut log = PartitionLog::open(dir.path(), lagging()).unwrap();
+        log.write_marker(1, 0, true).unwrap();
+        assert_eq!(log.segments.len(), 2, "a marker is a write too");
+    }
+
+    #[test]
+    fn retention_is_for_the_delete_policy() {
+        for (compact, delete, removed) in [(false, true, 1), (true, true, 1), (true, false, 0), (false, false, 0)] {
+            let dir = tempfile::tempdir().unwrap();
+            let config = LogConfig {
+                compact,
+                delete,
+                retention_ms: 0,
+                retention_bytes: 0,
+                ..LogConfig::default()
+            };
+            let mut log = PartitionLog::open(dir.path(), config).unwrap();
+            append(&mut log, batch(1, 10, -1, -1, -1)).unwrap();
+            log.roll().unwrap();
+            assert_eq!(log.enforce_retention(now_ms()).unwrap(), removed, "{compact} {delete}");
+        }
     }
 
     #[test]
