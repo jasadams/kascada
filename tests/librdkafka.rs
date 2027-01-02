@@ -1,5 +1,7 @@
 //! End-to-end tests with librdkafka, the client Arcstream's Rust services and FlareDB use.
 
+mod support;
+
 use bytes::{Bytes, BytesMut};
 use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
 use kascada::groups::GroupConfig;
@@ -15,6 +17,7 @@ use rdkafka::{Offset, TopicPartitionList};
 use std::collections::{BTreeMap, HashSet};
 use std::path::Path;
 use std::time::Duration;
+use support::serve::serve;
 
 async fn start(dir: &Path) -> (RunningBroker, String) {
     let mut config = BrokerConfig::new(
@@ -567,7 +570,8 @@ async fn a_committed_reader_skips_aborted_and_open_transactions() {
     broker.shutdown().await;
 }
 
-/// Every record of partitions 0 and 1 as a reader at this isolation level sees them.
+/// Every record of partitions 0 and 1 as a reader at this isolation level sees them,
+/// those of partition 0 first and each partition's in the order read.
 fn read_to_end(addr: &str, topic: &str, isolation: &str) -> Vec<String> {
     let c: BaseConsumer = consumer(
         addr,
@@ -585,7 +589,7 @@ fn read_to_end(addr: &str, topic: &str, isolation: &str) -> Vec<String> {
     while ended.len() < 2 {
         assert!(std::time::Instant::now() < deadline, "no end of partition: {got:?}");
         match c.poll(Duration::from_millis(200)) {
-            Some(Ok(m)) => got.push(String::from_utf8(m.payload().unwrap().to_vec()).unwrap()),
+            Some(Ok(m)) => got.push((m.partition(), String::from_utf8(m.payload().unwrap().to_vec()).unwrap())),
             Some(Err(KafkaError::PartitionEOF(p))) => {
                 ended.insert(p);
             }
@@ -593,8 +597,8 @@ fn read_to_end(addr: &str, topic: &str, isolation: &str) -> Vec<String> {
             None => {}
         }
     }
-    got.sort();
-    got
+    got.sort_by_key(|(partition, _)| *partition);
+    got.into_iter().map(|(_, value)| value).collect()
 }
 
 #[tokio::test(flavor = "multi_thread")]
@@ -623,17 +627,17 @@ async fn a_transactional_producer_commits_and_aborts() {
     p.begin_transaction().unwrap();
     write("open").await;
 
-    let committed = ["first-0", "first-1", "second-0", "second-1"];
+    let committed = ["first-0", "second-0", "first-1", "second-1"];
     assert_eq!(read_to_end(&addr, "t", "read_committed"), committed);
     let all = [
-        "dropped-0",
-        "dropped-1",
         "first-0",
-        "first-1",
-        "open-0",
-        "open-1",
+        "dropped-0",
         "second-0",
+        "open-0",
+        "first-1",
+        "dropped-1",
         "second-1",
+        "open-1",
     ];
     assert_eq!(read_to_end(&addr, "t", "read_uncommitted"), all);
 
@@ -654,4 +658,36 @@ async fn a_transactional_producer_commits_and_aborts() {
     };
     assert!(e.to_string().contains("AddOffsetsToTxn"), "{e}");
     broker.shutdown().await;
+}
+
+#[tokio::test(flavor = "multi_thread")]
+async fn a_transaction_carries_on_after_the_broker_is_killed() {
+    let mut broker = serve(&[], &[]).await;
+    let addr = broker.address.clone();
+    let timeout = Duration::from_secs(30);
+    for (topic, commit) in [("committed", true), ("aborted", false)] {
+        create_topic(&addr, topic, 2, &[]).await;
+        let p = producer(&addr, &[("transactional.id", topic)]);
+        p.init_transactions(timeout).unwrap();
+        p.begin_transaction().unwrap();
+        let write = async |prefix: &str| {
+            for partition in 0..2 {
+                let value = format!("{prefix}-{partition}");
+                send(&p, topic, Some(partition), "k", &value, 1_700_000_000_000).await;
+            }
+        };
+        write("before").await;
+        broker.kill_and_restart().await;
+        // The same producer, which knows nothing of a new start.
+        write("after").await;
+        if commit {
+            p.commit_transaction(timeout).unwrap();
+        } else {
+            p.abort_transaction(timeout).unwrap();
+        }
+        let all = ["before-0", "after-0", "before-1", "after-1"];
+        assert_eq!(read_to_end(&addr, topic, "read_uncommitted"), all, "{topic}");
+        let seen: &[&str] = if commit { &all } else { &[] };
+        assert_eq!(read_to_end(&addr, topic, "read_committed"), seen, "{topic}");
+    }
 }

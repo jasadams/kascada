@@ -18,6 +18,7 @@ use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEnc
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use std::path::Path;
 use std::time::Duration;
+use support::serve::serve;
 use support::wire::{Client, NO_PID, Pid, error_name, record_batch};
 
 async fn start() -> (RunningBroker, tempfile::TempDir) {
@@ -1000,52 +1001,6 @@ async fn a_client_cannot_write_a_marker() {
     assert_eq!(error_name(code), "InvalidRecord");
     assert_eq!(client.list_offset(6, "t", 0, -1, 0).await, (0, 0));
     broker.shutdown().await;
-}
-
-/// `kascada serve` as a process, killed when dropped.
-struct Served {
-    child: std::process::Child,
-    address: String,
-    _dir: tempfile::TempDir,
-}
-
-impl Drop for Served {
-    fn drop(&mut self) {
-        let _ = self.child.kill();
-        let _ = self.child.wait();
-    }
-}
-
-async fn serve(args: &[&str], env: &[(&str, &str)]) -> Served {
-    let dir = tempfile::tempdir().unwrap();
-    // A port that was free a moment ago.
-    let port = std::net::TcpListener::bind("127.0.0.1:0")
-        .unwrap()
-        .local_addr()
-        .unwrap()
-        .port();
-    let address = format!("127.0.0.1:{port}");
-    let child = std::process::Command::new(env!("CARGO_BIN_EXE_kascada"))
-        .args(["serve", "--listener", &format!("{address}={address}")])
-        .arg("--data-dir")
-        .arg(dir.path())
-        .args(args)
-        .envs(env.iter().copied())
-        .stdout(std::process::Stdio::null())
-        .spawn()
-        .unwrap();
-    let served = Served {
-        child,
-        address,
-        _dir: dir,
-    };
-    for _ in 0..600 {
-        if Client::try_connect(&served.address).await.is_ok() {
-            return served;
-        }
-        tokio::time::sleep(Duration::from_millis(50)).await;
-    }
-    panic!("kascada did not start with {args:?}");
 }
 
 #[tokio::test]
