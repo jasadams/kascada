@@ -6,4 +6,5 @@ pub mod crash_logs;
 #[allow(dead_code)] // Only the librdkafka tests use it.
 pub mod relay;
 pub mod serve;
+pub mod under_test;
 pub mod wire;

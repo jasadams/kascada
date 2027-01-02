@@ -77,6 +77,61 @@ pub fn error_name(code: i16) -> String {
     }
 }
 
+/// A key, a value and a time. No value is a delete.
+pub type Keyed<'a> = (Option<&'a str>, Option<&'a str>, i64);
+
+/// A batch of several records with keys, as a producer builds it.
+pub fn keyed_batch(pid: Pid, sequence: i32, transactional: bool, codec: Compression, records: &[Keyed]) -> Bytes {
+    let records: Vec<Record> = records
+        .iter()
+        .enumerate()
+        .map(|(i, &(key, value, timestamp))| Record {
+            transactional,
+            control: false,
+            partition_leader_epoch: 0,
+            producer_id: pid.id,
+            producer_epoch: pid.epoch,
+            timestamp_type: TimestampType::Creation,
+            offset: i as i64,
+            // The encoder keeps records in one batch while offset minus sequence stays.
+            sequence: sequence + i as i32,
+            timestamp,
+            key: key.map(|k| Bytes::from(k.to_string())),
+            value: value.map(|v| Bytes::from(v.to_string())),
+            headers: Default::default(),
+            delete_horizon: false,
+        })
+        .collect();
+    let mut out = BytesMut::new();
+    let options = RecordEncodeOptions {
+        version: 2,
+        compression: codec,
+    };
+    let compress = |input: &mut BytesMut, out: &mut BytesMut, codec: Compression| -> anyhow::Result<()> {
+        match codec {
+            Compression::Lz4 => {
+                let frame = lz4_flex::frame::FrameInfo::new().block_mode(lz4_flex::frame::BlockMode::Independent);
+                let mut encoder = lz4_flex::frame::FrameEncoder::with_frame_info(frame, Vec::new());
+                std::io::Write::write_all(&mut encoder, input)?;
+                out.extend_from_slice(&encoder.finish()?);
+            }
+            _ => out.extend_from_slice(&ruzstd::encoding::compress_to_vec(
+                &input[..],
+                ruzstd::encoding::CompressionLevel::Fastest,
+            )),
+        }
+        Ok(())
+    };
+    match codec {
+        Compression::Lz4 | Compression::Zstd => {
+            RecordBatchEncoder::encode_with_custom_compression(&mut out, records.iter(), &options, Some(compress))
+        }
+        _ => RecordBatchEncoder::encode(&mut out, records.iter(), &options),
+    }
+    .unwrap();
+    out.freeze()
+}
+
 /// A batch of one record, as a producer builds it. `value` is its value.
 pub fn record_batch(pid: Pid, sequence: i32, transactional: bool, value: &str) -> Bytes {
     let now = std::time::SystemTime::now()
@@ -180,6 +235,69 @@ impl Client {
         }
     }
 
+    /// Create a topic of one partition with these settings, or with `validate_only`
+    /// ask whether it could be, and return the answer.
+    pub async fn create_with(
+        &mut self,
+        version: i16,
+        topic: &str,
+        configs: &[(&str, Option<&str>)],
+        validate_only: bool,
+    ) -> create_topics_response::CreatableTopicResult {
+        let mut t = CreatableTopic::default();
+        t.name = topic_name(topic);
+        t.num_partitions = 1;
+        t.replication_factor = 1;
+        for (name, value) in configs {
+            let mut config = create_topics_request::CreatableTopicConfig::default();
+            config.name = string(name);
+            config.value = value.map(string);
+            t.configs.push(config);
+        }
+        let mut req = CreateTopicsRequest::default();
+        req.topics.push(t);
+        req.timeout_ms = 5000;
+        req.validate_only = validate_only;
+        let created = self.send(version, req).await.topics.remove(0);
+        if created.error_code == 0 && !validate_only {
+            let deadline = std::time::Instant::now() + PATIENCE;
+            while self.list_offset(2, topic, 0, -1, 0).await.0 != 0 {
+                assert!(std::time::Instant::now() < deadline, "{topic} never came");
+                tokio::time::sleep(Duration::from_millis(20)).await;
+            }
+        }
+        created
+    }
+
+    /// Produce to several partitions at once. `None` when the broker closed the
+    /// connection instead of answering. With `acks` 0 there is no answer to read.
+    pub async fn produce_to(
+        &mut self,
+        version: i16,
+        acks: i16,
+        transactional_id: Option<&str>,
+        records: &[(&str, i32, Bytes)],
+    ) -> Option<ProduceResponse> {
+        let mut req = ProduceRequest::default();
+        req.transactional_id = transactional_id.map(|id| TransactionalId(string(id)));
+        req.acks = acks;
+        req.timeout_ms = 30_000;
+        for (topic, partition, records) in records {
+            let mut p = PartitionProduceData::default();
+            p.index = *partition;
+            p.records = Some(records.clone());
+            let mut t = TopicProduceData::default();
+            t.name = topic_name(topic);
+            t.partition_data.push(p);
+            req.topic_data.push(t);
+        }
+        if acks == 0 {
+            self.write(version, req).await.unwrap();
+            return None;
+        }
+        self.try_send(version, req).await
+    }
+
     pub async fn delete_topic(&mut self, topic: &str) {
         let mut req = DeleteTopicsRequest::default();
         req.topic_names.push(topic_name(topic));
@@ -259,6 +377,20 @@ impl Client {
     }
 
     /// The error code of each partition, in the order asked.
+    /// An idempotent producer's ID, asked for again while a new broker's coordinator
+    /// is still loading.
+    pub async fn init_idempotent_when_ready(&mut self) -> Pid {
+        retry(async || {
+            let resp = self.send(4, InitProducerIdRequest::default()).await;
+            let pid = Pid {
+                id: resp.producer_id.0,
+                epoch: resp.producer_epoch,
+            };
+            (resp.error_code, pid)
+        })
+        .await
+    }
+
     pub async fn add_once(
         &mut self,
         version: i16,

@@ -134,6 +134,11 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
             let acks = r.acks;
             let response = produce::produce(conn, r).await?;
             if acks == 0 {
+                // The producer is told of a failure only by the connection closing.
+                let mut partitions = response.responses.iter().flat_map(|t| &t.partition_responses);
+                if partitions.any(|p| p.error_code != 0) {
+                    bail!("a produce with acks=0 failed");
+                }
                 return Ok(None);
             }
             ResponseKind::Produce(response)

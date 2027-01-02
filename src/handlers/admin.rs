@@ -122,11 +122,16 @@ pub async fn create_topics(conn: &Connection, req: CreateTopicsRequest) -> Resul
         } else {
             t.num_partitions
         };
-        let configs: BTreeMap<String, String> = t
-            .configs
-            .iter()
-            .filter_map(|c| Some((c.name.to_string(), c.value.as_ref()?.to_string())))
-            .collect();
+        let mut configs = BTreeMap::new();
+        let mut without_value = None;
+        for c in &t.configs {
+            match &c.value {
+                Some(value) => {
+                    configs.insert(c.name.to_string(), value.to_string());
+                }
+                None => without_value = without_value.or(Some(&c.name)),
+            }
+        }
         let result: Result<Option<Arc<Topic>>, (ResponseError, String)> = if !matches!(t.replication_factor, -1 | 1) {
             Err((
                 ResponseError::InvalidReplicationFactor,
@@ -136,6 +141,11 @@ pub async fn create_topics(conn: &Connection, req: CreateTopicsRequest) -> Resul
             Err((
                 ResponseError::InvalidRequest,
                 "manual replica assignment is not supported".into(),
+            ))
+        } else if let Some(name) = without_value {
+            Err((
+                ResponseError::InvalidConfig,
+                format!("Null value not supported for topic configs: {}", name.as_str()),
             ))
         } else if req.validate_only {
             broker

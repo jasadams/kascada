@@ -2,22 +2,26 @@
 
 use crate::groups::{GroupConfig, GroupCoordinator};
 use crate::handlers;
-use crate::log::{LogConfig, write_atomically};
+use crate::log::{LogConfig, Pass, write_atomically};
 use crate::offsets::OffsetStore;
 use crate::producer::ProducerIdAllocator;
-use crate::topics::TopicRegistry;
+use crate::topics::{Topic, TopicRegistry};
 use crate::transactions::Transactions;
 use anyhow::{Context, Result, bail};
 use bytes::{Buf, Bytes};
 use serde::{Deserialize, Serialize};
+use std::collections::HashMap;
 use std::net::SocketAddr;
 use std::path::PathBuf;
 use std::sync::Arc;
+use std::sync::atomic::{AtomicBool, Ordering};
 use std::time::Duration;
 use tokio::io::{AsyncReadExt, AsyncWriteExt, BufWriter};
 use tokio::net::{TcpListener, TcpStream};
 use tokio::sync::watch;
 use tokio::task::JoinSet;
+use tokio::time::MissedTickBehavior;
+use uuid::Uuid;
 
 /// A network listener and the address clients are told to use for it.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -68,6 +72,9 @@ pub struct BrokerConfig {
     pub groups: GroupConfig,
     pub max_request_bytes: usize,
     pub retention_check_interval: Duration,
+    /// How often compacted partitions are looked at. The first look is one interval
+    /// after the start.
+    pub compaction_check_interval: Duration,
     /// The longest transaction timeout a producer may ask for.
     pub transaction_max_timeout_ms: i32,
     /// A transactional ID unused for this long, with nothing open, is forgotten.
@@ -86,6 +93,7 @@ impl BrokerConfig {
             groups: GroupConfig::default(),
             max_request_bytes: 100 * 1024 * 1024,
             retention_check_interval: Duration::from_secs(300),
+            compaction_check_interval: Duration::from_secs(15),
             transaction_max_timeout_ms: 15 * 60 * 1000,
             transactional_id_expiration_ms: 7 * 24 * 3600 * 1000,
         }
@@ -107,6 +115,8 @@ pub struct Broker {
     pub groups: GroupCoordinator,
     pub producer_ids: ProducerIdAllocator,
     pub transactions: Transactions,
+    /// Set at shutdown, which ends a compaction pass between two batches.
+    stopping: AtomicBool,
 }
 
 impl Broker {
@@ -155,6 +165,7 @@ impl Broker {
             producer_ids: ProducerIdAllocator::open(dir)?,
             cluster_id,
             config,
+            stopping: AtomicBool::new(false),
         })
     }
 
@@ -198,6 +209,36 @@ impl Broker {
         }
     }
 
+    /// The compacted partitions that a pass is due for, the one with the largest share
+    /// that waits first.
+    fn due_for_compaction(&self, failures: &mut Failures) -> Vec<(Arc<Topic>, usize)> {
+        let mut due = Vec::new();
+        // The registry is not locked while the partitions are looked at.
+        for topic in self.topics.all() {
+            for (i, p) in topic.partitions.iter().enumerate().filter(|(_, p)| p.compacted) {
+                match p.due(crate::log::now_ms()) {
+                    Ok(Some(share)) => due.push((share, topic.clone(), i)),
+                    Ok(None) => {}
+                    Err(e) => failures.failed(&topic, i, &e),
+                }
+            }
+        }
+        due.sort_by(|a, b| b.0.total_cmp(&a.0));
+        due.into_iter().map(|(_, topic, i)| (topic, i)).collect()
+    }
+
+    fn compact(&self, topic: &Topic, partition: usize, failures: &mut Failures) {
+        match topic.partitions[partition].compact(crate::log::now_ms(), &self.stopping) {
+            Ok(Pass::Done { upto }) => {
+                failures.over(topic, partition);
+                tracing::info!(topic = %topic.name, partition, upto, "compacted");
+            }
+            // The log changed after it was found due, or the broker is stopping.
+            Ok(_) => {}
+            Err(e) => failures.failed(topic, partition, &e),
+        }
+    }
+
     fn flush_all(&self) {
         for topic in self.topics.all() {
             for p in &topic.partitions {
@@ -225,6 +266,7 @@ impl RunningBroker {
 
     /// Stop accepting connections, close existing ones and flush data.
     pub async fn shutdown(mut self) {
+        self.broker.stopping.store(true, Ordering::SeqCst);
         let _ = self.shutdown.send(true);
         while self.tasks.join_next().await.is_some() {}
         let broker = self.broker.clone();
@@ -260,7 +302,7 @@ pub async fn start(config: BrokerConfig) -> Result<RunningBroker> {
         tasks.spawn(accept_loop(socket, listener, broker.clone(), shutdown.subscribe()));
     }
     tasks.spawn(group_ticker(broker.clone(), shutdown.subscribe()));
-    tasks.spawn(retention_loop(broker.clone(), shutdown.subscribe()));
+    tasks.spawn(cleaner_loop(broker.clone(), shutdown.subscribe()));
     tasks.spawn(transaction_loop(broker.clone(), shutdown.subscribe()));
     Ok(RunningBroker {
         broker,
@@ -280,17 +322,73 @@ async fn group_ticker(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
     }
 }
 
-async fn retention_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
-    let mut interval = tokio::time::interval(broker.config.retention_check_interval);
+/// What compaction failed at, by topic ID and partition, so that a failure that stays is
+/// logged once and not at every round.
+#[derive(Default)]
+struct Failures(HashMap<(Uuid, usize), String>);
+
+impl Failures {
+    fn failed(&mut self, topic: &Topic, partition: usize, error: &anyhow::Error) {
+        let message = format!("{error:#}");
+        if self.0.get(&(topic.id, partition)) != Some(&message) {
+            tracing::error!(topic = %topic.name, partition, "compaction failed: {message}");
+            self.0.insert((topic.id, partition), message);
+        }
+    }
+
+    fn over(&mut self, topic: &Topic, partition: usize) {
+        if self.0.remove(&(topic.id, partition)).is_some() {
+            tracing::info!(topic = %topic.name, partition, "compaction works again");
+        }
+    }
+}
+
+/// The one task that removes old data: retention, and the compaction of the partitions
+/// that are due. The two never run at the same time, and a long round of compaction does
+/// not hold retention up: it runs between two partitions.
+async fn cleaner_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) {
+    let mut retention = tokio::time::interval(broker.config.retention_check_interval);
+    let period = broker.config.compaction_check_interval;
+    let mut compaction = tokio::time::interval_at(tokio::time::Instant::now() + period, period);
+    compaction.set_missed_tick_behavior(MissedTickBehavior::Delay);
+    let mut failures = Failures::default();
     loop {
         tokio::select! {
-            _ = interval.tick() => {
+            _ = retention.tick() => enforce_retention(&broker).await,
+            _ = compaction.tick() => {
                 let b = broker.clone();
-                let _ = tokio::task::spawn_blocking(move || b.enforce_retention()).await;
+                let mut f = failures;
+                let Ok((due, mut f)) = tokio::task::spawn_blocking(move || (b.due_for_compaction(&mut f), f)).await
+                else {
+                    return;
+                };
+                for (topic, partition) in due {
+                    if *stop.borrow() {
+                        return;
+                    }
+                    tokio::select! {
+                        biased;
+                        _ = retention.tick() => enforce_retention(&broker).await,
+                        () = std::future::ready(()) => {}
+                    }
+                    let b = broker.clone();
+                    let pass = tokio::task::spawn_blocking(move || {
+                        b.compact(&topic, partition, &mut f);
+                        f
+                    });
+                    let Ok(after) = pass.await else { return };
+                    f = after;
+                }
+                failures = f;
             }
             _ = stop.changed() => return,
         }
     }
+}
+
+async fn enforce_retention(broker: &Arc<Broker>) {
+    let b = broker.clone();
+    let _ = tokio::task::spawn_blocking(move || b.enforce_retention()).await;
 }
 
 /// Abort transactions past their timeout and forget unused transactional IDs.

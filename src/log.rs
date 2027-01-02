@@ -13,7 +13,7 @@
 mod compact;
 mod files;
 
-pub use compact::{Pass, compact};
+pub use compact::{Pass, compact, due};
 
 use crate::batch::{self, BatchHeader};
 use crate::handlers::REQUEST_LOG;
@@ -36,8 +36,18 @@ pub struct LogConfig {
     pub retention_ms: i64,
     /// Delete the oldest sealed segments while the log is larger than this. -1 is unlimited.
     pub retention_bytes: i64,
+    /// Whether the latest record of every key is kept: `cleanup.policy` has `compact`.
+    pub compact: bool,
+    /// Whether old segments are deleted: `cleanup.policy` has `delete`.
+    pub delete: bool,
     /// How long a delete stays readable after compaction first reaches it.
     pub delete_retention_ms: i64,
+    /// A partition is compacted when more than this share of it is not yet compacted.
+    pub min_cleanable_dirty_ratio: f64,
+    /// Records younger than this are not compacted.
+    pub min_compaction_lag_ms: i64,
+    /// A record older than this makes its partition due, and seals the segment it is in.
+    pub max_compaction_lag_ms: i64,
     pub max_message_bytes: usize,
     /// fsync every append before acknowledging it.
     pub fsync: bool,
@@ -51,7 +61,12 @@ impl Default for LogConfig {
             segment_ms: 7 * 24 * 3600 * 1000,
             retention_ms: 7 * 24 * 3600 * 1000,
             retention_bytes: -1,
+            compact: false,
+            delete: true,
             delete_retention_ms: 24 * 3600 * 1000,
+            min_cleanable_dirty_ratio: 0.5,
+            min_compaction_lag_ms: 0,
+            max_compaction_lag_ms: i64::MAX,
             max_message_bytes: 1_048_588,
             fsync: true,
             producer_expiration_ms: 24 * 3600 * 1000,
@@ -83,6 +98,9 @@ struct Segment {
     bytes_since_index: u64,
     max_timestamp: i64,
     created_ms: i64,
+    /// The newest time in the first batch. `None` when there is no batch, and for a
+    /// sealed segment that was loaded with its index.
+    first_timestamp: Option<i64>,
 }
 
 impl Segment {
@@ -99,6 +117,9 @@ impl Segment {
             self.bytes_since_index = 0;
         }
         self.bytes_since_index += header.size as u64;
+        if position == 0 {
+            self.first_timestamp = Some(header.max_timestamp);
+        }
         self.max_timestamp = self.max_timestamp.max(header.max_timestamp);
         self.end_offset = header.last_offset() + 1;
     }
@@ -234,6 +255,7 @@ impl PartitionLog {
                 bytes_since_index: 0,
                 max_timestamp: -1,
                 created_ms: now_ms(),
+                first_timestamp: None,
             };
             match bases.get(i + 1) {
                 Some(&next) if seg.load_index() => {
@@ -319,7 +341,8 @@ impl PartitionLog {
         }
 
         let total: usize = batches.iter().map(|(h, _)| h.size).sum();
-        self.maybe_roll(total as u64)?;
+        let newest = batches.iter().map(|(h, _)| h.max_timestamp).max().unwrap_or(-1);
+        self.maybe_roll(total as u64, newest)?;
 
         let mut out = Vec::with_capacity(total);
         let mut assigned = Vec::with_capacity(batches.len());
@@ -369,7 +392,7 @@ impl PartitionLog {
         self.check_writable()?;
         let now = now_ms();
         let mut out = batch::marker(producer_id, epoch, commit, now);
-        self.maybe_roll(out.len() as u64)?;
+        self.maybe_roll(out.len() as u64, now)?;
         let offset = self.next_offset;
         batch::assign(&mut out, offset, 0);
         let header = batch::parse_header(&out).map_err(AppendError::Io)?;
@@ -441,11 +464,25 @@ impl PartitionLog {
         Ok(())
     }
 
-    fn maybe_roll(&mut self, incoming: u64) -> Result<(), AppendError> {
+    /// Seal the segment being written if `incoming` bytes, the newest of them of
+    /// `newest`, are not to go into it.
+    fn maybe_roll(&mut self, incoming: u64, newest: i64) -> Result<(), AppendError> {
         let active = self.segments.last().unwrap();
         let too_big = active.size > 0 && active.size + incoming > self.config.segment_bytes;
         let too_old = active.size > 0 && now_ms() - active.created_ms > self.config.segment_ms;
-        if (too_big || too_old)
+        // By the times of the records, as Kafka does it, so that a restart does not begin
+        // the wait again and old records do not seal a segment at every write. A first
+        // batch without a time counts from when the segment was opened.
+        let lagged = self.config.compact
+            && active.first_timestamp.is_some_and(|first| {
+                let age = if first >= 0 {
+                    newest.saturating_sub(first)
+                } else {
+                    now_ms() - active.created_ms
+                };
+                age > self.config.max_compaction_lag_ms
+            });
+        if (too_big || too_old || lagged)
             && let Err(e) = self.roll()
         {
             self.failed = Some(format!("{e:#}"));
@@ -475,6 +512,7 @@ impl PartitionLog {
             bytes_since_index: 0,
             max_timestamp: -1,
             created_ms: now_ms(),
+            first_timestamp: None,
         });
         self.prune_snapshots()?;
         Ok(())
@@ -526,10 +564,32 @@ impl PartitionLog {
         })
     }
 
+    /// How many segments, from the start of the log, may be compacted at `now`.
+    fn cleanable(&self, now: i64) -> usize {
+        let mut sealed = self.segments.len() - 1;
+        // Never the last sealed one while the segment being written is empty: a reader
+        // could then never reach the end.
+        if self.segments[sealed].size == 0 {
+            sealed = sealed.saturating_sub(1);
+        }
+        // Only what lies wholly before the oldest open transaction. One that opens later
+        // writes after all of it.
+        let stable = self.last_stable_offset();
+        while sealed > 0 && self.segments[sealed].base_offset > stable {
+            sealed -= 1;
+        }
+        if self.config.min_compaction_lag_ms > 0 {
+            let youngest = now.saturating_sub(self.config.min_compaction_lag_ms);
+            let young = self.segments[..sealed].iter().position(|s| s.max_timestamp > youngest);
+            sealed = young.unwrap_or(sealed);
+        }
+        sealed
+    }
+
     /// Delete sealed segments that are past retention. Returns how many were removed.
     pub fn enforce_retention(&mut self, now: i64) -> Result<usize> {
         // A closed log's directory may already belong to a recreated topic.
-        if self.closed || self.failed.is_some() {
+        if !self.config.delete || self.closed || self.failed.is_some() {
             return Ok(0);
         }
         let mut removed = 0;

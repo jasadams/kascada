@@ -100,36 +100,67 @@ pub fn pack(records: Vec<u8>, attributes: i16) -> Result<Vec<u8>> {
 pub fn split(mut records: &[u8], base_offset: i64, count: i32) -> Result<Vec<Record<'_>>> {
     let mut out = Vec::new();
     for _ in 0..count {
-        let start = records;
-        let mut body = read_slice(&mut records)?.context("record of negative length")?;
-        let raw = &start[..start.len() - records.len()];
-        let attributes = *body.split_off_first().context("record too short")?;
-        let timestamp_delta = read_varint(&mut body)?;
-        let rest = body;
-        let offset = base_offset.wrapping_add(read_varint(&mut body)?);
-        let key = read_slice(&mut body)?;
-        let has_value = read_slice(&mut body)?.is_some();
-        for _ in 0..read_varint(&mut body)? {
-            read_slice(&mut body)?.context("header without a name")?;
-            read_slice(&mut body)?;
-        }
-        if !body.is_empty() {
-            bail!("record is longer than its parts");
-        }
-        out.push(Record {
-            offset,
-            key,
-            has_value,
-            raw,
-            attributes,
-            timestamp_delta,
-            rest,
-        });
+        out.push(next(&mut records, base_offset)?);
     }
     if count < 0 || !records.is_empty() {
         bail!("batch does not hold the {count} records it counts");
     }
     Ok(out)
+}
+
+/// What a look for records without a key found.
+#[derive(Debug, PartialEq, Eq)]
+pub enum Keys {
+    /// The places in the batch of the records that have none.
+    Without(Vec<i32>),
+    /// The batch does not hold the number of records it counts.
+    WrongCount,
+}
+
+/// Look through `records`, which are a batch's and unpacked, for ones without a key.
+pub fn keys(mut records: &[u8], count: i32) -> Result<Keys> {
+    let mut without = Vec::new();
+    let mut found = 0;
+    while !records.is_empty() {
+        if next(&mut records, 0)?.key.is_none() {
+            without.push(found);
+        }
+        found += 1;
+    }
+    Ok(if found == count {
+        Keys::Without(without)
+    } else {
+        Keys::WrongCount
+    })
+}
+
+/// Read one record off the front of `records`.
+fn next<'a>(records: &mut &'a [u8], base_offset: i64) -> Result<Record<'a>> {
+    let start = *records;
+    let mut body = read_slice(records)?.context("record of negative length")?;
+    let raw = &start[..start.len() - records.len()];
+    let attributes = *body.split_off_first().context("record too short")?;
+    let timestamp_delta = read_varint(&mut body)?;
+    let rest = body;
+    let offset = base_offset.wrapping_add(read_varint(&mut body)?);
+    let key = read_slice(&mut body)?;
+    let has_value = read_slice(&mut body)?.is_some();
+    for _ in 0..read_varint(&mut body)? {
+        read_slice(&mut body)?.context("header without a name")?;
+        read_slice(&mut body)?;
+    }
+    if !body.is_empty() {
+        bail!("record is longer than its parts");
+    }
+    Ok(Record {
+        offset,
+        key,
+        has_value,
+        raw,
+        attributes,
+        timestamp_delta,
+        rest,
+    })
 }
 
 /// A length and that many bytes. A length of -1 means there are none.
