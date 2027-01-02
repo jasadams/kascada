@@ -5,7 +5,8 @@
 //! of everything that was acknowledged: the latest committed value of every key is
 //! there, no older value is read after a newer one, a deleted key has not come back, a
 //! committed reader sees no aborted record, offsets and times are as they were, and the
-//! log starts and ends where it did. librdkafka and the wire client both read it.
+//! log starts and ends where it did. librdkafka and the wire client both read it at the
+//! end, and a committed reader reads it all along, between the kills.
 //!
 //! The processes and the crash points are those of `kill_test`. The producer is
 //! idempotent and sends a batch again until it is answered, so every record it writes
@@ -441,6 +442,8 @@ struct Load {
     sequence: i32,
     batches: i64,
     written: Vec<Entry>,
+    /// Everything a committed reader was shown while brokers and clients died.
+    seen: BTreeMap<i64, Entry>,
 }
 
 fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
@@ -489,6 +492,7 @@ impl Load {
             sequence: 0,
             batches: 0,
             written: Vec::new(),
+            seen: BTreeMap::new(),
         }
     }
 
@@ -597,6 +601,22 @@ impl Load {
         self.written.append(&mut entries);
         self.sequence += 3;
         self.batches += 1;
+        if self.batches % 5 == 0 {
+            self.read_along().await;
+        }
+    }
+
+    /// Read what is committed, unless the broker dies on the way.
+    async fn read_along(&mut self) {
+        let Some(client) = self.client().await else { return };
+        let Some(read) = wire_read(client, 1).await else {
+            self.client = None;
+            return;
+        };
+        for entry in read {
+            let first = self.seen.entry(entry.offset).or_insert_with(|| entry.clone());
+            assert_eq!(*first, entry, "an offset has changed");
+        }
     }
 
     /// How many transactions the transactional client has started.
@@ -685,8 +705,12 @@ impl Load {
         let (read_committed, committed_bounds) = librdkafka("read_committed").await.unwrap();
         let (read_uncommitted, uncommitted_bounds) = librdkafka("read_uncommitted").await.unwrap();
         assert_eq!((committed_bounds, uncommitted_bounds), (bounds, bounds));
-        assert_eq!(wire_read(&mut client, 1).await, read_committed, "committed");
-        assert_eq!(wire_read(&mut client, 0).await, read_uncommitted, "uncommitted");
+        assert_eq!(wire_read(&mut client, 1).await.unwrap(), read_committed, "committed");
+        assert_eq!(
+            wire_read(&mut client, 0).await.unwrap(),
+            read_uncommitted,
+            "uncommitted"
+        );
 
         check(&written, &aborted, true, &read_committed, bounds, bounds).unwrap();
         // A reader of everything may also see what the transactional client was killed
@@ -704,6 +728,16 @@ impl Load {
             })
             .collect();
         check(&written, &aborted, false, &everything, bounds, bounds).unwrap();
+        // While the log changed, a committed reader was shown only what was committed.
+        let by_offset: HashMap<i64, &Entry> = written.iter().map(|e| (e.offset, e)).collect();
+        assert!(!self.seen.is_empty(), "nothing was read along");
+        for entry in self.seen.values() {
+            assert_eq!(by_offset.get(&entry.offset), Some(&entry), "never written so");
+            assert!(
+                !aborted.contains(&entry.offset),
+                "an aborted record was shown: {entry:?}"
+            );
+        }
         // The check does notice an aborted record that is shown.
         let noticed = check(&written, &aborted, true, &everything, bounds, bounds);
         assert!(noticed.unwrap_err().contains("aborted record is shown"));
@@ -717,14 +751,14 @@ impl Load {
 
 /// Everything in the partition as the wire client reads it, with the Java client's rule
 /// for aborted transactions. Isolation level 1 reads committed records only.
-async fn wire_read(client: &mut Client, isolation: i8) -> Vec<Entry> {
+async fn wire_read(client: &mut Client, isolation: i8) -> Option<Vec<Entry>> {
     let mut out = Vec::new();
     let mut offset = 0;
     loop {
-        let answer = client.fetch_partition(11, TOPIC, 0, offset, isolation).await;
+        let answer = client.fetch_partition(11, TOPIC, 0, offset, isolation).await?;
         let records = answer.records.unwrap_or_default();
         let Some((last, _)) = split(&records).pop() else {
-            return out;
+            return Some(out);
         };
         let aborted = answer.aborted_transactions.iter().flatten();
         let aborted: Vec<_> = aborted.map(|a| (a.producer_id.0, a.first_offset)).collect();

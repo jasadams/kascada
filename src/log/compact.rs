@@ -245,7 +245,7 @@ fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
     }
     let boundary = log.segments[sealed].base_offset;
     let aborted = log.producers.aborted(log.log_start_offset(), boundary.max(cleaned_to));
-    Ok(Plan {
+    let mut plan = Plan {
         dir: log.dir.clone(),
         sources: log.segments[..sealed]
             .iter()
@@ -257,11 +257,15 @@ fn plan(log: &Mutex<PartitionLog>) -> Result<Plan> {
             })
             .collect(),
         boundary,
-        aborted: Aborted::new(&aborted),
+        aborted: Aborted::default(),
         cleaned_to,
         segment_bytes: log.config.segment_bytes,
         delete_retention_ms: log.config.delete_retention_ms,
-    })
+    };
+    // Only the copy of the list is made under the lock.
+    drop(log);
+    plan.aborted = Aborted::new(&aborted);
+    Ok(plan)
 }
 
 pub(super) fn read_progress(dir: &Path) -> Result<Option<i64>> {
