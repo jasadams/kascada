@@ -3,6 +3,7 @@
 mod admin;
 mod fetch;
 mod groups;
+mod inspect;
 mod produce;
 mod transactions;
 
@@ -42,6 +43,10 @@ pub const SUPPORTED_APIS: &[(ApiKey, i16, i16)] = &[
     (ApiKey::AddPartitionsToTxn, 0, 3),
     (ApiKey::EndTxn, 0, 3),
     (ApiKey::DescribeLogDirs, 1, 4),
+    // Looking inside transactions.
+    (ApiKey::ListTransactions, 0, 2),
+    (ApiKey::DescribeTransactions, 0, 0),
+    (ApiKey::DescribeProducers, 0, 0),
 ];
 
 fn supported(key: ApiKey, version: i16) -> bool {
@@ -101,6 +106,13 @@ pub async fn handle(conn: &Connection, mut frame: Bytes) -> Result<Option<BytesM
             ResponseKind::AddPartitionsToTxn(transactions::add_partitions(conn, r, version).await?)
         }
         RequestKind::EndTxn(r) => ResponseKind::EndTxn(transactions::end_txn(conn, r, version).await?),
+        RequestKind::ListTransactions(r) => ResponseKind::ListTransactions(inspect::list_transactions(conn, r).await?),
+        RequestKind::DescribeTransactions(r) => {
+            ResponseKind::DescribeTransactions(inspect::describe_transactions(conn, r).await?)
+        }
+        RequestKind::DescribeProducers(r) => {
+            ResponseKind::DescribeProducers(inspect::describe_producers(conn, r).await?)
+        }
         RequestKind::DescribeLogDirs(r) => ResponseKind::DescribeLogDirs(admin::describe_log_dirs(conn, r).await?),
         RequestKind::Produce(r) => {
             let acks = r.acks;

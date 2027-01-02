@@ -8,7 +8,7 @@
 //! rescanned and any torn tail left by a crash is truncated.
 
 use crate::batch::{self, BatchHeader};
-use crate::producer::{AbortedTransaction, ProducerCheck, ProducerStates};
+use crate::producer::{AbortedTransaction, ActiveProducer, ProducerCheck, ProducerStates};
 use anyhow::{Context, Result, bail};
 use bytes::Bytes;
 use std::fs::{self, File, OpenOptions};
@@ -560,6 +560,11 @@ impl PartitionLog {
     pub fn delete(self) -> Result<()> {
         fs::remove_dir_all(&self.dir)?;
         Ok(())
+    }
+
+    /// The producers that have written here, for DescribeProducers.
+    pub fn active_producers(&self) -> Vec<ActiveProducer> {
+        self.producers.active()
     }
 
     pub fn producer_epoch(&self, producer_id: i64) -> Option<i16> {
@@ -1218,6 +1223,28 @@ mod tests {
                 append(log, txn(1, producer, 1, 0)).unwrap();
             }
         });
+    }
+
+    #[test]
+    fn what_is_said_of_a_producer_survives_a_reopen() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        append(&mut log, batch(1, 1_000, 6, 0, 0)).unwrap(); // 0, idempotent only
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 0)).unwrap(); // 1
+        log.write_marker(7, 0, true).unwrap(); // 2
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 1)).unwrap(); // 3
+        let before = log.active_producers();
+        assert_eq!(
+            before
+                .iter()
+                .map(|p| (p.coordinator_epoch, p.transaction_start_offset))
+                .collect::<Vec<_>>(),
+            [(-1, -1), (0, 3)]
+        );
+        assert_eq!(before[0].last_timestamp, 1_000);
+        live_and_reopened(&mut log, |log| assert_eq!(log.active_producers(), before));
     }
 
     #[test]

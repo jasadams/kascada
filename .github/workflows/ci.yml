@@ -45,6 +45,9 @@ jobs:
           java-version: 21
       - uses: Swatinem/rust-cache@v2
       - name: Transaction wire tests on Apache Kafka 4.4.0
+        # Not under target/, which the Rust cache saves with files missing.
+        env:
+          KAFKA_DIR: ${{ runner.temp }}/kafka
         run: ci/wire-tests-on-kafka.sh
 
   java-client:
@@ -60,5 +63,8 @@ jobs:
           distribution: temurin
           java-version: 21
       - uses: Swatinem/rust-cache@v2
-      - name: Transactions with the Java client 4.4.0
+      - name: Transactions with the Java client 4.4.0, kafka-transactions.sh and Flink 2.3.1
+        # Not under target/, which the Rust cache saves with files missing.
+        env:
+          KAFKA_DIR: ${{ runner.temp }}/kafka
         run: ci/java-client-test.sh

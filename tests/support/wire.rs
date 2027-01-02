@@ -74,6 +74,11 @@ pub fn record_batch(pid: Pid, sequence: i32, transactional: bool, value: &str) -
     let now = std::time::SystemTime::now()
         .duration_since(std::time::UNIX_EPOCH)
         .unwrap();
+    record_batch_at(pid, sequence, transactional, value, now.as_millis() as i64)
+}
+
+/// The same, made at `timestamp`.
+pub fn record_batch_at(pid: Pid, sequence: i32, transactional: bool, value: &str, timestamp: i64) -> Bytes {
     let record = Record {
         transactional,
         control: false,
@@ -83,7 +88,7 @@ pub fn record_batch(pid: Pid, sequence: i32, transactional: bool, value: &str) -
         timestamp_type: TimestampType::Creation,
         offset: 0,
         sequence,
-        timestamp: now.as_millis() as i64,
+        timestamp,
         key: None,
         value: Some(Bytes::from(value.to_string())),
         headers: Default::default(),
@@ -229,6 +234,20 @@ impl Client {
             (answer.0, answer)
         })
         .await
+    }
+
+    /// A producer ID for a producer that is idempotent and not transactional.
+    pub async fn init_idempotent(&mut self) -> Pid {
+        let mut req = InitProducerIdRequest::default();
+        req.transactional_id = None;
+        req.producer_id = ProducerId(-1);
+        req.producer_epoch = -1;
+        let resp = self.send(4, req).await;
+        assert_eq!(error_name(resp.error_code), "OK");
+        Pid {
+            id: resp.producer_id.0,
+            epoch: resp.producer_epoch,
+        }
     }
 
     /// The error code of each partition, in the order asked.
@@ -400,6 +419,170 @@ impl Client {
             );
             tokio::time::sleep(Duration::from_millis(50)).await;
         }
+    }
+}
+
+/// What ListTransactions may filter on. A version before 1 carries no duration, and one
+/// before 2 no pattern.
+#[derive(Debug, Clone)]
+pub struct Filters {
+    pub states: Vec<String>,
+    pub producer_ids: Vec<i64>,
+    pub duration_ms: i64,
+    pub pattern: Option<String>,
+}
+
+impl Default for Filters {
+    fn default() -> Filters {
+        Filters {
+            states: Vec::new(),
+            producer_ids: Vec::new(),
+            duration_ms: -1,
+            pattern: None,
+        }
+    }
+}
+
+#[derive(Debug)]
+pub struct Listing {
+    pub error: i16,
+    pub unknown_states: Vec<String>,
+    /// Transactional ID, producer ID and state of each, sorted.
+    pub transactions: Vec<(String, i64, String)>,
+}
+
+#[derive(Debug)]
+pub struct Description {
+    pub id: String,
+    pub error: i16,
+    pub state: String,
+    pub timeout_ms: i32,
+    pub started_ms: i64,
+    pub pid: Pid,
+    /// Each topic's partitions, sorted.
+    pub topics: Vec<(String, Vec<i32>)>,
+}
+
+#[derive(Debug)]
+pub struct ActiveProducer {
+    pub producer_id: i64,
+    pub epoch: i32,
+    pub last_sequence: i32,
+    pub last_timestamp: i64,
+    pub coordinator_epoch: i32,
+    pub txn_start_offset: i64,
+}
+
+#[derive(Debug)]
+pub struct PartitionProducers {
+    pub topic: String,
+    pub partition: i32,
+    pub error: i16,
+    pub message: Option<String>,
+    /// Sorted by producer ID.
+    pub producers: Vec<ActiveProducer>,
+}
+
+impl Client {
+    pub async fn list_transactions(&mut self, version: i16, filters: &Filters) -> Listing {
+        let mut req = ListTransactionsRequest::default();
+        req.state_filters = filters.states.iter().map(|s| string(s)).collect();
+        req.producer_id_filters = filters.producer_ids.iter().map(|id| ProducerId(*id)).collect();
+        if version >= 1 {
+            req.duration_filter = filters.duration_ms;
+        }
+        if version >= 2 {
+            req.transactional_id_pattern = filters.pattern.as_deref().map(string);
+        }
+        let resp = self.send(version, req).await;
+        let mut transactions: Vec<_> = resp
+            .transaction_states
+            .iter()
+            .map(|t| {
+                (
+                    t.transactional_id.0.to_string(),
+                    t.producer_id.0,
+                    t.transaction_state.to_string(),
+                )
+            })
+            .collect();
+        transactions.sort();
+        Listing {
+            error: resp.error_code,
+            unknown_states: resp.unknown_state_filters.iter().map(|s| s.to_string()).collect(),
+            transactions,
+        }
+    }
+
+    pub async fn describe_transactions(&mut self, ids: &[&str]) -> Vec<Description> {
+        let mut req = DescribeTransactionsRequest::default();
+        req.transactional_ids = ids.iter().map(|id| TransactionalId(string(id))).collect();
+        let resp = self.send(0, req).await;
+        resp.transaction_states
+            .iter()
+            .map(|t| {
+                let mut topics: Vec<(String, Vec<i32>)> = t
+                    .topics
+                    .iter()
+                    .map(|t| {
+                        let mut partitions = t.partitions.clone();
+                        partitions.sort();
+                        (t.topic.0.to_string(), partitions)
+                    })
+                    .collect();
+                topics.sort();
+                Description {
+                    id: t.transactional_id.0.to_string(),
+                    error: t.error_code,
+                    state: t.transaction_state.to_string(),
+                    timeout_ms: t.transaction_timeout_ms,
+                    started_ms: t.transaction_start_time_ms,
+                    pid: Pid {
+                        id: t.producer_id.0,
+                        epoch: t.producer_epoch,
+                    },
+                    topics,
+                }
+            })
+            .collect()
+    }
+
+    pub async fn describe_producers(&mut self, topics: &[(&str, &[i32])]) -> Vec<PartitionProducers> {
+        let mut req = DescribeProducersRequest::default();
+        for (topic, partitions) in topics {
+            let mut t = describe_producers_request::TopicRequest::default();
+            t.name = topic_name(topic);
+            t.partition_indexes = partitions.to_vec();
+            req.topics.push(t);
+        }
+        let resp = self.send(0, req).await;
+        resp.topics
+            .iter()
+            .flat_map(|t| {
+                t.partitions.iter().map(|p| {
+                    let mut producers: Vec<_> = p
+                        .active_producers
+                        .iter()
+                        .map(|a| ActiveProducer {
+                            producer_id: a.producer_id.0,
+                            epoch: a.producer_epoch,
+                            last_sequence: a.last_sequence,
+                            last_timestamp: a.last_timestamp,
+                            coordinator_epoch: a.coordinator_epoch,
+                            txn_start_offset: a.current_txn_start_offset,
+                        })
+                        .collect();
+                    producers.sort_by_key(|a| a.producer_id);
+                    PartitionProducers {
+                        topic: t.name.0.to_string(),
+                        partition: p.partition_index,
+                        error: p.error_code,
+                        message: p.error_message.as_ref().map(|m| m.to_string()),
+                        producers,
+                    }
+                })
+            })
+            .collect()
     }
 }
 
