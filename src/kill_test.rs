@@ -24,18 +24,18 @@ use std::sync::OnceLock;
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::time::{Duration, Instant};
 
-const PARTITIONS: i32 = 3;
+pub(crate) const PARTITIONS: i32 = 3;
 /// Records in one transaction.
 const RECORDS: u64 = 6;
 /// Every this many transactions, one is aborted on purpose.
 const ABORT_EVERY: u64 = 4;
-const TOPIC: &str = "copied";
+pub(crate) const TOPIC: &str = "copied";
 
 /// Which part a child plays, and what it is told.
-const ROLE: &str = "KASCADA_TEST_ROLE";
-const DIR: &str = "KASCADA_TEST_DIR";
+pub(crate) const ROLE: &str = "KASCADA_TEST_ROLE";
+pub(crate) const DIR: &str = "KASCADA_TEST_DIR";
 /// `NAME:n`: kill this process the n-th time it reaches the crash point `NAME`.
-const KILL_AT: &str = "KASCADA_TEST_KILL_AT";
+pub(crate) const KILL_AT: &str = "KASCADA_TEST_KILL_AT";
 
 /// A crash point was reached. Kills this process if it was told to.
 pub fn reached(step: &str) {
@@ -70,6 +70,8 @@ fn child() {
     match std::env::var(ROLE).as_deref() {
         Ok("broker") => runtime.block_on(broker(&dir)),
         Ok("producer") => runtime.block_on(producer(&dir)),
+        Ok("group-broker") => runtime.block_on(crate::group_kill_test::broker(&dir)),
+        Ok("processor") => crate::group_kill_test::processor(&dir),
         role => panic!("unknown role {role:?}"),
     }
 }
@@ -189,16 +191,33 @@ async fn producer(dir: &Path) {
 }
 
 /// A child process, killed with SIGKILL when dropped.
-struct Process(Child);
+pub(crate) struct Process(pub(crate) Child);
 
 impl Process {
-    fn start(role: &str, dir: &Path, kill_at: Option<&str>) -> Process {
-        let log = std::fs::File::create(dir.join(format!("{role}.log"))).unwrap();
+    pub(crate) fn start(role: &str, dir: &Path, kill_at: Option<&str>) -> Process {
+        Process::start_named(role, dir, kill_at, &[], role)
+    }
+
+    /// With `env` set too, and its errors in the log `name`.
+    pub(crate) fn start_named(
+        role: &str,
+        dir: &Path,
+        kill_at: Option<&str>,
+        env: &[(&str, &str)],
+        name: &str,
+    ) -> Process {
+        // A restarted process adds to its log.
+        let log = std::fs::OpenOptions::new()
+            .append(true)
+            .create(true)
+            .open(dir.join(format!("{name}.log")))
+            .unwrap();
         let mut command = Command::new(std::env::current_exe().unwrap());
         command
             .args(["kill_test::child", "--exact", "--ignored", "--nocapture"])
             .env(ROLE, role)
             .env(DIR, dir)
+            .envs(env.iter().copied())
             .env_remove(KILL_AT)
             .stdout(Stdio::null())
             .stderr(log);
@@ -209,7 +228,7 @@ impl Process {
     }
 
     /// Whether it has ended, and if so whether SIGKILL ended it.
-    fn ended(&mut self) -> Option<bool> {
+    pub(crate) fn ended(&mut self) -> Option<bool> {
         use std::os::unix::process::ExitStatusExt;
         let status = self.0.try_wait().unwrap()?;
         Some(status.signal() == Some(9))
@@ -239,7 +258,7 @@ fn start_broker(dir: &Path, kill_at: Option<&str>) -> Process {
     broker
 }
 
-fn log(dir: &Path, role: &str) -> String {
+pub(crate) fn log(dir: &Path, role: &str) -> String {
     std::fs::read_to_string(dir.join(format!("{role}.log"))).unwrap_or_default()
 }
 
@@ -355,7 +374,7 @@ impl Copy {
 }
 
 /// The values of each partition as librdkafka reads them.
-fn read(address: &str, isolation: &str) -> Vec<Vec<String>> {
+pub(crate) fn read(address: &str, isolation: &str) -> Vec<Vec<String>> {
     let consumer: BaseConsumer = ClientConfig::new()
         .set("bootstrap.servers", address)
         .set("group.id", isolation)
@@ -392,7 +411,7 @@ fn read(address: &str, isolation: &str) -> Vec<Vec<String>> {
 }
 
 /// Every number below `total` once, in order, in its partition, and nothing else.
-fn check(partitions: &[Vec<String>], total: u64) -> Result<(), String> {
+pub(crate) fn check(partitions: &[Vec<String>], total: u64) -> Result<(), String> {
     for (partition, values) in partitions.iter().enumerate() {
         let expected: Vec<String> = (0..total)
             .filter(|n| n % partitions.len() as u64 == partition as u64)

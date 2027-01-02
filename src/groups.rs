@@ -303,6 +303,8 @@ impl Group {
 pub struct GroupCoordinator {
     config: GroupConfig,
     groups: Mutex<HashMap<String, Group>>,
+    /// Groups dropped from `groups` because their last member went.
+    emptied: Mutex<HashSet<String>>,
 }
 
 impl GroupCoordinator {
@@ -310,6 +312,7 @@ impl GroupCoordinator {
         GroupCoordinator {
             config,
             groups: Mutex::new(HashMap::new()),
+            emptied: Mutex::new(HashSet::new()),
         }
     }
 
@@ -518,6 +521,33 @@ impl GroupCoordinator {
         None
     }
 
+    /// Check who may commit a group's offsets inside a transaction. Unlike
+    /// `validate_commit`, a request that names no member is accepted whatever the
+    /// group is doing, and a rebalance is never a reason to refuse: clients would
+    /// treat that as fatal.
+    pub fn validate_txn_commit(&self, group_id: &str, member_id: &str, generation: i32) -> Option<ResponseError> {
+        if member_id.is_empty() && generation < 0 {
+            return None;
+        }
+        let groups = self.groups.lock().unwrap();
+        let Some(group) = groups.get(group_id) else {
+            return if self.emptied.lock().unwrap().contains(group_id) {
+                Some(ResponseError::UnknownMemberId)
+            } else if generation < 0 {
+                None
+            } else {
+                Some(ResponseError::IllegalGeneration)
+            };
+        };
+        if !group.members.contains_key(member_id) {
+            Some(ResponseError::UnknownMemberId)
+        } else if generation != group.generation {
+            Some(ResponseError::IllegalGeneration)
+        } else {
+            None
+        }
+    }
+
     /// Expire members whose sessions lapsed and finish rebalances that timed out.
     pub fn tick(&self) {
         self.tick_at(Instant::now())
@@ -542,7 +572,14 @@ impl GroupCoordinator {
             }
             group.try_complete_join(now);
         }
-        groups.retain(|_, g| g.state != State::Empty || !g.pending.is_empty());
+        groups.retain(|name, g| {
+            let keep = g.state != State::Empty || !g.pending.is_empty();
+            // A generation means it once had members.
+            if !keep && g.generation > 0 {
+                self.emptied.lock().unwrap().insert(name.clone());
+            }
+            keep
+        });
     }
 
     /// A description of a group for DescribeGroups.
@@ -702,6 +739,23 @@ mod tests {
         let rejoined = ready(c.join(join(&a)));
         assert_eq!(rejoined.generation_id, 3);
         assert_eq!(rejoined.members.len(), 1);
+    }
+
+    #[test]
+    fn a_member_that_was_removed_may_not_commit_offsets_in_a_transaction() {
+        let c = coordinator();
+        let a = known_member(&c);
+        ready(c.join(join(&a)));
+        assert_eq!(c.validate_txn_commit("g", &a, 1), None);
+        assert_eq!(
+            c.validate_txn_commit("g", &a, 0),
+            Some(ResponseError::IllegalGeneration)
+        );
+        // Its session expires, and the group with no members is dropped.
+        c.tick_at(Instant::now() + Duration::from_secs(11));
+        assert!(c.list().is_empty());
+        assert_eq!(c.validate_txn_commit("g", &a, 1), Some(ResponseError::UnknownMemberId));
+        assert_eq!(c.validate_txn_commit("g", "", -1), None);
     }
 
     #[test]

@@ -28,7 +28,10 @@ controller.listener.names=CONTROLLER
 listener.security.protocol.map=PLAINTEXT:PLAINTEXT,CONTROLLER:PLAINTEXT
 log.dirs=$run/data
 offsets.topic.replication.factor=1
-offsets.topic.num.partitions=1
+# More than one, so that a group that was not added to a transaction is told from one
+# that was: Kafka knows them by the partition of its offsets topic.
+offsets.topic.num.partitions=50
+group.initial.rebalance.delay.ms=0
 transaction.state.log.replication.factor=1
 transaction.state.log.min.isr=1
 transaction.state.log.num.partitions=1

@@ -142,6 +142,7 @@ impl Broker {
         let transactions = Transactions::open(
             dir,
             &topics,
+            &offsets,
             config.transaction_max_timeout_ms,
             config.transactional_id_expiration_ms,
             crate::log::now_ms(),
@@ -299,7 +300,7 @@ async fn transaction_loop(broker: Arc<Broker>, mut stop: watch::Receiver<bool>) 
         tokio::select! {
             _ = interval.tick() => {
                 let b = broker.clone();
-                let _ = tokio::task::spawn_blocking(move || b.transactions.check(&b.topics, crate::log::now_ms())).await;
+                let _ = tokio::task::spawn_blocking(move || b.transactions.check(&b.topics, &b.offsets, crate::log::now_ms())).await;
             }
             _ = stop.changed() => return,
         }

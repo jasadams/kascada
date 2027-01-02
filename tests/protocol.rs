@@ -947,14 +947,15 @@ async fn only_the_transaction_requests_that_work_are_offered() {
     };
     assert_eq!(range(ApiKey::AddPartitionsToTxn), Some((0, 3)));
     assert_eq!(range(ApiKey::EndTxn), Some((0, 3)));
-    assert_eq!(range(ApiKey::AddOffsetsToTxn), None);
-    assert_eq!(range(ApiKey::TxnOffsetCommit), None);
-    // Asked all the same, the broker hangs up rather than pretend.
+    assert_eq!(range(ApiKey::AddOffsetsToTxn), Some((0, 3)));
+    assert_eq!(range(ApiKey::TxnOffsetCommit), Some((0, 3)));
+    // Versions of the second transaction protocol are not offered, and asked all the
+    // same, the broker hangs up rather than pretend.
     let mut add = AddOffsetsToTxnRequest::default();
     add.group_id = group_id("g");
-    assert!(client.try_send(3, add).await.is_none());
+    assert!(client.try_send(4, add).await.is_none());
     let mut client = Client::connect(broker.local_addrs()[0]).await;
-    assert!(client.try_send(3, TxnOffsetCommitRequest::default()).await.is_none());
+    assert!(client.try_send(4, TxnOffsetCommitRequest::default()).await.is_none());
 
     // Only groups and transactional IDs have a coordinator here.
     let mut client = Client::connect(broker.local_addrs()[0]).await;

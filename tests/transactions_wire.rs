@@ -10,10 +10,11 @@ mod support;
 
 use kafka_protocol::ResponseError;
 use kafka_protocol::ResponseError::*;
+use kascada::groups::GroupConfig;
 use kascada::{BrokerConfig, Listener, RunningBroker};
 use support::wire::{
-    ActiveProducer, Client, Description, Filters, Listing, NO_PID, PATIENCE, Pid, error_name, record_batch,
-    record_batch_at,
+    ActiveProducer, Client, Description, Filters, Listing, Member, NO_PID, PATIENCE, Pid, Position, error_name,
+    record_batch, record_batch_at,
 };
 
 /// The request versions of one run. FindCoordinator can ask for a transactional ID
@@ -66,9 +67,13 @@ impl Broker {
         }
         let dir = tempfile::tempdir().unwrap();
         let listener: Listener = "127.0.0.1:0=127.0.0.1:0".parse().unwrap();
-        let running = kascada::start(BrokerConfig::new(dir.path().to_path_buf(), vec![listener]))
-            .await
-            .unwrap();
+        let mut config = BrokerConfig::new(dir.path().to_path_buf(), vec![listener]);
+        // As ci/wire-tests-on-kafka.sh sets up Apache Kafka.
+        config.groups = GroupConfig {
+            initial_rebalance_delay: std::time::Duration::ZERO,
+            ..GroupConfig::default()
+        };
+        let running = kascada::start(config).await.unwrap();
         Broker {
             address: running.local_addrs()[0].to_string(),
             running: Some((running, dir)),
@@ -168,7 +173,7 @@ impl Producer {
 }
 
 #[track_caller]
-fn assert_code(code: i16, expected: Option<ResponseError>, v: Versions) {
+fn assert_code(code: i16, expected: Option<ResponseError>, v: impl std::fmt::Debug) {
     let expected = expected.map_or(0, |e| e.code());
     assert_eq!(error_name(code), error_name(expected), "{v:?}");
 }
@@ -999,5 +1004,460 @@ async fn producers_of_a_partition_that_does_not_exist() {
     // Asking did not create the topic.
     let got = client.describe_producers(&[(&nowhere, &[0])]).await;
     assert_eq!(error_name(got[0].error), error_name(UnknownTopicOrPartition.code()));
+    broker.stop().await;
+}
+
+// Consumer offsets in a transaction.
+
+/// The request versions of one run. Before version 3, TxnOffsetCommit names no member.
+#[derive(Clone, Copy, Debug)]
+struct OffsetVersions {
+    add_offsets: i16,
+    commit: i16,
+    end: i16,
+}
+
+const OFFSETS: [OffsetVersions; 2] = [
+    OffsetVersions {
+        add_offsets: 0,
+        commit: 0,
+        end: 0,
+    },
+    OffsetVersions {
+        add_offsets: 3,
+        commit: 3,
+        end: 3,
+    },
+];
+
+/// The OffsetFetch versions: the oldest offered, and the only one that has
+/// `require_stable`.
+const OLD_FETCH: i16 = 1;
+const STABLE_FETCH: i16 = 7;
+
+/// A transactional producer and a consumer group it commits for.
+struct Copier {
+    client: Client,
+    id: String,
+    group: String,
+    topic: String,
+    pid: Pid,
+    v: OffsetVersions,
+}
+
+impl Copier {
+    async fn new(broker: &Broker, case: &str, v: OffsetVersions) -> Copier {
+        Copier::with_timeout(broker, case, v, MINUTE).await
+    }
+
+    async fn with_timeout(broker: &Broker, case: &str, v: OffsetVersions, timeout_ms: i32) -> Copier {
+        let (id, group, topic) = (unique(case), unique(case), unique(case));
+        let mut client = broker.client().await;
+        client.create_topic(&topic, 2).await;
+        client.await_coordinator(&id).await;
+        client.await_group_coordinator(&group).await;
+        let (code, pid) = client.init(4, &id, timeout_ms, NO_PID).await;
+        assert_eq!(error_name(code), "OK", "{v:?}");
+        Copier {
+            client,
+            id,
+            group,
+            topic,
+            pid,
+            v,
+        }
+    }
+
+    async fn add_offsets_as(&mut self, pid: Pid) -> i16 {
+        self.client
+            .add_offsets(self.v.add_offsets, &self.id, pid, &self.group)
+            .await
+    }
+
+    async fn add_offsets(&mut self) {
+        assert_code(self.add_offsets_as(self.pid).await, None, self.v);
+    }
+
+    async fn commit_as(
+        &mut self,
+        id: &str,
+        pid: Pid,
+        group: &str,
+        member: &Member,
+        offsets: &[(i32, i64)],
+    ) -> Vec<String> {
+        let topic = self.topic.clone();
+        let offsets: Vec<_> = offsets.iter().map(|&(p, o)| (topic.as_str(), p, o)).collect();
+        let codes = self
+            .client
+            .txn_commit(self.v.commit, id, pid, group, member, &offsets)
+            .await;
+        codes.into_iter().map(error_name).collect()
+    }
+
+    /// TxnOffsetCommit of (partition, offset) by this producer for its group.
+    async fn commit(&mut self, member: &Member, offsets: &[(i32, i64)]) -> Vec<String> {
+        let (id, group) = (self.id.clone(), self.group.clone());
+        self.commit_as(&id, self.pid, &group, member, offsets).await
+    }
+
+    /// Commit one offset of partition 0 as a program that names no member.
+    async fn offer(&mut self, offset: i64) -> Vec<String> {
+        self.commit(&Member::none(), &[(0, offset)]).await
+    }
+
+    async fn end(&mut self, commit: bool) {
+        let code = self.client.end(self.v.end, &self.id, self.pid, commit).await;
+        assert_code(code, None, self.v);
+    }
+
+    /// The offset and error of partitions 0 and 1, asked by name.
+    async fn positions(&mut self, version: i16, require_stable: bool) -> [(i64, String); 2] {
+        let (group, topic) = (self.group.clone(), self.topic.clone());
+        let asked = [(topic.as_str(), 0), (topic.as_str(), 1)];
+        let (code, got) = self.client.offsets(version, &group, Some(&asked), require_stable).await;
+        assert_eq!(error_name(code), "OK");
+        [0, 1].map(|n| (got[n].offset, error_name(got[n].code)))
+    }
+
+    /// Every position the group has, as (partition, offset, error).
+    async fn all(&mut self, require_stable: bool) -> Vec<(i32, i64, String)> {
+        let group = self.group.clone();
+        let (code, got) = self.client.offsets(STABLE_FETCH, &group, None, require_stable).await;
+        assert_eq!(error_name(code), "OK");
+        got.into_iter()
+            .map(
+                |Position {
+                     partition,
+                     offset,
+                     code,
+                     ..
+                 }| (partition, offset, error_name(code)),
+            )
+            .collect()
+    }
+
+    /// The positions once nothing waits any more. A broker that answers a commit before
+    /// its markers are written gets there a little after its answer.
+    async fn settled(&mut self) -> [(i64, String); 2] {
+        let deadline = std::time::Instant::now() + PATIENCE;
+        loop {
+            let got = self.positions(STABLE_FETCH, true).await;
+            if got.iter().all(|p| p.1 == "OK") {
+                return got;
+            }
+            assert!(std::time::Instant::now() < deadline, "{got:?}");
+            tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+        }
+    }
+}
+
+fn at(offset: i64) -> (i64, String) {
+    (offset, "OK".into())
+}
+
+fn waiting() -> (i64, String) {
+    (-1, error_name(UnstableOffsetCommit.code()))
+}
+
+fn errors(expected: &[ResponseError]) -> Vec<String> {
+    expected.iter().map(|e| error_name(e.code())).collect()
+}
+
+const OK: &str = "OK";
+
+#[tokio::test]
+async fn offsets_wait_for_the_commit_and_an_abort_drops_them() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "wait", v).await;
+        c.add_offsets().await;
+        // Adding the group again changes nothing.
+        c.add_offsets().await;
+        assert_eq!(c.commit(&Member::none(), &[(0, 5), (1, 7)]).await, [OK, OK], "{v:?}");
+        for version in [OLD_FETCH, STABLE_FETCH] {
+            assert_eq!(c.positions(version, false).await, [at(-1), at(-1)], "{v:?}");
+        }
+        assert_eq!(c.positions(STABLE_FETCH, true).await, [waiting(), waiting()], "{v:?}");
+        // A partition with no position yet is not listed among all the group has.
+        assert_eq!(c.all(true).await, [], "{v:?}");
+        c.end(true).await;
+        assert_eq!(c.settled().await, [at(5), at(7)], "{v:?}");
+
+        c.add_offsets().await;
+        assert_eq!(c.offer(8).await, [OK], "{v:?}");
+        assert_eq!(c.positions(STABLE_FETCH, false).await, [at(5), at(7)], "{v:?}");
+        assert_eq!(c.positions(STABLE_FETCH, true).await, [waiting(), at(7)], "{v:?}");
+        let waits = (0, -1, error_name(UnstableOffsetCommit.code()));
+        assert_eq!(c.all(true).await, [waits, (1, 7, OK.into())], "{v:?}");
+        assert_eq!(c.all(false).await, [(0, 5, OK.into()), (1, 7, OK.into())], "{v:?}");
+        c.end(false).await;
+        assert_eq!(c.settled().await, [at(5), at(7)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn an_ordinary_commit_made_while_offsets_wait_is_newer() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "newer", v).await;
+        c.add_offsets().await;
+        assert_eq!(c.commit(&Member::none(), &[(0, 20), (1, 21)]).await, [OK, OK], "{v:?}");
+        let (group, topic) = (c.group.clone(), c.topic.clone());
+        let code = c.client.commit_offset(&group, &Member::none(), &topic, 0, 30).await;
+        assert_code(code, None, v);
+        c.end(true).await;
+        assert_eq!(c.settled().await, [at(30), at(21)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn offsets_without_their_group_in_an_open_transaction() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "not-added", v).await;
+        let refused = errors(&[InvalidTxnState]);
+        assert_eq!(c.offer(1).await, refused, "{v:?}: nothing open");
+        // A transaction that has a partition, and not the group.
+        let (id, topic) = (c.id.clone(), c.topic.clone());
+        assert_eq!(c.client.add(3, &id, c.pid, &topic, &[0]).await, 0);
+        assert_eq!(c.offer(1).await, refused, "{v:?}: not added");
+        c.add_offsets().await;
+        let (id, other) = (c.id.clone(), unique("other"));
+        c.client.await_group_coordinator(&other).await;
+        let wrong = c.commit_as(&id, c.pid, &other, &Member::none(), &[(0, 1)]).await;
+        assert_eq!(wrong, refused, "{v:?}: another group");
+        c.end(true).await;
+        c.client.await_stable(&topic, 0, 1).await;
+        assert_eq!(c.offer(1).await, refused, "{v:?}: after the commit");
+        assert_eq!(c.settled().await, [at(-1), at(-1)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn offsets_from_the_wrong_producer() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "wrong-producer", v).await;
+        c.add_offsets().await;
+        let (pid, group, nobody) = (c.pid, c.group.clone(), unique("nobody"));
+        c.client.await_coordinator(&nobody).await;
+        let wrong = Pid {
+            id: pid.id + 1_000_000,
+            ..pid
+        };
+        let none = Member::none();
+        // Before any offsets are stored: Apache Kafka checks a producer only until it
+        // has accepted something from it.
+        for (id, pid, expected) in [
+            (nobody.as_str(), pid, InvalidProducerIdMapping),
+            (c.id.clone().as_str(), wrong, InvalidProducerIdMapping),
+            ("", pid, InvalidRequest),
+        ] {
+            let got = c.commit_as(id, pid, &group, &none, &[(0, 1)]).await;
+            assert_eq!(got, errors(&[expected]), "{v:?} {id:?} {pid:?}");
+            let added = c.client.add_offsets(v.add_offsets, id, pid, &group).await;
+            assert_code(added, Some(expected), v);
+        }
+
+        // A new producer takes over, which aborts the transaction.
+        assert_eq!(c.offer(9).await, [OK], "{v:?}");
+        let id = c.id.clone();
+        let (code, new) = c.client.init(4, &id, MINUTE, NO_PID).await;
+        assert_code(code, None, v);
+        assert_code(c.add_offsets_as(pid).await, fenced(v.add_offsets, 1), v);
+        assert_eq!(c.offer(1).await, errors(&[InvalidProducerEpoch]), "{v:?}");
+        // With a transaction of the new producer open, too.
+        assert_code(c.add_offsets_as(new).await, None, v);
+        assert_eq!(c.offer(1).await, errors(&[InvalidProducerEpoch]), "{v:?}");
+        let code = c.client.end(v.end, &id, new, false).await;
+        assert_code(code, None, v);
+        assert_eq!(c.settled().await, [at(-1), at(-1)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn offsets_for_an_empty_group_or_a_missing_topic() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "odd", v).await;
+        let (id, pid) = (c.id.clone(), c.pid);
+        let added = c.client.add_offsets(v.add_offsets, &id, pid, "").await;
+        assert_code(added, None, v);
+        let got = c.commit_as(&id, pid, "", &Member::none(), &[(0, 1)]).await;
+        assert_eq!(got, errors(&[InvalidGroupId]), "{v:?}");
+        c.end(false).await;
+
+        // A partition that does not exist is refused by itself, before anything else
+        // is looked at. The others are taken.
+        let stranger = Member {
+            id: "nobody".into(),
+            generation: 3,
+        };
+        let missing = errors(&[UnknownTopicOrPartition]);
+        assert_eq!(c.commit(&stranger, &[(7, 1)]).await, missing, "{v:?}: nothing open");
+        c.add_offsets().await;
+        let got = c.commit(&Member::none(), &[(7, 1), (1, 3)]).await;
+        assert_eq!(got, [missing[0].as_str(), OK], "{v:?}");
+        let nowhere = unique("nowhere");
+        let group = c.group.clone();
+        let codes = c
+            .client
+            .txn_commit(v.commit, &id, pid, &group, &Member::none(), &[(&nowhere, 0, 1)])
+            .await;
+        assert_eq!(codes.into_iter().map(error_name).collect::<Vec<_>>(), missing, "{v:?}");
+        c.end(true).await;
+        assert_eq!(c.settled().await, [at(-1), at(3)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn a_commit_that_names_no_member_in_a_group_with_members() {
+    let broker = Broker::start().await;
+    for v in OFFSETS {
+        let mut c = Copier::new(&broker, "unnamed", v).await;
+        let group = c.group.clone();
+        let mut consumer = broker.client().await;
+        consumer.join(&group).await;
+        c.add_offsets().await;
+        assert_eq!(c.offer(4).await, [OK], "{v:?}");
+        c.end(true).await;
+        assert_eq!(c.settled().await, [at(4), at(-1)], "{v:?}");
+    }
+    broker.stop().await;
+}
+
+/// Only versions 3 and later name a member.
+#[tokio::test]
+async fn who_may_commit_the_offsets_of_a_group() {
+    let broker = Broker::start().await;
+    let v = OFFSETS[1];
+    let mut c = Copier::new(&broker, "members", v).await;
+    let group = c.group.clone();
+    let mut consumer = broker.client().await;
+    let mut member = consumer.join(&group).await;
+    c.add_offsets().await;
+
+    let named = |id: &str, generation| Member {
+        id: id.into(),
+        generation,
+    };
+    let (id, now) = (member.id.clone(), member.generation);
+    for (case, who, expected) in [
+        ("the member", member.clone(), None),
+        ("an unknown member", named("nobody", now), Some(UnknownMemberId)),
+        ("an old generation", named(&id, now - 1), Some(IllegalGeneration)),
+        ("a later generation", named(&id, now + 1), Some(IllegalGeneration)),
+        ("a member with no generation", named(&id, -1), Some(IllegalGeneration)),
+        ("a generation with no member", named("", now), Some(UnknownMemberId)),
+        (
+            "an unknown member, no generation",
+            named("nobody", -1),
+            Some(UnknownMemberId),
+        ),
+    ] {
+        let got = c.commit(&who, &[(0, 1)]).await;
+        let expected = expected.map_or_else(|| vec![OK.to_string()], |e| errors(&[e]));
+        assert_eq!(got, expected, "{case}");
+    }
+
+    // A second consumer joins: the group waits for the first to join again. Neither
+    // this nor the wait for the assignments is a reason to refuse.
+    let mut second = broker.client().await;
+    let first = second.send(4, Client::join_request(&group, "")).await;
+    let other = first.member_id.to_string();
+    second.write(4, Client::join_request(&group, &other)).await.unwrap();
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let heartbeat = {
+        let mut req = kafka_protocol::messages::HeartbeatRequest::default();
+        req.group_id = kafka_protocol::messages::GroupId(support::wire::string(&group));
+        req.member_id = support::wire::string(&member.id);
+        req.generation_id = member.generation;
+        consumer.send(2, req).await.error_code
+    };
+    assert_eq!(error_name(heartbeat), error_name(RebalanceInProgress.code()));
+    assert_eq!(c.commit(&member, &[(0, 2)]).await, [OK], "while members join");
+    let joined = consumer.send(4, Client::join_request(&group, &member.id)).await;
+    let old = member.generation;
+    member.generation = joined.generation_id;
+    assert_eq!(c.commit(&member, &[(0, 3)]).await, [OK], "before the assignments");
+    let got = c.commit(&named(&member.id, old), &[(0, 99)]).await;
+    assert_eq!(got, errors(&[IllegalGeneration]), "the generation before");
+
+    // Both leave, and the group is empty.
+    consumer.leave(&group, &member).await;
+    consumer.leave(&group, &named(&other, 0)).await;
+    // Long enough for Kascada to drop a group that has no members.
+    tokio::time::sleep(std::time::Duration::from_millis(500)).await;
+    let got = c.commit(&member, &[(0, 99)]).await;
+    assert_eq!(got, errors(&[UnknownMemberId]), "a removed member");
+    assert_eq!(c.offer(4).await, [OK], "no member, no members");
+
+    // A group that no consumer has ever joined.
+    let (id, ghost) = (c.id.clone(), unique("ghost"));
+    c.client.await_group_coordinator(&ghost).await;
+    assert_code(c.client.add_offsets(v.add_offsets, &id, c.pid, &ghost).await, None, v);
+    let got = c.commit_as(&id, c.pid, &ghost, &named("x", 1), &[(0, 1)]).await;
+    assert_eq!(got, errors(&[IllegalGeneration]), "a generation of nothing");
+    let got = c.commit_as(&id, c.pid, &ghost, &named("x", -1), &[(0, 1)]).await;
+    assert_eq!(got, [OK], "no generation");
+
+    c.end(true).await;
+    // The refused commits stored nothing.
+    assert_eq!(c.settled().await, [at(4), at(-1)]);
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn a_transaction_that_has_only_offsets_times_out() {
+    let broker = Broker::start().await;
+    // Opened together, so that both versions wait out one timeout.
+    let mut copiers = Vec::new();
+    for v in OFFSETS {
+        let mut c = Copier::with_timeout(&broker, "offsets-timeout", v, 1_000).await;
+        c.add_offsets().await;
+        assert_eq!(c.offer(5).await, [OK], "{v:?}");
+        copiers.push(c);
+    }
+    for mut c in copiers {
+        let v = c.v;
+        assert_eq!(c.settled().await, [at(-1), at(-1)], "{v:?}");
+        let (id, pid) = (c.id.clone(), c.pid);
+        assert_code(c.client.end(v.end, &id, pid, true).await, fenced(v.end, 1), v);
+        assert_eq!(c.offer(5).await, errors(&[InvalidProducerEpoch]), "{v:?}");
+        assert_code(c.add_offsets_as(pid).await, fenced(v.add_offsets, 1), v);
+    }
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn a_transaction_that_has_only_offsets_is_listed_and_described() {
+    let broker = Broker::start().await;
+    let mut c = Copier::new(&broker, "offsets-shown", OFFSETS[1]).await;
+    let mut client = broker.client().await;
+    let before = now_ms();
+    c.add_offsets().await;
+    assert_eq!(c.offer(5).await, [OK]);
+
+    let d = described(&mut client, &c.id, "Ongoing").await;
+    assert_eq!(d.pid, c.pid);
+    assert!(d.started_ms >= before && d.started_ms <= now_ms(), "{}", d.started_ms);
+    // Kafka shows the group as a partition of its offsets topic. Kascada has no such
+    // topic, and neither has any other partition to show.
+    assert!(d.topics.iter().all(|t| t.0 == "__consumer_offsets"), "{:?}", d.topics);
+    for v in LIST_VERSIONS {
+        let got = client.list_transactions(v, &states(&["Ongoing"])).await;
+        assert_eq!(listed(&got, &[&c.id]), pairs(&[(&c.id, "Ongoing")]), "v{v}");
+    }
+
+    c.end(true).await;
+    described(&mut client, &c.id, "CompleteCommit").await;
+    let got = client.list_transactions(0, &Filters::default()).await;
+    assert_eq!(listed(&got, &[&c.id]), pairs(&[(&c.id, "CompleteCommit")]));
     broker.stop().await;
 }

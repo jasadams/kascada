@@ -8,8 +8,15 @@ use kafka_protocol::ResponseError;
 use kafka_protocol::messages::add_partitions_to_txn_request::AddPartitionsToTxnTopic;
 use kafka_protocol::messages::create_topics_request::CreatableTopic;
 use kafka_protocol::messages::fetch_request::{FetchPartition, FetchTopic};
+use kafka_protocol::messages::join_group_request::JoinGroupRequestProtocol;
 use kafka_protocol::messages::list_offsets_request::{ListOffsetsPartition, ListOffsetsTopic};
+use kafka_protocol::messages::offset_commit_request::{OffsetCommitRequestPartition, OffsetCommitRequestTopic};
+use kafka_protocol::messages::offset_fetch_request::OffsetFetchRequestTopic;
 use kafka_protocol::messages::produce_request::{PartitionProduceData, TopicProduceData};
+use kafka_protocol::messages::sync_group_request::SyncGroupRequestAssignment;
+use kafka_protocol::messages::txn_offset_commit_request::{
+    TxnOffsetCommitRequestPartition, TxnOffsetCommitRequestTopic,
+};
 use kafka_protocol::messages::*;
 use kafka_protocol::protocol::{Decodable, Encodable, HeaderVersion, Request, StrBytes};
 use kafka_protocol::records::{Compression, Record, RecordBatchEncoder, RecordEncodeOptions, TimestampType};
@@ -606,5 +613,222 @@ async fn retry<T>(mut ask: impl AsyncFnMut() -> (i16, T)) -> T {
             error_name(code)
         );
         tokio::time::sleep(Duration::from_millis(30)).await;
+    }
+}
+
+// Consumer groups and their offsets, in and out of transactions.
+
+/// Who commits: a member of a group and its generation.
+#[derive(Debug, Clone)]
+pub struct Member {
+    pub id: String,
+    pub generation: i32,
+}
+
+impl Member {
+    /// What Java sends when the program names no member.
+    pub fn none() -> Member {
+        Member {
+            id: String::new(),
+            generation: -1,
+        }
+    }
+}
+
+/// One partition in an OffsetFetch answer. An offset of -1 is none.
+#[derive(Debug, Clone, PartialEq, Eq, PartialOrd, Ord)]
+pub struct Position {
+    pub topic: String,
+    pub partition: i32,
+    pub offset: i64,
+    pub code: i16,
+}
+
+impl Client {
+    /// Wait until the broker can coordinate this group.
+    pub async fn await_group_coordinator(&mut self, group: &str) {
+        let deadline = std::time::Instant::now() + PATIENCE;
+        loop {
+            let (code, _) = self.find_coordinator(4, group, 0).await;
+            if code == 0 && self.offsets(7, group, None, false).await.0 == 0 {
+                return;
+            }
+            assert!(std::time::Instant::now() < deadline, "no coordinator for {group}");
+            tokio::time::sleep(Duration::from_millis(100)).await;
+        }
+    }
+
+    /// One JoinGroup request, version 4: its answer has an error code, a generation
+    /// and the member ID to use.
+    pub fn join_request(group: &str, member_id: &str) -> JoinGroupRequest {
+        let mut protocol = JoinGroupRequestProtocol::default();
+        protocol.name = string("range");
+        protocol.metadata = Bytes::from_static(b"m");
+        let mut req = JoinGroupRequest::default();
+        req.group_id = GroupId(string(group));
+        req.session_timeout_ms = 30_000;
+        req.rebalance_timeout_ms = 30_000;
+        req.member_id = string(member_id);
+        req.protocol_type = string("consumer");
+        req.protocols.push(protocol);
+        req
+    }
+
+    /// Join a group that nobody else is in, and take its assignment.
+    pub async fn join(&mut self, group: &str) -> Member {
+        let first = self.send(4, Client::join_request(group, "")).await;
+        let id = first.member_id.to_string();
+        let joined = self.send(4, Client::join_request(group, &id)).await;
+        assert_eq!(error_name(joined.error_code), "OK", "join {group}");
+        let member = Member {
+            id,
+            generation: joined.generation_id,
+        };
+        self.sync(group, &member).await;
+        member
+    }
+
+    pub async fn sync(&mut self, group: &str, member: &Member) {
+        let mut assignment = SyncGroupRequestAssignment::default();
+        assignment.member_id = string(&member.id);
+        assignment.assignment = Bytes::from_static(b"a");
+        let mut req = SyncGroupRequest::default();
+        req.group_id = GroupId(string(group));
+        req.generation_id = member.generation;
+        req.member_id = string(&member.id);
+        req.assignments.push(assignment);
+        assert_eq!(error_name(self.send(2, req).await.error_code), "OK", "sync {group}");
+    }
+
+    pub async fn leave(&mut self, group: &str, member: &Member) {
+        let mut req = LeaveGroupRequest::default();
+        req.group_id = GroupId(string(group));
+        req.member_id = string(&member.id);
+        assert_eq!(error_name(self.send(2, req).await.error_code), "OK", "leave {group}");
+    }
+
+    /// One AddOffsetsToTxn request.
+    pub async fn add_offsets_once(&mut self, version: i16, id: &str, pid: Pid, group: &str) -> i16 {
+        let mut req = AddOffsetsToTxnRequest::default();
+        req.transactional_id = TransactionalId(string(id));
+        req.producer_id = ProducerId(pid.id);
+        req.producer_epoch = pid.epoch;
+        req.group_id = GroupId(string(group));
+        self.send(version, req).await.error_code
+    }
+
+    /// AddOffsetsToTxn, asked again while the broker says to.
+    pub async fn add_offsets(&mut self, version: i16, id: &str, pid: Pid, group: &str) -> i16 {
+        retry(async || {
+            let code = self.add_offsets_once(version, id, pid, group).await;
+            (code, code)
+        })
+        .await
+    }
+
+    /// TxnOffsetCommit of these (topic, partition, offset), asked again while the
+    /// broker says to. Returns each partition's error code, in the order asked.
+    /// Versions before 3 carry no member.
+    pub async fn txn_commit(
+        &mut self,
+        version: i16,
+        id: &str,
+        pid: Pid,
+        group: &str,
+        member: &Member,
+        offsets: &[(&str, i32, i64)],
+    ) -> Vec<i16> {
+        let mut req = TxnOffsetCommitRequest::default();
+        req.transactional_id = TransactionalId(string(id));
+        req.producer_id = ProducerId(pid.id);
+        req.producer_epoch = pid.epoch;
+        req.group_id = GroupId(string(group));
+        if version >= 3 {
+            req.member_id = string(&member.id);
+            req.generation_id = member.generation;
+        }
+        for &(topic, partition, offset) in offsets {
+            let mut p = TxnOffsetCommitRequestPartition::default();
+            p.partition_index = partition;
+            p.committed_offset = offset;
+            let mut t = TxnOffsetCommitRequestTopic::default();
+            t.name = topic_name(topic);
+            t.partitions.push(p);
+            req.topics.push(t);
+        }
+        retry(async || {
+            let resp = self.send(version, req.clone()).await;
+            let codes: Vec<i16> = resp
+                .topics
+                .iter()
+                .flat_map(|t| t.partitions.iter().map(|p| p.error_code))
+                .collect();
+            (codes[0], codes)
+        })
+        .await
+    }
+
+    /// An ordinary OffsetCommit by a consumer that assigns partitions itself, or by a
+    /// member. Returns the partition's error code.
+    pub async fn commit_offset(
+        &mut self,
+        group: &str,
+        member: &Member,
+        topic: &str,
+        partition: i32,
+        offset: i64,
+    ) -> i16 {
+        let mut p = OffsetCommitRequestPartition::default();
+        p.partition_index = partition;
+        p.committed_offset = offset;
+        let mut t = OffsetCommitRequestTopic::default();
+        t.name = topic_name(topic);
+        t.partitions.push(p);
+        let mut req = OffsetCommitRequest::default();
+        req.group_id = GroupId(string(group));
+        req.member_id = string(&member.id);
+        req.generation_id_or_member_epoch = member.generation;
+        req.topics.push(t);
+        self.send(6, req).await.topics[0].partitions[0].error_code
+    }
+
+    /// OffsetFetch: the request's error code (version 2 and later) and the partitions,
+    /// sorted. No list of partitions asks for all the group has.
+    pub async fn offsets(
+        &mut self,
+        version: i16,
+        group: &str,
+        asked: Option<&[(&str, i32)]>,
+        require_stable: bool,
+    ) -> (i16, Vec<Position>) {
+        let mut req = OffsetFetchRequest::default();
+        req.group_id = GroupId(string(group));
+        req.require_stable = require_stable;
+        req.topics = asked.map(|asked| {
+            asked
+                .iter()
+                .map(|&(topic, partition)| {
+                    let mut t = OffsetFetchRequestTopic::default();
+                    t.name = topic_name(topic);
+                    t.partition_indexes = vec![partition];
+                    t
+                })
+                .collect()
+        });
+        let resp = self.send(version, req).await;
+        let mut positions: Vec<Position> = resp
+            .topics
+            .iter()
+            .flat_map(|t| {
+                t.partitions.iter().map(|p| Position {
+                    topic: t.name.0.to_string(),
+                    partition: p.partition_index,
+                    offset: p.committed_offset,
+                    code: p.error_code,
+                })
+            })
+            .collect();
+        positions.sort();
+        (resp.error_code, positions)
     }
 }

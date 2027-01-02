@@ -7,12 +7,13 @@
 
 use crate::journal::MapJournal;
 use crate::log::AppendError;
+use crate::offsets::{Commit, OffsetStore};
 use crate::producer::ProducerIdAllocator;
 use crate::topics::{Partition, TopicRegistry};
 use anyhow::{Result, bail};
 use regex::Regex;
 use serde::{Deserialize, Serialize};
-use std::collections::{BTreeSet, HashMap};
+use std::collections::{BTreeSet, HashMap, HashSet};
 use std::path::Path;
 use std::sync::{Arc, Mutex};
 use uuid::Uuid;
@@ -66,6 +67,19 @@ struct Record {
     started_ms: i64,
     changed_ms: i64,
     partitions: BTreeSet<TopicPartition>,
+    /// The consumer groups the transaction may commit offsets for. This and `offsets`
+    /// are missing from records written before transactions had them, which had none.
+    #[serde(default)]
+    groups: BTreeSet<String>,
+    /// Offsets that wait for the decision to commit.
+    #[serde(default)]
+    offsets: Vec<WaitingOffset>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+struct WaitingOffset {
+    group: String,
+    commit: Commit,
 }
 
 /// Kafka's state names. Transactions here are never in the last two.
@@ -133,6 +147,9 @@ enum Step {
     Decided,
     MarkerWritten,
     Marked,
+    /// The markers are written, and there are offsets to write.
+    WritingOffsets,
+    OffsetsWritten,
     Completed,
 }
 
@@ -145,6 +162,9 @@ use tests::crash_point;
 pub struct Transactions {
     ids: Mutex<HashMap<String, Arc<Mutex<()>>>>,
     journal: Mutex<MapJournal<Record>>,
+    /// Offsets whose sender is being checked, by transactional ID: a group and its
+    /// partitions. They wait like the ones in a record, but are not stored yet.
+    checking: Mutex<HashMap<String, (String, Vec<TopicPartition>)>>,
     max_timeout_ms: i32,
     expiration_ms: i64,
 }
@@ -156,6 +176,7 @@ impl Transactions {
     pub fn open(
         data_dir: &Path,
         topics: &TopicRegistry,
+        offsets: &OffsetStore,
         max_timeout_ms: i32,
         expiration_ms: i64,
         now: i64,
@@ -165,15 +186,19 @@ impl Transactions {
         let this = Transactions {
             ids: Mutex::new(ids),
             journal: Mutex::new(journal),
+            checking: Mutex::default(),
             max_timeout_ms,
             expiration_ms,
         };
-        this.recover(topics, now)?;
+        this.recover(topics, offsets, now)?;
         Ok(this)
     }
 
-    fn recover(&self, topics: &TopicRegistry, now: i64) -> Result<()> {
+    fn recover(&self, topics: &TopicRegistry, offsets: &OffsetStore, now: i64) -> Result<()> {
         let records = self.journal.lock().unwrap().live().clone();
+        for waiting in records.values().flat_map(|r| &r.offsets) {
+            offsets.seen_stamp(waiting.commit.value.commit_timestamp);
+        }
         let open: HashMap<i64, &BTreeSet<TopicPartition>> = records
             .values()
             .filter(|r| matches!(r.state, State::Ongoing | State::PrepareCommit | State::PrepareAbort))
@@ -197,7 +222,7 @@ impl Transactions {
                 State::Ongoing => register(topics, record.producer, &record.partitions),
                 State::PrepareCommit | State::PrepareAbort => {
                     // A failure is logged and reported by the probe; the next start tries again.
-                    let _ = self.finish(&id, record, topics, now);
+                    let _ = self.finish(&id, record, topics, offsets, now);
                 }
                 _ => {}
             }
@@ -207,6 +232,7 @@ impl Transactions {
 
     /// Give the producer that now owns `id` its producer ID and epoch, which locks
     /// out the one before. `named` is what the request says it had.
+    #[allow(clippy::too_many_arguments)]
     pub fn init_producer_id(
         &self,
         id: &str,
@@ -214,6 +240,7 @@ impl Transactions {
         named: Option<Producer>,
         producer_ids: &ProducerIdAllocator,
         topics: &TopicRegistry,
+        offsets: &OffsetStore,
         now: i64,
     ) -> Result<Producer, TransactionError> {
         self.locked(id, || {
@@ -237,6 +264,8 @@ impl Transactions {
                     started_ms: now,
                     changed_ms: now,
                     partitions: BTreeSet::new(),
+                    groups: BTreeSet::new(),
+                    offsets: Vec::new(),
                 };
                 let producer = record.producer;
                 self.save(id, record)?;
@@ -265,7 +294,7 @@ impl Transactions {
                 record.named = named;
                 record.timeout_ms = timeout_ms;
                 record = self.decide(id, record, false, now)?;
-                record = self.finish(id, record, topics, now)?;
+                record = self.finish(id, record, topics, offsets, now)?;
                 raise = false;
             }
             if record.producer.epoch > MAX_CLIENT_EPOCH || (raise && record.producer.epoch == MAX_CLIENT_EPOCH) {
@@ -321,6 +350,103 @@ impl Transactions {
         })
     }
 
+    /// Let the transaction commit offsets for a consumer group, which starts it if
+    /// none is open.
+    pub fn add_group(&self, id: &str, producer: Producer, group: &str, now: i64) -> Result<(), TransactionError> {
+        self.locked(id, || {
+            self.check_available()?;
+            let mut record = self.owned(id, producer)?;
+            if matches!(record.state, State::PrepareCommit | State::PrepareAbort) {
+                return Err(ConcurrentTransactions);
+            }
+            if !record.groups.insert(group.to_string()) {
+                return Ok(());
+            }
+            if record.state != State::Ongoing {
+                record.state = State::Ongoing;
+                record.started_ms = now;
+            }
+            record.named = None;
+            record.changed_ms = now;
+            self.save(id, record)?;
+            crash_point(Step::Added);
+            Ok(())
+        })
+    }
+
+    /// Keep a group's offsets with the transaction until it commits. `allowed` says
+    /// whether the sender may commit for the group.
+    pub fn commit_offsets<E>(
+        &self,
+        id: &str,
+        producer: Producer,
+        group: &str,
+        commits: Vec<Commit>,
+        offsets: &OffsetStore,
+        allowed: impl FnOnce() -> Result<(), E>,
+    ) -> Result<Result<(), E>, TransactionError> {
+        self.locked(id, || {
+            self.check_available()?;
+            let before = self.owned(id, producer)?;
+            // A group is kept only while the transaction is open.
+            if before.state != State::Ongoing || !before.groups.contains(group) {
+                return Err(InvalidTxnState);
+            }
+            let mut record = before;
+            let stamp = offsets.stamp();
+            let partitions: Vec<TopicPartition> = commits.iter().map(|c| (c.topic_id, c.partition)).collect();
+            for mut commit in commits {
+                commit.value.commit_timestamp = stamp;
+                record.offsets.retain(|w| {
+                    (w.group.as_str(), w.commit.topic_id, w.commit.partition)
+                        != (group, commit.topic_id, commit.partition)
+                });
+                record.offsets.push(WaitingOffset {
+                    group: group.to_string(),
+                    commit,
+                });
+            }
+            // Asked while OffsetFetch already sees the offsets waiting: a member that takes
+            // over the partitions either sees them, or took over before this and the sender
+            // is refused. Nothing of a refused request is ever stored.
+            self.checking
+                .lock()
+                .unwrap()
+                .insert(id.to_string(), (group.to_string(), partitions));
+            let allowed = allowed();
+            let stored = match allowed {
+                Ok(()) => self.save(id, record),
+                Err(_) => Ok(()),
+            };
+            self.checking.lock().unwrap().remove(id);
+            stored?;
+            Ok(allowed)
+        })
+    }
+
+    /// The partitions of a group that have an offset waiting for a commit.
+    pub fn waiting_offsets(&self, group: &str) -> HashSet<TopicPartition> {
+        // Before the journal: an offset leaves `checking` only once the journal has it.
+        let mut waiting: HashSet<TopicPartition> = self
+            .checking
+            .lock()
+            .unwrap()
+            .values()
+            .filter(|(g, _)| g == group)
+            .flat_map(|(_, partitions)| partitions.iter().copied())
+            .collect();
+        let journal = self.journal.lock().unwrap();
+        waiting.extend(
+            journal
+                .live()
+                .values()
+                .flat_map(|r| &r.offsets)
+                .filter(|w| w.group == group)
+                .map(|w| (w.commit.topic_id, w.commit.partition)),
+        );
+        waiting
+    }
+
     /// Commit or abort. When this returns `Ok`, every partition has its marker.
     pub fn end_transaction(
         &self,
@@ -328,9 +454,10 @@ impl Transactions {
         producer: Producer,
         commit: bool,
         topics: &TopicRegistry,
+        offsets: &OffsetStore,
         now: i64,
     ) -> Result<(), TransactionError> {
-        self.locked(id, || self.end(id, producer, commit, topics, now))
+        self.locked(id, || self.end(id, producer, commit, topics, offsets, now))
     }
 
     /// The caller holds the lock of `id`.
@@ -340,6 +467,7 @@ impl Transactions {
         producer: Producer,
         commit: bool,
         topics: &TopicRegistry,
+        offsets: &OffsetStore,
         now: i64,
     ) -> Result<(), TransactionError> {
         self.check_available()?;
@@ -348,7 +476,7 @@ impl Transactions {
         match (record.state, commit) {
             (State::Ongoing, _) => {
                 let record = self.decide(id, record, commit, now)?;
-                self.finish(id, record, topics, now)?;
+                self.finish(id, record, topics, offsets, now)?;
                 Ok(())
             }
             (State::PrepareCommit, true) | (State::PrepareAbort, false) => Err(ConcurrentTransactions),
@@ -405,15 +533,15 @@ impl Transactions {
     }
 
     /// Abort transactions past their timeout and forget IDs unused for too long.
-    pub fn check(&self, topics: &TopicRegistry, now: i64) {
+    pub fn check(&self, topics: &TopicRegistry, offsets: &OffsetStore, now: i64) {
         let ids: Vec<String> = self.journal.lock().unwrap().live().keys().cloned().collect();
         for id in ids {
-            self.locked(&id, || self.check_id(&id, topics, now));
+            self.locked(&id, || self.check_id(&id, topics, offsets, now));
         }
     }
 
     /// The caller holds the lock of `id`.
-    fn check_id(&self, id: &str, topics: &TopicRegistry, now: i64) {
+    fn check_id(&self, id: &str, topics: &TopicRegistry, offsets: &OffsetStore, now: i64) {
         if self.check_available().is_err() {
             return;
         }
@@ -428,7 +556,7 @@ impl Transactions {
                 // Failures are logged where they happen.
                 let _ = self
                     .decide(id, record, false, now)
-                    .and_then(|record| self.finish(id, record, topics, now));
+                    .and_then(|record| self.finish(id, record, topics, offsets, now));
             }
             State::Empty | State::CompleteCommit | State::CompleteAbort
                 if now - record.changed_ms > self.expiration_ms =>
@@ -503,6 +631,7 @@ impl Transactions {
         record.state = if commit {
             State::PrepareCommit
         } else {
+            record.offsets.clear();
             State::PrepareAbort
         };
         record.changed_ms = now;
@@ -511,12 +640,14 @@ impl Transactions {
         Ok(record)
     }
 
-    /// Write the markers of a decided transaction, then store that it is complete.
+    /// Write the markers of a decided transaction, then the offsets it committed, then
+    /// store that it is complete.
     fn finish(
         &self,
         id: &str,
         mut record: Record,
         topics: &TopicRegistry,
+        offsets: &OffsetStore,
         now: i64,
     ) -> Result<Record, TransactionError> {
         let commit = record.state == State::PrepareCommit;
@@ -539,12 +670,24 @@ impl Transactions {
             return Err(ConcurrentTransactions);
         }
         crash_point(Step::Marked);
+        if !record.offsets.is_empty() {
+            crash_point(Step::WritingOffsets);
+            let waiting = record.offsets.iter().map(|w| (w.group.clone(), w.commit.clone()));
+            if let Err(e) = offsets.commit_accepted(waiting, |name| topics.id(name)) {
+                // As for a marker: the decision stands, and a restart finishes it.
+                tracing::error!(transactional_id = id, "offsets not written: {e:#}");
+                return Err(ConcurrentTransactions);
+            }
+            crash_point(Step::OffsetsWritten);
+        }
         record.state = if commit {
             State::CompleteCommit
         } else {
             State::CompleteAbort
         };
         record.partitions.clear();
+        record.groups.clear();
+        record.offsets.clear();
         record.changed_ms = now;
         self.save(id, record.clone())?;
         crash_point(Step::Completed);
@@ -581,6 +724,7 @@ mod tests {
     use super::*;
     use crate::batch::{self, test_support::batch, test_support::transactional};
     use crate::log::{Appended, now_ms};
+    use crate::offsets::CommittedOffset;
     use crate::wire::{Client, Filters, NO_PID, Pid, error_name, record_batch};
     use crate::{Broker, BrokerConfig};
     use std::cell::Cell;
@@ -656,8 +800,15 @@ mod tests {
         }
 
         fn init(&self, id: &str, named: Option<Producer>) -> Result<Producer, TransactionError> {
-            self.transactions
-                .init_producer_id(id, MINUTE, named, &self.producer_ids, &self.topics, now_ms())
+            self.transactions.init_producer_id(
+                id,
+                MINUTE,
+                named,
+                &self.producer_ids,
+                &self.topics,
+                &self.offsets,
+                now_ms(),
+            )
         }
 
         fn add(&self, id: &str, producer: Producer, partitions: &[i32]) -> Result<(), TransactionError> {
@@ -668,11 +819,11 @@ mod tests {
 
         fn end(&self, id: &str, producer: Producer, commit: bool) -> Result<(), TransactionError> {
             self.transactions
-                .end_transaction(id, producer, commit, &self.topics, now_ms())
+                .end_transaction(id, producer, commit, &self.topics, &self.offsets, now_ms())
         }
 
         fn check_later(&self, ms: i64) {
-            self.transactions.check(&self.topics, now_ms() + ms);
+            self.transactions.check(&self.topics, &self.offsets, now_ms() + ms);
         }
 
         /// Write one transactional record to partition `n`.
@@ -783,19 +934,25 @@ mod tests {
         // The repeats wrote no markers.
         assert_eq!(f.log(0).0, 2);
         // The longest timeout allowed is 15 minutes by default.
-        let too_long =
-            f.transactions
-                .init_producer_id("b", 15 * MINUTE + 1, None, &f.producer_ids, &f.topics, now_ms());
+        let too_long = f.transactions.init_producer_id(
+            "b",
+            15 * MINUTE + 1,
+            None,
+            &f.producer_ids,
+            &f.topics,
+            &f.offsets,
+            now_ms(),
+        );
         assert_eq!(too_long, Err(InvalidTransactionTimeout));
         assert_eq!(f.record("b"), None);
         for timeout in [0, -1] {
-            let refused = f
-                .transactions
-                .init_producer_id("b", timeout, None, &f.producer_ids, &f.topics, now_ms());
+            let refused =
+                f.transactions
+                    .init_producer_id("b", timeout, None, &f.producer_ids, &f.topics, &f.offsets, now_ms());
             assert_eq!(refused, Err(InvalidTransactionTimeout));
         }
         f.transactions
-            .init_producer_id("b", 15 * MINUTE, None, &f.producer_ids, &f.topics, now_ms())
+            .init_producer_id("b", 15 * MINUTE, None, &f.producer_ids, &f.topics, &f.offsets, now_ms())
             .unwrap();
     }
 
@@ -893,9 +1050,11 @@ mod tests {
         f.end("a", producer, true).unwrap();
         add(later);
         // Past the first one's timeout, within its own.
-        f.transactions.check(&f.topics, later + i64::from(MINUTE) / 2);
+        f.transactions
+            .check(&f.topics, &f.offsets, later + i64::from(MINUTE) / 2);
         assert_eq!(f.state("a"), State::Ongoing);
-        f.transactions.check(&f.topics, later + i64::from(MINUTE) + 1_000);
+        f.transactions
+            .check(&f.topics, &f.offsets, later + i64::from(MINUTE) + 1_000);
         assert_eq!(f.state("a"), State::CompleteAbort);
     }
 
@@ -1018,7 +1177,7 @@ mod tests {
                     std::thread::yield_now();
                 }
                 let later = now_ms() + 8 * 24 * 3600 * 1000;
-                f.transactions.check_id("a", &f.topics, later);
+                f.transactions.check_id("a", &f.topics, &f.offsets, later);
                 assert_eq!(f.record("a"), None);
                 // A request that arrives now still has to wait its turn.
                 scope.spawn(move || f.transactions.locked("a", || came.send(()).unwrap()));
@@ -1507,10 +1666,14 @@ mod tests {
         let (running, address, producer) = full_disk_setup(dir.path()).await;
         let partition = running.broker.topics.partition("t", 0).unwrap();
         partition.log.lock().unwrap().fill_disk();
-        let ended = running
-            .broker
-            .transactions
-            .end_transaction("a", producer, true, &running.broker.topics, now_ms());
+        let ended = running.broker.transactions.end_transaction(
+            "a",
+            producer,
+            true,
+            &running.broker.topics,
+            &running.broker.offsets,
+            now_ms(),
+        );
         assert_eq!(ended, Err(ConcurrentTransactions));
         assert_probe_reports_a_full_disk(&address, "t-0").await;
         running.shutdown().await;
@@ -1524,10 +1687,14 @@ mod tests {
         let dir = tempfile::tempdir().unwrap();
         let (running, address, producer) = full_disk_setup(dir.path()).await;
         fill_journal(&running.broker);
-        let ended = running
-            .broker
-            .transactions
-            .end_transaction("a", producer, true, &running.broker.topics, now_ms());
+        let ended = running.broker.transactions.end_transaction(
+            "a",
+            producer,
+            true,
+            &running.broker.topics,
+            &running.broker.offsets,
+            now_ms(),
+        );
         assert_eq!(ended, Err(CoordinatorNotAvailable));
         assert_probe_reports_a_full_disk(&address, "transactions.journal").await;
         running.shutdown().await;
@@ -1540,7 +1707,7 @@ mod tests {
         let record = transactions.record("a").unwrap();
         let record = transactions.decide("a", record, true, now_ms()).unwrap();
         fill_journal(&running.broker);
-        let finished = transactions.finish("a", record, &running.broker.topics, now_ms());
+        let finished = transactions.finish("a", record, &running.broker.topics, &running.broker.offsets, now_ms());
         assert_eq!(finished, Err(CoordinatorNotAvailable));
         assert_probe_reports_a_full_disk(&address, "transactions.journal").await;
         running.shutdown().await;
@@ -1575,7 +1742,9 @@ mod tests {
                 while Arc::strong_count(&lock) < 4 {
                     std::thread::yield_now();
                 }
-                f.transactions.end("a", producer, true, &f.topics, now_ms()).unwrap();
+                f.transactions
+                    .end("a", producer, true, &f.topics, &f.offsets, now_ms())
+                    .unwrap();
                 drop(check);
             });
         });
@@ -1772,5 +1941,340 @@ mod tests {
         });
         assert_eq!(f.record("nobody"), None);
         assert!(!f.transactions.ids.lock().unwrap().contains_key("nobody"));
+    }
+
+    // Consumer offsets in a transaction.
+
+    const GROUP: &str = "g";
+
+    impl Fixture {
+        fn add_group(&self, id: &str, producer: Producer) -> Result<(), TransactionError> {
+            self.transactions.add_group(id, producer, GROUP, now_ms())
+        }
+
+        /// An offset for partition `n` of `t`, as a request carries it.
+        fn offset(&self, n: i32, offset: i64) -> Commit {
+            Commit {
+                topic: "t".into(),
+                topic_id: self.topics.id("t").unwrap(),
+                partition: n,
+                value: CommittedOffset {
+                    offset,
+                    leader_epoch: -1,
+                    metadata: None,
+                    commit_timestamp: 0,
+                },
+            }
+        }
+
+        /// TxnOffsetCommit by a sender that may commit for the group.
+        fn send_offset(&self, id: &str, producer: Producer, n: i32, offset: i64) -> Result<(), TransactionError> {
+            let commits = vec![self.offset(n, offset)];
+            self.transactions
+                .commit_offsets(id, producer, GROUP, commits, &self.offsets, || Ok::<_, ()>(()))
+                .map(Result::unwrap)
+        }
+
+        /// A new producer with a transaction that has only this offset for partition 0.
+        fn open_offsets(&self, id: &str, offset: i64) -> Producer {
+            let producer = self.init(id, None).unwrap();
+            self.add_group(id, producer).unwrap();
+            self.send_offset(id, producer, 0, offset).unwrap();
+            producer
+        }
+
+        /// An ordinary OffsetCommit for partition 0.
+        fn commit_plainly(&self, offset: i64) {
+            let topics = &self.topics;
+            self.offsets
+                .commit(GROUP, vec![self.offset(0, offset)], |name| topics.id(name))
+                .unwrap();
+        }
+
+        fn stored(&self) -> Option<CommittedOffset> {
+            self.offsets.get(GROUP, "t", self.topics.id("t")?, 0)
+        }
+
+        /// The committed offset of partition 0.
+        fn position(&self) -> Option<i64> {
+            self.stored().map(|c| c.offset)
+        }
+
+        /// Whether partition 0 has an offset waiting.
+        fn waits(&self) -> bool {
+            self.transactions.waiting_offsets(GROUP).contains(&self.tp(0))
+        }
+
+        /// The stamp of the offset a transaction holds.
+        fn stamp_waiting(&self, id: &str) -> i64 {
+            self.record(id).unwrap().offsets[0].commit.value.commit_timestamp
+        }
+    }
+
+    #[test]
+    fn a_transaction_with_only_offsets_commits_and_aborts() {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        assert_eq!(f.state("a"), State::Ongoing);
+        assert!(f.waits());
+        assert_eq!(f.position(), None);
+        // Nothing in a partition: the refuse-to-start rule has nothing to object to.
+        f.reopen();
+        assert!(f.waits());
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.state("a"), State::CompleteCommit);
+        assert_eq!(f.position(), Some(5));
+        assert!(!f.waits());
+        let record = f.record("a").unwrap();
+        assert!(record.groups.is_empty() && record.offsets.is_empty());
+
+        f.add_group("a", producer).unwrap();
+        f.send_offset("a", producer, 0, 6).unwrap();
+        f.end("a", producer, false).unwrap();
+        assert_eq!(f.state("a"), State::CompleteAbort);
+        assert_eq!(f.position(), Some(5));
+        assert!(!f.waits());
+        // The group does not carry over into the next transaction.
+        f.add("a", producer, &[0]).unwrap();
+        assert_eq!(f.send_offset("a", producer, 0, 7), Err(InvalidTxnState));
+    }
+
+    #[test]
+    fn a_transaction_with_only_offsets_ends_at_its_timeout_or_with_a_successor() {
+        let f = fixture();
+        let late = f.open_offsets("late", 5);
+        f.check_later(i64::from(MINUTE) + 1_000);
+        assert_eq!(f.state("late"), State::CompleteAbort);
+        assert_eq!(f.end("late", late, true), Err(ProducerFenced));
+        assert_eq!(f.send_offset("late", late, 0, 5), Err(ProducerFenced));
+
+        let old = f.open_offsets("replaced", 6);
+        let new = f.init("replaced", None).unwrap();
+        assert_eq!(f.state("replaced"), State::Empty);
+        assert_eq!(f.end("replaced", new, true), Err(InvalidTxnState));
+        assert_eq!(f.add_group("replaced", old), Err(ProducerFenced));
+        assert_eq!(f.position(), None);
+        assert!(!f.waits());
+    }
+
+    #[test]
+    fn offsets_are_only_taken_into_an_open_transaction_of_their_group() {
+        let (f, producer) = commit_with_a_broken_partition();
+        // The decision is made and cannot be finished.
+        assert_eq!(f.add_group("a", producer), Err(ConcurrentTransactions));
+        assert_eq!(f.send_offset("a", producer, 0, 1), Err(InvalidTxnState));
+
+        let f = fixture();
+        let producer = f.init("a", None).unwrap();
+        assert_eq!(f.send_offset("a", producer, 0, 1), Err(InvalidTxnState));
+        f.add("a", producer, &[0]).unwrap();
+        assert_eq!(f.send_offset("a", producer, 0, 1), Err(InvalidTxnState));
+        f.add_group("a", producer).unwrap();
+        f.send_offset("a", producer, 0, 1).unwrap();
+    }
+
+    #[test]
+    fn a_sender_that_may_not_commit_leaves_the_transaction_as_it_was() {
+        let f = fixture();
+        let producer = f.open_offsets("a", 5);
+        let before = f.record("a");
+        let commits = vec![f.offset(0, 99), f.offset(1, 99)];
+        let refused = f
+            .transactions
+            .commit_offsets("a", producer, GROUP, commits, &f.offsets, || {
+                // Asked only once OffsetFetch can see them waiting.
+                assert!(f.transactions.waiting_offsets(GROUP).contains(&f.tp(1)));
+                Err("removed")
+            });
+        assert_eq!(refused, Ok(Err("removed")));
+        assert_eq!(f.record("a"), before);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+    }
+
+    #[test]
+    fn a_crash_while_the_sender_is_checked_keeps_nothing_of_the_request() {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        let before = f.record("a");
+        let commits = vec![f.offset(0, 99)];
+        let stopped = catch_unwind(AssertUnwindSafe(|| {
+            f.transactions
+                .commit_offsets("a", producer, GROUP, commits, &f.offsets, || -> Result<(), ()> {
+                    panic!("stopped while the sender is checked")
+                })
+        }));
+        assert!(stopped.is_err());
+        f.reopen();
+        assert_eq!(f.record("a"), before);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+    }
+
+    #[test]
+    fn crash_after_a_group_is_added() {
+        let mut f = fixture();
+        let producer = f.init("a", None).unwrap();
+        f.crash(Step::Added, |f| f.add_group("a", producer));
+        assert_eq!(f.state("a"), State::Ongoing);
+        f.send_offset("a", producer, 0, 5).unwrap();
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+    }
+
+    /// Stop a commit at `step`, restart, and find the offsets committed once.
+    fn crash_while_committing_offsets(step: Step) {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        let stamp = f.stamp_waiting("a");
+        f.crash(step, |f| f.end("a", producer, true));
+        assert_eq!(f.state("a"), State::CompleteCommit, "{step:?}");
+        let stored = f.stored().unwrap();
+        assert_eq!((stored.offset, stored.commit_timestamp), (5, stamp), "{step:?}");
+        assert!(!f.waits(), "{step:?}");
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.stored(), Some(stored), "{step:?}");
+    }
+
+    #[test]
+    fn crash_before_the_offsets_are_written() {
+        crash_while_committing_offsets(Step::Decided);
+        crash_while_committing_offsets(Step::Marked);
+        crash_while_committing_offsets(Step::WritingOffsets);
+    }
+
+    #[test]
+    fn crash_after_the_offsets_are_written() {
+        crash_while_committing_offsets(Step::OffsetsWritten);
+        crash_while_committing_offsets(Step::Completed);
+    }
+
+    #[test]
+    fn offsets_that_cannot_be_written_leave_the_decision_standing() {
+        let mut f = fixture();
+        f.commit_plainly(1);
+        let producer = f.open_offsets("a", 5);
+        f.offsets.break_journal(f.dir.path());
+        assert_eq!(f.end("a", producer, true), Err(ConcurrentTransactions));
+        assert_eq!(f.state("a"), State::PrepareCommit);
+        assert!(f.waits());
+        assert_eq!(f.position(), Some(1));
+        assert!(f.write_errors()[0].starts_with("offsets.journal: "));
+        assert_eq!(f.end("a", producer, true), Err(ConcurrentTransactions));
+        f.reopen();
+        assert_eq!(f.state("a"), State::CompleteCommit);
+        assert_eq!(f.position(), Some(5));
+        f.end("a", producer, true).unwrap();
+    }
+
+    #[test]
+    fn a_newer_ordinary_commit_wins_and_an_older_one_does_not() {
+        let mut f = fixture();
+        f.commit_plainly(1);
+        let producer = f.open_offsets("a", 5);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+
+        f.add_group("a", producer).unwrap();
+        f.send_offset("a", producer, 0, 6).unwrap();
+        f.commit_plainly(30);
+        f.reopen();
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(30));
+    }
+
+    #[test]
+    fn a_newer_commit_wins_when_a_restart_finishes_the_transaction() {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        f.add("a", producer, &[0]).unwrap();
+        f.write(0, producer, 0).unwrap();
+        f.partition(0).log.lock().unwrap().break_writes();
+        assert_eq!(f.end("a", producer, true), Err(ConcurrentTransactions));
+        // The offsets come after the markers.
+        assert_eq!(f.position(), None);
+        assert!(f.waits());
+        f.commit_plainly(30);
+        f.reopen();
+        assert_eq!(f.state("a"), State::CompleteCommit);
+        assert_eq!(f.position(), Some(30));
+    }
+
+    /// An hour ahead, as every stored stamp is to a clock that was then set back an hour.
+    fn ahead() -> i64 {
+        now_ms() + 3_600_000
+    }
+
+    #[test]
+    fn stamps_continue_from_the_offsets_journal_after_the_clock_was_set_back() {
+        let mut f = fixture();
+        let line = serde_json::json!([{
+            "group": GROUP, "topic": "t", "partition": 0, "topic_id": f.tp(0).0,
+            "value": {"offset": 1, "leader_epoch": -1, "metadata": null, "commit_timestamp": ahead()},
+        }]);
+        f.broker = None;
+        std::fs::write(f.dir.path().join("offsets.journal"), format!("{line}\n")).unwrap();
+        f.reopen();
+        assert_eq!(f.position(), Some(1));
+        // Made after it, so newer than it, whatever the clock says.
+        let producer = f.open_offsets("a", 5);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(5));
+    }
+
+    #[test]
+    fn stamps_continue_from_the_transactions_journal_after_the_clock_was_set_back() {
+        let mut f = fixture();
+        let producer = f.open_offsets("a", 5);
+        let mut record = f.record("a").unwrap();
+        record.offsets[0].commit.value.commit_timestamp = ahead();
+        f.transactions.save("a", record).unwrap();
+        f.reopen();
+        f.commit_plainly(30);
+        f.end("a", producer, true).unwrap();
+        assert_eq!(f.position(), Some(30));
+    }
+
+    #[test]
+    fn waiting_offsets_of_a_topic_created_again_do_not_reach_the_new_one() {
+        for restart in [false, true] {
+            let mut f = fixture();
+            let producer = f.open_offsets("a", 5);
+            recreate(&f);
+            assert!(!f.waits());
+            // The new topic has a position of its own, which must stay.
+            f.commit_plainly(3);
+            if restart {
+                f.crash(Step::Decided, |f| f.end("a", producer, true));
+            } else {
+                f.end("a", producer, true).unwrap();
+            }
+            assert_eq!(f.state("a"), State::CompleteCommit);
+            assert_eq!(f.position(), Some(3), "restart: {restart}");
+        }
+    }
+
+    /// `transactions.journal` as main wrote it before transactions had offsets: one ID
+    /// that committed, and one with two partitions open.
+    const WRITTEN_BEFORE_OFFSETS: &str = r#"[{"key":"done","value":{"producer":{"id":0,"epoch":0},"named":null,"timeout_ms":900000,"state":"Empty","started_ms":1798862123863,"changed_ms":1798862123863,"partitions":[]}}]
+[{"key":"done","value":{"producer":{"id":0,"epoch":0},"named":null,"timeout_ms":900000,"state":"Ongoing","started_ms":1798862123996,"changed_ms":1798862123996,"partitions":[["77e6325f-76c3-4c51-8759-0d80b26949b2",0],["77e6325f-76c3-4c51-8759-0d80b26949b2",1]]}}]
+[{"key":"done","value":{"producer":{"id":0,"epoch":0},"named":null,"timeout_ms":900000,"state":"PrepareCommit","started_ms":1798862123996,"changed_ms":1798862124054,"partitions":[["77e6325f-76c3-4c51-8759-0d80b26949b2",0],["77e6325f-76c3-4c51-8759-0d80b26949b2",1]]}}]
+[{"key":"done","value":{"producer":{"id":0,"epoch":0},"named":null,"timeout_ms":900000,"state":"CompleteCommit","started_ms":1798862123996,"changed_ms":1798862124054,"partitions":[]}}]
+[{"key":"open","value":{"producer":{"id":1,"epoch":0},"named":null,"timeout_ms":900000,"state":"Empty","started_ms":1798862124129,"changed_ms":1798862124129,"partitions":[]}}]
+[{"key":"open","value":{"producer":{"id":1,"epoch":0},"named":null,"timeout_ms":900000,"state":"Ongoing","started_ms":1798862124250,"changed_ms":1798862124250,"partitions":[["77e6325f-76c3-4c51-8759-0d80b26949b2",0],["77e6325f-76c3-4c51-8759-0d80b26949b2",1]]}}]
+"#;
+
+    #[test]
+    fn a_journal_written_before_offsets_keeps_every_record() {
+        let dir = tempfile::tempdir().unwrap();
+        std::fs::write(dir.path().join("transactions.journal"), WRITTEN_BEFORE_OFFSETS).unwrap();
+        let broker = Broker::open(config(dir.path())).unwrap();
+        let journal = broker.transactions.journal.lock().unwrap();
+        let (done, open) = (&journal.live()["done"], &journal.live()["open"]);
+        assert_eq!((done.state, done.producer.id), (State::CompleteCommit, 0));
+        assert_eq!((open.state, open.partitions.len()), (State::Ongoing, 2));
+        for record in [done, open] {
+            assert!(record.groups.is_empty() && record.offsets.is_empty());
+        }
     }
 }

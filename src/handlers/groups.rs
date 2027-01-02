@@ -207,7 +207,6 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
     let group_error = broker
         .groups
         .validate_commit(&group, req.member_id.as_str(), req.generation_id_or_member_epoch);
-    let now = crate::log::now_ms();
     let mut commits = Vec::new();
     let mut out = OffsetCommitResponse::default();
     for t in req.topics {
@@ -232,7 +231,8 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
                         offset: p.committed_offset,
                         leader_epoch: p.committed_leader_epoch,
                         metadata: p.committed_metadata.map(|m| m.to_string()),
-                        commit_timestamp: now,
+                        // The store stamps it.
+                        commit_timestamp: 0,
                     },
                 });
             }
@@ -260,15 +260,32 @@ pub async fn offset_commit(conn: &Connection, req: OffsetCommitRequest) -> Resul
     Ok(out)
 }
 
-pub fn offset_fetch(conn: &Connection, req: OffsetFetchRequest, version: i16) -> OffsetFetchResponse {
+pub async fn offset_fetch(conn: &Connection, req: OffsetFetchRequest, version: i16) -> Result<OffsetFetchResponse> {
     let offsets = &conn.broker.offsets;
     let topics = &conn.broker.topics;
     let group = req.group_id.0.to_string();
     let mut out = OffsetFetchResponse::default();
+    // What waits for a transaction to commit. Read before the offsets: once a partition
+    // is not in it, its offset has been written.
+    let waiting = if req.require_stable {
+        let (b, g) = (conn.broker.clone(), group.clone());
+        // The journal's lock is held across its syncs.
+        tokio::task::spawn_blocking(move || b.transactions.waiting_offsets(&g)).await?
+    } else {
+        Default::default()
+    };
     let partition = |topic: &str, index: i32| {
         let mut r = OffsetFetchResponsePartition::default();
         r.partition_index = index;
-        match topics.id(topic).and_then(|id| offsets.get(&group, topic, id, index)) {
+        let id = topics.id(topic);
+        let waits = id.is_some_and(|id| waiting.contains(&(id, index)));
+        if waits {
+            r.error_code = ResponseError::UnstableOffsetCommit.code();
+        }
+        match id
+            .filter(|_| !waits)
+            .and_then(|id| offsets.get(&group, topic, id, index))
+        {
             Some(c) => {
                 r.committed_offset = c.offset;
                 r.committed_leader_epoch = c.leader_epoch;
@@ -307,5 +324,5 @@ pub fn offset_fetch(conn: &Connection, req: OffsetFetchRequest, version: i16) ->
             }
         }
     }
-    out
+    Ok(out)
 }
