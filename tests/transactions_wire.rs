@@ -11,7 +11,10 @@ mod support;
 use kafka_protocol::ResponseError;
 use kafka_protocol::ResponseError::*;
 use kascada::{BrokerConfig, Listener, RunningBroker};
-use support::wire::{Client, NO_PID, PATIENCE, Pid, error_name, record_batch};
+use support::wire::{
+    ActiveProducer, Client, Description, Filters, Listing, NO_PID, PATIENCE, Pid, error_name, record_batch,
+    record_batch_at,
+};
 
 /// The request versions of one run. FindCoordinator can ask for a transactional ID
 /// from version 1.
@@ -503,5 +506,490 @@ async fn an_empty_transactional_id() {
         let code = client.end(v.end, "", pid, true).await;
         assert_code(code, Some(InvalidRequest), v);
     }
+    broker.stop().await;
+}
+
+// Looking inside: ListTransactions, DescribeTransactions and DescribeProducers.
+
+const LIST_VERSIONS: [i16; 3] = [0, 1, 2];
+
+/// The transactional IDs in a listing that are among `ours`, with their states. Other
+/// tests' transactions are on the same broker.
+fn listed(listing: &Listing, ours: &[&str]) -> Vec<(String, String)> {
+    assert_eq!(error_name(listing.error), "OK");
+    listing
+        .transactions
+        .iter()
+        .filter(|t| ours.contains(&t.0.as_str()))
+        .map(|t| (t.0.clone(), t.2.clone()))
+        .collect()
+}
+
+fn pairs(expected: &[(&str, &str)]) -> Vec<(String, String)> {
+    let mut expected: Vec<_> = expected
+        .iter()
+        .map(|(id, state)| (id.to_string(), state.to_string()))
+        .collect();
+    expected.sort();
+    expected
+}
+
+fn states(states: &[&str]) -> Filters {
+    Filters {
+        states: states.iter().map(|s| s.to_string()).collect(),
+        ..Filters::default()
+    }
+}
+
+/// One description, once its state is `state`: a broker may answer EndTxn before it has
+/// written the markers.
+async fn described(client: &mut Client, id: &str, state: &str) -> Description {
+    let deadline = std::time::Instant::now() + PATIENCE;
+    loop {
+        let mut all = client.describe_transactions(&[id]).await;
+        assert_eq!(all.len(), 1);
+        let d = all.remove(0);
+        assert_eq!(error_name(d.error), "OK");
+        if d.state == state {
+            return d;
+        }
+        assert!(std::time::Instant::now() < deadline, "{id} stayed {}", d.state);
+        tokio::time::sleep(std::time::Duration::from_millis(30)).await;
+    }
+}
+
+fn now_ms() -> i64 {
+    std::time::SystemTime::now()
+        .duration_since(std::time::UNIX_EPOCH)
+        .unwrap()
+        .as_millis() as i64
+}
+
+#[tokio::test]
+async fn transactions_are_listed_by_state_and_producer() {
+    let broker = Broker::start().await;
+    let idle = Producer::new(&broker, "list-idle", HIGHEST).await;
+    let mut open = Producer::new(&broker, "list-open", HIGHEST).await;
+    open.open().await;
+    let mut committed = Producer::new(&broker, "list-committed", HIGHEST).await;
+    committed.open().await;
+    assert_eq!(committed.end(true).await, 0);
+    let mut aborted = Producer::new(&broker, "list-aborted", HIGHEST).await;
+    aborted.open().await;
+    assert_eq!(aborted.end(false).await, 0);
+    let mut client = broker.client().await;
+    described(&mut client, &committed.id, "CompleteCommit").await;
+    described(&mut client, &aborted.id, "CompleteAbort").await;
+
+    let ours = [&*idle.id, &*open.id, &*committed.id, &*aborted.id];
+    let all = [
+        (&*idle.id, "Empty"),
+        (&*open.id, "Ongoing"),
+        (&*committed.id, "CompleteCommit"),
+        (&*aborted.id, "CompleteAbort"),
+    ];
+    for v in LIST_VERSIONS {
+        let got = client.list_transactions(v, &Filters::default()).await;
+        assert_eq!(listed(&got, &ours), pairs(&all), "v{v}");
+        assert!(got.unknown_states.is_empty(), "v{v}");
+        let ids: Vec<i64> = got
+            .transactions
+            .iter()
+            .filter(|t| t.0 == open.id)
+            .map(|t| t.1)
+            .collect();
+        assert_eq!(ids, [open.pid.id], "v{v}");
+
+        // Every state there is can be asked for.
+        for (id, state) in all {
+            let got = client.list_transactions(v, &states(&[state])).await;
+            assert_eq!(listed(&got, &ours), pairs(&[(id, state)]), "v{v} {state}");
+            assert!(got.transactions.iter().all(|t| t.2 == state), "v{v} {state}");
+        }
+        let got = client
+            .list_transactions(v, &states(&["Ongoing", "CompleteAbort"]))
+            .await;
+        assert_eq!(listed(&got, &ours), pairs(&[all[1], all[3]]), "v{v}");
+        // States a transaction of this broker is never seen in, which are still states.
+        let quiet = ["PrepareCommit", "PrepareAbort", "PrepareEpochFence", "Dead"];
+        let got = client.list_transactions(v, &states(&quiet)).await;
+        assert!(got.unknown_states.is_empty(), "v{v}: {:?}", got.unknown_states);
+        assert_eq!(listed(&got, &ours), [], "v{v}");
+
+        // A state that is none is reported, and does not widen the answer.
+        let got = client
+            .list_transactions(v, &states(&["Bogus", "Ongoing", "ongoing", "", "Bogus"]))
+            .await;
+        let mut unknown = got.unknown_states.clone();
+        unknown.sort();
+        assert_eq!(unknown, ["", "Bogus", "ongoing"], "v{v}");
+        assert_eq!(listed(&got, &ours), pairs(&[all[1]]), "v{v}");
+        let got = client.list_transactions(v, &states(&["Bogus"])).await;
+        assert_eq!(got.unknown_states, ["Bogus"], "v{v}");
+        assert!(got.transactions.is_empty(), "v{v}: {:?}", got.transactions);
+
+        let filters = Filters {
+            producer_ids: vec![open.pid.id, idle.pid.id],
+            ..Filters::default()
+        };
+        let got = client.list_transactions(v, &filters).await;
+        assert_eq!(listed(&got, &ours), pairs(&[all[0], all[1]]), "v{v}");
+        assert_eq!(got.transactions.len(), 2, "v{v}");
+        // Both filters must hold.
+        let filters = Filters {
+            producer_ids: vec![open.pid.id],
+            ..states(&["Empty"])
+        };
+        assert!(client.list_transactions(v, &filters).await.transactions.is_empty());
+        let filters = Filters {
+            producer_ids: vec![i64::MAX],
+            ..Filters::default()
+        };
+        assert!(client.list_transactions(v, &filters).await.transactions.is_empty());
+    }
+    broker.stop().await;
+}
+
+/// The duration filter, from version 1, keeps transactions that started that long ago.
+/// One that has not started anything counts as older than any real one.
+#[tokio::test]
+async fn transactions_are_listed_by_how_long_they_have_run() {
+    let broker = Broker::start().await;
+    let idle = Producer::new(&broker, "duration-idle", HIGHEST).await;
+    let mut open = Producer::new(&broker, "duration-open", HIGHEST).await;
+    open.open().await;
+    let mut done = Producer::new(&broker, "duration-done", HIGHEST).await;
+    done.open().await;
+    assert_eq!(done.end(true).await, 0);
+    let mut client = broker.client().await;
+    described(&mut client, &done.id, "CompleteCommit").await;
+    tokio::time::sleep(std::time::Duration::from_millis(200)).await;
+
+    let ours = [&*idle.id, &*open.id, &*done.id];
+    let all = pairs(&[(&idle.id, "Empty"), (&open.id, "Ongoing"), (&done.id, "CompleteCommit")]);
+    for v in [1, 2] {
+        for (duration_ms, expected) in [
+            (i64::MIN, all.clone()),
+            (-1, all.clone()),
+            (0, all.clone()),
+            (100, all.clone()),
+            (3_600_000, pairs(&[(&idle.id, "Empty")])),
+            (i64::MAX, Vec::new()),
+        ] {
+            let filters = Filters {
+                duration_ms,
+                ..Filters::default()
+            };
+            let got = client.list_transactions(v, &filters).await;
+            assert_eq!(listed(&got, &ours), expected, "v{v} {duration_ms}");
+        }
+    }
+    broker.stop().await;
+}
+
+/// The IDs the patterns are tried on, each behind a prefix of this run.
+const NAMES: [&str; 17] = [
+    "aa", "ab", "a1", "a-", "a&", "a--b", "a~~b", "a&&b", "a.b", "a b", "a\u{b}b", "a\u{e9}", "a\u{661}", "K",
+    "\u{212a}", "a{", "a{,2}",
+];
+
+/// What a pattern may be answered with.
+enum Pattern {
+    /// These names, as Apache Kafka answers.
+    Selects(&'static [&'static str]),
+    /// As Apache Kafka, or refused: Kascada does not take all of Kafka's syntax, and what it
+    /// takes it must apply as Kafka does.
+    SelectsOrRefused(&'static [&'static str]),
+    /// INVALID_REGULAR_EXPRESSION, as Apache Kafka answers.
+    Refused,
+}
+
+/// Version 2's pattern. `%` stands for the prefix.
+#[tokio::test]
+async fn transactions_are_listed_by_a_pattern_for_their_id() {
+    use Pattern::*;
+    const A: &[&str] = &[
+        "aa", "ab", "a1", "a-", "a&", "a--b", "a~~b", "a&&b", "a.b", "a b", "a\u{b}b", "a\u{e9}", "a\u{661}", "a{",
+        "a{,2}",
+    ];
+    // "a" and one more character.
+    const A_ONE: &[&str] = &["aa", "ab", "a1", "a-", "a&", "a\u{e9}", "a\u{661}", "a{"];
+    const NOT_A_DIGIT: &[&str] = &["aa", "ab", "a-", "a&", "a\u{e9}", "a\u{661}", "a{"];
+    let cases: &[(&str, Pattern)] = &[
+        ("%a.*", Selects(A)),
+        ("%aa", Selects(&["aa"])),
+        ("%a", Selects(&[])),
+        ("a.*", Selects(&[])),
+        ("%aa|%ab", Selects(&["aa", "ab"])),
+        ("%(aa|ab)", Selects(&["aa", "ab"])),
+        ("%(?:a)(?<n>a)", Selects(&["aa"])),
+        ("^%a{2}$", Selects(&["aa"])),
+        ("\\A%a{1,3}?\\z", Selects(&["aa"])),
+        ("%a.", Selects(A_ONE)),
+        ("%a\\.b", Selects(&["a.b"])),
+        ("%a[.\\-]b?", Selects(&["a-", "a.b"])),
+        ("%a[^0-9]", Selects(NOT_A_DIGIT)),
+        // Classes that mean the same only in ASCII.
+        ("%a\\d", Selects(&["a1"])),
+        ("%a\\D", Selects(NOT_A_DIGIT)),
+        ("%a[^\\D]", Selects(&["a1"])),
+        ("%a\\w", Selects(&["aa", "ab", "a1"])),
+        ("%a\\W", Selects(&["a-", "a&", "a\u{e9}", "a\u{661}", "a{"])),
+        ("%a[\\w-]", Selects(&["aa", "ab", "a1", "a-"])),
+        ("%a\\sb", Selects(&["a b"])),
+        ("%a[[:space:]]b", Selects(&["a b", "a\u{b}b"])),
+        ("%a\\Sb", Selects(&["a.b", "a\u{b}b"])),
+        ("%a[[:digit:]]", Selects(&["a1"])),
+        ("(?i)%\\w", Selects(&["K", "\u{212a}"])),
+        ("%(?i)k", Selects(&["K", "\u{212a}"])),
+        // Ordinary text outside a class.
+        ("%a--b", Selects(&["a--b"])),
+        ("%a~~b", Selects(&["a~~b"])),
+        ("%a&&b", Selects(&["a&&b"])),
+        // Syntax the two read differently.
+        ("%a[a&&b]", SelectsOrRefused(&["aa", "ab", "a&"])),
+        ("%a[a-z--b]", SelectsOrRefused(&["aa", "ab", "a1", "a-"])),
+        ("%a[--]", SelectsOrRefused(&["a-"])),
+        ("%a[&&]", SelectsOrRefused(&["a&"])),
+        ("%a[~~]", SelectsOrRefused(&[])),
+        ("%a[[a]]", SelectsOrRefused(&[])),
+        ("%a{", SelectsOrRefused(&["a{"])),
+        ("%a{,2}", SelectsOrRefused(&["a{,2}"])),
+        ("%a{ 2}", SelectsOrRefused(&[])),
+        ("%a{2 }", SelectsOrRefused(&[])),
+        ("%a{02}", SelectsOrRefused(&[])),
+        ("%a\\b.", SelectsOrRefused(&["a-", "a&", "a\u{e9}", "a\u{661}", "a{"])),
+        ("%a\\pL", SelectsOrRefused(&["aa", "ab", "a\u{e9}"])),
+        ("%a\\x61", SelectsOrRefused(&["aa"])),
+        // Broken, or more than Kafka takes.
+        ("(", Refused),
+        ("%a[", Refused),
+        ("%a)", Refused),
+        ("%a)(a", Refused),
+        ("*a", Refused),
+        ("%a**", Refused),
+        ("%a*+", Refused),
+        ("%a{1}{1}", Refused),
+        ("%a{1001}", Refused),
+        ("%a[b-a]", Refused),
+        ("%(?=a)a", Refused),
+        ("%(a)\\1", Refused),
+        ("(?x)%a a", Refused),
+        ("(?u)%aa", Refused),
+        ("(?-u)%aa", Refused),
+        ("(?R)%aa", Refused),
+        ("%a\\p{Alpha}", Refused),
+        ("%a\\p{Letter}", Refused),
+        ("%a\\h", Refused),
+        ("%a\\u0061", Refused),
+    ];
+    let broker = Broker::start().await;
+    let mut client = broker.client().await;
+    let prefix = format!("{}:", unique("pattern"));
+    for name in NAMES {
+        let id = format!("{prefix}{name}");
+        client.await_coordinator(&id).await;
+        assert_eq!(client.init(4, &id, MINUTE, NO_PID).await.0, 0, "{name:?}");
+    }
+    let matching = |pattern: &str| Filters {
+        pattern: Some(pattern.replace('%', &prefix)),
+        ..Filters::default()
+    };
+    for (pattern, answer) in cases {
+        let got = client.list_transactions(2, &matching(pattern)).await;
+        let mut names: Vec<&str> = got
+            .transactions
+            .iter()
+            .filter_map(|t| t.0.strip_prefix(&prefix))
+            .collect();
+        names.sort();
+        let invalid = got.error == InvalidRegularExpression.code();
+        if invalid {
+            assert!(got.transactions.is_empty(), "{pattern}");
+        }
+        let expected = match answer {
+            Refused => None,
+            SelectsOrRefused(_) if invalid => None,
+            Selects(expected) | SelectsOrRefused(expected) => Some(*expected),
+        };
+        match expected {
+            None => assert!(invalid, "{pattern} selected {names:?}"),
+            Some(expected) => {
+                let mut expected = expected.to_vec();
+                expected.sort();
+                assert_eq!(error_name(got.error), "OK", "{pattern}");
+                assert_eq!(names, expected, "{pattern}");
+            }
+        }
+    }
+    // An empty pattern is no filter.
+    let got = client.list_transactions(2, &matching("")).await;
+    let ours = got.transactions.iter().filter(|t| t.0.starts_with(&prefix)).count();
+    assert_eq!(ours, NAMES.len());
+    // A pattern and another filter must both hold.
+    let filters = Filters {
+        states: vec!["Ongoing".into()],
+        ..matching("%.*")
+    };
+    assert!(client.list_transactions(2, &filters).await.transactions.is_empty());
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn transactions_are_described() {
+    let broker = Broker::start().await;
+    let mut p = Producer::new(&broker, "describe", HIGHEST).await;
+    let mut client = broker.client().await;
+    let d = described(&mut client, &p.id, "Empty").await;
+    assert_eq!((d.pid, d.timeout_ms, d.started_ms), (p.pid, MINUTE, -1));
+    assert!(d.topics.is_empty());
+
+    let before = now_ms();
+    assert_eq!(p.add(&[1, 0]).await, 0);
+    let d = described(&mut client, &p.id, "Ongoing").await;
+    assert_eq!((d.pid, d.timeout_ms), (p.pid, MINUTE));
+    assert!(d.started_ms >= before && d.started_ms <= now_ms(), "{}", d.started_ms);
+    assert_eq!(d.topics, [(p.topic.clone(), vec![0, 1])]);
+
+    let started = d.started_ms;
+    assert_eq!(p.end(false).await, 0);
+    let d = described(&mut client, &p.id, "CompleteAbort").await;
+    assert_eq!((d.pid, d.started_ms), (p.pid, started));
+    assert!(d.topics.is_empty());
+
+    let (code, next) = p.init(NO_PID).await;
+    assert_eq!(code, 0);
+    let d = described(&mut client, &p.id, "Empty").await;
+    assert_eq!((d.pid, d.started_ms), (next, -1));
+
+    // An ID there is none of, an empty one and a known one, each answered for itself.
+    let nobody = unique("nobody");
+    client.await_coordinator(&nobody).await;
+    let got = client.describe_transactions(&[&nobody, "", &p.id]).await;
+    assert_eq!(got.len(), 3);
+    for (d, id, error) in [
+        (&got[0], &*nobody, Some(TransactionalIdNotFound)),
+        (&got[1], "", Some(InvalidRequest)),
+        (&got[2], &*p.id, None),
+    ] {
+        assert_eq!(d.id, id);
+        assert_eq!(error_name(d.error), error_name(error.map_or(0, |e| e.code())), "{id:?}");
+        if error.is_some() {
+            assert_eq!((d.state.as_str(), d.timeout_ms, d.started_ms), ("", 0, 0), "{id:?}");
+            assert_eq!(d.pid, Pid { id: 0, epoch: 0 }, "{id:?}");
+            assert!(d.topics.is_empty(), "{id:?}");
+        }
+    }
+    // Asking did not make the ID exist.
+    let got = client.list_transactions(0, &Filters::default()).await;
+    assert_eq!(listed(&got, &[&nobody]), []);
+    assert!(client.describe_transactions(&[]).await.is_empty());
+    broker.stop().await;
+}
+
+/// The producers of one partition.
+async fn producers(client: &mut Client, topic: &str, partition: i32) -> Vec<ActiveProducer> {
+    let mut got = client.describe_producers(&[(topic, &[partition])]).await;
+    assert_eq!(got.len(), 1);
+    assert_eq!(error_name(got[0].error), "OK");
+    got.remove(0).producers
+}
+
+/// Epoch, last sequence, coordinator epoch and where the open transaction starts.
+fn state_of(p: &ActiveProducer) -> (i32, i32, i32, i64) {
+    (p.epoch, p.last_sequence, p.coordinator_epoch, p.txn_start_offset)
+}
+
+#[tokio::test]
+async fn the_producers_of_a_partition_are_described() {
+    let broker = Broker::start().await;
+    let mut p = Producer::new(&broker, "producers", HIGHEST).await;
+    let mut client = broker.client().await;
+    let topic = p.topic.clone();
+
+    // A partition nothing wrote to, and one a plain producer wrote to.
+    assert!(producers(&mut client, &topic, 0).await.is_empty());
+    let plain = record_batch(NO_PID, -1, false, "x");
+    assert_eq!(client.produce(9, None, &topic, 0, plain).await.0, 0);
+    assert!(producers(&mut client, &topic, 0).await.is_empty());
+
+    // An idempotent producer is listed, with no transaction and no marker. Its time is
+    // the record's.
+    let idempotent = client.init_idempotent().await;
+    let records = record_batch(idempotent, 0, false, "x");
+    let sent = now_ms();
+    assert_eq!(client.produce(9, None, &topic, 1, records).await.0, 0);
+    let got = producers(&mut client, &topic, 1).await;
+    assert_eq!(got.len(), 1);
+    assert_eq!((got[0].producer_id, state_of(&got[0])), (idempotent.id, (0, 0, -1, -1)));
+    assert!((got[0].last_timestamp - sent).abs() < 5_000);
+
+    // Added to a transaction, with nothing written yet.
+    assert_eq!(p.add(&[0]).await, 0);
+    assert!(producers(&mut client, &topic, 0).await.is_empty());
+
+    let long_ago = now_ms() - 3_600_000;
+    let records = record_batch_at(p.pid, 0, true, "x", long_ago);
+    assert_eq!(client.produce(9, Some(&p.id), &topic, 0, records).await, (0, 1));
+    assert_eq!(p.write(0, 1).await.0, 0);
+    let records = record_batch_at(p.pid, 2, true, "x", long_ago);
+    assert_eq!(client.produce(9, Some(&p.id), &topic, 0, records).await.0, 0);
+    let got = producers(&mut client, &topic, 0).await;
+    assert_eq!(got.len(), 1);
+    assert_eq!((got[0].producer_id, state_of(&got[0])), (p.pid.id, (0, 2, -1, 1)));
+    assert_eq!(got[0].last_timestamp, long_ago);
+
+    // The marker closes it.
+    let ended = now_ms();
+    assert_eq!(p.end(true).await, 0);
+    client.await_stable(&topic, 0, 5).await;
+    let got = producers(&mut client, &topic, 0).await;
+    assert_eq!(state_of(&got[0]), (0, 2, 0, -1));
+    assert!(got[0].last_timestamp >= ended - 5_000);
+
+    // The next transaction of the same producer.
+    assert_eq!(p.add(&[0]).await, 0);
+    assert_eq!(p.write(0, 3).await.0, 0);
+    let got = producers(&mut client, &topic, 0).await;
+    assert_eq!(state_of(&got[0]), (0, 3, 0, 5));
+
+    // A new producer aborts it: the marker has a higher epoch, and no record has it yet.
+    let (code, _) = p.init(NO_PID).await;
+    assert_eq!(code, 0);
+    client.await_stable(&topic, 0, 7).await;
+    let got = producers(&mut client, &topic, 0).await;
+    assert!(got[0].epoch > 0);
+    assert_eq!((got[0].last_sequence, got[0].txn_start_offset), (-1, -1));
+    broker.stop().await;
+}
+
+#[tokio::test]
+async fn producers_of_a_partition_that_does_not_exist() {
+    let broker = Broker::start().await;
+    let mut client = broker.client().await;
+    let (topic, nowhere) = (unique("there"), unique("nowhere"));
+    client.create_topic(&topic, 1).await;
+    let got = client
+        .describe_producers(&[(&topic, &[0, 7, -1]), (&nowhere, &[0]), ("not a topic", &[0])])
+        .await;
+    let answers: Vec<_> = got
+        .iter()
+        .map(|p| (p.topic.as_str(), p.partition, error_name(p.error), p.message.is_some()))
+        .collect();
+    let row = |t, n, e: Option<ResponseError>, message| (t, n, error_name(e.map_or(0, |e| e.code())), message);
+    let unknown = Some(UnknownTopicOrPartition);
+    assert_eq!(
+        answers,
+        [
+            row(&*topic, 0, None, false),
+            row(&*topic, 7, unknown, false),
+            row(&*topic, -1, unknown, false),
+            row(&*nowhere, 0, unknown, true),
+            row("not a topic", 0, Some(InvalidTopicException), true),
+        ]
+    );
+    // Asking did not create the topic.
+    let got = client.describe_producers(&[(&nowhere, &[0])]).await;
+    assert_eq!(error_name(got[0].error), error_name(UnknownTopicOrPartition.code()));
     broker.stop().await;
 }

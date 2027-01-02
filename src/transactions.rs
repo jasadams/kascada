@@ -10,6 +10,7 @@ use crate::log::AppendError;
 use crate::producer::ProducerIdAllocator;
 use crate::topics::{Partition, TopicRegistry};
 use anyhow::{Result, bail};
+use regex::Regex;
 use serde::{Deserialize, Serialize};
 use std::collections::{BTreeSet, HashMap};
 use std::path::Path;
@@ -44,7 +45,7 @@ pub enum TransactionError {
 use TransactionError::*;
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
-enum State {
+pub enum State {
     Empty,
     Ongoing,
     PrepareCommit,
@@ -65,6 +66,61 @@ struct Record {
     started_ms: i64,
     changed_ms: i64,
     partitions: BTreeSet<TopicPartition>,
+}
+
+/// Kafka's state names. Transactions here are never in the last two.
+const STATE_NAMES: [&str; 8] = [
+    "Empty",
+    "Ongoing",
+    "PrepareCommit",
+    "PrepareAbort",
+    "CompleteCommit",
+    "CompleteAbort",
+    "PrepareEpochFence",
+    "Dead",
+];
+
+impl State {
+    pub fn name(self) -> &'static str {
+        STATE_NAMES[self as usize]
+    }
+}
+
+impl Record {
+    /// When the transaction started, as it is reported: one that has not is -1.
+    fn reported_start(&self) -> i64 {
+        if self.state == State::Empty {
+            -1
+        } else {
+            self.started_ms
+        }
+    }
+}
+
+/// What ListTransactions filters on. An empty list, a negative duration and no pattern
+/// each filter nothing.
+#[derive(Debug, Default)]
+pub struct Filters {
+    pub states: Vec<String>,
+    pub producer_ids: Vec<i64>,
+    pub running_ms: i64,
+    pub pattern: Option<Regex>,
+}
+
+#[derive(Debug)]
+pub struct Listing {
+    /// The states asked for that are none, each once.
+    pub unknown_states: Vec<String>,
+    pub transactions: Vec<(String, i64, State)>,
+}
+
+#[derive(Debug)]
+pub struct Description {
+    pub producer: Producer,
+    pub state: State,
+    pub timeout_ms: i32,
+    pub started_ms: i64,
+    pub partitions: BTreeSet<TopicPartition>,
 }
 
 /// The places between two writes where a crash leaves something different on disk.
@@ -301,6 +357,53 @@ impl Transactions {
         }
     }
 
+    // Looking inside. Neither takes an ID's lock, which a slow or failing request holds:
+    // the journal's records are the transactions as they are.
+
+    /// The transactional IDs that pass every filter.
+    pub fn list(&self, filters: &Filters, now: i64) -> Result<Listing, TransactionError> {
+        self.check_available()?;
+        let mut unknown_states: Vec<String> = Vec::new();
+        for state in &filters.states {
+            if !STATE_NAMES.contains(&state.as_str()) && !unknown_states.contains(state) {
+                unknown_states.push(state.clone());
+            }
+        }
+        let mut transactions: Vec<(String, i64, State)> = self
+            .journal
+            .lock()
+            .unwrap()
+            .live()
+            .iter()
+            .filter(|(_, r)| {
+                (filters.states.is_empty() || filters.states.iter().any(|s| s == r.state.name()))
+                    && (filters.producer_ids.is_empty() || filters.producer_ids.contains(&r.producer.id))
+                    && (filters.running_ms < 0 || now.saturating_sub(r.reported_start()) >= filters.running_ms)
+            })
+            .map(|(id, r)| (id.clone(), r.producer.id, r.state))
+            .collect();
+        // Matched with the journal free for the requests that change it.
+        if let Some(pattern) = &filters.pattern {
+            transactions.retain(|(id, ..)| pattern.is_match(id));
+        }
+        Ok(Listing {
+            unknown_states,
+            transactions,
+        })
+    }
+
+    /// What is known of `id`, or `None` if there is no such ID.
+    pub fn describe(&self, id: &str) -> Result<Option<Description>, TransactionError> {
+        self.check_available()?;
+        Ok(self.record(id).map(|r| Description {
+            producer: r.producer,
+            state: r.state,
+            timeout_ms: r.timeout_ms,
+            started_ms: r.reported_start(),
+            partitions: r.partitions,
+        }))
+    }
+
     /// Abort transactions past their timeout and forget IDs unused for too long.
     pub fn check(&self, topics: &TopicRegistry, now: i64) {
         let ids: Vec<String> = self.journal.lock().unwrap().live().keys().cloned().collect();
@@ -478,7 +581,7 @@ mod tests {
     use super::*;
     use crate::batch::{self, test_support::batch, test_support::transactional};
     use crate::log::{Appended, now_ms};
-    use crate::wire::{Client, NO_PID, Pid, error_name, record_batch};
+    use crate::wire::{Client, Filters, NO_PID, Pid, error_name, record_batch};
     use crate::{Broker, BrokerConfig};
     use std::cell::Cell;
     use std::collections::BTreeMap;
@@ -1548,5 +1651,104 @@ mod tests {
         }
         assert_eq!(state, Some(State::CompleteAbort));
         running.shutdown().await;
+    }
+
+    // Looking inside.
+
+    /// A running broker with a topic `t` of two partitions, a client, and a producer
+    /// with a record in each partition of a transaction.
+    async fn running() -> (crate::RunningBroker, tempfile::TempDir, Client, Pid) {
+        let dir = tempfile::tempdir().unwrap();
+        let broker = crate::start(config(dir.path())).await.unwrap();
+        let mut client = Client::connect(broker.local_addrs()[0]).await;
+        client.create_topic("t", 2).await;
+        let (code, pid) = client.init(4, "a", MINUTE, NO_PID).await;
+        assert_eq!(code, 0);
+        assert_eq!(client.add(3, "a", pid, "t", &[0, 1]).await, 0);
+        for partition in [0, 1] {
+            let records = record_batch(pid, 0, true, "x");
+            assert_eq!(client.produce(9, Some("a"), "t", partition, records).await, (0, 0));
+        }
+        (broker, dir, client, pid)
+    }
+
+    #[tokio::test]
+    async fn a_transaction_that_cannot_finish_is_shown() {
+        let (broker, _dir, mut client, pid) = running().await;
+        let partition = broker.broker.topics.partition("t", 0).unwrap();
+        partition.log.lock().unwrap().break_writes();
+        let code = client.end_once(3, "a", pid, true).await;
+        assert_eq!(error_name(code), "ConcurrentTransactions");
+
+        for version in 0..=2 {
+            let filters = Filters {
+                states: vec!["PrepareCommit".into()],
+                ..Filters::default()
+            };
+            let got = client.list_transactions(version, &filters).await;
+            assert_eq!(
+                got.transactions,
+                [("a".to_string(), pid.id, "PrepareCommit".to_string())]
+            );
+        }
+        let d = client.describe_transactions(&["a"]).await.remove(0);
+        assert_eq!((error_name(d.error), d.state.as_str()), ("OK".into(), "PrepareCommit"));
+        assert_eq!(d.topics, [("t".to_string(), vec![0, 1])]);
+        let got = client.describe_producers(&[("t", &[0, 1])]).await;
+        // The partition that cannot be written is still held, the other is not.
+        let starts: Vec<i64> = got.iter().map(|p| p.producers[0].txn_start_offset).collect();
+        assert_eq!(starts, [0, -1]);
+        broker.shutdown().await;
+    }
+
+    #[tokio::test]
+    async fn a_failed_journal_stops_the_listing_and_describing_of_transactions() {
+        let (broker, dir, mut client, pid) = running().await;
+        let journal = File::open(dir.path().join("transactions.journal")).unwrap();
+        broker.broker.transactions.journal.lock().unwrap().journal.file = journal;
+        let code = client.end_once(3, "a", pid, true).await;
+        assert_eq!(error_name(code), "CoordinatorNotAvailable");
+
+        for version in 0..=2 {
+            let got = client.list_transactions(version, &Filters::default()).await;
+            assert_eq!(error_name(got.error), "CoordinatorNotAvailable");
+            assert!(got.transactions.is_empty());
+        }
+        for d in client.describe_transactions(&["a", "nobody"]).await {
+            assert_eq!(error_name(d.error), "CoordinatorNotAvailable", "{}", d.id);
+        }
+        // The partitions are not the coordinator's.
+        let got = client.describe_producers(&[("t", &[0])]).await;
+        assert_eq!(error_name(got[0].error), "OK");
+        assert_eq!(got[0].producers[0].txn_start_offset, 0);
+        broker.shutdown().await;
+    }
+
+    #[test]
+    fn looking_inside_waits_for_no_id_and_creates_nothing() {
+        let f = fixture();
+        f.open_transaction("a");
+        std::thread::scope(|scope| {
+            let (done, result) = mpsc::channel();
+            let f = &f;
+            // As while a request for `a` is writing its markers.
+            f.transactions.locked("a", || {
+                scope.spawn(move || {
+                    let filters = super::Filters {
+                        running_ms: -1,
+                        ..Default::default()
+                    };
+                    let listed = f.transactions.list(&filters, now_ms()).unwrap();
+                    let a = f.transactions.describe("a").unwrap();
+                    let nobody = f.transactions.describe("nobody").unwrap();
+                    done.send((listed.transactions.len(), a.is_some(), nobody.is_some()))
+                        .unwrap();
+                });
+                let answer = result.recv_timeout(Duration::from_secs(10));
+                assert_eq!(answer, Ok((1, true, false)), "waited for the ID");
+            });
+        });
+        assert_eq!(f.record("nobody"), None);
+        assert!(!f.transactions.ids.lock().unwrap().contains_key("nobody"));
     }
 }

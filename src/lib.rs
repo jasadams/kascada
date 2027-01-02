@@ -4,6 +4,7 @@ pub mod batch;
 pub mod broker;
 pub mod groups;
 mod handlers;
+mod id_pattern;
 mod journal;
 pub mod log;
 pub mod offsets;

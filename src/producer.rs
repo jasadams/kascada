@@ -24,6 +24,31 @@ struct ProducerEntry {
     epoch: i16,
     batches: VecDeque<CachedBatch>,
     last_timestamp: i64,
+    /// The time in the producer's last batch or marker, for DescribeProducers.
+    /// Snapshots from before it was kept have none.
+    #[serde(default = "unknown_time")]
+    record_timestamp: i64,
+    /// Whether a marker has been written for this producer.
+    #[serde(default)]
+    marked: bool,
+}
+
+fn unknown_time() -> i64 {
+    -1
+}
+
+/// What DescribeProducers says of one producer of a partition.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct ActiveProducer {
+    pub producer_id: i64,
+    pub epoch: i16,
+    /// -1 when it has written only a marker at this epoch.
+    pub last_sequence: i32,
+    pub last_timestamp: i64,
+    /// The coordinator epoch of its last marker, which is always 0 here, or -1.
+    pub coordinator_epoch: i32,
+    /// Where its open transaction starts, or -1.
+    pub transaction_start_offset: i64,
 }
 
 /// The outcome of checking an idempotent batch against producer state.
@@ -146,7 +171,7 @@ impl ProducerStates {
     pub fn apply_marker(&mut self, marker: &BatchHeader, commit: bool, now: i64) {
         self.registered.remove(&marker.producer_id);
         // Takes the marker's epoch, which locks out an older one.
-        self.entry(marker, now);
+        self.entry(marker, now).marked = true;
         if let Some(first_offset) = self.open.remove(&marker.producer_id)
             && !commit
         {
@@ -169,13 +194,35 @@ impl ProducerStates {
                 epoch: batch.producer_epoch,
                 batches: VecDeque::new(),
                 last_timestamp: now,
+                record_timestamp: batch.max_timestamp,
+                marked: false,
             });
         if batch.producer_epoch != entry.epoch {
             entry.epoch = batch.producer_epoch;
             entry.batches.clear();
         }
         entry.last_timestamp = now;
+        entry.record_timestamp = batch.max_timestamp;
         entry
+    }
+
+    /// Every producer with state in this partition, by producer ID. One that is only
+    /// registered, with nothing written, is not among them.
+    pub fn active(&self) -> Vec<ActiveProducer> {
+        let mut active: Vec<_> = self
+            .producers
+            .iter()
+            .map(|(&producer_id, e)| ActiveProducer {
+                producer_id,
+                epoch: e.epoch,
+                last_sequence: e.batches.back().map_or(-1, |b| b.last_seq),
+                last_timestamp: e.record_timestamp,
+                coordinator_epoch: if e.marked { 0 } else { -1 },
+                transaction_start_offset: self.open.get(&producer_id).copied().unwrap_or(-1),
+            })
+            .collect();
+        active.sort_by_key(|p| p.producer_id);
+        active
     }
 
     /// The start of the oldest open transaction, or `high_watermark` when none is open.

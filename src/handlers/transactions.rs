@@ -16,7 +16,7 @@ use kafka_protocol::messages::{
 
 /// Kafka's error for a refused request. `old` is a request version from before
 /// `PRODUCER_FENCED`, which is told `INVALID_PRODUCER_EPOCH` instead.
-fn kafka_error(e: TransactionError, old: bool) -> ResponseError {
+pub(super) fn kafka_error(e: TransactionError, old: bool) -> ResponseError {
     match e {
         TransactionError::ProducerFenced if old => ResponseError::InvalidProducerEpoch,
         TransactionError::ProducerFenced => ResponseError::ProducerFenced,
