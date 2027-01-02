@@ -1169,6 +1169,16 @@ async fn an_ordinary_commit_made_while_offsets_wait_is_newer() {
     broker.stop().await;
 }
 
+/// The partition of Kafka's offsets topic that holds a group, of the 50 that
+/// ci/wire-tests-on-kafka.sh makes: Java's string hash. It is all Kafka knows a group
+/// of a transaction by.
+fn offsets_partition(group: &str) -> i32 {
+    let hash = group
+        .encode_utf16()
+        .fold(0i32, |h, c| h.wrapping_mul(31).wrapping_add(i32::from(c)));
+    (hash & i32::MAX) % 50
+}
+
 #[tokio::test]
 async fn offsets_without_their_group_in_an_open_transaction() {
     let broker = Broker::start().await;
@@ -1181,7 +1191,10 @@ async fn offsets_without_their_group_in_an_open_transaction() {
         assert_eq!(c.client.add(3, &id, c.pid, &topic, &[0]).await, 0);
         assert_eq!(c.offer(1).await, refused, "{v:?}: not added");
         c.add_offsets().await;
-        let (id, other) = (c.id.clone(), unique("other"));
+        let id = c.id.clone();
+        let other = std::iter::repeat_with(|| unique("other"))
+            .find(|other| offsets_partition(other) != offsets_partition(&c.group))
+            .unwrap();
         c.client.await_group_coordinator(&other).await;
         let wrong = c.commit_as(&id, c.pid, &other, &Member::none(), &[(0, 1)]).await;
         assert_eq!(wrong, refused, "{v:?}: another group");
