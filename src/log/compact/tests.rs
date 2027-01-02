@@ -457,7 +457,8 @@ fn a_segment_that_stops_fitting_part_way_is_taken_out_of_the_copy_again() {
     assert_eq!(model.bases(), [0, 2, 4]);
     let on_disk = std::fs::metadata(segment_path(model.dir.path(), 0)).unwrap().len();
     assert_eq!(on_disk, model.lock().segments[0].size);
-    // Nor does it keep the newest time of what was taken out: that of `b`, at offset 1.
+    // Nor does it keep the newest time of what was taken out: the newest left is that
+    // of `b`, at offset 1.
     assert_eq!(model.lock().segments[0].max_timestamp, 101);
     model.check();
     model.check_against_a_start();
@@ -1294,6 +1295,10 @@ fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
     assert!(
         log.contains("ERROR") && log.contains("undoing the swap failed"),
         "{log:?}"
+    );
+    assert!(
+        !log.contains("compaction failed"),
+        "the pass did not just stop: {log:?}"
     );
     recovers(&mut model);
 }
