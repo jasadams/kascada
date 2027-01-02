@@ -318,7 +318,6 @@ impl Transactions {
                 tracing::info!(transactional_id = id, "aborting a transaction past its timeout");
                 // The higher epoch locks the late producer out.
                 record.producer.epoch += 1;
-                record.named = None;
                 // Failures are logged where they happen.
                 let _ = self
                     .decide(id, record, false, now)
@@ -327,11 +326,16 @@ impl Transactions {
             State::Empty | State::CompleteCommit | State::CompleteAbort
                 if now - record.changed_ms > self.expiration_ms =>
             {
-                if self.write(id, None).is_ok() {
-                    self.ids.lock().unwrap().remove(id);
-                }
+                self.forget(id)
             }
             _ => {}
+        }
+    }
+
+    /// The caller holds the lock of `id`.
+    fn forget(&self, id: &str) {
+        if self.write(id, None).is_ok() {
+            self.ids.lock().unwrap().remove(id);
         }
     }
 
