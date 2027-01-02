@@ -72,6 +72,8 @@ struct Record {
 enum Step {
     Initialised,
     Added,
+    /// A commit or abort has arrived and nothing is stored yet.
+    Ending,
     Decided,
     MarkerWritten,
     Marked,
@@ -195,9 +197,12 @@ impl Transactions {
             if matches!(record.state, State::PrepareCommit | State::PrepareAbort) {
                 return Err(ConcurrentTransactions);
             }
-            if answer_lost && record.producer.epoch <= MAX_CLIENT_EPOCH {
+            // A repeat of a request that is already stored.
+            if answer_lost && record.state == State::Empty {
                 return Ok(record.producer);
             }
+            // A request whose answer was lost was raised the first time.
+            let mut raise = !answer_lost;
             if record.state == State::Ongoing {
                 // One line raises the epoch and decides to abort.
                 record.producer.epoch += 1;
@@ -205,13 +210,11 @@ impl Transactions {
                 record.timeout_ms = timeout_ms;
                 record = self.decide(id, record, false, now)?;
                 record = self.finish(id, record, topics, now)?;
-                if record.producer.epoch <= MAX_CLIENT_EPOCH {
-                    return Ok(record.producer);
-                }
+                raise = false;
             }
-            if record.producer.epoch >= MAX_CLIENT_EPOCH {
+            if record.producer.epoch > MAX_CLIENT_EPOCH || (raise && record.producer.epoch == MAX_CLIENT_EPOCH) {
                 record.producer = allocate()?;
-            } else {
+            } else if raise {
                 record.producer.epoch += 1;
             }
             record.named = named;
@@ -285,6 +288,7 @@ impl Transactions {
     ) -> Result<(), TransactionError> {
         self.check_available()?;
         let record = self.owned(id, producer)?;
+        crash_point(Step::Ending);
         match (record.state, commit) {
             (State::Ongoing, _) => {
                 let record = self.decide(id, record, commit, now)?;
@@ -474,6 +478,7 @@ mod tests {
     use super::*;
     use crate::batch::{self, test_support::batch, test_support::transactional};
     use crate::log::{Appended, now_ms};
+    use crate::wire::{Client, NO_PID, Pid, error_name, record_batch};
     use crate::{Broker, BrokerConfig};
     use std::cell::Cell;
     use std::collections::BTreeMap;
@@ -485,6 +490,7 @@ mod tests {
     thread_local!(static CRASH_AT: Cell<Option<Step>> = const { Cell::new(None) });
 
     pub(super) fn crash_point(at: Step) {
+        crate::kill_test::reached(&format!("{at:?}"));
         if CRASH_AT.get() == Some(at) {
             CRASH_AT.set(None);
             panic!("stopped at {at:?}");
@@ -698,7 +704,10 @@ mod tests {
         let old = f.open_transaction("a");
         let new = f.init("a", None).unwrap();
         assert_eq!(new, Producer { epoch: 1, ..old });
-        assert_eq!(f.state("a"), State::CompleteAbort);
+        // As after any InitProducerId: nothing is open and there is nothing to repeat.
+        assert_eq!(f.state("a"), State::Empty);
+        assert_eq!(f.end("a", new, false), Err(InvalidTxnState));
+        assert_eq!(f.end("a", new, true), Err(InvalidTxnState));
         for n in [0, 1] {
             assert_eq!(f.log(n), (2, 2, 1));
             assert!(matches!(f.write(n, old, 1), Err(AppendError::InvalidProducerEpoch)));
@@ -721,6 +730,7 @@ mod tests {
         assert_eq!(third.epoch, 2);
         assert_eq!(f.init("a", Some(second)), Ok(third));
         assert_eq!(f.log(0).0, 1, "a repeat wrote another marker");
+        assert_eq!(f.state("a"), State::Empty);
         // Once something else has happened the old name is only an old producer.
         f.add("a", third, &[0]).unwrap();
         assert_eq!(f.init("a", Some(second)), Err(ProducerFenced));
@@ -1055,6 +1065,23 @@ mod tests {
     }
 
     #[test]
+    fn crash_between_the_abort_and_the_new_producer_s_record() {
+        // The same epoch again for a request that named its old one, the next otherwise.
+        for (named, epoch) in [(true, 1), (false, 2)] {
+            let mut f = fixture();
+            let old = f.open_transaction("a");
+            let name = named.then_some(old);
+            f.crash(Step::Completed, |f| f.init("a", name));
+            assert_eq!(f.state("a"), State::CompleteAbort);
+            let new = f.init("a", name).unwrap();
+            assert_eq!(new, Producer { epoch, ..old });
+            assert_eq!(f.state("a"), State::Empty);
+            assert_eq!(f.end("a", new, false), Err(InvalidTxnState));
+            assert_eq!(f.log(0), (2, 2, 1));
+        }
+    }
+
+    #[test]
     fn crash_after_a_partition_is_added() {
         for commit in [true, false] {
             let mut f = fixture();
@@ -1301,6 +1328,120 @@ mod tests {
         assert_eq!(f.end("a", old, true), Err(ProducerFenced));
         f.reopen();
         assert_eq!(f.init("a", Some(old)), Ok(Producer { epoch: 1, ..old }));
+    }
+
+    #[tokio::test]
+    async fn the_probe_fails_while_the_transactions_journal_cannot_be_written() {
+        let dir = tempfile::tempdir().unwrap();
+        let running = crate::start(config(dir.path())).await.unwrap();
+        let address = running.local_addrs()[0].to_string();
+        let mut client = Client::connect(&address).await;
+        assert_eq!(client.init(4, "a", MINUTE, NO_PID).await.0, 0);
+        crate::probe(&address).await.unwrap();
+        let path = dir.path().join("transactions.journal");
+        running.broker.transactions.journal.lock().unwrap().journal.file = File::open(path).unwrap();
+        let (code, _) = client.init_once(4, "a", MINUTE, NO_PID).await;
+        assert_eq!(error_name(code), "CoordinatorNotAvailable");
+        let error = crate::probe(&address).await.unwrap_err().to_string();
+        assert!(error.contains("transactions.journal: "), "{error}");
+        running.shutdown().await;
+    }
+
+    /// A running broker with a topic `t`, and a producer with one record in a
+    /// transaction on it.
+    async fn full_disk_setup(dir: &Path) -> (crate::RunningBroker, String, Producer) {
+        let running = crate::start(config(dir)).await.unwrap();
+        let address = running.local_addrs()[0].to_string();
+        let mut client = Client::connect(&address).await;
+        client.create_topic("t", 1).await;
+        let (code, pid) = client.init(4, "a", MINUTE, NO_PID).await;
+        assert_eq!(code, 0);
+        assert_eq!(client.add(3, "a", pid, "t", &[0]).await, 0);
+        let records = record_batch(pid, 0, true, "x");
+        assert_eq!(client.produce(9, Some("a"), "t", 0, records).await, (0, 0));
+        let producer = Producer {
+            id: pid.id,
+            epoch: pid.epoch,
+        };
+        (running, address, producer)
+    }
+
+    /// Restart with space again: the decision to commit is finished.
+    async fn assert_commits_after_restart(dir: &Path, producer: Producer) {
+        let running = crate::start(config(dir)).await.unwrap();
+        let address = running.local_addrs()[0].to_string();
+        let mut client = Client::connect(&address).await;
+        let pid = Pid {
+            id: producer.id,
+            epoch: producer.epoch,
+        };
+        assert_eq!(client.end(3, "a", pid, true).await, 0);
+        let got = client.fetch(12, "t", 0, 0, 1).await;
+        assert!(got.batches.last().unwrap().marker);
+        assert_eq!(
+            (got.last_stable_offset, got.aborted),
+            (got.batches.len() as i64, vec![])
+        );
+        crate::probe(&address).await.unwrap();
+        running.shutdown().await;
+    }
+
+    async fn assert_probe_reports_a_full_disk(address: &str, file: &str) {
+        let error = crate::probe(address).await.unwrap_err().to_string();
+        assert!(error.contains(&format!("{file}: ")), "{error}");
+        assert!(error.contains("No space left on device"), "{error}");
+    }
+
+    fn fill_journal(broker: &Broker) {
+        let full = std::fs::OpenOptions::new().append(true).open("/dev/full").unwrap();
+        broker.transactions.journal.lock().unwrap().journal.file = full;
+    }
+
+    #[cfg_attr(not(target_os = "linux"), ignore = "needs /dev/full")]
+    #[tokio::test]
+    async fn a_marker_that_meets_a_full_disk_fails_the_probe_until_a_restart_writes_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let (running, address, producer) = full_disk_setup(dir.path()).await;
+        let partition = running.broker.topics.partition("t", 0).unwrap();
+        partition.log.lock().unwrap().fill_disk();
+        let ended = running
+            .broker
+            .transactions
+            .end_transaction("a", producer, true, &running.broker.topics, now_ms());
+        assert_eq!(ended, Err(ConcurrentTransactions));
+        assert_probe_reports_a_full_disk(&address, "t-0").await;
+        running.shutdown().await;
+        assert_commits_after_restart(dir.path(), producer).await;
+    }
+
+    #[cfg_attr(not(target_os = "linux"), ignore = "needs /dev/full")]
+    #[tokio::test]
+    async fn a_journal_line_that_meets_a_full_disk_fails_the_probe() {
+        // The line with the decision: nothing is decided, and the client decides again.
+        let dir = tempfile::tempdir().unwrap();
+        let (running, address, producer) = full_disk_setup(dir.path()).await;
+        fill_journal(&running.broker);
+        let ended = running
+            .broker
+            .transactions
+            .end_transaction("a", producer, true, &running.broker.topics, now_ms());
+        assert_eq!(ended, Err(CoordinatorNotAvailable));
+        assert_probe_reports_a_full_disk(&address, "transactions.journal").await;
+        running.shutdown().await;
+        assert_commits_after_restart(dir.path(), producer).await;
+
+        // The line that says the transaction is complete: the restart finishes it.
+        let dir = tempfile::tempdir().unwrap();
+        let (running, address, producer) = full_disk_setup(dir.path()).await;
+        let transactions = &running.broker.transactions;
+        let record = transactions.record("a").unwrap();
+        let record = transactions.decide("a", record, true, now_ms()).unwrap();
+        fill_journal(&running.broker);
+        let finished = transactions.finish("a", record, &running.broker.topics, now_ms());
+        assert_eq!(finished, Err(CoordinatorNotAvailable));
+        assert_probe_reports_a_full_disk(&address, "transactions.journal").await;
+        running.shutdown().await;
+        assert_commits_after_restart(dir.path(), producer).await;
     }
 
     // Requests at the same time.

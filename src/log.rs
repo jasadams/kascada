@@ -366,6 +366,13 @@ impl PartitionLog {
         segment.file = Arc::new(File::open(&segment.path).unwrap());
     }
 
+    /// Make writes fail as on a full disk. Linux has `/dev/full` for this.
+    #[cfg(test)]
+    pub(crate) fn fill_disk(&mut self) {
+        let full = OpenOptions::new().append(true).open("/dev/full").unwrap();
+        self.segments.last_mut().unwrap().file = Arc::new(full);
+    }
+
     /// The aborted transactions that may have records in `from..to`.
     pub fn aborted_transactions(&self, from: i64, to: i64) -> Result<Vec<AbortedTransaction>, ReadError> {
         // Retention may have run since the records were read, and taken markers with it.
