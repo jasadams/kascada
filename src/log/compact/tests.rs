@@ -847,16 +847,19 @@ fn every_file_operation_of_a_pass_can_fail_and_go_on_failing_3() {
     every_failure(true, 2);
 }
 
-/// A log left by a pass that could not undo or finish its swap.
+/// Logs left by a pass that could not undo or finish its swap, each once: many
+/// failures leave the same files.
 fn unfinished(template: &Model, stage: Stage) -> Vec<(usize, Model)> {
     let mut found = Vec::new();
+    let mut left_before = Vec::new();
     for n in 1.. {
         let model = template.copy();
         if failing_at(&model, n, true).is_none() {
             break;
         }
         let left = model.lock().cleaner.swap.as_ref().map(|s| s.stage);
-        if left == Some(stage) {
+        if left == Some(stage) && !left_before.contains(&model.files()) {
+            left_before.push(model.files());
             found.push((n, model));
         }
     }
@@ -921,20 +924,22 @@ fn an_unfinished_swap_comes_before_anything_else() {
 /// Every way a start can find a swap, and every file operation of that start failing.
 fn a_start_that_fails(part: usize) {
     let template = due();
-    let mut states = 0;
-    for n in (part + 1..).step_by(PARTS) {
+    let mut states = Vec::new();
+    for n in 1.. {
         let model = template.copy();
         if failing_at(&model, n, true).is_none() {
             break;
         }
-        if !model
-            .files()
-            .keys()
-            .any(|name| name.ends_with(".cleaned") || name.ends_with(".replaces"))
-        {
+        let files = model.files();
+        let swapping = |name: &String| name.ends_with(".cleaned") || name.ends_with(".replaces");
+        // Each state of the files once, in one of the parts.
+        if !files.keys().any(swapping) || states.contains(&files) {
             continue;
         }
-        states += 1;
+        states.push(files);
+        if states.len() % PARTS != part {
+            continue;
+        }
         for m in 1.. {
             let dir = copy_of(model.dir.path());
             fault::fail_at(m, false);
@@ -959,7 +964,8 @@ fn a_start_that_fails(part: usize) {
             after.check();
         }
     }
-    assert!(states > 2, "{states}");
+    println!("{} states", states.len());
+    assert!(states.len() > 5, "{}", states.len());
 }
 
 #[test]
