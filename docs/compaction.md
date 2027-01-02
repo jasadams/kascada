@@ -108,6 +108,7 @@ small file that names the other originals, those to delete: all but the first, w
 | Step, each one synced before the next | A crash after it leaves | At the next start |
 | --- | --- | --- |
 | 1. Write `.cleaned` | The originals, and all or part of a copy | `.cleaned` is deleted |
+| Before the first swap of a partition: store how far earlier passes got, or 0 | The same | `.cleaned` is deleted |
 | 2. Write `.replaces` | The originals, the copy and the list | `.replaces` is deleted, then `.cleaned` |
 | 3. Remove the index of the first original | The same | The same, and the index is built again |
 | 4. Rename `.cleaned` over the first original | The copy, the other originals and the list | The files in the list and their indexes are deleted, then `.replaces`. One that is gone already is no error |
@@ -165,9 +166,11 @@ Duplicate detection after a restart uses the snapshot made when the segment bein
 Compaction does not touch that segment or that snapshot, so it still works when a producer's last batch has been
 compacted away. Kafka keeps an empty batch for this. Kascada does not need one, but it does need the
 snapshot: in a compacted partition, older snapshots and the log itself no longer tell the whole story. So if
-the newest is missing, the broker refuses to start and names it, as it does today for a damaged one. This
-applies once the segment being written starts above offset 0; before that there is no snapshot, and nothing
-has been compacted. A crash cannot cause it, because the snapshot is written before its segment.
+the snapshot named after the segment being written is missing, the broker refuses to start and names it, as
+it does today for a damaged one. A partition counts as compacted once the file that stores how far
+compaction got exists, which is before its first swap. This applies once the segment being written starts
+above offset 0; before that there is no snapshot, and nothing has been compacted. A crash cannot cause it,
+because the snapshot is written before its segment.
 
 ## What changes in today's code
 

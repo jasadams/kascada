@@ -1,0 +1,1179 @@
+use super::*;
+use crate::compact_kill_test::{Entry, batch_of, check};
+use crate::compacted;
+use crate::log::files::fault::{self, Event};
+use crate::log::{AppendError, Appended, LogConfig};
+use crate::topics::TopicRegistry;
+use crate::wire::Pid;
+use std::cell::{Cell, RefCell};
+use std::collections::BTreeMap;
+use std::rc::Rc;
+
+/// The time of the first pass of most tests, and one after every delete's time.
+const FIRST: i64 = 10_000;
+const LATER: i64 = 20_000;
+
+fn config() -> LogConfig {
+    LogConfig {
+        segment_bytes: 400,
+        delete_retention_ms: 1_000,
+        retention_ms: -1,
+        ..LogConfig::default()
+    }
+}
+
+/// A record to write: a key, empty for none, and a value, `None` for a delete.
+type Written<'a> = (&'a str, Option<&'a str>);
+
+/// A log and a plain copy of everything written to it.
+struct Model {
+    dir: tempfile::TempDir,
+    log: Arc<Mutex<PartitionLog>>,
+    written: Vec<Entry>,
+}
+
+impl Model {
+    fn new() -> Model {
+        let dir = tempfile::tempdir().unwrap();
+        let log = PartitionLog::open(dir.path(), config()).unwrap();
+        Model {
+            dir,
+            log: Arc::new(Mutex::new(log)),
+            written: Vec::new(),
+        }
+    }
+
+    /// The same log in a directory of its own.
+    fn copy(&self) -> Model {
+        let dir = copy_of(self.dir.path());
+        let log = PartitionLog::open(dir.path(), config()).unwrap();
+        Model {
+            dir,
+            log: Arc::new(Mutex::new(log)),
+            written: self.written.clone(),
+        }
+    }
+
+    fn reopen(&mut self) {
+        // Nothing of the old one is used again.
+        self.log = Arc::new(Mutex::new(PartitionLog::open(self.dir.path(), config()).unwrap()));
+    }
+
+    fn lock(&self) -> MutexGuard<'_, PartitionLog> {
+        self.log.lock().unwrap()
+    }
+
+    fn append(&mut self, records: &[Written]) -> i64 {
+        self.append_as(records, None, 0).unwrap().base_offset
+    }
+
+    fn append_as(
+        &mut self,
+        records: &[Written],
+        producer: Option<(Pid, i32)>,
+        codec: i16,
+    ) -> Result<Appended, AppendError> {
+        let end = self.lock().log_end_offset();
+        let entries: Vec<Entry> = records
+            .iter()
+            .enumerate()
+            .map(|(i, (key, value))| Entry {
+                offset: end + i as i64,
+                time: 100 + end + i as i64,
+                key: (!key.is_empty()).then(|| key.to_string()),
+                value: value.map(str::to_string),
+            })
+            .collect();
+        let data = batch_of(&entries, producer, codec);
+        let batches = batch::split_and_validate(&data).unwrap();
+        let appended = self.lock().append(&data, &batches)?;
+        if appended.base_offset == end {
+            self.written.extend(entries);
+        }
+        Ok(appended)
+    }
+
+    fn roll(&self) {
+        self.lock().roll().unwrap();
+    }
+
+    fn compact(&self, now: i64) -> Result<Pass> {
+        compact(&self.log, now, &AtomicBool::new(false))
+    }
+
+    fn end(&self) -> i64 {
+        self.lock().log_end_offset()
+    }
+
+    /// What a reader gets from `offset` to the end.
+    fn read(&self, offset: i64) -> Vec<Entry> {
+        read(&self.lock(), offset)
+    }
+
+    /// The log reads what a compacted log may, from its start to its end.
+    fn check(&self) {
+        let (start, end) = {
+            let log = self.lock();
+            (log.log_start_offset(), log.log_end_offset())
+        };
+        let expected = self.written.last().map_or(0, |e| e.offset + 1);
+        check(&self.written, &self.read(start), (start, end), (0, expected)).unwrap();
+    }
+
+    /// What a start makes of the files is what the log holds in memory.
+    fn check_against_a_start(&self) {
+        let dir = copy_of(self.dir.path());
+        let live = self.lock();
+        let started = PartitionLog::open(dir.path(), config()).unwrap();
+        let of = |log: &PartitionLog| -> Vec<_> {
+            log.segments
+                .iter()
+                .map(|s| (s.base_offset, s.size, s.end_offset, s.max_timestamp, s.index.clone()))
+                .collect()
+        };
+        assert_eq!(of(&live), of(&started), "segments");
+        assert_eq!(live.log_end_offset(), started.log_end_offset());
+        assert_eq!(live.active_producers(), started.active_producers());
+    }
+
+    fn files(&self) -> BTreeMap<String, Vec<u8>> {
+        std::fs::read_dir(self.dir.path())
+            .unwrap()
+            .map(|e| {
+                let e = e.unwrap();
+                (e.file_name().into_string().unwrap(), std::fs::read(e.path()).unwrap())
+            })
+            .collect()
+    }
+
+    /// No swap has left a file.
+    fn no_swap_left(&self) {
+        let left: Vec<String> = self
+            .files()
+            .into_keys()
+            .filter(|n| n.ends_with(".cleaned") || n.ends_with(".replaces"))
+            .collect();
+        assert_eq!(left, Vec::<String>::new());
+        assert!(self.lock().cleaner.swap.is_none());
+    }
+
+    fn progress(&self) -> Option<i64> {
+        read_progress(self.dir.path()).unwrap()
+    }
+
+    fn bases(&self) -> Vec<i64> {
+        self.lock().segments.iter().map(|s| s.base_offset).collect()
+    }
+}
+
+fn copy_of(dir: &Path) -> tempfile::TempDir {
+    let copy = tempfile::tempdir().unwrap();
+    for entry in std::fs::read_dir(dir).unwrap() {
+        let entry = entry.unwrap();
+        std::fs::copy(entry.path(), copy.path().join(entry.file_name())).unwrap();
+    }
+    copy
+}
+
+fn read(log: &PartitionLog, mut offset: i64) -> Vec<Entry> {
+    let text = |b: bytes::Bytes| String::from_utf8(b.to_vec()).unwrap();
+    let mut out = Vec::new();
+    loop {
+        let read = log.read_plan(offset, 1 << 20, true, false).unwrap().execute().unwrap();
+        if read.records.is_empty() {
+            return out;
+        }
+        let mut at = 0;
+        while at < read.records.len() {
+            let size = batch::parse_header(&read.records[at..]).unwrap().size;
+            out.extend(
+                compacted::decode(&read.records[at..at + size])
+                    .into_iter()
+                    .map(|r| Entry {
+                        offset: r.offset,
+                        time: r.timestamp,
+                        key: r.key.map(text),
+                        value: r.value.map(text),
+                    }),
+            );
+            at += size;
+        }
+        offset = read.end_offset;
+    }
+}
+
+/// Keys written again and again, keys written once, deletes, records without a key and
+/// an empty segment's worth of one key, over several segments.
+fn sample() -> Model {
+    let mut model = Model::new();
+    model.append(&[("gone", Some("first")), ("often-0", Some("first"))]);
+    for i in 0..12 {
+        let often = format!("often-{}", i % 3);
+        let once = format!("once-{i}");
+        let value = format!("value-{i}");
+        model.append(&[(&often, Some(&value)), (&once, Some("kept"))]);
+        if i == 5 {
+            model.append(&[("gone", None), ("", Some("without a key"))]);
+        }
+    }
+    model.roll();
+    for i in 12..16 {
+        let often = format!("often-{}", i % 3);
+        model.append(&[(&often, Some("newer"))]);
+    }
+    model.roll();
+    model.append(&[("often-0", Some("latest"))]);
+    model
+}
+
+#[test]
+fn a_pass_keeps_the_latest_of_every_key() {
+    let model = sample();
+    assert!(model.bases().len() > 5);
+    let written = model.written.len();
+    let upto = *model.bases().last().unwrap();
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Done { upto });
+    model.check();
+    let left = model.read(0);
+    assert!(left.len() < written - 10);
+    // The delete is still there, and nothing older of its key.
+    let gone: Vec<&Entry> = left.iter().filter(|e| e.key.as_deref() == Some("gone")).collect();
+    assert_eq!(gone.len(), 1);
+    assert_eq!(gone[0].value, None);
+    assert!(left.iter().any(|e| e.key.is_none()));
+    assert_eq!(model.progress(), Some(upto));
+    model.no_swap_left();
+    model.check_against_a_start();
+}
+
+#[test]
+fn reads_from_every_offset_and_time_cross_the_gaps() {
+    let model = sample();
+    model.compact(FIRST).unwrap();
+    let left = model.read(0);
+    for from in 0..=model.end() {
+        let got = model.read(from);
+        // The batch that holds the offset comes whole.
+        let first = got.first().map_or(i64::MAX, |e| e.offset);
+        assert!(
+            got.iter()
+                .filter(|e| e.offset >= from)
+                .eq(left.iter().filter(|e| e.offset >= from)),
+            "{from}"
+        );
+        assert!(first >= from - 2, "{from}");
+        let plan = model.lock().timestamp_plan();
+        let expected = left.iter().find(|e| e.time >= 100 + from).map(|e| (e.offset, e.time));
+        assert_eq!(plan.find(100 + from).unwrap(), expected, "time of {from}");
+    }
+}
+
+#[test]
+fn every_codec_is_compacted() {
+    let mut model = Model::new();
+    for round in 0..3 {
+        for codec in 0..5 {
+            let value = format!("round-{round}");
+            let own = format!("codec-{codec}");
+            model
+                .append_as(&[("shared", Some(&value)), (&own, Some(&value))], None, codec)
+                .unwrap();
+        }
+    }
+    model.roll();
+    model.append(&[("other", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    model.check();
+    assert_eq!(
+        model.read(0).len(),
+        7,
+        "the latest of each codec's key, of the shared one and the last"
+    );
+    model.check_against_a_start();
+}
+
+#[test]
+fn an_empty_key_is_a_key_and_no_key_is_always_kept() {
+    let mut model = Model::new();
+    for value in [Some("old"), None] {
+        // An empty key, and a record with no key.
+        let end = model.end();
+        let entry = |offset, key: Option<&str>| Entry {
+            offset,
+            time: 100,
+            key: key.map(str::to_string),
+            value: value.map(str::to_string),
+        };
+        let mut entries = vec![entry(end, Some("")), entry(end + 1, None)];
+        let data = batch_of(&entries, None, 0);
+        let batches = batch::split_and_validate(&data).unwrap();
+        model.lock().append(&data, &batches).unwrap();
+        model.written.append(&mut entries);
+    }
+    model.roll();
+    model.append(&[("x", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    model.compact(LATER).unwrap();
+    model.check();
+    // The delete of the empty key has gone with its older value.
+    let offsets: Vec<i64> = model.read(0).iter().map(|e| e.offset).collect();
+    assert_eq!(offsets, [1, 3, 4]);
+}
+
+#[test]
+fn never_the_last_sealed_segment_while_the_one_being_written_is_empty() {
+    let mut model = Model::new();
+    for value in ["1", "2"] {
+        model.append(&[("a", Some(value))]);
+        model.roll();
+    }
+    model.append(&[("a", Some("3"))]);
+    model.roll();
+    // Segment 2 is the last sealed one, and stays although a later pass could take
+    // the records before it.
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Done { upto: 2 });
+    assert_eq!(model.read(2).len(), 1);
+    model.check();
+    model.append(&[("a", Some("4"))]);
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Done { upto: 3 });
+    let values: Vec<_> = model.read(0).into_iter().map(|e| e.value.unwrap()).collect();
+    assert_eq!(values, ["3", "4"]);
+    model.check();
+}
+
+#[test]
+fn there_is_nothing_to_do_without_a_sealed_segment() {
+    let mut model = Model::new();
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Nothing);
+    model.append(&[("a", Some("1"))]);
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Nothing);
+    model.roll();
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Nothing);
+    assert_eq!(model.progress(), None);
+}
+
+#[test]
+fn a_delete_stays_for_its_time_and_then_goes() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("1")), ("b", Some("1"))]);
+    model.roll();
+    model.append(&[("a", None)]);
+    model.roll();
+    model.append(&[("c", Some("1"))]);
+    let of_a = |model: &Model| -> Vec<Option<String>> {
+        let read = model.read(0);
+        read.into_iter()
+            .filter(|e| e.key.as_deref() == Some("a"))
+            .map(|e| e.value)
+            .collect()
+    };
+    model.compact(FIRST).unwrap();
+    assert_eq!(of_a(&model), [None]);
+    // Its time is a second after the pass that first reached it, also after a restart.
+    model.compact(FIRST + 999).unwrap();
+    model.reopen();
+    model.compact(FIRST + 1_000).unwrap();
+    assert_eq!(of_a(&model), [None]);
+    model.check();
+    model.compact(FIRST + 1_001).unwrap();
+    assert_eq!(of_a(&model), Vec::<Option<String>>::new());
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn small_segments_become_one() {
+    let mut model = Model::new();
+    for i in 0..20 {
+        model.append(&[("a", Some(&format!("{i}")))]);
+        model.roll();
+    }
+    model.append(&[("a", Some("last"))]);
+    assert_eq!(model.bases().len(), 21);
+    model.compact(FIRST).unwrap();
+    // One record is left of the sealed segments, which are one.
+    assert_eq!(model.bases(), [0, 20]);
+    assert_eq!(model.lock().log_start_offset(), 0);
+    assert_eq!(model.read(0).len(), 2);
+    model.check();
+    model.check_against_a_start();
+    model.reopen();
+    assert_eq!(model.read(7).len(), 2);
+    // It stays so.
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.bases(), [0, 20]);
+}
+
+#[test]
+fn a_segment_with_nothing_left_stays_when_it_cannot_be_merged() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("old"))]);
+    model.roll();
+    // Larger than a segment may be, so nothing is merged with it.
+    let large = "x".repeat(500);
+    model.append(&[("b", Some(&large))]);
+    model.roll();
+    model.append(&[("a", Some("new"))]);
+    model.roll();
+    model.append(&[("c", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.bases(), [0, 1, 2, 3]);
+    assert_eq!(model.lock().segments[0].size, 0);
+    assert_eq!(model.lock().log_start_offset(), 0);
+    assert_eq!(model.read(0).len(), 3);
+    model.check();
+    model.check_against_a_start();
+    model.reopen();
+    assert_eq!(model.read(0).len(), 3);
+    model.compact(FIRST).unwrap();
+    assert_eq!(model.bases(), [0, 1, 2, 3]);
+    model.check();
+}
+
+#[test]
+fn merged_copies_keep_within_a_segment() {
+    let mut model = Model::new();
+    for i in 0..20 {
+        let key = format!("key-{i}");
+        model.append(&[(&key, Some("value"))]);
+        model.roll();
+    }
+    model.append(&[("last", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    let sizes: Vec<u64> = model.lock().segments.iter().map(|s| s.size).collect();
+    assert!(sizes.len() > 3 && sizes.len() < 12, "{sizes:?}");
+    assert!(sizes.iter().all(|&s| s <= config().segment_bytes), "{sizes:?}");
+    // Each is full: the next one's records would not have fitted.
+    let one = sizes.iter().sum::<u64>() / 21;
+    assert!(
+        sizes[..sizes.len() - 2]
+            .iter()
+            .all(|&s| s + one > config().segment_bytes),
+        "{sizes:?}"
+    );
+    assert_eq!(model.read(0).len(), 21);
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn a_pass_that_runs_out_of_room_for_keys_leaves_the_rest_to_the_next() {
+    let model = sample();
+    let end = *model.bases().last().unwrap();
+    let mut passes = 0;
+    let mut upto = 0;
+    while upto < end {
+        let Pass::Done { upto: next } = run(&model.log, FIRST, &AtomicBool::new(false), 8).unwrap() else {
+            panic!("pass {passes} did not finish");
+        };
+        assert!(next > upto, "no progress at {upto}");
+        upto = next;
+        assert_eq!(model.progress(), Some(upto));
+        model.check();
+        model.check_against_a_start();
+        passes += 1;
+    }
+    assert!(passes > 2, "{passes}");
+}
+
+#[test]
+fn a_batch_with_more_keys_than_the_map_holds_stops_compaction_until_a_restart() {
+    let mut model = Model::new();
+    model.append(&[("a", Some("1")), ("b", Some("1")), ("c", Some("1")), ("d", Some("1"))]);
+    model.roll();
+    model.append(&[("a", Some("2"))]);
+    let before = model.files();
+    let error = run(&model.log, FIRST, &AtomicBool::new(false), 3).unwrap_err();
+    assert!(
+        format!("{error:#}").contains("more keys than the map holds"),
+        "{error:#}"
+    );
+    assert_eq!(model.files(), before);
+    assert!(model.compact(FIRST).is_err(), "not until a restart");
+    model.reopen();
+    model.compact(FIRST).unwrap();
+    model.check();
+}
+
+/// Change the checksum of the first batch of the segment at `base`: the records still
+/// read as they were, and the batch is damaged.
+fn damage(model: &Model, base: i64) {
+    let file = std::fs::OpenOptions::new()
+        .write(true)
+        .open(segment_path(model.dir.path(), base))
+        .unwrap();
+    std::os::unix::fs::FileExt::write_all_at(&file, &[0xee; 4], 17).unwrap();
+}
+
+#[test]
+fn a_damaged_batch_stops_compaction_and_is_never_dropped() {
+    let model = sample();
+    let second = model.bases()[1];
+    damage(&model, second);
+    let before = model.files();
+    for _ in 0..2 {
+        let error = model.compact(FIRST).unwrap_err();
+        assert!(format!("{error:#}").contains("CRC mismatch"), "{error:#}");
+        assert_eq!(model.files(), before);
+    }
+    // The next start reads the index of a sealed segment, not its batches, so the next
+    // pass finds it again.
+    let mut model = model;
+    model.reopen();
+    assert!(model.compact(FIRST).is_err());
+    assert_eq!(model.files(), before);
+}
+
+#[test]
+fn a_damaged_batch_in_a_part_compacted_before_is_found() {
+    let mut model = sample();
+    model.compact(FIRST).unwrap();
+    // Something new, so that the damaged part is only copied.
+    model.roll();
+    model.append(&[("often-1", Some("again"))]);
+    let first = model.bases()[0];
+    assert!(model.lock().segments[0].size > 0);
+    damage(&model, first);
+    let before = model.files();
+    let error = model.compact(FIRST).unwrap_err();
+    assert!(format!("{error:#}").contains("CRC mismatch"), "{error:#}");
+    assert_eq!(model.files(), before);
+    assert!(model.compact(FIRST).is_err());
+}
+
+#[test]
+fn a_partition_with_transactions_is_left_as_it_is() {
+    // In a sealed segment, in the one being written, and a marker alone.
+    for (transaction, sealed) in [(true, true), (true, false), (false, true)] {
+        let mut model = Model::new();
+        model.append(&[("a", Some("1"))]);
+        model.append(&[("a", Some("2"))]);
+        if sealed {
+            let mut log = model.lock();
+            if transaction {
+                log.register_producer(7, 0);
+                let b = batch::test_support::transactional(batch::test_support::batch(1, 1, 7, 0, 0));
+                let batches = batch::split_and_validate(&b).unwrap();
+                log.append(&b, &batches).unwrap();
+            }
+            log.write_marker(7, 0, true).unwrap();
+        }
+        model.roll();
+        model.append(&[("a", Some("3"))]);
+        if !sealed {
+            let mut log = model.lock();
+            log.register_producer(7, 0);
+            let b = batch::test_support::transactional(batch::test_support::batch(1, 1, 7, 0, 0));
+            let batches = batch::split_and_validate(&b).unwrap();
+            log.append(&b, &batches).unwrap();
+        }
+        let before = model.files();
+        assert_eq!(model.compact(FIRST).unwrap(), Pass::Transactional);
+        assert_eq!(model.files(), before);
+    }
+}
+
+#[test]
+fn a_producers_duplicates_are_known_after_its_last_batch_is_gone() {
+    let mut model = Model::new();
+    let producer = Pid { id: 7, epoch: 0 };
+    for sequence in 0..4 {
+        model
+            .append_as(&[("a", Some("mine"))], Some((producer, sequence)), 0)
+            .unwrap();
+    }
+    model.append(&[("a", Some("theirs"))]);
+    model.roll();
+    model.append(&[("b", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    assert!(model.read(0).iter().all(|e| e.value.as_deref() != Some("mine")));
+    model.reopen();
+    let end = model.end();
+    let again = model.append_as(&[("a", Some("mine"))], Some((producer, 3)), 0).unwrap();
+    assert_eq!((again.base_offset, model.end()), (3, end));
+    assert!(matches!(
+        model.append_as(&[("a", Some("mine"))], Some((producer, 9)), 0),
+        Err(AppendError::OutOfOrderSequence)
+    ));
+    model.check_against_a_start();
+}
+
+#[test]
+fn a_compacted_partition_needs_the_snapshot_of_the_segment_being_written() {
+    let model = sample();
+    let active = *model.bases().last().unwrap();
+    let snapshot = |dir: &Path| dir.join(format!("{active:020}.producers"));
+    // A partition that was never compacted tells the whole story without it.
+    let plain = copy_of(model.dir.path());
+    std::fs::remove_file(snapshot(plain.path())).unwrap();
+    PartitionLog::open(plain.path(), config()).unwrap();
+
+    model.compact(FIRST).unwrap();
+    let compacted = copy_of(model.dir.path());
+    std::fs::remove_file(snapshot(compacted.path())).unwrap();
+    // An older snapshot is still there, and does not do.
+    assert!(
+        std::fs::read_dir(compacted.path()).unwrap().any(|e| e
+            .unwrap()
+            .path()
+            .extension()
+            .is_some_and(|e| e == "producers"))
+    );
+    let error = PartitionLog::open(compacted.path(), config()).err().unwrap();
+    assert!(
+        format!("{error:#}").contains(&format!("{active:020}.producers")),
+        "{error:#}"
+    );
+}
+
+#[test]
+fn a_partition_counts_as_compacted_from_its_first_swap() {
+    let model = sample();
+    let failed = Rc::new(Cell::new(false));
+    // Fail the first rename of a copy, which is after the progress is stored.
+    let seen = failed.clone();
+    let dir = model.dir.path().to_path_buf();
+    fault::watch(move |event| {
+        if event == Event::Operation
+            && !seen.get()
+            && std::fs::read_dir(&dir)
+                .unwrap()
+                .any(|e| e.unwrap().path().extension().is_some_and(|e| e == "replaces"))
+        {
+            seen.set(true);
+            fault::fail_at(1, true);
+        }
+    });
+    assert!(model.compact(FIRST).is_err());
+    fault::unwatch();
+    fault::clear();
+    assert!(failed.get());
+    assert_eq!(model.progress(), Some(0));
+    model.check();
+}
+
+#[test]
+fn a_log_that_takes_no_writes_or_has_no_topic_is_left_alone() {
+    let model = sample();
+    let files = model.files();
+    model.lock().failed = Some("broken".into());
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Unwritable);
+    assert_eq!(model.files(), files);
+    model.lock().close();
+    assert_eq!(model.compact(FIRST).unwrap(), Pass::Deleted);
+    assert_eq!(model.files(), files);
+}
+
+// Failures.
+
+/// A log that a pass has something to do in: deletes whose time has passed, older
+/// records behind them, and several swaps.
+fn due() -> Model {
+    let mut model = Model::new();
+    model.append(&[("deleted", Some("old")), ("a", Some("old"))]);
+    model.append(&[
+        ("b", Some("kept")),
+        ("filler-1", Some("a long value to fill the segment up with")),
+    ]);
+    model.append(&[("filler-2", Some("a long value to fill the segment up with, as well"))]);
+    model.roll();
+    model.append(&[("deleted", None), ("a", Some("newer"))]);
+    model.append(&[("filler-3", Some("a long value to fill the segment up with, once more"))]);
+    model.roll();
+    model.append(&[("c", Some("1"))]);
+    model.compact(FIRST).unwrap();
+    model.append(&[("a", Some("newest"))]);
+    model.append(&[("filler-4", Some("a long value to fill the segment up with, and again"))]);
+    model.roll();
+    model.append(&[("c", Some("2"))]);
+    assert!(model.bases().len() >= 3, "{:?}", model.bases());
+    model
+}
+
+/// Run a pass in which the `n`-th file operation fails. `None` when the pass makes
+/// fewer than `n`.
+fn failing_at(model: &Model, n: usize, persistent: bool) -> Option<Result<Pass>> {
+    fault::fail_at(n, persistent);
+    let result = model.compact(LATER);
+    fault::clear().then_some(result)
+}
+
+/// After a failure the log still serves reads and writes, a start at that point would
+/// read the same, and a later pass finishes the work.
+fn recovers(model: &mut Model) {
+    model.check();
+    let started = model.copy();
+    started.check();
+    started.no_swap_left();
+    model.append(&[("after", Some("the failure"))]);
+    assert!(matches!(model.compact(LATER), Ok(Pass::Done { .. })));
+    model.check();
+    model.no_swap_left();
+    model.check_against_a_start();
+}
+
+/// The failures are shared out between this many tests, which run side by side.
+const PARTS: usize = 3;
+
+fn every_failure(persistent: bool, part: usize) {
+    let template = due();
+    for n in (part + 1..).step_by(PARTS) {
+        let mut model = template.copy();
+        let Some(result) = failing_at(&model, n, persistent) else {
+            assert!(n > 60, "only {n} operations");
+            return;
+        };
+        assert!(result.is_err(), "operation {n} failed unnoticed: {result:?}");
+        recovers(&mut model);
+    }
+}
+
+#[test]
+fn every_file_operation_of_a_pass_can_fail_1() {
+    every_failure(false, 0);
+}
+
+#[test]
+fn every_file_operation_of_a_pass_can_fail_2() {
+    every_failure(false, 1);
+}
+
+#[test]
+fn every_file_operation_of_a_pass_can_fail_3() {
+    every_failure(false, 2);
+}
+
+/// As on a full disk: the undo fails too.
+#[test]
+fn every_file_operation_of_a_pass_can_fail_and_go_on_failing_1() {
+    every_failure(true, 0);
+}
+
+#[test]
+fn every_file_operation_of_a_pass_can_fail_and_go_on_failing_2() {
+    every_failure(true, 1);
+}
+
+#[test]
+fn every_file_operation_of_a_pass_can_fail_and_go_on_failing_3() {
+    every_failure(true, 2);
+}
+
+/// A log left by a pass that could not undo or finish its swap.
+fn unfinished(template: &Model, stage: Stage) -> Vec<(usize, Model)> {
+    let mut found = Vec::new();
+    for n in 1.. {
+        let model = template.copy();
+        if failing_at(&model, n, true).is_none() {
+            break;
+        }
+        let left = model.lock().cleaner.swap.as_ref().map(|s| s.stage);
+        if left == Some(stage) {
+            found.push((n, model));
+        }
+    }
+    assert!(!found.is_empty(), "no failure leaves a swap {stage:?}");
+    found
+}
+
+fn can_fail_and_is_tried_again(stage: Stage) {
+    for (n, mut model) in unfinished(&due(), stage) {
+        // Fail each of the first operations of the next pass, which undo or finish
+        // it, as often as it takes: nothing else is compacted meanwhile.
+        for m in 1..=4 {
+            let result = failing_at(&model, m, true).expect("the swap needs that many");
+            assert!(result.is_err(), "{n} {m}");
+            assert!(model.lock().cleaner.swap.is_some(), "{n} {m}: nothing left to do");
+            model.check();
+        }
+        let result = failing_at(&model, 1, false).unwrap();
+        assert!(result.is_err(), "{n}");
+        model.check();
+        recovers(&mut model);
+    }
+}
+
+#[test]
+fn undoing_a_swap_can_fail_and_is_tried_again() {
+    can_fail_and_is_tried_again(Stage::Listed);
+}
+
+#[test]
+fn finishing_a_swap_can_fail_and_is_tried_again() {
+    can_fail_and_is_tried_again(Stage::Renamed);
+}
+
+#[test]
+fn an_unfinished_swap_comes_before_anything_else() {
+    for (n, model) in unfinished(&due(), Stage::Renamed) {
+        // A second copy next to the list of a finished swap would be taken, by a
+        // start, for a swap to undo.
+        let made_copy = Rc::new(Cell::new(false));
+        let seen = made_copy.clone();
+        let dir = model.dir.path().to_path_buf();
+        fault::watch(move |_| {
+            let names: Vec<String> = std::fs::read_dir(&dir)
+                .unwrap()
+                .map(|e| e.unwrap().file_name().into_string().unwrap())
+                .collect();
+            let lists = names.iter().filter(|n| n.ends_with(".replaces")).count();
+            let copies = names.iter().filter(|n| n.ends_with(".cleaned")).count();
+            seen.set(seen.get() || (lists > 0 && copies > 0));
+        });
+        let result = failing_at(&model, 1, true).unwrap();
+        fault::unwatch();
+        assert!(result.is_err(), "{n}");
+        assert!(!made_copy.get(), "{n}");
+        model.check();
+    }
+}
+
+/// Every way a start can find a swap, and every file operation of that start failing.
+fn a_start_that_fails(part: usize) {
+    let template = due();
+    let mut states = 0;
+    for n in (part + 1..).step_by(PARTS) {
+        let model = template.copy();
+        if failing_at(&model, n, true).is_none() {
+            break;
+        }
+        if !model
+            .files()
+            .keys()
+            .any(|name| name.ends_with(".cleaned") || name.ends_with(".replaces"))
+        {
+            continue;
+        }
+        states += 1;
+        for m in 1.. {
+            let dir = copy_of(model.dir.path());
+            fault::fail_at(m, false);
+            let opened = PartitionLog::open(dir.path(), config()).map(drop);
+            if !fault::clear() {
+                opened.unwrap();
+                break;
+            }
+            assert!(
+                opened.is_err(),
+                "state {n}: operation {m} of the start failed unnoticed"
+            );
+            let mut after = Model {
+                dir,
+                log: model.log.clone(),
+                written: model.written.clone(),
+            };
+            after.reopen();
+            after.check();
+            after.no_swap_left();
+            assert!(matches!(after.compact(LATER), Ok(Pass::Done { .. })));
+            after.check();
+        }
+    }
+    assert!(states > 2, "{states}");
+}
+
+#[test]
+fn a_start_that_fails_to_recover_says_so_and_can_be_made_again_1() {
+    a_start_that_fails(0);
+}
+
+#[test]
+fn a_start_that_fails_to_recover_says_so_and_can_be_made_again_2() {
+    a_start_that_fails(1);
+}
+
+#[test]
+fn a_start_that_fails_to_recover_says_so_and_can_be_made_again_3() {
+    a_start_that_fails(2);
+}
+
+/// The old index of the first original would fit a copy of the same size, with the
+/// newest time of the original. It goes before the rename.
+#[test]
+fn a_copy_as_large_as_its_original_does_not_take_its_index() {
+    let mut model = Model::new();
+    let value = "x".repeat(120);
+    let put = |model: &mut Model, key: &str| model.append(&[(key, Some(&value))]);
+    put(&mut model, "a");
+    put(&mut model, "b");
+    model.roll();
+    put(&mut model, "c");
+    model.roll();
+    put(&mut model, "a");
+    put(&mut model, "d");
+    model.roll();
+    put(&mut model, "e");
+    let size = model.lock().segments[0].size;
+    let done = model.copy();
+    done.compact(FIRST).unwrap();
+    assert_eq!(done.lock().segments[0].size, size, "the sizes are no longer the same");
+
+    for (n, model) in unfinished(&model, Stage::Renamed) {
+        let dir = copy_of(model.dir.path());
+        let started = PartitionLog::open(dir.path(), config()).unwrap();
+        // Record `c`, at offset 2, is the newest of the copy.
+        assert_eq!(started.timestamp_plan().find(102).unwrap(), Some((2, 102)), "{n}");
+    }
+}
+
+// What goes on beside a pass.
+
+/// Run a pass and call `at` once, before the `n`-th time a step takes the lock.
+/// `None` when the pass takes it fewer times.
+fn before_lock(model: &Model, n: usize, at: impl FnOnce() + 'static) -> Option<Result<Pass>> {
+    let count = Rc::new(Cell::new(0));
+    let at = RefCell::new(Some(at));
+    let seen = count.clone();
+    fault::watch(move |event| {
+        if event == Event::Lock {
+            seen.set(seen.get() + 1);
+            if seen.get() == n
+                && let Some(at) = at.take()
+            {
+                at();
+            }
+        }
+    });
+    let result = model.compact(LATER);
+    fault::unwatch();
+    (count.get() >= n).then_some(result)
+}
+
+#[test]
+fn a_topic_deleted_and_made_again_during_a_pass_is_not_written_into() {
+    let mut deleted = 0;
+    for n in 1.. {
+        let dir = tempfile::tempdir().unwrap();
+        let registry = Arc::new(TopicRegistry::open(dir.path(), config()).unwrap());
+        let topic = registry.create("t", 1, BTreeMap::new()).unwrap().unwrap();
+        let partition = topic.partitions[0].clone();
+        let append = |partition: &crate::topics::Partition, value: &str| {
+            let entry = Entry {
+                offset: 0,
+                time: 100,
+                key: Some("a".into()),
+                value: Some(value.into()),
+            };
+            let data = batch_of(&[entry], None, 0);
+            let batches = batch::split_and_validate(&data).unwrap();
+            partition.log.lock().unwrap().append(&data, &batches).unwrap();
+        };
+        for value in ["1", "2", "3"] {
+            append(&partition, value);
+            partition.log.lock().unwrap().roll().unwrap();
+        }
+        append(&partition, "4");
+        let count = Rc::new(Cell::new(0));
+        let seen = count.clone();
+        let again = registry.clone();
+        let recreated = Rc::new(RefCell::new(None));
+        let keep = recreated.clone();
+        fault::watch(move |event| {
+            if event == Event::Lock {
+                seen.set(seen.get() + 1);
+                if seen.get() == n {
+                    again.delete("t").unwrap();
+                    *keep.borrow_mut() = Some(again.create("t", 1, BTreeMap::new()).unwrap().unwrap());
+                }
+            }
+        });
+        let result = partition.compact(LATER, &AtomicBool::new(false));
+        fault::unwatch();
+        if count.get() < n {
+            assert!(matches!(result, Ok(Pass::Done { .. })), "{result:?}");
+            break;
+        }
+        assert_eq!(result.unwrap(), Pass::Deleted, "lock {n}");
+        deleted += 1;
+        let names: Vec<String> = std::fs::read_dir(dir.path().join("t-0"))
+            .unwrap()
+            .map(|e| e.unwrap().file_name().into_string().unwrap())
+            .collect();
+        assert_eq!(names, [format!("{:020}.log", 0)], "lock {n}");
+        let new = recreated.borrow_mut().take().unwrap();
+        assert_eq!(new.partitions[0].log.lock().unwrap().log_end_offset(), 0);
+    }
+    assert!(deleted > 8, "{deleted}");
+}
+
+#[test]
+fn a_pass_told_to_stop_ends_between_two_batches_and_a_later_one_finishes() {
+    let template = due();
+    let mut stopped = 0;
+    let mut after_a_swap = 0;
+    for n in 1.. {
+        let model = template.copy();
+        let stop = Arc::new(AtomicBool::new(false));
+        let tell = stop.clone();
+        let count = Rc::new(Cell::new(0));
+        let seen = count.clone();
+        fault::watch(move |event| {
+            if event == Event::Operation {
+                seen.set(seen.get() + 1);
+                if seen.get() == n {
+                    tell.store(true, Ordering::SeqCst);
+                }
+            }
+        });
+        let before = model.files();
+        let result = compact(&model.log, LATER, &stop).unwrap();
+        fault::unwatch();
+        if count.get() < n {
+            break;
+        }
+        model.no_swap_left();
+        model.check();
+        if result == Pass::Stopped {
+            stopped += 1;
+            after_a_swap += usize::from(model.files() != before);
+            model.check_against_a_start();
+            assert!(matches!(model.compact(LATER), Ok(Pass::Done { .. })), "{n}");
+            model.check();
+        }
+    }
+    assert!(stopped > 10 && after_a_swap > 0, "{stopped} {after_a_swap}");
+}
+
+#[test]
+fn a_reader_reads_on_while_files_are_swapped() {
+    let model = sample();
+    let before = model.read(0);
+    // Planned on the old files.
+    let (reading, by_time) = {
+        let log = model.lock();
+        (log.read_plan(0, 1 << 20, true, false).unwrap(), log.timestamp_plan())
+    };
+    let log = model.log.clone();
+    let written = model.written.clone();
+    let end = model.end();
+    let reads = Rc::new(Cell::new(0));
+    let seen = reads.clone();
+    fault::watch(move |event| {
+        if event == Event::Lock {
+            let found = read(&log.lock().unwrap(), 0);
+            check(&written, &found, (0, end), (0, end)).unwrap();
+            seen.set(seen.get() + 1);
+        }
+    });
+    model.compact(LATER).unwrap();
+    fault::unwatch();
+    assert!(reads.get() > 8);
+    let old = reading.execute().unwrap();
+    assert!(!old.records.is_empty());
+    assert_eq!(batch::parse_header(&old.records).unwrap().base_offset, before[0].offset);
+    assert_eq!(by_time.find(0).unwrap(), Some((before[0].offset, before[0].time)));
+}
+
+#[test]
+fn readers_and_writers_on_other_threads_go_on_during_passes() {
+    let mut model = sample();
+    let stop = Arc::new(AtomicBool::new(false));
+    let reader = {
+        let (log, stop) = (model.log.clone(), stop.clone());
+        std::thread::spawn(move || {
+            let mut reads = 0;
+            while !stop.load(Ordering::SeqCst) {
+                let found = read(&log.lock().unwrap(), 0);
+                // Rises, and never older than what was there.
+                assert!(found.windows(2).all(|w| w[0].offset < w[1].offset));
+                reads += 1;
+            }
+            reads
+        })
+    };
+    let compacting = {
+        let (log, stop) = (model.log.clone(), stop.clone());
+        std::thread::spawn(move || {
+            while !stop.load(Ordering::SeqCst) {
+                compact(&log, LATER, &AtomicBool::new(false)).unwrap();
+            }
+        })
+    };
+    for i in 0..100 {
+        let key = format!("often-{}", i % 5);
+        model.append(&[(&key, Some(&format!("{i}")))]);
+    }
+    stop.store(true, Ordering::SeqCst);
+    assert!(reader.join().unwrap() > 0);
+    compacting.join().unwrap();
+    model.compact(LATER).unwrap();
+    model.check();
+    model.check_against_a_start();
+}
+
+#[test]
+fn one_pass_at_a_time() {
+    let model = sample();
+    let second = Rc::new(RefCell::new(None));
+    let (keep, log) = (second.clone(), model.log.clone());
+    before_lock(&model, 3, move || {
+        let other = std::thread::spawn(move || compact(&log, LATER, &AtomicBool::new(false)));
+        std::thread::sleep(std::time::Duration::from_millis(100));
+        assert!(!other.is_finished(), "a second pass ran beside the first");
+        *keep.borrow_mut() = Some(other);
+    })
+    .unwrap()
+    .unwrap();
+    second.borrow_mut().take().unwrap().join().unwrap().unwrap();
+    model.check();
+}
+
+/// Retention deletes all but the segment being written, if it may.
+fn expire_all(log: &Mutex<PartitionLog>) -> usize {
+    let mut log = log.lock().unwrap();
+    log.set_config(LogConfig {
+        retention_ms: 1,
+        ..config()
+    });
+    let removed = log.enforce_retention(super::super::now_ms()).unwrap();
+    log.set_config(config());
+    removed
+}
+
+/// After retention, what is left from the new start is still right.
+fn check_from_the_start(model: &Model) {
+    let (start, end) = {
+        let log = model.lock();
+        (log.log_start_offset(), log.log_end_offset())
+    };
+    let written: Vec<Entry> = model.written.iter().filter(|e| e.offset >= start).cloned().collect();
+    check(&written, &model.read(start), (start, end), (start, end)).unwrap();
+}
+
+#[test]
+fn retention_between_two_steps_ends_the_pass_or_leaves_the_swap_alone() {
+    let mut overtaken = 0;
+    for n in 1.. {
+        let model = sample();
+        let log = model.log.clone();
+        let Some(result) = before_lock(&model, n, move || {
+            expire_all(&log);
+        }) else {
+            break;
+        };
+        overtaken += usize::from(result.as_ref().is_ok_and(|p| *p == Pass::Overtaken));
+        assert!(result.is_ok(), "lock {n}: {result:?}");
+        model.no_swap_left();
+        check_from_the_start(&model);
+        model.check_against_a_start();
+    }
+    assert!(overtaken > 0);
+}
+
+#[test]
+fn retention_leaves_the_files_of_an_unfinished_swap() {
+    let template = due();
+    for stage in [Stage::Listed, Stage::Renamed] {
+        for (n, mut model) in unfinished(&template, stage) {
+            let kept = model.lock().cleaner.swap.as_ref().unwrap().base;
+            expire_all(&model.log);
+            assert!(model.lock().log_start_offset() <= kept, "{stage:?} {n}");
+            assert!(model.bases().contains(&kept), "{stage:?} {n}");
+            model.compact(LATER).unwrap();
+            model.no_swap_left();
+            check_from_the_start(&model);
+            model.reopen();
+            check_from_the_start(&model);
+        }
+    }
+}

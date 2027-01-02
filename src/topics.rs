@@ -3,11 +3,12 @@
 //! The list of topics is stored in `topics.json` in the data directory and rewritten
 //! atomically on every change. Each partition lives in `<data>/<topic>-<partition>/`.
 
-use crate::log::{AppendError, LogConfig, PartitionLog, write_atomically};
+use crate::log::{AppendError, LogConfig, PartitionLog, Pass, write_atomically};
 use anyhow::{Context, Result};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
+use std::sync::atomic::AtomicBool;
 use std::sync::{Arc, Mutex, RwLock};
 use tokio::sync::watch;
 use uuid::Uuid;
@@ -37,6 +38,12 @@ impl Partition {
             log: Mutex::new(log),
             high_watermark: tx,
         })
+    }
+
+    /// Keep the latest record of every key in the sealed segments. Blocking, and only
+    /// tests call it so far.
+    pub fn compact(&self, now: i64, stop: &AtomicBool) -> Result<Pass> {
+        crate::log::compact(&self.log, now, stop)
     }
 
     /// Write a commit or abort marker and wake the fetches that wait on this partition.

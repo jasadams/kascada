@@ -10,6 +10,11 @@
 //! Offsets rise through the log but may skip: a sealed segment can have lost
 //! records anywhere, or all of them.
 
+mod compact;
+mod files;
+
+pub use compact::{Pass, compact};
+
 use crate::batch::{self, BatchHeader};
 use crate::handlers::REQUEST_LOG;
 use crate::producer::{AbortedTransaction, ActiveProducer, ProducerCheck, ProducerStates};
@@ -31,6 +36,8 @@ pub struct LogConfig {
     pub retention_ms: i64,
     /// Delete the oldest sealed segments while the log is larger than this. -1 is unlimited.
     pub retention_bytes: i64,
+    /// How long a delete stays readable after compaction first reaches it.
+    pub delete_retention_ms: i64,
     pub max_message_bytes: usize,
     /// fsync every append before acknowledging it.
     pub fsync: bool,
@@ -44,6 +51,7 @@ impl Default for LogConfig {
             segment_ms: 7 * 24 * 3600 * 1000,
             retention_ms: 7 * 24 * 3600 * 1000,
             retention_bytes: -1,
+            delete_retention_ms: 24 * 3600 * 1000,
             max_message_bytes: 1_048_588,
             fsync: true,
             producer_expiration_ms: 24 * 3600 * 1000,
@@ -186,12 +194,14 @@ pub struct PartitionLog {
     failed: Option<String>,
     /// Set when the topic is deleted; no further appends are accepted.
     closed: bool,
+    cleaner: compact::Cleaner,
 }
 
 impl PartitionLog {
     /// Open or create the log in `dir`, recovering after a crash if needed.
     pub fn open(dir: &Path, config: LogConfig) -> Result<Self> {
         fs::create_dir_all(dir).with_context(|| format!("create {}", dir.display()))?;
+        compact::recover(dir).with_context(|| format!("recover compaction in {}", dir.display()))?;
         let mut bases: Vec<i64> = fs::read_dir(dir)?
             .filter_map(|e| e.ok())
             .filter_map(|e| {
@@ -254,6 +264,7 @@ impl PartitionLog {
             producers: ProducerStates::default(),
             failed: None,
             closed: false,
+            cleaner: compact::Cleaner::default(),
         };
         log.recover_producers()?;
         Ok(log)
@@ -529,7 +540,12 @@ impl PartitionLog {
         // one that is deleted: alone, it would move the start of the log although
         // nothing had expired.
         let mut empty = 0;
-        while self.segments.len() > empty + 1 && self.segments[empty + 1].base_offset <= last_stable {
+        // A swap that is not finished names files from here on.
+        let keeps_from = self.cleaner.keeps_from().unwrap_or(i64::MAX);
+        while self.segments.len() > empty + 1
+            && self.segments[empty + 1].base_offset <= last_stable
+            && self.segments[empty].base_offset < keeps_from
+        {
             let oldest = &self.segments[empty];
             if oldest.size == 0 {
                 empty += 1;
@@ -621,6 +637,16 @@ impl PartitionLog {
             .filter(|o| self.segments.iter().any(|s| s.base_offset == *o))
             .collect();
         snapshots.sort_unstable();
+        // In a compacted partition older snapshots and the log no longer tell the whole
+        // story. The one of the segment being written is made before it, so a crash
+        // cannot leave it out.
+        let active = self.segments.last().unwrap().base_offset;
+        if active > 0 && !snapshots.contains(&active) && self.dir.join(compact::PROGRESS).try_exists()? {
+            bail!(
+                "producer snapshot {} is missing, and this compacted partition cannot be read without it",
+                self.dir.join(format!("{active:020}.producers")).display()
+            );
+        }
         let from = match snapshots.last() {
             Some(offset) => {
                 let data = fs::read(self.dir.join(format!("{offset:020}.producers")))?;
@@ -852,18 +878,18 @@ fn scan_segment(seg: &mut Segment, next_base: Option<i64>) -> Result<()> {
 /// Write a file by writing a temporary file, syncing it and renaming it into place.
 pub fn write_atomically(path: &Path, data: &[u8]) -> Result<()> {
     let tmp = path.with_extension("tmp");
-    let mut f = File::create(&tmp)?;
-    f.write_all(data)?;
-    f.sync_all()?;
-    fs::rename(&tmp, path)?;
+    let f = files::create(&tmp)?;
+    files::write_at(&f, data, 0)?;
+    files::sync(&f)?;
+    files::rename(&tmp, path)?;
     if let Some(dir) = path.parent() {
-        sync_dir(dir)?;
+        files::sync_dir(dir)?;
     }
     Ok(())
 }
 
 pub fn sync_dir(dir: &Path) -> Result<()> {
-    File::open(dir)?.sync_all()?;
+    files::sync_dir(dir)?;
     Ok(())
 }
 
