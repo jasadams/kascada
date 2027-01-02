@@ -638,7 +638,7 @@ impl PartitionLog {
                     let mut marker = vec![0u8; header.size];
                     seg.file.read_exact_at(&mut marker, pos)?;
                     self.producers
-                        .apply_marker(&header, batch::marker_commits(&marker), now);
+                        .apply_marker(&header, batch::marker_commits(&marker)?, now);
                 } else {
                     self.producers.apply(&header, now);
                 }

@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 # Run the unchanged Java client's transactions, and Kafka's transaction tool, against
-# Kascada, then a Flink job with exactly-once output in both of the sink's naming modes, and
-# a read-process-write program that is killed again and again.
+# Kascada, then a Flink job with exactly-once output in both of the sink's naming modes,
+# rewritten batches, and a read-process-write program that is killed again and again.
 # Needs a JDK, 17 or later, and Maven.
 set -euo pipefail
 cd "$(dirname "$0")/.."
@@ -95,6 +95,9 @@ if [ -n "$failed" ]; then
   exit 1
 fi
 grep -h "^failing\|^INCREMENTING\|^POOLING" "$run"/flink-*.log
+
+# Batches rewritten without some of their records, beside what Kafka made of the same ones.
+KAFKA_CLASSPATH="$kafka/libs/*" cargo test --locked --test rewritten_batches -- --ignored
 
 # It starts brokers of its own, which it kills.
 "$javac" -d "$run/classes" -cp "$kafka/libs/*" ci/ReadProcessWrite.java

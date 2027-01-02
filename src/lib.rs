@@ -18,6 +18,9 @@ pub mod transactions;
 #[cfg(test)]
 extern crate self as kascada;
 #[cfg(test)]
+#[path = "../tests/support/compacted.rs"]
+mod compacted;
+#[cfg(test)]
 mod crash_logs;
 #[cfg(test)]
 mod group_kill_test;
