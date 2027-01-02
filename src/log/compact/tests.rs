@@ -120,20 +120,31 @@ impl Model {
         check(&self.written, &self.read(start), (start, end), (0, expected)).unwrap();
     }
 
-    /// What a start makes of the files is what the log holds in memory.
+    /// What a start makes of the files is what the log holds in memory, with the
+    /// indexes as they are and with each one built again from its segment.
     fn check_against_a_start(&self) {
-        let dir = copy_of(self.dir.path());
-        let live = self.lock();
-        let started = PartitionLog::open(dir.path(), config()).unwrap();
         let of = |log: &PartitionLog| -> Vec<_> {
             log.segments
                 .iter()
                 .map(|s| (s.base_offset, s.size, s.end_offset, s.max_timestamp, s.index.clone()))
                 .collect()
         };
-        assert_eq!(of(&live), of(&started), "segments");
-        assert_eq!(live.log_end_offset(), started.log_end_offset());
-        assert_eq!(live.active_producers(), started.active_producers());
+        let live = self.lock();
+        for keep_indexes in [true, false] {
+            let dir = copy_of(self.dir.path());
+            if !keep_indexes {
+                for entry in std::fs::read_dir(dir.path()).unwrap() {
+                    let path = entry.unwrap().path();
+                    if path.extension().is_some_and(|e| e == "index") {
+                        std::fs::remove_file(path).unwrap();
+                    }
+                }
+            }
+            let started = PartitionLog::open(dir.path(), config()).unwrap();
+            assert_eq!(of(&live), of(&started), "segments, indexes kept: {keep_indexes}");
+            assert_eq!(live.log_end_offset(), started.log_end_offset());
+            assert_eq!(live.active_producers(), started.active_producers());
+        }
     }
 
     fn files(&self) -> BTreeMap<String, Vec<u8>> {
@@ -446,6 +457,8 @@ fn a_segment_that_stops_fitting_part_way_is_taken_out_of_the_copy_again() {
     assert_eq!(model.bases(), [0, 2, 4]);
     let on_disk = std::fs::metadata(segment_path(model.dir.path(), 0)).unwrap().len();
     assert_eq!(on_disk, model.lock().segments[0].size);
+    // Nor does it keep the newest time of what was taken out: that of `b`, at offset 1.
+    assert_eq!(model.lock().segments[0].max_timestamp, 101);
     model.check();
     model.check_against_a_start();
 }
@@ -494,6 +507,36 @@ fn a_pass_that_runs_out_of_room_for_keys_leaves_the_rest_to_the_next() {
         passes += 1;
     }
     assert!(passes > 2, "{passes}");
+}
+
+/// The next pass starts inside a segment, and must read the rest of it: a delete there
+/// that no pass has read would leave the older values of its key, go at its time, and
+/// so bring the key back.
+#[test]
+fn a_delete_after_where_a_pass_ended_inside_a_segment_is_not_lost() {
+    let mut model = Model::new();
+    model.append(&[("k", Some("old"))]);
+    model.append(&[("a", Some("1")), ("b", Some("1"))]);
+    model.append(&[("c", Some("1"))]);
+    model.append(&[("k", None)]);
+    model.roll();
+    model.append(&[("d", Some("1"))]);
+    // A map of four slots is full with three keys.
+    let first = run(&model.log, FIRST, &AtomicBool::new(false), 4).unwrap();
+    assert_eq!(first, Pass::Done { upto: 3 });
+    assert_eq!(model.bases(), [0, 5]);
+
+    let of_k = |model: &Model| -> Vec<Option<String>> {
+        let read = model.read(0).into_iter();
+        read.filter(|e| e.key.as_deref() == Some("k"))
+            .map(|e| e.value)
+            .collect()
+    };
+    model.compact(FIRST).unwrap();
+    assert_eq!(of_k(&model), [None]);
+    model.compact(LATER).unwrap();
+    assert_eq!(of_k(&model), Vec::<Option<String>>::new());
+    model.check();
 }
 
 #[test]
@@ -1047,6 +1090,33 @@ fn a_start_syncs_the_folder_before_it_removes_anything_for_a_swap() {
     assert!(with_files > 3, "{with_files}");
 }
 
+/// The rename may not be on disk, when it was the sync after it that failed. The pass
+/// that goes on with the swap makes it durable before it removes what it replaced.
+#[test]
+fn finishing_a_swap_syncs_the_folder_before_it_removes_the_originals() {
+    let mut with_originals = 0;
+    for (n, model) in unfinished(&due(), Stage::Renamed) {
+        let others = model.lock().cleaner.swap.as_ref().unwrap().others.clone();
+        if !others.iter().any(|&base| segment_path(model.dir.path(), base).exists()) {
+            continue;
+        }
+        with_originals += 1;
+        let operations = Rc::new(RefCell::new(Vec::new()));
+        let seen = operations.clone();
+        fault::watch(move |event| {
+            if let Event::Operation(kind) = event {
+                seen.borrow_mut().push(kind);
+            }
+        });
+        model.compact(LATER).unwrap();
+        fault::unwatch();
+        let operations = operations.borrow();
+        let first = operations.iter().find(|&&kind| kind == "sync_dir" || kind == "remove");
+        assert_eq!(first, Some(&"sync_dir"), "{n}: {operations:?}");
+    }
+    assert!(with_originals > 1, "{with_originals}");
+}
+
 // What goes on beside a pass.
 
 /// Run a pass and call `at` once, before the `n`-th time a step takes the lock.
@@ -1180,6 +1250,52 @@ fn a_pass_told_to_stop_before_it_begins_reads_no_batch() {
     assert_eq!(result, Pass::Stopped);
     // How far earlier passes got, and nothing of the segments.
     assert_eq!(reads.get(), 1);
+}
+
+/// What this thread logs while `run` runs.
+fn logged(run: impl FnOnce()) -> String {
+    #[derive(Clone, Default)]
+    struct Lines(Arc<Mutex<Vec<u8>>>);
+    impl std::io::Write for Lines {
+        fn write(&mut self, data: &[u8]) -> std::io::Result<usize> {
+            self.0.lock().unwrap().extend_from_slice(data);
+            Ok(data.len())
+        }
+        fn flush(&mut self) -> std::io::Result<()> {
+            Ok(())
+        }
+    }
+    let lines = Lines::default();
+    let writer = lines.clone();
+    let subscriber = tracing_subscriber::fmt().with_writer(move || writer.clone()).finish();
+    // With a single subscriber in the process, a message first reached on another
+    // test's thread, which has none, would be turned off for this one too.
+    let _second = tracing::Dispatch::new(tracing::subscriber::NoSubscriber::default());
+    tracing::subscriber::with_default(subscriber, run);
+    String::from_utf8(lines.0.lock().unwrap().clone()).unwrap()
+}
+
+#[test]
+fn a_swap_that_cannot_be_undone_when_a_pass_is_told_to_stop_is_logged() {
+    let mut model = due();
+    let stop = Arc::new(AtomicBool::new(false));
+    let told = stop.clone();
+    // Stop once the copy is there, and fail the removal that undoes it.
+    fault::watch(move |event| match event {
+        Event::Operation("create") => told.store(true, Ordering::SeqCst),
+        Event::Operation("remove") => fault::fail_at(1, false),
+        _ => {}
+    });
+    let mut result = None;
+    let log = logged(|| result = Some(compact(&model.log, LATER, &stop)));
+    fault::unwatch();
+    assert!(fault::clear(), "nothing failed");
+    assert!(result.unwrap().is_err());
+    assert!(
+        log.contains("ERROR") && log.contains("undoing the swap failed"),
+        "{log:?}"
+    );
+    recovers(&mut model);
 }
 
 #[test]

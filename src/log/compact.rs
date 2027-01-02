@@ -137,9 +137,12 @@ fn run(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> 
         Ok(how) => return Ok(how),
         Err(e) => e,
     };
+    let undo_failed = |again: &anyhow::Error| {
+        tracing::error!(log = ?dir.file_name(), "undoing the swap failed, and is tried again: {again:#}");
+    };
     if let Some(&Ended(how)) = e.downcast_ref::<Ended>() {
         // Nothing has been swapped, or the topic is gone.
-        abandon(log)?;
+        abandon(log).inspect_err(undo_failed)?;
         return Ok(how);
     }
     if e.is::<Unreadable>() {
@@ -147,7 +150,7 @@ fn run(log: &Mutex<PartitionLog>, now: i64, stop: &AtomicBool, slots: usize) -> 
     }
     tracing::error!(log = ?dir.file_name(), "compaction failed: {e:#}");
     if let Err(again) = abandon(log) {
-        tracing::error!(log = ?dir.file_name(), "undoing the swap failed, and is tried again: {again:#}");
+        undo_failed(&again);
     }
     Err(e)
 }
