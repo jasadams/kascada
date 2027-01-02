@@ -1017,8 +1017,18 @@ fn a_copy_as_large_as_its_original_does_not_take_its_index() {
 /// because of it.
 #[test]
 fn a_start_syncs_the_folder_before_it_removes_anything_for_a_swap() {
+    let mut with_files = 0;
     for stage in [Stage::Listed, Stage::Renamed] {
         for (n, model) in unfinished(&due(), stage) {
+            // A swap that failed after its list was removed leaves nothing to act on.
+            if !model
+                .files()
+                .keys()
+                .any(|name| name.ends_with(".cleaned") || name.ends_with(".replaces"))
+            {
+                continue;
+            }
+            with_files += 1;
             let dir = copy_of(model.dir.path());
             let operations = Rc::new(RefCell::new(Vec::new()));
             let seen = operations.clone();
@@ -1034,6 +1044,7 @@ fn a_start_syncs_the_folder_before_it_removes_anything_for_a_swap() {
             assert_eq!(first, Some(&"sync_dir"), "{stage:?} {n}: {operations:?}");
         }
     }
+    assert!(with_files > 3, "{with_files}");
 }
 
 // What goes on beside a pass.
