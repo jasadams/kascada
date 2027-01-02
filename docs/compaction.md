@@ -1,6 +1,6 @@
 # Design: compacted topics (KAS-102)
 
-Status: waiting for the owner's approval. Nothing here is built.
+Status: approved by the owner on 2 January 2027, with the three choices as recommended.
 
 A compacted topic keeps at least the latest record of every key, instead of deleting by age or
 size. A reader that starts at the beginning gets the current state without the whole history.

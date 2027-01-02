@@ -6,6 +6,9 @@
 //! (`.index`) and a snapshot of idempotent-producer state (`.producers`).
 //! On startup sealed segments load from their index; the active segment is
 //! rescanned and any torn tail left by a crash is truncated.
+//!
+//! Offsets rise through the log but may skip: a sealed segment can have lost
+//! records anywhere, or all of them.
 
 use crate::batch::{self, BatchHeader};
 use crate::handlers::REQUEST_LOG;
@@ -66,6 +69,8 @@ struct Segment {
     path: PathBuf,
     file: Arc<File>,
     size: u64,
+    /// The offset after the last batch here, or `base_offset` when there is none.
+    end_offset: i64,
     index: Vec<IndexEntry>,
     bytes_since_index: u64,
     max_timestamp: i64,
@@ -87,6 +92,7 @@ impl Segment {
         }
         self.bytes_since_index += header.size as u64;
         self.max_timestamp = self.max_timestamp.max(header.max_timestamp);
+        self.end_offset = header.last_offset() + 1;
     }
 
     /// Position of the last indexed batch starting at or before `offset`.
@@ -198,7 +204,6 @@ impl PartitionLog {
         if new_partition {
             bases.push(0);
         }
-        let last = bases.len() - 1;
         let mut segments = Vec::with_capacity(bases.len());
         for (i, base) in bases.iter().enumerate() {
             let path = segment_path(dir, *base);
@@ -214,18 +219,21 @@ impl PartitionLog {
                 path,
                 file: Arc::new(file),
                 size,
+                end_offset: *base,
                 index: Vec::new(),
                 bytes_since_index: 0,
                 max_timestamp: -1,
                 created_ms: now_ms(),
             };
-            if i < last {
-                if !seg.load_index() {
-                    scan_segment(&mut seg, false)?;
+            match bases.get(i + 1) {
+                Some(_) if seg.load_index() => {
+                    seg.end_offset = last_batch(&seg)?.map_or(*base, |h| h.last_offset() + 1);
+                }
+                Some(&next) => {
+                    scan_segment(&mut seg, Some(next))?;
                     seg.write_index()?;
                 }
-            } else {
-                scan_segment(&mut seg, true)?;
+                None => scan_segment(&mut seg, None)?,
             }
             segments.push(seg);
         }
@@ -236,11 +244,7 @@ impl PartitionLog {
                 sync_dir(parent)?;
             }
         }
-        let active = segments.last().unwrap();
-        let next_offset = match active.index.is_empty() {
-            true => active.base_offset,
-            false => last_batch(active)?.map_or(active.base_offset, |h| h.last_offset() + 1),
-        };
+        let next_offset = segments.last().unwrap().end_offset;
         let mut log = PartitionLog {
             dir: dir.to_path_buf(),
             config,
@@ -463,6 +467,7 @@ impl PartitionLog {
             path,
             file: Arc::new(file),
             size: 0,
+            end_offset: self.next_offset,
             index: Vec::new(),
             bytes_since_index: 0,
             max_timestamp: -1,
@@ -487,7 +492,12 @@ impl PartitionLog {
             return Err(ReadError::OffsetOutOfRange);
         }
         let i = self.segments.partition_point(|s| s.base_offset <= offset) - 1;
-        let seg = &self.segments[i];
+        // That segment may hold nothing from `offset` on; then the next one that has
+        // something does.
+        let seg = self.segments[i..]
+            .iter()
+            .find(|s| s.size > 0 && s.end_offset > offset)
+            .unwrap_or(&self.segments[i]);
         Ok(ReadPlan {
             file: seg.file.clone(),
             start: seg.lookup(offset),
@@ -758,11 +768,12 @@ fn last_batch(seg: &Segment) -> Result<Option<BatchHeader>> {
     Ok(last)
 }
 
-/// Rebuild a segment's index by reading every batch. With `truncate`, cut off a
-/// torn or corrupt tail (only allowed for the active segment).
-fn scan_segment(seg: &mut Segment, truncate: bool) -> Result<()> {
+/// Rebuild a segment's index by reading every batch. `next_base` is where the
+/// following segment starts. A sealed segment may skip offsets, as long as they rise
+/// and stay below it. The segment being written, which has none following, has no
+/// gaps, and a torn or corrupt tail of it is cut off.
+fn scan_segment(seg: &mut Segment, next_base: Option<i64>) -> Result<()> {
     let mut pos = 0u64;
-    let mut expected_offset = seg.base_offset;
     let mut buf = Vec::new();
     while pos < seg.size {
         let valid = (|| -> Result<BatchHeader> {
@@ -773,8 +784,23 @@ fn scan_segment(seg: &mut Segment, truncate: bool) -> Result<()> {
             if pos + h.size as u64 > seg.size {
                 bail!("truncated batch");
             }
-            if h.base_offset != expected_offset {
-                bail!("offset {} where {} was expected", h.base_offset, expected_offset);
+            // `end_offset` is where the batches read so far end.
+            match next_base {
+                None if h.base_offset != seg.end_offset => {
+                    bail!("offset {} where {} was expected", h.base_offset, seg.end_offset);
+                }
+                Some(_) if h.base_offset < seg.end_offset => {
+                    bail!(
+                        "offset {} where {} or later was expected",
+                        h.base_offset,
+                        seg.end_offset
+                    );
+                }
+                // The first test keeps `last_offset` from overflowing.
+                Some(next) if h.base_offset >= next || h.last_offset() >= next => {
+                    bail!("offset {} reaches the next segment, at {next}", h.base_offset);
+                }
+                _ => {}
             }
             buf.resize(h.size, 0);
             seg.file.read_exact_at(&mut buf, pos)?;
@@ -786,10 +812,9 @@ fn scan_segment(seg: &mut Segment, truncate: bool) -> Result<()> {
         match valid {
             Ok(h) => {
                 seg.record(&h, pos);
-                expected_offset = h.last_offset() + 1;
                 pos += h.size as u64;
             }
-            Err(e) if truncate => {
+            Err(e) if next_base.is_none() => {
                 tracing::warn!(
                     segment = %seg.path.display(),
                     position = pos,
@@ -1445,5 +1470,180 @@ mod tests {
         drop(log);
         let log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
         assert_eq!(log.last_stable_offset(), 4);
+    }
+
+    // Gaps. Compaction will leave them; here they are made by taking whole batches
+    // out of segment files.
+
+    /// Write segments of three batches of three records, each batch stamped with its
+    /// offset times 100, then keep only the batches `keep` names. Returns those offsets.
+    /// `segments` counts the sealed ones; the segment being written gets three batches too.
+    fn gapped(dir: &Path, segments: i64, keep: &[i64]) -> Vec<i64> {
+        let mut log = PartitionLog::open(dir, LogConfig::default()).unwrap();
+        for i in 0..=segments {
+            if i > 0 {
+                log.roll().unwrap();
+            }
+            for _ in 0..3 {
+                let at = log.log_end_offset();
+                append(&mut log, batch(3, at * 100, -1, -1, -1)).unwrap();
+            }
+        }
+        drop(log);
+        cut(dir, keep);
+        keep.to_vec()
+    }
+
+    /// Take every batch `keep` does not name out of the segment files, and remove the
+    /// indexes, which no longer match.
+    fn cut(dir: &Path, keep: &[i64]) {
+        for entry in fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            match path.extension().and_then(|e| e.to_str()) {
+                Some("log") => {
+                    let data = fs::read(&path).unwrap();
+                    let mut left = Vec::new();
+                    let mut at = 0;
+                    while at < data.len() {
+                        let h = batch::parse_header(&data[at..]).unwrap();
+                        if keep.contains(&h.base_offset) {
+                            left.extend_from_slice(&data[at..at + h.size]);
+                        }
+                        at += h.size;
+                    }
+                    fs::write(&path, left).unwrap();
+                }
+                Some("index") => fs::remove_file(path).unwrap(),
+                _ => {}
+            }
+        }
+    }
+
+    /// Run `check` on a log whose indexes are built from the segments, and again on
+    /// one that loads those indexes.
+    fn built_and_loaded(dir: &Path, check: impl Fn(&PartitionLog)) {
+        for _ in 0..2 {
+            check(&PartitionLog::open(dir, LogConfig::default()).unwrap());
+        }
+    }
+
+    /// Gaps at the end of segment 0, the start of 9 and the middle of 18; segments 27
+    /// and 36 are empty. 45 and on are the segment being written.
+    const KEPT: [i64; 9] = [0, 3, 12, 15, 18, 24, 45, 48, 51];
+
+    #[test]
+    fn a_read_goes_across_every_gap_to_the_end() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = gapped(dir.path(), 5, &KEPT);
+        built_and_loaded(dir.path(), |log| {
+            assert_eq!(log.log_start_offset(), 0);
+            assert_eq!(log.log_end_offset(), 54);
+            for from in 0..=54 {
+                let got: Vec<i64> = read_all(log, from).iter().map(|h| h.base_offset).collect();
+                let left: Vec<i64> = kept.iter().copied().filter(|base| base + 2 >= from).collect();
+                assert_eq!(got, left, "from {from}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_time_lookup_goes_across_every_gap() {
+        let dir = tempfile::tempdir().unwrap();
+        let kept = gapped(dir.path(), 5, &KEPT);
+        built_and_loaded(dir.path(), |log| {
+            let plan = log.timestamp_plan();
+            for at in 0..=54 {
+                let first = kept.iter().find(|&&base| base >= at).map(|&base| (base, base * 100));
+                assert_eq!(plan.find(at * 100).unwrap(), first, "at {at}");
+            }
+        });
+    }
+
+    #[test]
+    fn a_log_whose_first_segments_are_empty_is_read_from_its_start() {
+        let dir = tempfile::tempdir().unwrap();
+        gapped(dir.path(), 3, &[21, 27]);
+        built_and_loaded(dir.path(), |log| {
+            assert_eq!(log.log_start_offset(), 0);
+            let got: Vec<i64> = read_all(log, 0).iter().map(|h| h.base_offset).collect();
+            assert_eq!(got, [21, 27]);
+            assert_eq!(log.timestamp_plan().find(0).unwrap(), Some((21, 2_100)));
+        });
+    }
+
+    #[test]
+    fn a_log_that_ends_in_a_gap_keeps_its_end() {
+        let dir = tempfile::tempdir().unwrap();
+        // The last sealed segment has lost its last batches; the one being written is empty.
+        gapped(dir.path(), 1, &[0, 3, 6, 9]);
+        fs::write(segment_path(dir.path(), 18), b"").unwrap();
+        cut(dir.path(), &[0, 3, 6, 9]);
+        built_and_loaded(dir.path(), |log| {
+            assert_eq!(log.log_end_offset(), 18);
+            assert_eq!(read_all(log, 9).len(), 1);
+            // Nothing is left to give until the next write.
+            assert!(read_all(log, 12).is_empty());
+            assert!(read_all(log, 18).is_empty());
+        });
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert_eq!(append(&mut log, batch(1, 0, -1, -1, -1)).unwrap().base_offset, 18);
+        assert_eq!(read_all(&log, 12)[0].base_offset, 18);
+    }
+
+    #[test]
+    fn a_committed_reader_in_a_gap_is_told_of_the_aborted_transaction_after_it() {
+        let dir = tempfile::tempdir().unwrap();
+        let mut log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap(); // 0
+        append(&mut log, batch(1, 0, -1, -1, -1)).unwrap(); // 1
+        log.roll().unwrap();
+        log.register_producer(7, 0);
+        append(&mut log, txn(1, 7, 0, 0)).unwrap(); // 2
+        log.write_marker(7, 0, false).unwrap(); // 3
+        log.roll().unwrap();
+        drop(log);
+        cut(dir.path(), &[0, 2, 3]);
+        let log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert_eq!(read_committed(&log, 1, 1 << 20), (vec![2, 3], vec![(7, 2)]));
+    }
+
+    /// Open a log of two sealed segments, at 0 and 9, after `damage` has changed the
+    /// first one's batches, and return why it was refused.
+    fn refused(damage: impl Fn(&mut Vec<Vec<u8>>)) -> String {
+        let dir = tempfile::tempdir().unwrap();
+        gapped(dir.path(), 2, &(0..9).map(|i| i * 3).collect::<Vec<_>>());
+        let path = segment_path(dir.path(), 0);
+        let data = fs::read(&path).unwrap();
+        let mut batches: Vec<Vec<u8>> = data.chunks(data.len() / 3).map(<[u8]>::to_vec).collect();
+        damage(&mut batches);
+        fs::write(&path, batches.concat()).unwrap();
+        match PartitionLog::open(dir.path(), LogConfig::default()) {
+            Ok(_) => panic!("a damaged segment was accepted"),
+            Err(e) => format!("{e:#}"),
+        }
+    }
+
+    #[test]
+    fn a_damaged_sealed_segment_is_still_refused() {
+        // Offsets that do not rise: a batch twice, and one that starts inside the last.
+        assert!(refused(|b| b[2] = b[1].clone()).contains("offset 3"));
+        assert!(refused(|b| batch::assign(&mut b[2], 5, 0)).contains("offset 5"));
+        assert!(refused(|b| batch::assign(&mut b[0], -1, 0)).contains("offset -1"));
+        // Offsets the next segment holds: starting there, and reaching into it.
+        assert!(refused(|b| batch::assign(&mut b[2], 9, 0)).contains("offset 9"));
+        assert!(refused(|b| batch::assign(&mut b[2], 7, 0)).contains("offset 7"));
+        assert!(refused(|b| batch::assign(&mut b[2], i64::MAX, 0)).contains("offset"));
+        assert!(refused(|b| *b[1].last_mut().unwrap() ^= 0xff).contains("CRC mismatch"));
+        assert!(refused(|b| b[2].truncate(70)).contains("truncated batch"));
+        assert!(refused(|b| b[2].truncate(20)).contains("truncated header"));
+    }
+
+    #[test]
+    fn a_gap_in_the_segment_being_written_is_cut_off_as_before() {
+        let dir = tempfile::tempdir().unwrap();
+        gapped(dir.path(), 0, &[0, 6]);
+        let log = PartitionLog::open(dir.path(), LogConfig::default()).unwrap();
+        assert_eq!(log.log_end_offset(), 3);
+        assert_eq!(read_all(&log, 0).len(), 1);
     }
 }
